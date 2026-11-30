@@ -51,8 +51,12 @@ soak_interactive_bootstrap <- function() {
     "R/helpers_db_unicode_escape.R", "R/helpers_db_encoding.R",
     "R/helpers_db_connection.R", "R/helpers_db_pool.R",
     "R/utils_safe_path.R", "R/utils_atomic_write.R", "R/utils_upload_validator.R",
-    "R/utils_path_helpers.R", "R/helpers_files_path.R", "R/helpers_files.R",
-    "R/helpers_file_ingestion_task.R", "R/helpers_file_ingestion_worker.R",
+    "R/utils_path_helpers.R", "R/helpers_process_ownership.R", "R/helpers_files_path.R",
+    "R/helpers_files_promote_probe.R", "R/helpers_files_promote_target.R",
+    "R/helpers_files_staging_copy.R", "R/helpers_files_copy_promote.R",
+    "R/helpers_files.R", "R/config_file_store_index_lock.R",
+    "R/helpers_file_ingestion_task.R", "R/helpers_file_ingestion_identity.R",
+    "R/helpers_file_ingestion_worker.R",
     "R/helpers_api_key_crypto.R", "R/helpers_api_key_identity.R",
     "R/helpers_streaming_poll_lifecycle.R", "R/helpers_streaming_abort_lifecycle.R"
   )
@@ -70,7 +74,10 @@ soak_interactive_bootstrap <- function() {
                     "db_visible_text_has_mojibake", "validate_uploaded_file",
                     "mergen_stream_classify_poll_lines", "mergen_stream_abort_cleanup_plan",
                     "mb_api_key_get_effective_key",
-                    "file_ingestion_plan_batch", "file_ingestion_execute_batch")
+                    "mergen_copy_upload_staged", ".file_store_with_index_lock",
+                    "file_ingestion_plan_batch",
+                    "file_ingestion_claimed_by",
+                    "file_ingestion_execute_batch")
   present <- vapply(required_fns, function(fn) exists(fn, mode = "function"), logical(1))
   available <- ok && all(present) &&
     requireNamespace("pool", quietly = TRUE) &&
@@ -294,7 +301,8 @@ soak_interactive_run_session <- function(cfg, metrics, session_idx, do_stop) {
     }, numeric(1)))
 
     ingest_pass <<- isTRUE(hepsi_ok) && isTRUE(kendi_kovasi)
-    ingest_pass
+    if (!ingest_pass) stop("Test upload did not reach the correct user bucket.", call. = FALSE)
+    TRUE
   })
 
   # 8) Kayitli/gecmis oku + cross-session izolasyon. Once AYRI bir KOMSU
@@ -407,8 +415,13 @@ soak_interactive_lane <- function(cfg, sessions = NULL, stop_fraction = 0.25) {
   ingest_base <- file.path(tempdir(), paste0("soak_ingest_", basename(tempfile())))
   dir.create(ingest_base, recursive = TRUE, showWarnings = FALSE)
   options(mergen.mcp_base_dir = ingest_base)
+  had_index_path <- exists("MERGEN_INDEX_PATH", envir = .GlobalEnv, inherits = FALSE)
+  old_index_path <- if (had_index_path) get("MERGEN_INDEX_PATH", envir = .GlobalEnv, inherits = FALSE)
+  assign("MERGEN_INDEX_PATH", file.path(ingest_base, "index.json"), envir = .GlobalEnv)
   on.exit({
     options(mergen.mcp_base_dir = old_mcp_base)
+    if (had_index_path) assign("MERGEN_INDEX_PATH", old_index_path, envir = .GlobalEnv)
+    else rm("MERGEN_INDEX_PATH", envir = .GlobalEnv)
     suppressWarnings(unlink(ingest_base, recursive = TRUE, force = TRUE))
   }, add = TRUE)
 

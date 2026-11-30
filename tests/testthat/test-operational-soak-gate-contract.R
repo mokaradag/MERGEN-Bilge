@@ -618,6 +618,9 @@ testthat::test_that("etkilesimli serit: gercek DB havuzu/islem/encoding/izolasyo
   testthat::expect_equal(res$key_owner_mismatch_failures, 0L)
   testthat::expect_true(res$rollback_pass)
   testthat::expect_true(res$upload_pass)
+  testthat::expect_true(res$ingest_pass)
+  testthat::expect_equal(res$ingest_failures, 0L)
+  testthat::expect_equal(res$ingest_bytes, 5 * 2 * 64 * 1024)
   testthat::expect_equal(res$mojibake_hits, 0L)
   testthat::expect_true(res$actions >= res$sessions * 6L)
 
@@ -630,7 +633,7 @@ testthat::test_that("etkilesimli serit: gercek DB havuzu/islem/encoding/izolasyo
   names_checks <- vapply(checks, function(c) c$name, character(1))
   for (nm in c("interactive_db_no_leak", "interactive_cross_session_isolation",
                "interactive_isolation_excludes_other", "interactive_key_owner_mismatch_rejected",
-               "interactive_upload_validation")) {
+               "interactive_upload_validation", "interactive_file_ingestion")) {
     testthat::expect_true(nm %in% names_checks, info = nm)
   }
   for (nm in c("interactive_db_no_leak", "interactive_isolation_excludes_other",
