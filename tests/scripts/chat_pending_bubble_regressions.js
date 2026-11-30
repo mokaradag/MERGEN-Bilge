@@ -192,6 +192,19 @@ context.window = context;
 vm.runInContext(pendingSource, context, { filename: 'chat_pending_message.js' });
 vm.runInContext(source, context, { filename: 'input_handlers.js' });
 
+// Telefon genişliğinde saran yer tutucu boş düzenleyiciyi büyütmez.
+const utility = vm.createContext({ window: {} });
+vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../www/js/utils.js'), 'utf8'), utility);
+const darGirdi = { value: '', style: {}, scrollHeight: 170 };
+utility.window.adjustTextareaHeight(darGirdi);
+assert.equal(darGirdi.style.height, '24px');
+assert.equal(darGirdi.style.overflowY, 'hidden');
+darGirdi.value = 'Kullanıcı satırları';
+utility.window.adjustTextareaHeight(darGirdi);
+assert.equal(darGirdi.style.height, '120px');
+assert.equal(darGirdi.style.overflowY, 'auto');
+
+
 function serverBubble(id, text) {
   const w = el('div', { id: 'message_wrapper_' + id });
   const b = w.appendChild(el('div', { class: 'message-bubble animate-fadeIn' }));
@@ -212,6 +225,19 @@ const sendClick = text => { input.value = text; trigger('click', '#send_stop_btn
 const lastId = () => sent[sent.length - 1].value.client_id;
 const result = (id, durum, mesajId) => shinyHandlers.mergenIstemSonucu(Object.assign({ client_id: id, durum }, mesajId ? { mesaj_id: mesajId } : {}));
 const liveText = () => { const n = all(body, '.mergen-istem-canli-bolge')[0]; return n ? n.textContent : ''; };
+
+// Gönder'den Durdur'a geçişte aynı çift tıklamanın ikinci tıklaması yutulur.
+{
+  const gonderIkonu = btn.children[0];
+  let engel = 0;
+  for (const detail of [0, 1, 2]) {
+    captureClick.forEach(fn => fn({
+      target: gonderIkonu, detail, preventDefault() {},
+      stopPropagation() { engel++; }
+    }));
+    assert.equal(engel, detail === 2 ? 1 : 0);
+  }
+}
 
 (async () => {
 // 0) Üretim gözlemcisi sohbet kabını childList + subtree ile izler.

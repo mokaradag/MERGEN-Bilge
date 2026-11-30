@@ -404,3 +404,26 @@ testthat::test_that("doğrulanmamış silmede yeniden okunan özet liste hedefin
     testthat::expect_true(any(grepl("doğrulanamadı", kayit$toast, fixed = TRUE)))
   })
 })
+
+testthat::test_that("canlı söyleşiye dönüş transkripti yeniden yüklemez", {
+  for (bayrak in c("is_sending", "typing")) {
+    kayit <- new.env()
+    env <- .silme_ortami(kayit)
+    env$load_chat_messages_from_db <- function(...) stop("Canlı transkript veritabanından okunmamalı.")
+    env$updateTabItems <- function(session, inputId, selected) kayit$sekme <- selected
+    baslangic <- list("7" = list(title = "Yedi", transkript_yenile = TRUE))
+    shiny::testServer(.yukleme_sunucusu(env, kayit, baslangic, etkin = 7L), {
+      session$flushReact()
+      values <- session$userData$.values
+      values[[bayrak]] <- TRUE
+      canli <- list(list(id = "m1", type = "user", content = "güncel istem"),
+                    list(id = "m2", type = "ai", content = "süren yanıt"))
+      values$messages <- canli
+      session$userData$.yukle("007")
+      session$flushReact()
+      testthat::expect_identical(kayit$sekme, "chat")
+      testthat::expect_identical(shiny::isolate(values$messages), canli)
+      testthat::expect_null(kayit$toast)
+    })
+  }
+})

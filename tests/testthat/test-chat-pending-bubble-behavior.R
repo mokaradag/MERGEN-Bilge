@@ -42,7 +42,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
     env$chatInputObserversInit(
       input = input, session = yakalayan, values = values, settings_data = list(),
       stop_generation = shiny::reactiveVal(FALSE), active_request_id = shiny::reactiveVal(NULL),
-      reset_chat_state = function() NULL,
+      reset_chat_state = function() kayit$sifirlama <- (kayit$sifirlama %||% 0L) + 1L,
       send_message = function(text) {
         kayit$gonderilen <- c(kayit$gonderilen, text)
         if (is.function(gonder)) return(gonder(text, values))
@@ -449,8 +449,9 @@ testthat::test_that("kabul, kullanıcı mesajı eklenince eşzamanlı analiz bit
     kayit$oturum_verisi <- session$userData
     .istem_sunucusu(env, kayit, mesaj_ekle = TRUE, gonder = gonder)(input, output, session)
   }, {
-    try(session$setInputs(send_prompt_from_js = list(text = "uzun analiz", nonce = 1, client_id = "istem_uzun_1")),
-        silent = TRUE)
+    session$setInputs(send_prompt_from_js = list(text = "uzun analiz", nonce = 1, client_id = "istem_uzun_1"))
+    testthat::expect_identical(kayit$sifirlama, 1L)
+    testthat::expect_identical(kayit$toast, "Mesajınız alındı ancak yanıt başlatılamadı.")
     # Kanca istem işlendikten sonra oturumda kalmaz (başka gönderime sızmaz).
     testthat::expect_null(session$userData$mergen_istem_kabul_bildir)
     # Aynı kimlikle yeniden teslim, önbellekteki kabulü yineler; yeniden işlemez.

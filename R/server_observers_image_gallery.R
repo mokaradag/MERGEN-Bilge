@@ -114,6 +114,13 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
       return()
     }
 
+    # Etkin yanıt hâlâ bu söyleşiye aitse var olan akışı yeniden çizme.
+    if (isTRUE(etkin_uid > 0L) && mergen_saved_chats_is_active(values$current_chat_id, chat_id) &&
+        (isTRUE(values$is_sending) || isTRUE(values$typing))) {
+      shinydashboard::updateTabItems(session, "tabs", "chat")
+      return(invisible(NULL))
+    }
+
     # Kullanıcıya anında geri bildirim: DB hidrasyonu veya uzun mesaj render'ı
     # bitmeden sohbet sekmesine geçilir ve hafif bir yükleniyor durumu gösterilir.
     # Söyleşi açılamazsa (ya da işleyici erken çıkarsa) kaynak sekme ve önceki

@@ -164,6 +164,7 @@ load_image_descriptions_for_user <- function(user_id) {
       FROM MB_Messages m
       INNER JOIN MB_Chats c ON m.ChatID = c.ChatID
       WHERE c.UserID = ? AND c.IsDeleted = 0
+        AND m.MessageType IN ('ai', 'assistant')
         AND m.MessageContent LIKE '\\[GÖRSEL:%' ESCAPE '\\'
     "
 
@@ -433,7 +434,7 @@ update_message_after_image_deletion <- function(image_path, chat_id) {
 
     filename <- basename(image_path)
 
-    query <- "SELECT MessageID, MessageContent FROM MB_Messages WHERE ChatID = ? AND MessageContent LIKE ?"
+    query <- "SELECT MessageID, MessageContent FROM MB_Messages WHERE ChatID = ? AND MessageType IN ('ai', 'assistant') AND MessageContent LIKE ?"
     search_pattern <- paste0("%", filename, "%")
 
     rows <- DBI::dbGetQuery(
@@ -503,7 +504,7 @@ update_messages_after_bulk_deletion <- function(chat_id) {
 
     # `[` SQL Server LIKE kalıbında karakter kümesi açar; meta veri sorgusuyla
     # aynı biçimde kaçırılır (kaçırılmazsa hiçbir görsel mesajı eşleşmez).
-    query <- "SELECT MessageID, MessageContent FROM MB_Messages WHERE ChatID = ? AND MessageContent LIKE '\\[GÖRSEL:%' ESCAPE '\\'"
+    query <- "SELECT MessageID, MessageContent FROM MB_Messages WHERE ChatID = ? AND MessageType IN ('ai', 'assistant') AND MessageContent LIKE '\\[GÖRSEL:%' ESCAPE '\\'"
 
     rows <- DBI::dbGetQuery(
       conn,

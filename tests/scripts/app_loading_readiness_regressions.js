@@ -18,7 +18,7 @@ const ZENGIN = ['auth_ready', 'saved_chats_preview_ready', 'file_index_ready', '
                 'welcome_client_ready', 'management_pages_ready'];
 const yonetimHaric = ZENGIN.filter(k => k !== 'management_pages_ready');
 
-function yeniKatman() {
+function yeniKatman({ bagli = false } = {}) {
   let saat = 0;
   let sayac = 0;
   const zamanlayicilar = new Map();
@@ -57,6 +57,7 @@ function yeniKatman() {
     addEventListener: () => {}
   };
   const shinyIsleyiciler = {};
+  const jqueryOlaylari = new Map();
   const durum = { seritCozuldu: null, kapiBirakma: 0 };
   const serit = { hizli: false, secimAcik: false, secimGerekli: false };
   const pencere = {
@@ -74,7 +75,11 @@ function yeniKatman() {
       whenResolved: fn => { durum.seritCozuldu = fn; }
     },
     MergenBootShellGate: { release: () => { durum.kapiBirakma += 1; } },
-    Shiny: { addCustomMessageHandler: (ad, fn) => { shinyIsleyiciler[ad] = fn; } }
+    jQuery: () => ({ one: (ad, fn) => jqueryOlaylari.set(ad, fn) }),
+    Shiny: {
+      shinyapp: { isConnected: () => bagli },
+      addCustomMessageHandler: (ad, fn) => { shinyIsleyiciler[ad] = fn; }
+    }
   };
   const baglam = vm.createContext({
     window: pencere, document: belge, Date: { now: () => saat }, JSON, Math, String, Number, Array,
@@ -85,6 +90,7 @@ function yeniKatman() {
   ilerlet(100);
   return {
     serit, durum, durumMetni, katman, ilerlet,
+    shinyBaglandi: () => jqueryOlaylari.get("shiny:connected.mergenAppLoading")?.(),
     kontrol: msg => shinyIsleyiciler.bootReadinessCheckpoint(msg),
     kapandi: () => katman.classList.contains('alo-complete'),
     gizlendi: () => katman.style.display === 'none',
@@ -254,6 +260,60 @@ const kimlikKaybi = k => k.kontrol({ key: 'management_pages_ready', ready: false
   assert.equal(k.kapandi(), false);
   k.ilerlet(60000);
   assert.ok(k.gizlendi(), 'hazır-olma geri gelmese de gözcü katmanı kapatmalı');
+}
+
+// Hızlı şerit jQuery bağlantısını kaçırmamalı ve geç kurulumda açık soketi tanımalı.
+for (const bagli of [false, true]) {
+  const k = yeniKatman({ bagli });
+  k.serit.hizli = true;
+  k.kontrol({ key: 'auth_ready', ready: false });
+  k.kontrol({ key: 'welcome_client_ready', ready: false });
+  if (!bagli) {
+    assert.equal(k.kapandi(), false, 'soket bağlanmadan kapanmamalı');
+    k.shinyBaglandi();
+  }
+  k.ilerlet(1800);
+  assert.ok(k.kapandi(), 'Hızlı Başlangıç gözcüyü beklemeden kapanmalı');
+  assert.ok(k.durum.kapiBirakma >= 1, 'sohbet kabuğu açılmalı');
+}
+
+// Hızlı şerit animasyonu kurmaz; WebGL'siz zengin şeritte 3B yükleme gizlenir.
+for (const secim of ['fast_lane', 'rich_lane']) {
+  let cozuldu;
+  let olusturma = 0;
+  const siniflar = new Set();
+  const bekle = { style: {} };
+  const ucBoyut = {};
+  const zamanlayicilar = [];
+  const baglam = vm.createContext({
+    document: {
+      readyState: 'complete',
+      getElementById: id => id === 'deep-space-canvas' ? ucBoyut : bekle,
+      body: { classList: { add: c => siniflar.add(c), remove: c => siniflar.delete(c) } }
+    },
+    localStorage: { getItem: () => null },
+    MergenStartupLane: { whenResolved: cb => { cozuldu = cb; } },
+    THREE: { WebGLRenderer: function () { olusturma++; } },
+    setTimeout: fn => zamanlayicilar.push(fn),
+    console
+  });
+  baglam.window = baglam;
+  for (const dosya of ['deep_space_intro_lifecycle.js', 'deep_space_intro.js']) {
+    vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../www/js', dosya), 'utf8'), baglam);
+  }
+  assert.equal(olusturma, 0, 'seçimden önce WebGL kurulmaz');
+  cozuldu(secim);
+  if (secim === 'rich_lane') {
+    assert.equal(olusturma, 1);
+    baglam.DeepSpaceIntro.init('deep-space-canvas');
+    assert.equal(olusturma, 1, 'desteklenmeyen donanım yeniden başlatılmaz');
+    zamanlayicilar.forEach(fn => fn());
+    assert.equal(bekle.style.display, 'none');
+  } else {
+    assert.equal(olusturma, 0);
+  }
+  assert.equal(baglam.DeepSpaceIntro.isActive(), false);
+  assert.equal(siniflar.has('deep-space-active'), false);
 }
 
 console.log('app_loading_readiness_regressions: OK');

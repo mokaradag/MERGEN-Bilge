@@ -807,6 +807,12 @@
 }
 
 @media (max-width: 768px) {
+  .welcome-fullscreen-wrapper,
+  .sidebar-collapse .welcome-fullscreen-wrapper {
+    top: 50px !important;
+    left: 0 !important;
+  }
+
   .modern-welcome-card {
     height: auto;
     min-height: 80vh;

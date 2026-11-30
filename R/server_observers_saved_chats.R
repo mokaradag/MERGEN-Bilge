@@ -124,6 +124,13 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
       return()
     }
 
+    # Açık söyleşiye dönmek, canlı yanıtın belleğini ve DOM'unu yenilemez.
+    if (mergen_saved_chats_is_active(values$current_chat_id, chat_id) &&
+        (isTRUE(values$is_sending) || isTRUE(values$typing))) {
+      updateTabItems(session, "tabs", "chat")
+      return(invisible(NULL))
+    }
+
     load_chat_in_progress(TRUE)
 
     # KİLİT HER ÇIKIŞ YOLUNDA BIRAKILIR.
@@ -453,40 +460,6 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     ")
     # 2) Plotly/Highcharter çıktı bağlamalarını yeniden kur (sunucu taraflı grafikler)
     chat_rebind_all_charts(session, output, values$messages)
-
-    # UÇUŞTAKİ PK İSTEĞİNİN İLERLEME PANELİ GERİ KONUR.
-    #
-    # Yukarıdaki yeniden yükleme yolu `#chat_content_container` içeriğini
-    # KOŞULSUZ boşaltır; uçuştaki isteğin düşünme/yazıyor sarmalayıcısı da o
-    # kapsayıcıda yaşar. Kullanıcı ZATEN AÇIK sohbete yeniden tıkladığında istek
-    # (haklı olarak) terk edilmediği için `values$is_sending` / `values$typing`
-    # TRUE kalıyor, yeni mesaj "önceki isteği bekleyin" ile reddediliyor ama
-    # ekranda hiçbir ilerleme göstergesi kalmıyordu. Sarmalayıcı mesaj balonları
-    # basıldıktan SONRA yeniden eklenir.
-    # HER İKİ BAYRAK DA ETKİN İSTEK SAYILIR. Yeniden yükleme yolu
-    # `#chat_content_container` içeriğini `values$is_sending` VEYA
-    # `values$typing` için temizler, ama bu kapı yalnızca ilkine bakıyordu;
-    # `R/server_observers_chat_input.R` ile `send_message()` ise ikisini de
-    # etkin istek sayar. Ertelenmiş bir PK gönderimi `is_sending` bayrağını
-    # sıfırlayıp `typing` bayrağını TRUE bırakırsa, kullanıcı açık söyleşiye
-    # yeniden tıkladığında hiçbir ilerleme göstergesi kalmıyor ama girdi
-    # BLOKLU kalıyordu.
-    if (!isTRUE(hedef_degisti) &&
-        (isTRUE(shiny::isolate(values$is_sending)) ||
-         isTRUE(shiny::isolate(values$typing))) &&
-        exists("mergen_show_send_message_thinking_wrapper", mode = "function",
-               inherits = TRUE)) {
-      ucustaki_id <- tryCatch(shiny::isolate(values$backpressure_request_id),
-                              error = function(e) NULL)
-      try(mergen_show_send_message_thinking_wrapper(
-        session,
-        list(show_thinking_wrapper = TRUE,
-             panel_model_id = shiny::isolate(settings_data$model_selection),
-             classic_indicator_requested = FALSE,
-             panel_simulated = TRUE),
-        request_id = ucustaki_id
-      ), silent = TRUE)
-    }
 
     # Uzun söyleşi geçmişlerinde içerik/kartlar geç render olabildiği için
     # birkaç kez dip kaydırma denemesi yap.

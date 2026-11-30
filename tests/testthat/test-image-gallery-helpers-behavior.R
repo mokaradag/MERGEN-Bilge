@@ -209,3 +209,35 @@ test_that("galeri silme düğmesi submit davranışına düşmez", {
   expect_true(grepl('type = "button"', module_txt, fixed = TRUE))
   expect_false(grepl("decodeURIComponent", module_txt, fixed = TRUE))
 })
+
+test_that("galeri temizliği kullanıcının düz metnini değiştirmez", {
+  skip_if_not_installed("RSQLite")
+  env <- .ig_make_env()
+  conn <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+  on.exit(DBI::dbDisconnect(conn), add = TRUE)
+  env$get_connection <- function(...) list(conn = conn)
+  env$normalize_db_params <- identity
+
+  DBI::dbExecute(conn, paste(
+    "CREATE TABLE MB_Messages (MessageID INTEGER PRIMARY KEY,",
+    "ChatID INTEGER, MessageType TEXT, MessageContent TEXT)"
+  ))
+  for (tekil in c(FALSE, TRUE)) {
+    DBI::dbExecute(conn, "DELETE FROM MB_Messages")
+    image_path <- tempfile(fileext = ".png")
+    kullanici <- paste0("[GÖRSEL:", image_path, "] Bu, istemin kendi metni.")
+    asistan <- paste0("[GÖRSEL:", image_path, "] Oluşturulan görsel.")
+    DBI::dbExecute(conn, "INSERT INTO MB_Messages VALUES (1, 5, 'user', ?)", params = list(kullanici))
+    DBI::dbExecute(conn, "INSERT INTO MB_Messages VALUES (2, 5, 'ai', ?)", params = list(asistan))
+
+    invisible(utils::capture.output(if (tekil) {
+      env$update_message_after_image_deletion(image_path, 5L)
+    } else {
+      expect_true(env$update_messages_after_bulk_deletion(5L))
+    }))
+
+    rows <- DBI::dbGetQuery(conn, "SELECT MessageContent FROM MB_Messages ORDER BY MessageID")
+    expect_identical(rows$MessageContent[1], kullanici)
+    expect_match(rows$MessageContent[2], "[İlgili görsel kullanıcı tarafından silinmiştir]", fixed = TRUE)
+  }
+})

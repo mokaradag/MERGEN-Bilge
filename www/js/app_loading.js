@@ -341,6 +341,17 @@
     if (window.__mergenBootReadinessHandlerInstalled) return;
     window.__mergenBootReadinessHandlerInstalled = true;
 
+    // Shiny bağlantıyı jQuery olayıyla bildirir; yerel DOM dinleyicisi
+    // bu olayı görmez. Dinleyici geç kurulursa açık soketi de tanı.
+    if (window.jQuery) {
+      window.jQuery(document).one("shiny:connected.mergenAppLoading", function () {
+        setStage("connect");
+      });
+    }
+    if (Shiny.shinyapp && typeof Shiny.shinyapp.isConnected === "function" && Shiny.shinyapp.isConnected()) {
+      setStage("connect");
+    }
+
     Shiny.addCustomMessageHandler("bootReadinessCheckpoint", function (msg) {
       if (!msg || !msg.key) return;
 

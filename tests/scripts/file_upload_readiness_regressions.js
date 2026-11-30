@@ -1,0 +1,85 @@
+// Gerçek file_handlers.js: sunucu yükleme onayı ve çift tıklama sözleşmesi.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+let izle;
+const dugumler = new Map();
+const secim = { files: [{ name: 'İstanbul-ölçüm.csv' }] };
+const olaylar = new Map();
+const gonderilen = [];
+
+function dugum() {
+  const siniflar = new Set();
+  const veri = new Map();
+  let metin = '';
+  const el = { disabled: false };
+  return Object.assign(el, {
+    length: 1,
+    css: () => el, html: () => el, empty: () => el, show: () => el,
+    hide: () => el, append: () => el, off: () => el, val: () => el,
+    closest: () => el, ready: fn => fn(),
+    on: (ad, secici, fn) => {
+      if (typeof secici === 'string') olaylar.set(ad + ':' + secici, fn);
+      else el[ad] = secici;
+      return el;
+    },
+    attr: (ad, deger) => { if (ad === 'id') dugumler.set('#' + deger, el); return el; },
+    prop: (ad, deger) => { el[ad] = deger; return el; },
+    data: (ad, deger) => deger === undefined ? veri.get(ad) : (veri.set(ad, deger), el),
+    text: deger => deger === undefined ? metin : (metin = deger, el),
+    hasClass: c => siniflar.has(c),
+    addClass: c => { siniflar.add(c); return el; },
+    removeClass: c => { siniflar.delete(c); return el; },
+    toggleClass: (c, acik) => { if (acik) siniflar.add(c); else siniflar.delete(c); return el; },
+    find: c => c === '.progress-bar' ? cubuk : dugum()
+  });
+}
+
+const belge = { querySelector: () => ({}) };
+const durum = dugum();
+const cubuk = dugum();
+dugumler.set('#bulk_upload_div .shiny-file-input-progress', durum);
+const baglam = vm.createContext({
+  document: belge,
+  MutationObserver: class { constructor(fn) { izle = fn; } observe() {} },
+  Shiny: { setInputValue: (...args) => gonderilen.push(args) },
+  $: v => dugumler.get(v) || dugum()
+});
+baglam.window = baglam;
+vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../www/js/file_handlers.js'), 'utf8'), baglam);
+const sec = () => olaylar.get('change:#file_manager_module-bulk_upload').call(secim);
+const tikla = btn => btn.click.call(btn, { preventDefault() {} });
+const aktifAnahtar = '#file_manager_module-execute_bulk_upload';
+
+durum.addClass('active');
+sec();
+let btn = dugumler.get(aktifAnahtar);
+assert.equal(btn.disabled, true);
+cubuk.text('Upload complete'); // Dosya adı böyle olsa da aktarım sürüyor.
+izle();
+tikla(btn);
+assert.equal(btn.disabled, true);
+assert.equal(gonderilen.length, 0);
+
+durum.removeClass('active');
+cubuk.addClass('progress-bar-danger');
+izle();
+assert.equal(btn.disabled, true, 'aktarım hatası onay değildir');
+cubuk.removeClass('progress-bar-danger');
+izle();
+assert.equal(btn.disabled, false);
+assert.equal(cubuk.text(), 'Aktarım için hazır');
+tikla(btn);
+izle();
+tikla(btn);
+assert.equal(btn.disabled, true);
+assert.equal(gonderilen.length, 1);
+assert.equal(gonderilen[0][0], 'file_manager_module-execute_bulk_upload');
+
+durum.addClass('active');
+sec();
+btn = dugumler.get(aktifAnahtar);
+assert.equal(btn.disabled, true, 'yeni seçim yeniden onay beklemeli');
+console.log('file_upload_readiness_regressions: OK');

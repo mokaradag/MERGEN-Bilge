@@ -745,12 +745,11 @@ $(document).ready(function() {
     dugmeDurumunuGuncelle();
   });
 
-  // Bekleme sırasında düğmeye tıklama yutulur: sunucu sonucu gelmeden "Durdur"
-  // sinyali gönderilmez. Sunucu durdurma moduna kabul bildiriminden hemen önce
-  // geçtiği için çift tıklamanın ikinci vuruşu yeni isteği iptal edemez.
+  // Bekleyen istem tekrar gönderilmez. Kabul ikinci tıklamadan önce gelse
+  // bile aynı çift tıklama yeni yanıtı durdurmaz; bağımsız tıklama çalışır.
   if (typeof document.addEventListener === 'function') document.addEventListener('click', function(e) {
     const btn = e.target && e.target.closest ? e.target.closest('#send_stop_btn') : null;
-    if (btn && btn.classList.contains('mergen-istem-bekliyor')) {
+    if (btn && (e.detail > 1 || btn.classList.contains('mergen-istem-bekliyor'))) {
       e.preventDefault();
       e.stopPropagation();
     }

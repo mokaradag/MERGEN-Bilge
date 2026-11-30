@@ -167,28 +167,28 @@ chatInputObserversInit <- function(input, session, values, settings_data,
     }
     on.exit(if (nzchar(istem_kimligi)) {
       session$userData$mergen_istem_kabul_bildir <- NULL
-      if (!is.null(erken_kabul)) {
-        islenen_istemler[[istem_kimligi]] <<- erken_kabul
-        if (length(islenen_istemler) > 32L) islenen_istemler <<- utils::tail(islenen_istemler, 32L)
-        return(invisible(NULL))
+      sonuc <- erken_kabul
+      if (is.null(sonuc)) {
+        simdiki <- isolate(values$messages)
+        # Kimlik tabanlı tespit; kimliksiz mesajlarda (eski/sahte yollar) konuma düşülür.
+        # Kimlikler bir kez çıkarılır ve tek vektörel üyelik testi yapılır: uzun
+        # söyleşide mesaj başına önceki kimlik kümesinin yeniden taranması önlenir.
+        simdiki_kimlikler <- vapply(simdiki, kimlik, character(1))
+        kullanici <- vapply(simdiki, function(m) identical(m$type, "user"), logical(1))
+        eklenen <- simdiki[kullanici & nzchar(simdiki_kimlikler) & !(simdiki_kimlikler %in% onceki_kimlikler)]
+        if (!length(eklenen) && length(simdiki) > length(onceki)) {
+          eklenen <- Filter(function(m) identical(m$type, "user") && !nzchar(kimlik(m)),
+                            simdiki[seq.int(length(onceki) + 1L, length(simdiki))])
+        }
+        sonuc <- list(client_id = istem_kimligi, durum = if (length(eklenen)) "kabul" else "ret")
+        son_kimlik <- if (length(eklenen)) kimlik(eklenen[[length(eklenen)]]) else ""
+        if (nzchar(son_kimlik)) sonuc$mesaj_id <- son_kimlik
       }
-      simdiki <- isolate(values$messages)
-      # Kimlik tabanlı tespit; kimliksiz mesajlarda (eski/sahte yollar) konuma düşülür.
-      # Kimlikler bir kez çıkarılır ve tek vektörel üyelik testi yapılır: uzun
-      # söyleşide mesaj başına önceki kimlik kümesinin yeniden taranması önlenir.
-      simdiki_kimlikler <- vapply(simdiki, kimlik, character(1))
-      kullanici <- vapply(simdiki, function(m) identical(m$type, "user"), logical(1))
-      eklenen <- simdiki[kullanici & nzchar(simdiki_kimlikler) & !(simdiki_kimlikler %in% onceki_kimlikler)]
-      if (!length(eklenen) && length(simdiki) > length(onceki)) {
-        eklenen <- Filter(function(m) identical(m$type, "user") && !nzchar(kimlik(m)),
-                          simdiki[seq.int(length(onceki) + 1L, length(simdiki))])
-      }
-      sonuc <- list(client_id = istem_kimligi, durum = if (length(eklenen)) "kabul" else "ret")
-      son_kimlik <- if (length(eklenen)) kimlik(eklenen[[length(eklenen)]]) else ""
-      if (nzchar(son_kimlik)) sonuc$mesaj_id <- son_kimlik
       islenen_istemler[[istem_kimligi]] <<- sonuc
       if (length(islenen_istemler) > 32L) islenen_istemler <<- utils::tail(islenen_istemler, 32L)
-      try(session$sendCustomMessage("mergenIstemSonucu", sonuc), silent = TRUE)
+      if (is.null(erken_kabul)) {
+        try(session$sendCustomMessage("mergenIstemSonucu", sonuc), silent = TRUE)
+      }
     }, add = TRUE)
 
     if (!check_rate_limit(resolve_chat_input_user_id())) {
@@ -224,7 +224,19 @@ chatInputObserversInit <- function(input, session, values, settings_data,
       error = function(e) invisible(NULL)
     )
 
-    send_message(ham_metin)
+    tryCatch(send_message(ham_metin), error = function(e) {
+      if (is.null(erken_kabul)) stop(e)
+      # Kabul bildirildi; istemi geri yükleme, ama oturumu da kilitli bırakma.
+      active_request_id(NULL)
+      if (exists("mergen_send_message_release_values_token", mode = "function", inherits = TRUE)) {
+        mergen_send_message_release_values_token(values)
+      }
+      reset_chat_state()
+      if (exists("log_error", mode = "function", inherits = TRUE)) {
+        log_error("[CHAT_INPUT] Kabul edilen istemin yanıtı başlatılamadı ({class(e)[1]}).")
+      }
+      showToast(session, "Mesajınız alındı ancak yanıt başlatılamadı.", "error")
+    })
     invisible(NULL)
   }
 

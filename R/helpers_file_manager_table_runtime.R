@@ -46,11 +46,22 @@ fm_register_file_manager_table_runtime <- function(session,
           list(orderable = FALSE, targets = c(ncol(dat) - 2, ncol(dat) - 1)),
           list(className = "dt-center", targets = ncol(dat) - 1)
         ),
+        # DT sayfalama/sıralamada satırları değiştirir; eski Shiny çıktıları
+        # kaldırılır, yeni satırların oturuma bağlı indirme adresi üretilir.
+        preDrawCallback = DT::JS(
+          "function() {
+            var body = this.api().table().body();
+            if (body && window.Shiny) Shiny.unbindAll(body);
+          }"
+        ),
         drawCallback = DT::JS(
           sprintf(
             "
             function(settings){
-              var tbl = this.api().table().container();
+              var table = this.api().table();
+              var body = table.body();
+              if (body && window.Shiny) Shiny.bindAll(body);
+              var tbl = table.container();
               var ns = '%s';
               var $tbl = $(tbl);
 

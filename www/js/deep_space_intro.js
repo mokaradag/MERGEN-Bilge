@@ -13,6 +13,7 @@ window.DeepSpaceIntro = (function() {
   var _destroyed = false;
   var _animFrameId = null;
   var _renderer = null;
+  var _rendererUnavailable = false;
   var _composer = null;
   var _scene = null;
   var _camera = null;
@@ -214,9 +215,7 @@ window.DeepSpaceIntro = (function() {
 
   // Ana başlatma fonksiyonu
   function init(containerId, options) {
-    if (_active) return;
-    _active = true;
-    _destroyed = false;
+    if (_active || _rendererUnavailable) return;
 
     options = options || {};
     var container = document.getElementById(containerId);
@@ -224,14 +223,26 @@ window.DeepSpaceIntro = (function() {
       console.error('[DeepSpaceIntro] Konteyner bulunamadı:', containerId);
       return;
     }
-    _containerEl = container;
-
-    // Three.js varlığını kontrol et
-    if (typeof THREE === 'undefined') {
-      console.error('[DeepSpaceIntro] Three.js yüklenmemiş!');
+    try {
+      _renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+        alpha: true
+      });
+      if (typeof _renderer.setPixelRatio !== 'function' || !_renderer.capabilities) {
+        throw new Error('WebGL renderer hazır değil.');
+      }
+    } catch (e) {
+      // Çevrimdışı yer tutucu veya WebGL'siz cihaz: seçimler açık kalır.
+      if (_renderer && typeof _renderer.dispose === 'function') _renderer.dispose();
+      _renderer = null;
+      _rendererUnavailable = true;
       hideLoadingIndicator();
       return;
     }
+    _active = true;
+    _destroyed = false;
+    _containerEl = container;
 
     // Sidebar ve header'ı gizle
     document.body.classList.add('deep-space-active');
@@ -253,12 +264,6 @@ window.DeepSpaceIntro = (function() {
     );
     _camera.position.set(0, 0, 30);
 
-    // İşleyici (Renderer)
-    _renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
-      alpha: true
-    });
     _renderer.setSize(container.clientWidth, container.clientHeight);
 
     // Çok yüksek DPI ekranlarda WebGL tuvali aşırı büyüyerek ilk karelerde
