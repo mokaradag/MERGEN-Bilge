@@ -64,7 +64,8 @@ sendMessageInit <- function(
 	}
 
   # Ana mesaj gönderme fonksiyonu
-  send_message <- function(prompt_text, is_summarization_request = FALSE) {
+  send_message <- function(prompt_text, is_summarization_request = FALSE,
+                           existing_prompt_id = NULL) {
     if (isTRUE(SSO_ENABLED) && !isTRUE(session$userData$auth_initialized)) {
       showToast(session, "Kimlik doğrulama tamamlanmadan mesaj gönderilemez.", "warning")
       return(invisible(NULL))
@@ -86,6 +87,32 @@ sendMessageInit <- function(
     if (values$is_sending) {
       showToast(session, "Lütfen önceki isteğin tamamlanmasını bekleyin.", "warning")
       return()
+    }
+
+    # Alternatif yanıt aynı istemi yeniden kaydetmez. İstemden sonraki
+    # yanıtlar model bağlamına taşınmaz; özgün yanıt ve geri bildirim korunur.
+    existing_prompt <- NULL
+    existing_context <- NULL
+    if (!is.null(existing_prompt_id)) {
+      messages <- values$messages
+      users <- which(vapply(messages, function(m) identical(m$type, "user"), logical(1)))
+      if (length(users)) {
+        last_user <- tail(users, 1L)
+        candidate <- messages[[last_user]]
+        if (identical(candidate$id, existing_prompt_id) &&
+            isTRUE(tryCatch(
+              chat_prompt_is_current(values$current_chat_id, effective_user_id, candidate$db_id),
+              error = function(e) FALSE
+            ))) {
+          existing_prompt <- candidate
+          existing_context <- messages[seq_len(last_user)]
+        }
+      }
+      if (is.null(existing_prompt)) {
+        showToast(session, "Yanıtı yeniden oluşturmak için kaydedilmiş son istemi açın.", "warning")
+        return(invisible(NULL))
+      }
+      prompt_text <- existing_prompt$content
     }
 
     # Son istek zamanı kontrolü
@@ -176,7 +203,7 @@ sendMessageInit <- function(
 
     # Kullanıcı mesajını ekle
     display_text <- if (nchar(user_message_text) > 0) user_message_text else "Seçili dosyaların özeti istendi."
-    user_prompt_msg <- add_message_fn(display_text, "user")
+    user_prompt_msg <- existing_prompt %||% add_message_fn(display_text, "user")
 
     req_id <- mergen_new_send_message_request_id()
     active_request_id(req_id)
@@ -238,7 +265,7 @@ sendMessageInit <- function(
 
     # include_in_context filtresi + Langflow imzalı Kaynakça işaretleyicisini LLM
     # bağlamından söker (mesajda/DB'de kalır, model geçmişine taşınmaz).
-    context_messages <- mergen_prepare_context_messages(isolate(values$messages))
+    context_messages <- mergen_prepare_context_messages(existing_context %||% isolate(values$messages))
 
     recent_messages <- tail(context_messages, recent_history_limit)
     recent_messages <- Filter(function(m) {

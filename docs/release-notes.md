@@ -14,6 +14,16 @@ MERGEN Bilge değişiklik notları; yapay zekâ söyleşi deneyimi, dosya yönet
 
 ## Son Değişiklikler
 
+### (Yayınlanmadı) Söyleşide istem düzenleme ve alternatif yanıt
+
+- Düzenlenen istem önceki mesajlarla yeni bir kayıtlı söyleşide açılır. Özgün
+  söyleşi, geri bildirim ve kullanım kayıtları korunur. Özgün istem, düzenlenen
+  kopyada yeniden görünmez.
+- Son istem için alternatif yanıt oluşturmak istemi tekrar kaydetmez. Önceki
+  yanıtlar ve onlara bağlı geri bildirimler korunur.
+- Yeni bir veritabanı şeması gerekmez. Üretimden önce gerçek SQL Server/ODBC ile
+  düzenleme, geri yükleme, kodlama ve işlem geri alma kontrolleri yapılmalıdır.
+
 ### (Yayınlanmadı) 2026-10-26 Kodlama testi ebeveyn yolları
 
 - Eski Windows kodlamasını benzeten çıktı kurtarma ve yükleme sahipliği

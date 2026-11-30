@@ -1,0 +1,85 @@
+# SQLite runs only the portable statements; the fixture translates SQL Server's
+# lock hint and INSERT OUTPUT syntax. Production driver/locking is a separate gate.
+.chat_revision_fixture <- function(reasoning = TRUE) {
+  testthat::skip_if_not_installed("RSQLite")
+  conn <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+  DBI::dbExecute(conn, "CREATE TABLE MB_Chats (ChatID INTEGER PRIMARY KEY, UserID INTEGER, ChatTitle TEXT, IsDeleted INTEGER DEFAULT 0)")
+  DBI::dbExecute(conn, paste0("CREATE TABLE MB_Messages (MessageID INTEGER PRIMARY KEY, ChatID INTEGER, MessageContent TEXT, MessageType TEXT, MessageTimestamp TEXT, MessageOrder INTEGER", if (reasoning) ", ReasoningContent TEXT" else "", ")"))
+  DBI::dbExecute(conn, "INSERT INTO MB_Chats (ChatID, UserID, ChatTitle, IsDeleted) VALUES (1,7,'Original',0),(2,7,'Deleted',1)")
+  DBI::dbExecute(conn, paste(
+    "INSERT INTO MB_Messages (MessageID,ChatID,MessageContent,MessageType,MessageOrder)",
+    "VALUES (1,1,'Prior','user',1),(2,1,'Prior answer','ai',2),(3,1,'Old draft','user',2),",
+    "(4,1,'Old answer','ai',3),(5,2,'Deleted prompt','user',1)"
+  ))
+  if (reasoning) DBI::dbExecute(conn, "UPDATE MB_Messages SET ReasoningContent = 'Original trace' WHERE MessageID = 2")
+  DBI::dbExecute(conn, "CREATE TABLE MB_Feedback (MessageID INTEGER, FeedbackComment TEXT)")
+  DBI::dbExecute(conn, "INSERT INTO MB_Feedback VALUES (4,'Keep with original')")
+  env <- new.env(parent = globalenv())
+  root <- resolve_repo_root_for_tests()
+  for (name in c("utils_common.R", "helpers_db_validation.R", "helpers_db_chat_mutations.R")) {
+    sys.source(file.path(root, "R", name), envir = env, keep.source = FALSE)
+  }
+  env$db_acquire_tx_connection <- env$get_connection <- function(...) list(conn = conn)
+  env$db_release_tx_connection <- env$release_connection <- function(...) invisible(NULL)
+  env$normalize_db_visible_value <- env$normalize_db_params <- identity
+  env$.mb_messages_has_reasoning_column <- function(...) reasoning
+  env$assert_mb_message_visible_encoding_clean <- function(conn, message_id, expected_content, ...) {
+    row <- DBI::dbGetQuery(conn, "SELECT MessageContent FROM MB_Messages WHERE MessageID = ?", params = list(message_id))
+    stopifnot(identical(row$MessageContent, expected_content))
+  }
+  env$dbExecute <- DBI::dbExecute
+  env$dbGetQuery <- function(conn, statement, ...) {
+    statement <- gsub(" WITH (HOLDLOCK)", "", statement, fixed = TRUE)
+    for (id in c("ChatID", "MessageID")) {
+      output <- paste0("OUTPUT INSERTED.", id, " AS ", id)
+      if (grepl(output, statement, fixed = TRUE)) {
+        statement <- paste(sub(output, "", statement, fixed = TRUE), "RETURNING", id)
+        break
+      }
+    }
+    DBI::dbGetQuery(conn, statement, ...)
+  }
+  list(conn = conn, env = env)
+}
+
+testthat::test_that("edit forks the ordered prefix atomically without altering original feedback", {
+  for (reasoning in c(TRUE, FALSE)) {
+    f <- .chat_revision_fixture(reasoning)
+    new_text <- paste("Yeni istem", intToUtf8(0x1F642))
+    result <- f$env$fork_chat_at_edited_prompt(1L, 7L, 3L, new_text, "Edited")
+    fork <- DBI::dbGetQuery(f$conn,
+      "SELECT * FROM MB_Messages WHERE ChatID = ? ORDER BY MessageOrder, MessageID",
+      params = list(result$chat_id))
+    testthat::expect_identical(fork$MessageContent, c("Prior", "Prior answer", new_text))
+    testthat::expect_identical(tail(fork$MessageID, 1L), result$prompt_id)
+    if (reasoning) testthat::expect_identical(fork$ReasoningContent[2], "Original trace")
+    original <- DBI::dbGetQuery(f$conn, "SELECT MessageID FROM MB_Messages WHERE ChatID = 1 ORDER BY MessageID")
+    testthat::expect_identical(original$MessageID, 1:4)
+    testthat::expect_identical(DBI::dbGetQuery(f$conn, "SELECT MessageID FROM MB_Feedback")$MessageID, 4L)
+    DBI::dbDisconnect(f$conn)
+  }
+})
+
+testthat::test_that("edit rejects wrong owner or role and rolls back on failed prompt encoding check", {
+  f <- .chat_revision_fixture()
+  on.exit(DBI::dbDisconnect(f$conn))
+  fork <- f$env$fork_chat_at_edited_prompt
+  testthat::expect_null(fork(1L, 9L, 3L, "New", "Edited"))
+  testthat::expect_null(fork(1L, 7L, 4L, "New", "Edited"))
+  testthat::expect_null(fork(2L, 7L, 5L, "New", "Edited"))
+  f$env$assert_mb_message_visible_encoding_clean <- function(...) stop("fixture encoding error")
+  testthat::expect_error(fork(1L, 7L, 3L, "New", "Edited"), "fixture encoding error")
+  testthat::expect_equal(DBI::dbGetQuery(f$conn, "SELECT COUNT(*) AS n FROM MB_Chats")$n, 2)
+  testthat::expect_equal(DBI::dbGetQuery(f$conn, "SELECT COUNT(*) AS n FROM MB_Messages")$n, 5)
+})
+
+testthat::test_that("alternative response only reuses the current user's latest durable prompt", {
+  f <- .chat_revision_fixture()
+  on.exit(DBI::dbDisconnect(f$conn))
+  current <- f$env$chat_prompt_is_current
+  testthat::expect_true(current(1L, 7L, 3L))
+  testthat::expect_false(current(1L, 7L, 1L))
+  testthat::expect_false(current(1L, 7L, 4L))
+  testthat::expect_false(current(1L, 9L, 3L))
+  testthat::expect_false(current(2L, 7L, 5L))
+})

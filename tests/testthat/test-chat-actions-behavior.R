@@ -58,11 +58,10 @@
     env$chatActionsInit(
       input = input, session = session, values = values,
       current_user_id = 5L,
-      send_message_fn = function(prompt) {
-        rec$sent[[length(rec$sent) + 1L]] <- prompt; invisible(NULL)
+      send_message_fn = function(prompt, existing_prompt_id = NULL) {
+        rec$sent[[length(rec$sent) + 1L]] <- list(prompt = prompt, id = existing_prompt_id)
+        invisible(NULL)
       },
-      stop_generation = function(...) invisible(NULL),
-      reset_chat_state = function(...) invisible(NULL),
       feedback_modal = feedback_modal
     )
     output$probe <- renderText(paste(values$messages |> length(), collapse = ""))
@@ -128,21 +127,29 @@ testthat::test_that("dislike_message db_id'li yeni beğenmemede modalı 'dislike
 # ------------------------------------------------------------------------------
 # regenerate
 # ------------------------------------------------------------------------------
-testthat::test_that("regenerate_message önceki kullanıcı sorusunu yeniden gönderir ve AI mesajını siler", {
+testthat::test_that("regenerate_message son kullanici istemini tekrar yazmadan kullanir", {
   fix <- .source_chat_actions_for_test()
   msgs <- list(
-    list(id = "u1", type = "user", content = "Türkiye'nin başkenti?"),
-    list(id = "a1", type = "ai", content = "Ankara")
+    list(id = "u1", type = "user", db_id = 1L, content = "Test prompt"),
+    list(id = "a1", type = "ai", db_id = 2L, content = "Test answer")
   )
   .drive_chat_action(fix, "regenerate_message", "a1", "a1", msgs)
 
-  # send_message_fn önceki kullanıcı sorusuyla çağrılmalı.
-  testthat::expect_true(length(fix$rec$sent) >= 1L)
-  testthat::expect_identical(fix$rec$sent[[length(fix$rec$sent)]], "Türkiye'nin başkenti?")
-  # AI mesajı listeden çıkarılmış olmalı (yalnızca kullanıcı mesajı kalır).
-  kalan <- fix$rec$values_snapshot$messages
-  testthat::expect_length(kalan, 1L)
-  testthat::expect_identical(kalan[[1]]$id, "u1")
+  testthat::expect_identical(fix$rec$sent, list(list(prompt = "Test prompt", id = "u1")))
+  testthat::expect_identical(fix$rec$values_snapshot$messages, msgs)
+})
+
+testthat::test_that("regenerate_message daha yeni bir istem varsa eski yaniti degistirmez", {
+  fix <- .source_chat_actions_for_test()
+  msgs <- list(
+    list(id = "u1", type = "user", db_id = 1L, content = "First"),
+    list(id = "a1", type = "ai", db_id = 2L, content = "Answer"),
+    list(id = "u2", type = "user", db_id = 3L, content = "Second")
+  )
+  .drive_chat_action(fix, "regenerate_message", "a1", "a1", msgs)
+
+  testthat::expect_length(fix$rec$sent, 0L)
+  testthat::expect_identical(fix$rec$values_snapshot$messages, msgs)
 })
 
 testthat::test_that("regenerate_message ilk mesaj (idx<=1) için işlem yapmaz", {

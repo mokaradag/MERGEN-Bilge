@@ -105,7 +105,7 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
   # -------------------------------------------------------------------------
   # Ortak Sohbet Yükleme Fonksiyonu
   # -------------------------------------------------------------------------
-  do_load_chat <- function(chat_id) {
+  do_load_chat <- function(chat_id, restore_tool = TRUE) {
     # Boş veya NULL chat_id'yi yoksay
     if (is.null(chat_id) || !nzchar(chat_id)) {
       return()
@@ -309,7 +309,7 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     # Görsel Uzmanı tespiti güvenilir çalışıyor (görsel yanıtlar belirgin işaretçiler içerir).
     # Diğer araçlar için içerik tabanlı tespit yapılır; eşleşme yoksa araç durumu değiştirilmez.
     detected_tool <- NULL
-    for (m in values$messages) {
+    for (m in if (restore_tool) values$messages else list()) {
       if (m$type %||% "" %in% c("ai", "assistant")) {
         msg_content <- m$content %||% ""
         msg_html    <- m$html_content %||% ""
@@ -419,9 +419,11 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     character_data <- get_character_record(isolate(settings_data$selected_character))
 
     # Mesajları UI'ya ekle
+    user_indices <- which(vapply(values$messages, function(m) identical(m$type, "user"), logical(1)))
+    last_user_index <- tail(c(0L, user_indices), 1L)
     for (i in seq_along(values$messages)) {
       msg <- values$messages[[i]]
-      is_last_user_msg <- (msg$type == "user" && i == length(values$messages))
+      is_last_user_msg <- identical(i, last_user_index)
       
       ui_to_insert <- render_message_bubble_ui(
         msg, settings_data,
@@ -518,6 +520,7 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
   
   # Karşılama ekranından doğrudan gelen sohbet yükleme isteği
   # (eventReactive zincirini atlayarak ilk tıklama sorununu önler)
+  session$userData$mergen_open_edited_chat <- function(chat_id) do_load_chat(chat_id, restore_tool = FALSE)
   observeEvent(input$welcome_load_chat_id, {
     do_load_chat(input$welcome_load_chat_id)
   }, ignoreInit = TRUE)

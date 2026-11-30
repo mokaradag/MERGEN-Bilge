@@ -509,7 +509,8 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
               tags$button(
                 id = paste0("regenerate_", msg$id),
                 class = paste("btn btn-default message-action-btn", if(is_streaming) "streaming-hidden" else ""),
-                title = "Yeniden Oluştur",
+                title = "Alternatif yanıt oluştur",
+                `aria-label` = "Alternatif yanıt oluştur (önceki yanıt korunur)",
                 onclick = sprintf("Shiny.setInputValue('regenerate_message', '%s', {priority: 'event'})", msg$id),
                 icon("sync-alt")
               )
