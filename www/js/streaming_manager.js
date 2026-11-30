@@ -52,15 +52,14 @@ $(document).ready(function() {
     function scheduleStreamingRender(messageDiv, immediate) {
         const state = getStreamingState(messageDiv);
 
-        if (state.renderTimer) {
-            clearTimeout(state.renderTimer);
-            state.renderTimer = null;
-        }
-
         if (immediate === true) {
+            if (state.renderTimer !== null) clearTimeout(state.renderTimer);
             renderStreamingBuffer(messageDiv);
             return;
         }
+
+        // Delta geldikçe saati sıfırlamak yoğun akışta çizimi geciktirir.
+        if (state.renderTimer !== null) return;
 
         state.renderTimer = window.setTimeout(function() {
             renderStreamingBuffer(messageDiv);
