@@ -101,12 +101,7 @@ imageGalleryServer <- function(id, current_user_id) {
 
     # İki galeri tarama sonucunun aynı görselleri içerip içermediğini karşılaştır
     gallery_images_same <- function(a, b) {
-      if (!is.data.frame(a) || !is.data.frame(b)) return(FALSE)
-      if (nrow(a) != nrow(b)) return(FALSE)
-      if (nrow(a) == 0) return(TRUE)
-      idx <- match(a$file_path, b$file_path)
-      identical(names(a), names(b)) && !anyNA(idx) &&
-        all(vapply(names(a), function(k) identical(a[[k]], b[[k]][idx]), logical(1)))
+      is.data.frame(a) && is.data.frame(b) && identical(as.list(a), as.list(b))
     }
 
     # Gerçek (senkron) tarama gövdesi; yalnızca ertelenmiş geri çağrıdan koşar.

@@ -77,8 +77,6 @@ sendMessageInit <- function(
       return(invisible(NULL))
     }
 
-    mergen_clear_welcome_for_send_message(session, values)
-
     request_start_time <- Sys.time()
     log_info(sprintf("[CHAT PERF] send_message giriş yaptı - %.3f sn", 0))
 
@@ -178,6 +176,7 @@ sendMessageInit <- function(
     }
 
     pending_chat_title <- chat_prepare$pending_chat_title
+    mergen_clear_welcome_for_send_message(session, values)
 
     display_text <- if (nchar(user_message_text) > 0) user_message_text else "Seçili dosyaların özeti istendi."
     user_prompt_msg <- existing$prompt %||% add_message_fn(display_text, "user")
