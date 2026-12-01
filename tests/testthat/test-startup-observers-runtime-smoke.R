@@ -1411,6 +1411,10 @@ testthat::test_that("önceki sahibin hazırlık süre sınırı yeni sahibin haz
   isaret <- new.env()
   isaret$anahtarlar <- character()
   isaret$sifirlanan <- character()
+  isaret$son_tarihler <- list()
+  zamanla <- function(callback, delay) {
+    isaret$son_tarihler[[length(isaret$son_tarihler) + 1L]] <- list(run = callback, delay = delay)
+  }
   boot <- list(
     mark = function(key, ...) invisible(TRUE),
     mark_once = function(key, ...) { isaret$anahtarlar <- c(isaret$anahtarlar, key); invisible(TRUE) },
@@ -1424,7 +1428,7 @@ testthat::test_that("önceki sahibin hazırlık süre sınırı yeni sahibin haz
       input = input, session = session, values = values,
       render_welcome_screen = function(...) invisible(NULL),
       current_user_id = function() kimlik$uid,
-      sso_state = NULL, boot_ready = boot
+      sso_state = NULL, boot_ready = boot, schedule_management_deadline = zamanla
     )
   }, {
     session$flushReact()
@@ -1442,18 +1446,15 @@ testthat::test_that("önceki sahibin hazırlık süre sınırı yeni sahibin haz
     session$flushReact()
     testthat::expect_true(all(c("history_rows_ready", "management_pages_ready") %in% isaret$sifirlanan))
     testthat::expect_false(gecerli_tetik(1L), info = "A'nın ertelenmiş hazırlık tetiği B için geçersiz olmalı")
-    # A'nın 0,1 sn'lik süre sınırı geri çağrısı gerçekten çalışana dek (yakında
-    # bekleyen later işi kalmayana dek, süre sınırlı) beklenir; yalnızca geçen
-    # süreye güvenilmez. B'nin 30 sn'lik geri çağrısı bu pencerenin dışındadır.
-    son <- Sys.time() + 10
-    repeat {
-      later::run_now(timeoutSecs = 0.05)
-      if (later::next_op_secs() > 5 || Sys.time() >= son) break
-    }
-    testthat::expect_gt(later::next_op_secs(), 5)
-    testthat::expect_identical(tail(rec$full_user_ids, 1L), 8L)
+    testthat::expect_identical(rec$full_user_ids, c(7L, 8L))
+    testthat::expect_equal(vapply(isaret$son_tarihler, function(k) k$delay, numeric(1)), c(0.1, 30))
+    # Sadece bu oturumun kuyruklanan süre sınırlarını çalıştır: ortak later
+    # kuyruğundaki ilgisiz görevlerin süresi bu sahiplik sözleşmesini etkilemez.
+    isaret$son_tarihler[[1L]]$run()
     testthat::expect_false("management_pages_ready" %in% isaret$anahtarlar,
                            info = "A'nın eski süre sınırı B'yi 'kısmen' işaretlememeli")
+    isaret$son_tarihler[[2L]]$run()
+    testthat::expect_equal(sum(isaret$anahtarlar == "management_pages_ready"), 1L)
   })
 })
 

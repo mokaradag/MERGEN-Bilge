@@ -79,43 +79,21 @@ sendMessageInit <- function(
 
     mergen_clear_welcome_for_send_message(session, values)
 
-    # Performans izleme için istek başlangıç zamanını kaydet
     request_start_time <- Sys.time()
     log_info(sprintf("[CHAT PERF] send_message giriş yaptı - %.3f sn", 0))
 
-    # Hızlı istekleri engelle
     if (values$is_sending) {
       showToast(session, "Lütfen önceki isteğin tamamlanmasını bekleyin.", "warning")
       return()
     }
 
-    # Alternatif yanıt aynı istemi yeniden kaydetmez. İstemden sonraki
-    # yanıtlar model bağlamına taşınmaz; özgün yanıt ve geri bildirim korunur.
-    existing_prompt <- NULL
-    existing_context <- NULL
-    if (!is.null(existing_prompt_id)) {
-      messages <- values$messages
-      users <- which(vapply(messages, function(m) identical(m$type, "user"), logical(1)))
-      if (length(users)) {
-        last_user <- tail(users, 1L)
-        candidate <- messages[[last_user]]
-        if (identical(candidate$id, existing_prompt_id) &&
-            isTRUE(tryCatch(
-              chat_prompt_is_current(values$current_chat_id, effective_user_id, candidate$db_id),
-              error = function(e) FALSE
-            ))) {
-          existing_prompt <- candidate
-          existing_context <- messages[seq_len(last_user)]
-        }
-      }
-      if (is.null(existing_prompt)) {
-        showToast(session, "Yanıtı yeniden oluşturmak için kaydedilmiş son istemi açın.", "warning")
-        return(invisible(NULL))
-      }
-      prompt_text <- existing_prompt$content
+    existing <- mergen_resolve_existing_prompt(existing_prompt_id, values, effective_user_id)
+    if (!is.null(existing_prompt_id) && is.null(existing)) {
+      showToast(session, "Yanıtı yeniden oluşturmak için kaydedilmiş son istemi açın.", "warning")
+      return(invisible(NULL))
     }
+    if (!is.null(existing)) prompt_text <- existing$prompt$content
 
-    # Son istek zamanı kontrolü
     if (!is.null(values$last_request_time)) {
       time_since_last <- as.numeric(difftime(Sys.time(), values$last_request_time, units = "secs"))
       if (time_since_last < 1) {
@@ -201,9 +179,8 @@ sendMessageInit <- function(
 
     pending_chat_title <- chat_prepare$pending_chat_title
 
-    # Kullanıcı mesajını ekle
     display_text <- if (nchar(user_message_text) > 0) user_message_text else "Seçili dosyaların özeti istendi."
-    user_prompt_msg <- existing_prompt %||% add_message_fn(display_text, "user")
+    user_prompt_msg <- existing$prompt %||% add_message_fn(display_text, "user")
 
     req_id <- mergen_new_send_message_request_id()
     active_request_id(req_id)
@@ -246,7 +223,6 @@ sendMessageInit <- function(
     )
     mergen_show_send_message_thinking_wrapper(session, thinking_panel_plan, request_id = req_id)
 
-    # Durdur butonunu göster
     shinyjs::runjs("$('#send_stop_btn i').attr('class', 'fa-solid fa-stop');")
     shinyjs::runjs("$('#send_stop_btn').addClass('stop-mode');")
     # Erişilebilirlik: durdur kipinde ekran okuyucu etiketi (aria-label) de güncellenir.
@@ -265,7 +241,7 @@ sendMessageInit <- function(
 
     # include_in_context filtresi + Langflow imzalı Kaynakça işaretleyicisini LLM
     # bağlamından söker (mesajda/DB'de kalır, model geçmişine taşınmaz).
-    context_messages <- mergen_prepare_context_messages(existing_context %||% isolate(values$messages))
+    context_messages <- mergen_prepare_context_messages(existing$context %||% isolate(values$messages))
 
     recent_messages <- tail(context_messages, recent_history_limit)
     recent_messages <- Filter(function(m) {
@@ -380,7 +356,6 @@ sendMessageInit <- function(
         messages_to_process <- context_plan$messages_to_process
       }
 
-      # API anahtarı kontrolü
       api_key_plan <- NULL
       {
         # PK asenkron yolunda anahtar GÖNDERİM ANINDA dondurulmuştur (işçi de
@@ -472,7 +447,6 @@ sendMessageInit <- function(
         }
       }
 
-      # Model seçilmemişse varsayılanı kullan
       if (is.null(model_selected) || model_selected == "") {
         model_selected <- api_config$local_models[1]
       }
@@ -679,7 +653,6 @@ sendMessageInit <- function(
   # yerel sarmalayıcı fonksiyon eklenmez (regex tabanlı fonksiyon sayım
   # bütçesini gereksiz yere şişirmemek için).
 
-  # Fonksiyonları döndür
   list(
     send_message = send_message
   )

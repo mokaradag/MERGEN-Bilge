@@ -16,7 +16,7 @@
   DBI::dbExecute(conn, "INSERT INTO MB_Feedback VALUES (4,'Keep with original')")
   env <- new.env(parent = globalenv())
   root <- resolve_repo_root_for_tests()
-  for (name in c("utils_common.R", "helpers_db_validation.R", "helpers_db_chat_mutations.R")) {
+  for (name in c("utils_common.R", "helpers_db_validation.R", "helpers_db_chat_revisions.R", "helpers_send_message_request_lifecycle.R")) {
     sys.source(file.path(root, "R", name), envir = env, keep.source = FALSE)
   }
   env$db_acquire_tx_connection <- env$get_connection <- function(...) list(conn = conn)
@@ -82,4 +82,23 @@ testthat::test_that("alternative response only reuses the current user's latest 
   testthat::expect_false(current(1L, 7L, 4L))
   testthat::expect_false(current(1L, 9L, 3L))
   testthat::expect_false(current(2L, 7L, 5L))
+})
+
+testthat::test_that("reusing a prompt excludes later answers and fails closed on stale state", {
+  f <- .chat_revision_fixture()
+  on.exit(DBI::dbDisconnect(f$conn))
+  messages <- list(
+    list(id = "1", db_id = 1L, type = "user"),
+    list(id = "2", db_id = 2L, type = "ai"),
+    list(id = "3", db_id = 3L, type = "user", content = "Old draft"),
+    list(id = "4", db_id = 4L, type = "ai")
+  )
+  resolve <- f$env$mergen_resolve_existing_prompt
+  values <- list(messages = messages, current_chat_id = 1L)
+  testthat::expect_identical(resolve("3", values, 7L),
+                             list(prompt = messages[[3L]], context = messages[1:3]))
+  testthat::expect_null(resolve("1", values, 7L))
+  testthat::expect_null(resolve("3", values, 9L))
+  f$env$chat_prompt_is_current <- function(...) stop("database unavailable")
+  testthat::expect_null(resolve("3", values, 7L))
 })

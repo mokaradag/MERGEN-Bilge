@@ -124,7 +124,7 @@ source_manifest_sections <- list(
     # "Son Konuşmalar" ön izlemesi (dar explicit worker-export ham sorgu + ana
     # süreç biçimlendirme) ve ana süreç tam liste birleştirmesi/silinenler kümesi.
     "R/helpers_startup_chat_preview.R", "R/helpers_saved_chats_merge.R",
-    "R/helpers_db_chat_mutations.R",
+    "R/helpers_db_chat_mutations.R", "R/helpers_db_chat_revisions.R",
     "R/helpers_db_feedback.R",
     # Bilge Yolaç kalıcı oturum katmanı: SAF sorgu/başlık/kısaltma yardımcıları
     # önce, DB orkestrasyon yardımcıları sonra yüklenir. MB_Chats/MB_Messages

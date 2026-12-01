@@ -13,7 +13,7 @@
 #' @param current_user_id Mevcut kullanıcı ID'si
 startupObserversInit <- function(input, session, values, render_welcome_screen,
                                  current_user_id, sso_state = NULL,
-                                 boot_ready = NULL) {
+                                 boot_ready = NULL, schedule_management_deadline = later::later) {
 
   mark_boot <- function(key, label = key, pct = NULL, detail = NULL) {
     if (!is.null(boot_ready) && is.function(boot_ready$mark)) {
@@ -487,7 +487,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 	  # bekletmez: süre dolunca durum dürüstçe "kısmen" bildirilir (tek seferlik;
 	  # zamanında tamamlanırsa etkisizdir). Tam liste geç gelse de uygulanır.
 	  # Yalnızca Zengin Deneyim'de: Hızlı Başlangıç bu anahtarı beklemez.
-	  if (!isTRUE(fast_lane)) later::later(function() {
+	  if (!isTRUE(fast_lane)) schedule_management_deadline(function() {
 		if (!session_closed() && identical(startup_state$full_load_generation, full_load_generation)) {
 		  session$userData$mergen_yonetim_hazir("management_pages_ready",
 		    "Söyleşi Yönetimi hazırlığı süre sınırını aştı; veri arka planda yüklenmeye devam ediyor",
