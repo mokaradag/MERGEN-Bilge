@@ -771,6 +771,24 @@ await teslim();
 assert.equal(input.value, 'taslak', 'ayrı satırdaki taslak kabul edilen istemi girdide bırakmamalı');
 await temizle();
 
+for (const taslak of ['D\n', 'D\n\n']) {
+  sendClick('A');
+  const kimlik = lastId();
+  ilerlet(60000);
+  userType(taslak + 'A', taslak.length);
+  result(kimlik, 'kabul', 'msg_satir');
+  assert.equal(input.value, taslak);
+  await temizle();
+}
+
+sendClick('ab');
+const yazilan = lastId();
+ilerlet(60000);
+for (const [metin, imlec] of [['cb', 1], ['cd', 2], ['ad', 1], ['ab', 2]]) userType(metin, imlec);
+result(yazilan, 'kabul', 'msg_yeniden');
+assert.equal(input.value, 'ab');
+await temizle();
+
 // 11k) Escape girdiyi temizlerse sahiplik düşer: aynı metin yapıştırılsa da geç
 // kabul yeni taslağı silmez.
 sendClick('escape istemi');

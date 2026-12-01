@@ -355,6 +355,10 @@ $(document).ready(function() {
         geriYuklemeler.splice(i, 1);
         continue;
       }
+      if (b.oncekiAyirici != null) {
+        if (d.eskiSon <= b.oncekiAyirici) b.oncekiAyirici += fark;
+        else if (d.bas <= b.oncekiAyirici) b.oncekiAyirici = null;
+      }
       let icinde;
       if (ekleme) {
         // Sınırdaki ekleme bölüme katılır; yalnızca satır sonuyla ayrılan ekleme
@@ -375,8 +379,8 @@ $(document).ready(function() {
       if (son <= bas) { geriYuklemeler.splice(i, 1); continue; }
       b.bas = bas;
       b.son = son;
-      // Düzenleme geri alınıp özgün metne dönüldüyse geç kabul yine uzlaştırabilir.
-      b.duzenlendi = (typeof b.ozgun === 'string') ? (yeni.slice(bas, son) !== b.ozgun) : true;
+      // Sahipliği yalnızca gerçek Geri Al kaydı geri yükler.
+      b.duzenlendi = true;
       i++;
     }
     // Her karakter en çok bir isteğe aittir: çakışan bölümler kalıcı olarak
@@ -412,7 +416,7 @@ $(document).ready(function() {
         let oncekiSahipli = false;
         for (let k = 0; k < kalanlar.length; k++) if (kalanlar[k].bas <= bas - 1 && bas - 1 < kalanlar[k].son) oncekiSahipli = true;
         if (deger[son] === '\n' && !sonrakiBolum) son++;
-        else if (son === deger.length && bas > 0 && deger[bas - 1] === '\n' && !oncekiSahipli) bas--;
+        else if (son === deger.length && bas > 0 && b.oncekiAyirici === bas - 1 && deger[bas - 1] === '\n' && !oncekiSahipli) bas--;
       }
       return [bas, son];
     }).sort(function(x, y) { return x[0] - y[0]; });
@@ -437,6 +441,10 @@ $(document).ready(function() {
     yeni += deger.slice(imlec);
     geriYuklemeler.length = 0;
     kalanlar.forEach(function(b) {
+      if (b.oncekiAyirici != null) {
+        const konum = esle(b.oncekiAyirici);
+        b.oncekiAyirici = esle(b.oncekiAyirici + 1) > konum ? konum : null;
+      }
       b.bas = esle(b.bas);
       b.son = esle(b.son);
       if (b.son > b.bas) geriYuklemeler.push(b);
@@ -466,7 +474,7 @@ $(document).ready(function() {
     if (!mevcut.trim()) {
       geriYuklemeler.length = 0;
       giris.value = ham;
-      geriYuklemeler.unshift({ id: kayit.id, bas: 0, son: ham.length, duzenlendi: false, ozgun: ham, ayirici: false });
+      geriYuklemeler.unshift({ id: kayit.id, bas: 0, son: ham.length, duzenlendi: false, ayirici: false });
     } else if (mevcut === ham && !geriYuklemeler.length) {
       // BİREBİR aynı bağımsız taslak: hiçbir şey eklenmez, sahiplik de alınmaz.
       // Yalnızca boşlukta farklı olan istem geri yüklenir (biçim kaybolmaz).
@@ -476,8 +484,13 @@ $(document).ready(function() {
       // ilgisiz taslağı isteme bağlamaz; kaldırmada ayırıcı ayrı temizlenir.
       const ek = ham + '\n';
       giris.value = ek + mevcut;
-      for (let k = 0; k < geriYuklemeler.length; k++) { geriYuklemeler[k].bas += ek.length; geriYuklemeler[k].son += ek.length; }
-      geriYuklemeler.unshift({ id: kayit.id, bas: 0, son: ham.length, duzenlendi: false, ozgun: ham, ayirici: true });
+      for (const b of geriYuklemeler) {
+        if (b.bas === 0) b.oncekiAyirici = ham.length;
+        else if (b.oncekiAyirici != null) b.oncekiAyirici += ek.length;
+        b.bas += ek.length;
+        b.son += ek.length;
+      }
+      geriYuklemeler.unshift({ id: kayit.id, bas: 0, son: ham.length, duzenlendi: false, ayirici: true });
       if (secBas !== null && secSon !== null && typeof giris.setSelectionRange === 'function') {
         try { giris.setSelectionRange(secBas + ek.length, secSon + ek.length); } catch (e) {}
       }

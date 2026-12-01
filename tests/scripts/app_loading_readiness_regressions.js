@@ -49,8 +49,9 @@ function yeniKatman({ bagli = false } = {}) {
     };
   };
   const durumMetni = dugum();
+  const yuzde = dugum();
   const katman = dugum();
-  katman.querySelector = sec => (sec === '.alo-status-text' ? durumMetni : null);
+  katman.querySelector = sec => (sec === '.alo-status-text' ? durumMetni : sec === '.alo-readout-num' ? yuzde : null);
   const belge = {
     readyState: 'complete', documentElement: dugum(),
     getElementById: id => (id === 'app-loading-overlay' ? katman : null),
@@ -89,7 +90,7 @@ function yeniKatman({ bagli = false } = {}) {
   vm.runInContext(kaynak, baglam, { filename: 'app_loading.js' });
   ilerlet(100);
   return {
-    serit, durum, durumMetni, katman, ilerlet,
+    serit, durum, durumMetni, yuzde, katman, ilerlet,
     shinyBaglandi: () => jqueryOlaylari.get("shiny:connected.mergenAppLoading")?.(),
     kontrol: msg => shinyIsleyiciler.bootReadinessCheckpoint(msg),
     kapandi: () => katman.classList.contains('alo-complete'),
@@ -105,7 +106,7 @@ const hazir = (k, kismen) => k.kontrol({ key: 'management_pages_ready', ready: t
 // kısmen, kimlik ön koşulu (auth_ready) artık tamamlanmamış.
 const kimlikKaybi = k => k.kontrol({ key: 'management_pages_ready', ready: false, kismen: ['management_pages_ready'],
                                      detail: { degraded: true, identity: false },
-                                     required_done: ZENGIN.filter(x => x !== 'auth_ready' && x !== 'management_pages_ready'),
+                                     required_done: ZENGIN.filter(x => x !== 'auth_ready' && x !== 'saved_chats_preview_ready'),
                                      required_total: ZENGIN.length });
 
 // 1) Yalnızca Söyleşi Yönetimi eksikken bekleme etiketi gösterilir; kimlik
@@ -207,6 +208,7 @@ const kimlikKaybi = k => k.kontrol({ key: 'management_pages_ready', ready: false
   assert.equal(k.durumMetni.textContent, 'Kısmen hazır — Söyleşi Yönetimi verisi henüz tamamlanmadı');
   k.ilerlet(15000);
   assert.ok(k.gizlendi());
+  k.kontrol({ key: 'auth_ready', ready: false, required_done: yonetimHaric, required_total: ZENGIN.length });
   assert.equal(k.durumMetni.textContent, 'Kısmen hazır — Söyleşi Yönetimi verisi henüz tamamlanmadı');
 }
 
@@ -238,6 +240,7 @@ const kimlikKaybi = k => k.kontrol({ key: 'management_pages_ready', ready: false
   assert.equal(k.kapandi(), false, 'geri çekilme kapanışı iptal etmeli');
   assert.notEqual(k.durumMetni.textContent, 'Hazır');
   k.ilerlet(15000);
+  assert.equal(k.yuzde.textContent, '99');
   assert.ok(!k.gizlendi(), 'iptal edilen kapanışta katman gizlenmemeli');
   assert.equal(k.durum.kapiBirakma, 0, 'iptal edilen kapanış kapıyı bırakmamalı');
   hazir(k);
@@ -259,6 +262,7 @@ const kimlikKaybi = k => k.kontrol({ key: 'management_pages_ready', ready: false
   kimlikKaybi(k);
   assert.equal(k.kapandi(), false);
   k.ilerlet(60000);
+  assert.equal(k.durumMetni.textContent, 'Hazırlık sürüyor');
   assert.ok(k.gizlendi(), 'hazır-olma geri gelmese de gözcü katmanı kapatmalı');
 }
 

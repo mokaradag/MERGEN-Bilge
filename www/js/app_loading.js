@@ -353,7 +353,7 @@
     }
 
     Shiny.addCustomMessageHandler("bootReadinessCheckpoint", function (msg) {
-      if (!msg || !msg.key) return;
+      if (!msg || !msg.key || fadeStarted) return;
 
       // Her gerçek kontrol noktası ilerleme etkinliği sayılır (stall gözcüsü).
       markProgress();
@@ -364,6 +364,9 @@
       // yeniden başlatır. Kapı bırakıldıktan (erime başladıktan) sonra geri dönülmez.
       var kapanisSuruyor = finished && !fadeStarted;
       if (msg.ready !== true && kapanisSuruyor && kapanisHazirOlmaya) {
+        targetPct = stagePct("ready", 99);
+        displayPct = Math.min(displayPct, targetPct);
+        applyProgress();
         finished = false;
         kapanisHazirOlmaya = false;
         kapanisSuruyor = false;
@@ -393,7 +396,7 @@
           statusText.textContent = lastStageLabel;
         }
       }
-      if (msg.ready !== true && (richFinishTimer || laneFinishTimer || pendingFinishUntilLaneResolved)) {
+      if (msg.ready !== true && !finished) {
         if (richFinishTimer) {
           window.clearTimeout(richFinishTimer);
           richFinishTimer = null;
@@ -403,7 +406,7 @@
           laneFinishTimer = null;
         }
         pendingFinishUntilLaneResolved = false;
-        kapanisEtiketi = null;
+        if (kapanisEtiketi) kapanisEtiketi = "Hazırlık sürüyor";
       }
 
       setStage(msg.key);
