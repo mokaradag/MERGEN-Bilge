@@ -374,6 +374,7 @@ handle_true_streaming_mode <- function(ctx) {
       chat_store_message_in_saved_chats(values, values$messages[[idx]])
       mergen_schedule_saved_chats_refresh(session, ctx$saved_chats_data)
     }, error = function(e) {
+      if (inherits(e, "mergen_stale_prompt")) values$messages[[idx]]$include_in_context <- FALSE
       showToast(session, paste("Mesaj kaydedilemedi:", e$message), "error")
     })
 

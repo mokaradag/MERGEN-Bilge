@@ -62,11 +62,14 @@ async function testPromptIsolation() {
   const input = { value: '', matches: () => true, dispatchEvent(e) {
     listeners.filter(x => x.event === e.type && x.selector && x.selector.includes('#user_input')).forEach(x => x.fn.call(input, e));
   } };
-  const doc = { querySelector: selector => selector === '#user_input' ? input : selector === '#send_stop_btn' ? send : null };
+  const doc = {
+    querySelector: selector => selector.includes('#user_input') ? input : selector === '#send_stop_btn' ? send : null,
+    addEventListener(event, fn) { listeners.push({ event, fn }); }
+  };
   const original = (name, payload) => { if (name === 'send_prompt_from_js') { history.push(payload.text); llmCalls++; } };
   const c = vm.createContext({
     document: doc, console, setTimeout: () => 0, shinyEvents: [],
-    Shiny: { setInputValue: original }, isNearBottom: true,
+    Shiny: { setInputValue: original, addCustomMessageHandler(name, fn) { this[name] = fn; } }, isNearBottom: true,
     Event: class { constructor(type, options) { this.type = type; Object.assign(this, options); } preventDefault() { this.defaultPrevented = true; } },
     assert: (ok, label) => assert.ok(ok, label), wait: async () => {},
     $(target) { return {
@@ -79,6 +82,12 @@ async function testPromptIsolation() {
   c.window = c;
   c.KeyboardEvent = c.Event;
   vm.runInContext(inputSource, c);
+  input.value = 'önceki oturum';
+  c.Shiny.mergenBekleyenIstemSifirla({ neden: 'sahip_degisti', nesil: 2 });
+  assert.equal(input.value, '');
+  const undo = new c.Event('beforeinput', { target: input, inputType: 'historyUndo' });
+  listeners.find(x => x.event === 'beforeinput').fn(undo);
+  assert.equal(undo.defaultPrevented, true);
   vm.runInContext(eventFunction + chatFunctions, c);
   await c.testChatInput({ win: c, doc });
   assert.deepEqual(history, ['operatörün gerçek mesajı'], 'smoke gerçek geçmişi değiştirmemeli');

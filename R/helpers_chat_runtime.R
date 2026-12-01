@@ -106,6 +106,7 @@ chat_add_message <- function(session, values, settings_data, output,
 		  try(update_message_reasoning_content(new_db_id, new_message$reasoning_content), silent = TRUE)
 		}
     }, error = function(e) {
+      if (inherits(e, "mergen_stale_prompt")) new_message$include_in_context <<- FALSE
       showToast(session, paste("Mesaj kaydedilemedi:", e$message), "error")
     })
   }
@@ -418,7 +419,12 @@ chat_simulate_streaming <- function(full_response, session, values, settings_dat
               }
               chat_store_message_in_saved_chats(values, values$messages[[msg_index]])
               completed_msg <- values$messages[[msg_index]]
-            }, error = function(e) print(paste("Error saving message:", e$message)))
+            }, error = function(e) {
+              if (inherits(e, "mergen_stale_prompt")) {
+                values$messages[[msg_index]]$include_in_context <- FALSE
+                showToast(session, conditionMessage(e), "error")
+              } else print(paste("Error saving message:", e$message))
+            })
           }
 
           if (is.function(on_complete)) try(on_complete(completed_msg), silent = TRUE)

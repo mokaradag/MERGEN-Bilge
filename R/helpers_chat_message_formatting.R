@@ -90,6 +90,7 @@ db_message_resolve_image_path <- function(image_path, user_id = NULL) {
   filename <- basename(image_path)
   search_pattern <- file.path(sahip_koku, "*", filename)
   found_files <- Sys.glob(search_pattern)
+  found_files <- found_files[basename(found_files) == filename]
   found_files <- found_files[vapply(found_files, kok_icinde, logical(1))]
 
   if (length(found_files) > 0) {

@@ -298,6 +298,7 @@ test_that("db_message_resolve_image_path sahip kapsami disindaki yolu reddeder",
   expect_null(db_message_resolve_image_path(yabanci_gorsel, user_id = 7))
   expect_null(db_message_resolve_image_path("user_images/8/99/gizli.png", user_id = 7))
   expect_null(db_message_resolve_image_path(disarida, user_id = 7))
+  expect_null(db_message_resolve_image_path("eski/*.png", user_id = 7))
 
   # Sahip bilinmiyorsa hicbir sey cozulmez (kapali-basarisiz).
   expect_null(db_message_resolve_image_path(sahip_gorsel, user_id = NULL))
