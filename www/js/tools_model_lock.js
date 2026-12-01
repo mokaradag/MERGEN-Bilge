@@ -21,24 +21,19 @@
   // DOM tespiti yerine sunucudan (server-authoritative) gelir.
   var serverLockLabel = null;
 
-  // Aktif araçları DOM üzerinden tespit eder; her aracın kendi kontrol paneli
-  // gizli/aktif olarak işaretlenir.
+  var panelTools = [
+    { id: "image_chat_controls",    label: "Görsel Uzmanı" },
+    { id: "summary_chat_controls",  label: "Dosya Özetleme" },
+    { id: "analysis_chat_controls", label: "Proje ve Kaynak Analizi" },
+    { id: "excel_chat_controls",    label: "Excel Analizi" },
+    { id: "coding_chat_controls",   label: "Kod Uzmanı" }
+  ];
+
   function detectActiveTools() {
-    var pairs = [
-      { id: "image_chat_controls",    label: "Görsel Uzmanı" },
-      { id: "summary_chat_controls",  label: "Dosya Özetleme" },
-      { id: "analysis_chat_controls", label: "Proje ve Kaynak Analizi" },
-      { id: "excel_chat_controls",    label: "Excel Analizi" },
-      { id: "coding_chat_controls",   label: "Kod Uzmanı" }
-    ];
-    var active = [];
-    for (var i = 0; i < pairs.length; i++) {
-      var el = document.getElementById(pairs[i].id);
-      if (el && !el.classList.contains("hidden")) {
-        active.push(pairs[i].label);
-      }
-    }
-    return active;
+    return panelTools.filter(function(tool) {
+      var el = document.getElementById(tool.id);
+      return el && !el.classList.contains("hidden");
+    }).map(function(tool) { return tool.label; });
   }
 
   function applyChatModelLock(activeLabels) {
@@ -90,26 +85,21 @@
     }
   }
 
-  // refresh() durumu DOM'a yazar. Bu yazma işlemi `.input-actions` alt
-  // ağacında class değişimi olarak görünebilir ve MutationObserver tekrar
-  // tetikleyebilir. Yeniden giriş bayrağı ile geri besleme döngüsünü kırarız.
-  var refreshing = false;
+  // Bir Shiny paketi önce eski panelleri kapatıp sonra yeni paneli ve
+  // sunucu kilidini açabilir. Ara durumu değil, çizimden önce son durumu uygula.
+  var refreshQueued = false;
   function refresh() {
-    if (refreshing) return;
-    refreshing = true;
-    try {
+    if (refreshQueued) return;
+    refreshQueued = true;
+    window.requestAnimationFrame(function() {
+      refreshQueued = false;
       var active = detectActiveTools();
-      // Panelsiz araçların (Süreç/Uygulama) sunucudan gelen kilit etiketini
-      // DOM tespitiyle birleştir; ikisinden biri aktifse kilit uygulanır.
       if (serverLockLabel && active.indexOf(serverLockLabel) === -1) {
         active = [serverLockLabel].concat(active);
       }
       applyChatModelLock(active);
       applySettingsModelLock(active);
-    } finally {
-      // Mutationların sıralanması için bir sonraki microtask'a bırak
-      setTimeout(function() { refreshing = false; }, 0);
-    }
+    });
   }
 
   // Sunucu, panelsiz araçlar (Süreç/Uygulama) için kilit etiketini bildirir.
@@ -145,8 +135,10 @@
     if (!actions || actions.dataset.toolLockObserver === "1") return;
     actions.dataset.toolLockObserver = "1";
 
-    var observer = new MutationObserver(function() {
-      refresh();
+    var observer = new MutationObserver(function(records) {
+      if (records.some(function(record) {
+        return panelTools.some(function(tool) { return record.target.id === tool.id; });
+      })) refresh();
     });
 
     observer.observe(actions, {

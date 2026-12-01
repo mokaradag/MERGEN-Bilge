@@ -185,7 +185,7 @@ ui <- dashboardPage(
               class = "chat-header-right chat-actions",
               actionButton(
                 "new_chat_btn",
-                label = tagList(icon("plus"), span("Yeni Söyleşi", class = "btn-text")),
+                label = tagList(icon("plus"), span("Yeni Söyleşi", class = "btn-text")), `aria-label` = "Yeni Söyleşi",
                 class = "btn-modern btn-primary"
               ),
               conditionalPanel(
