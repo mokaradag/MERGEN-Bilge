@@ -194,7 +194,7 @@ handle_true_streaming_mode <- function(ctx) {
       html_content = '<div class="streaming-content" data-streaming="true"></div>',
       has_code = FALSE,
       type = "ai",
-      timestamp = stream_env$timestamp,
+      timestamp = stream_env$timestamp, prompt_guard = ctx$user_prompt_msg$prompt_guard,
       is_streaming = TRUE
     )
 

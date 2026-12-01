@@ -120,20 +120,15 @@ chatInputObserversInit <- function(input, session, values, settings_data,
     # sonuç önbelleğine HİÇ dokunmaz: nesil, önbellek yinelemesinden ÖNCE
     # denetlenir. Eski istemin reddi güncel neslin önbelleğine yazılmaz (aynı
     # kimliği yeniden kullanan güncel istem bu redle yanıtlanmaz) ve güncel
-    # neslin önbellekteki kabulü eski isteme yinelenmez. Nesil yalnızca istemci
-    # bildirdiyse denetlenir: bekleyen istem modülü yüklenemeyen istemci kalıcı
-    # olarak gönderemez hâle gelmez.
-    ham_nesil <- istem[["sahip_nesli", exact = TRUE]]
-    if (!is.null(ham_nesil)) {
-      istem_nesli <- tryCatch(suppressWarnings(as.integer(ham_nesil)[1]), error = function(e) NA_integer_)
-      if (length(istem_nesli) != 1L || is.na(istem_nesli)) istem_nesli <- 0L
-      if (istem_nesli < kimlik_nesli()) {
-        if (nzchar(istem_kimligi)) {
-          try(session$sendCustomMessage("mergenIstemSonucu", list(client_id = istem_kimligi, durum = "ret")),
-              silent = TRUE)
-        }
-        return(invisible(NULL))
+    # neslin önbellekteki kabulü eski isteme yinelenmez.
+    # Eski istemcinin nesilsiz isteği yalnız başlangıç neslinde geçerlidir.
+    nesil <- istem[["sahip_nesli", exact = TRUE]] %||% 0L
+    if (!is.numeric(nesil) || length(nesil) != 1L || !isTRUE(nesil == kimlik_nesli())) {
+      if (nzchar(istem_kimligi)) {
+        try(session$sendCustomMessage("mergenIstemSonucu", list(client_id = istem_kimligi, durum = "ret")),
+            silent = TRUE)
       }
+      return(invisible(NULL))
     }
 
     if (nzchar(istem_kimligi) && istem_kimligi %in% names(islenen_istemler)) {

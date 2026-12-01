@@ -135,7 +135,7 @@ testthat::test_that("doğrulanmamış silmede yeniden okuma da başarısızsa ka
   })
 })
 
-.yukleme_sunucusu <- function(env, kayit, baslangic, etkin = "baska") {
+.yukleme_sunucusu <- function(env, kayit, baslangic, etkin = "baska", kilit = shiny::reactiveVal(FALSE)) {
   function(input, output, session) {
     values <- shiny::reactiveValues(saved_chats = baslangic, current_chat_id = etkin,
                                     messages = list(list(id = "m1", type = "user", content = "açık")),
@@ -148,7 +148,7 @@ testthat::test_that("doğrulanmamış silmede yeniden okuma da başarısızsa ka
         clear_all_chats_trigger = shiny::reactiveVal(0L),
         refresh = function() kayit$yenileme <- (kayit$yenileme %||% 0L) + 1L
       ),
-      current_user_id = 7L, load_chat_in_progress = shiny::reactiveVal(FALSE)
+      current_user_id = 7L, load_chat_in_progress = kilit
     )
     session$userData$.values <- values
     session$userData$.yukle <- yuklenecek
@@ -429,4 +429,16 @@ testthat::test_that("canlı söyleşiye dönüş transkripti yeniden yüklemez",
       testthat::expect_null(kayit$toast)
     })
   }
+})
+
+testthat::test_that("düzenlenen dal gecikme kilidi sırasında okunur ve mevcut kilit korunur", {
+  kayit <- new.env()
+  env <- .silme_ortami(kayit)
+  env$load_chat_messages_from_db <- function(chat_id, user_id) { kayit$okunan <- chat_id; NULL }
+  kilit <- shiny::reactiveVal(TRUE)
+  shiny::testServer(.yukleme_sunucusu(env, kayit, list(), etkin = 1L, kilit = kilit), {
+    session$userData$mergen_open_edited_chat("8")
+    testthat::expect_identical(kayit$okunan, "8")
+    testthat::expect_true(shiny::isolate(kilit()))
+  })
 })

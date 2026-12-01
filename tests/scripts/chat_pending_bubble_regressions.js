@@ -1399,5 +1399,11 @@ const once = sent.length;
 trigger('click', '#send_stop_btn', btn);
 assert.equal(sent.length, once);
 
+context.MergenBekleyenIstem = null;
+input.value = 'eski sahip';
+shinyHandlers.mergenBekleyenIstemSifirla({ neden: 'sahip_degisti', nesil: 17 });
+assert.equal(input.value, '');
+sendClick('yeni sahip');
+assert.equal(sent[sent.length - 1].value.sahip_nesli, 17);
 console.log('chat_pending_bubble_regressions: OK');
 })().catch(e => { console.error(e); process.exit(1); });

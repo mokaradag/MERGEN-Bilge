@@ -27,8 +27,15 @@
     row <- DBI::dbGetQuery(conn, "SELECT MessageContent FROM MB_Messages WHERE MessageID = ?", params = list(message_id))
     stopifnot(identical(row$MessageContent, expected_content))
   }
-  env$dbExecute <- DBI::dbExecute
+  env$dbExecute <- function(conn, statement, ...) {
+    statement <- sub("STUFF(MessageContent, 9, CHARINDEX(']', MessageContent) - 9, ?)",
+                     "substr(MessageContent,1,8) || ? || substr(MessageContent,instr(MessageContent,']'))",
+                     statement, fixed = TRUE)
+    DBI::dbExecute(conn, statement, ...)
+  }
   env$dbGetQuery <- function(conn, statement, ...) {
+    statement <- sub("LEFT(MessageContent, CHARINDEX(']', MessageContent))",
+                     "substr(MessageContent,1,instr(MessageContent,']'))", statement, fixed = TRUE)
     statement <- gsub(" WITH (HOLDLOCK)", "", statement, fixed = TRUE)
     for (id in c("ChatID", "MessageID")) {
       output <- paste0("OUTPUT INSERTED.", id, " AS ", id)
@@ -45,12 +52,14 @@
 testthat::test_that("edit forks the ordered prefix atomically without altering original feedback", {
   for (reasoning in c(TRUE, FALSE)) {
     f <- .chat_revision_fixture(reasoning)
+    DBI::dbExecute(f$conn, "UPDATE MB_Messages SET MessageOrder = 2 WHERE MessageID = 1")
     new_text <- paste("Yeni istem", intToUtf8(0x1F642))
     result <- f$env$fork_chat_at_edited_prompt(1L, 7L, 3L, new_text, "Edited")
     fork <- DBI::dbGetQuery(f$conn,
       "SELECT * FROM MB_Messages WHERE ChatID = ? ORDER BY MessageOrder, MessageID",
       params = list(result$chat_id))
     testthat::expect_identical(fork$MessageContent, c("Prior", "Prior answer", new_text))
+    testthat::expect_identical(fork$MessageOrder, 1:3)
     testthat::expect_identical(tail(fork$MessageID, 1L), result$prompt_id)
     if (reasoning) testthat::expect_identical(fork$ReasoningContent[2], "Original trace")
     original <- DBI::dbGetQuery(f$conn, "SELECT MessageID FROM MB_Messages WHERE ChatID = 1 ORDER BY MessageID")
@@ -101,4 +110,54 @@ testthat::test_that("reusing a prompt excludes later answers and fails closed on
   testthat::expect_null(resolve("3", values, 9L))
   f$env$chat_prompt_is_current <- function(...) stop("database unavailable")
   testthat::expect_null(resolve("3", values, 7L))
+})
+
+testthat::test_that("yeniden oluşturulan yanıt sonraki model bağlamında eski yanıtın yerini alır", {
+  env <- new.env(parent = globalenv())
+  env$mergen_new_send_message_request_id <- function() "test"
+  sys.source(file.path(resolve_repo_root_for_tests(), "R/helpers_send_message_core.R"), env)
+  mesajlar <- Map(function(tur, metin) list(type = tur, content = metin),
+                  c("user", "ai", "assistant", "user"), c("ilk", "eski", "yeni", "devam"))
+  baglam <- env$mergen_prepare_context_messages(unname(mesajlar))
+  testthat::expect_identical(vapply(baglam, `[[`, character(1), "content"), c("ilk", "yeni", "devam"))
+  testthat::expect_length(mesajlar, 4L)
+})
+
+testthat::test_that("dal görseli kaynak söyleşinin silinmesinden sonra da okunur", {
+  f <- .chat_revision_fixture()
+  on.exit(DBI::dbDisconnect(f$conn))
+  withr::local_dir(withr::local_tempdir())
+  dizin <- file.path("user_images", "7", "1")
+  dir.create(dizin, recursive = TRUE)
+  kaynak <- file.path(dizin, "resim.png")
+  writeBin(as.raw(1:3), kaynak)
+  DBI::dbExecute(f$conn, "UPDATE MB_Messages SET MessageContent = ? WHERE MessageID = 2",
+                 params = list(paste0("[GÖRSEL:", kaynak, "] açıklama")))
+  dal <- f$env$fork_chat_at_edited_prompt(1L, 7L, 3L, "Yeni", "Dal")
+  unlink(dizin, recursive = TRUE)
+  satir <- DBI::dbGetQuery(f$conn, "SELECT MessageContent FROM MB_Messages WHERE ChatID = ? AND MessageType = 'ai'",
+                           params = list(dal$chat_id))
+  yol <- sub("^\\[GÖRSEL:([^]]+)\\] açıklama$", "\\1", satir$MessageContent)
+  testthat::expect_identical(dirname(yol), file.path("user_images", "7", as.character(dal$chat_id)))
+  testthat::expect_identical(readBin(yol, "raw", 3L), as.raw(1:3))
+})
+
+testthat::test_that("yanıt yazma işlemi başka sekmenin yeni isteminden sonra geri alınır", {
+  f <- .chat_revision_fixture()
+  on.exit(DBI::dbDisconnect(f$conn))
+  env <- f$env
+  sys.source(file.path(resolve_repo_root_for_tests(), "R/helpers_db_chat_mutations.R"), env)
+  env$normalize_db_technical_value <- identity
+  query <- env$dbGetQuery
+  env$dbGetQuery <- function(conn, statement, ...) {
+    statement <- sub(" WITH (UPDLOCK, HOLDLOCK)", "", statement, fixed = TRUE)
+    statement <- sub("ISNULL(", "COALESCE(", statement, fixed = TRUE)
+    query(conn, statement, ...)
+  }
+  msg <- list(type = "ai", content = "alternatif", prompt_guard = list(user_id = 7L, message_id = 3L))
+  testthat::expect_gt(env$save_message_to_db(1L, msg), 0L)
+  DBI::dbExecute(f$conn, "INSERT INTO MB_Messages (ChatID, MessageType, MessageOrder) VALUES (1, 'user', 9)")
+  testthat::expect_error(env$save_message_to_db(1L, msg), class = "mergen_stale_prompt")
+  n <- DBI::dbGetQuery(f$conn, "SELECT COUNT(*) AS n FROM MB_Messages WHERE MessageContent = 'alternatif'")$n
+  testthat::expect_equal(n, 1L)
 })

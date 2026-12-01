@@ -38,7 +38,6 @@ $(document).ready(function() {
   const zamanAsimlari = [];
   let dugmeOnceki = null;
   // Sunucunun bildirdiği oturum sahibi nesli; her isteme eklenir.
-  let sahipNesli = 0;
   let canliBolge = null;
 
   function istemMetniCoz(b64) {
@@ -656,46 +655,38 @@ $(document).ready(function() {
       if (veri.durum === 'kabul') kabulEt(kayit, String(veri.mesaj_id || '')); else reddet(kayit);
       dugmeDurumunuGuncelle();
     });
-    // Oturum sahibi değişti ya da kimlik düştü: önceki sahibin sonuçlanmamış
-    // istemleri metni geri yüklenmeden düşer. Girdideki HER metin önceki kimliğe
-    // ait olabilir (izlenmeyen Geri Al dönüşü ya da o kimlikle yazılmış taslak
-    // dahil); KAPALI-BAŞARISIZ olarak girdi tümüyle temizlenir ve yerel Geri
-    // Al/Yinele geçmişi bu sayfa ömrü boyunca engellenir. Yeni sahip eski
-    // sahibin metnini görmez. Shiny işleyicinin tek parametre bildirmesini
-    // zorunlu kılar (aksi halde kayıt hata verir ve modülün geri kalanı yüklenmez).
-    Shiny.addCustomMessageHandler('mergenBekleyenIstemSifirla', function(veri) {
-      const nesil = Number(veri && veri.nesil);
-      if (Number.isInteger(nesil) && nesil > sahipNesli) sahipNesli = nesil;
-      // Aynı kullanıcının yetki kapsamı değişti (sahip aynı): eski kapsamla
-      // yola çıkan istem sunucuda işlenmez; metni ret gibi geri yüklenir ve
-      // açıkça bildirilir. Önceki geri yüklemeler ve taslak kullanıcının kalır.
-      if (veri && veri.neden === 'yetki_degisti') {
-        const yetkiBekleyenleri = bekleyenIstemler.splice(0);
-        for (let i = 0; i < yetkiBekleyenleri.length; i++) {
-          if (yetkiBekleyenleri[i].sonucZamanlayici) clearTimeout(yetkiBekleyenleri[i].sonucZamanlayici);
-          reddet(yetkiBekleyenleri[i], 'Oturum yetkileri güncellendi; istem gönderilmedi, metin giriş alanına geri yüklendi.');
-        }
-        dugmeDurumunuGuncelle();
-        return;
+  }
+
+  function sahipDegisti(veri) {
+    // Aynı kullanıcının yetki kapsamı değişti (sahip aynı): eski kapsamla
+    // yola çıkan istem sunucuda işlenmez; metni ret gibi geri yüklenir ve
+    // açıkça bildirilir. Önceki geri yüklemeler ve taslak kullanıcının kalır.
+    if (veri && veri.neden === 'yetki_degisti') {
+      const yetkiBekleyenleri = bekleyenIstemler.splice(0);
+      for (let i = 0; i < yetkiBekleyenleri.length; i++) {
+        if (yetkiBekleyenleri[i].sonucZamanlayici) clearTimeout(yetkiBekleyenleri[i].sonucZamanlayici);
+        reddet(yetkiBekleyenleri[i], 'Oturum yetkileri güncellendi; istem gönderilmedi, metin giriş alanına geri yüklendi.');
       }
-      bekleyenIstemler.splice(0).concat(kabulBekleyenler.splice(0), zamanAsimlari.splice(0)).forEach(function(kayit) {
-        if (kayit.sonucZamanlayici) clearTimeout(kayit.sonucZamanlayici);
-        if (kayit.zamanlayici) clearTimeout(kayit.zamanlayici);
-        balonuKaldir(kayit);
-      });
-      geriYuklemeler.length = 0;
-      duzenlemeYigini.length = 0;
-      kabulEdilenler = {};
-      geriAlEngeli = true;
-      const giris = girisAlani();
-      if (giris) {
-        giris.value = '';
-        sonDeger = '';
-        girisiYenile(giris);
-      }
-      canliBildir('');
       dugmeDurumunuGuncelle();
+      return;
+    }
+    bekleyenIstemler.splice(0).concat(kabulBekleyenler.splice(0), zamanAsimlari.splice(0)).forEach(function(kayit) {
+      if (kayit.sonucZamanlayici) clearTimeout(kayit.sonucZamanlayici);
+      if (kayit.zamanlayici) clearTimeout(kayit.zamanlayici);
+      balonuKaldir(kayit);
     });
+    geriYuklemeler.length = 0;
+    duzenlemeYigini.length = 0;
+    kabulEdilenler = {};
+    geriAlEngeli = true;
+    const giris = girisAlani();
+    if (giris) {
+      giris.value = '';
+      sonDeger = '';
+      girisiYenile(giris);
+    }
+    canliBildir('');
+    dugmeDurumunuGuncelle();
   }
 
   // Zaman aşımından sonra gelen sonuç: "ret" için metin zaten geri yüklendi.
@@ -799,7 +790,7 @@ $(document).ready(function() {
     // Girdi programatik olarak değiştiğinde (Escape ile temizleme gibi; 'input'
     // olayı yayılmaz) bölüm sahipliği ve düğme kilidi hemen uzlaştırılır.
     girdiDegisti: function() { bolumleriEsitle(); dugmeDurumunuGuncelle(); },
-    sahipNesli: function() { return sahipNesli; },
+    sahipDegisti: sahipDegisti,
     ekle: function(hamMetin) {
       // Gönderim girdiyi tüketir: önceki geri yüklemelerin sahipliği biter.
       geriYuklemeler.length = 0;

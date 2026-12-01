@@ -38,7 +38,7 @@ chat_add_message <- function(session, values, settings_data, output,
                              persist_to_db = TRUE,
                              add_to_saved_chats = TRUE,
                              include_in_context = TRUE,
-                             reasoning_content = NULL) {
+                             reasoning_content = NULL, prompt_guard = NULL) {
   if (isTRUE(values$show_welcome)) {
     removeUI(selector = "#chat_content_container > *", multiple = TRUE, immediate = TRUE)
     values$show_welcome <- FALSE
@@ -69,6 +69,7 @@ chat_add_message <- function(session, values, settings_data, output,
     include_in_context = !isFALSE(include_in_context)
   )
   
+  new_message$prompt_guard <- prompt_guard
   if (!is.null(followups) && length(followups) > 0) {
     new_message$followups <- followups
   }
@@ -237,7 +238,7 @@ chat_store_message_in_saved_chats <- function(values, message) {
 
 chat_simulate_streaming <- function(full_response, session, values, settings_data, output, stop_generation,
                                    followups = NULL, on_complete = NULL, on_start = NULL,
-                                   tts_engine = NULL, tts_voice = NULL, request_id = NULL) {
+                                   tts_engine = NULL, tts_voice = NULL, request_id = NULL, prompt_guard = NULL) {
   pk_request_id <- tryCatch({ rid <- as.character(request_id %||% "")[1]; if (is.na(rid) || !nzchar(rid)) rid <- as.character(pk_provenance_current_request_id(session) %||% "")[1]; if (is.na(rid) || !nzchar(rid)) NULL else rid }, error = function(e) NULL)  # -- 1. SETUP PREPARATION --
   .cr_kimlik_oku <- function() { if (!exists("mergen_pk_chat_identity", mode = "function", inherits = TRUE)) return(NULL); v <- try(mergen_pk_chat_identity(session, values), silent = TRUE); if (inherits(v, "try-error")) NULL else v }
   pk_chat_kimlik <- .cr_kimlik_oku()
@@ -283,7 +284,7 @@ chat_simulate_streaming <- function(full_response, session, values, settings_dat
       html_content = '<div class="streaming-content" data-streaming="true"></div>',
       has_code = FALSE,
       type = "ai",
-      timestamp = timestamp,
+      timestamp = timestamp, prompt_guard = prompt_guard,
       is_streaming = TRUE
     )
     

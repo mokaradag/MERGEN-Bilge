@@ -182,6 +182,12 @@ sendMessageInit <- function(
     display_text <- if (nchar(user_message_text) > 0) user_message_text else "Seçili dosyaların özeti istendi."
     user_prompt_msg <- existing$prompt %||% add_message_fn(display_text, "user")
 
+    if (!is.null(existing)) {
+      guard <- list(user_id = effective_user_id, message_id = existing$prompt$db_id)
+      user_prompt_msg$prompt_guard <- guard
+      add_message_fn <- mergen_bind_prompt_writer(add_message_fn, guard)
+      simulate_streaming_stoppable_fn <- mergen_bind_prompt_writer(simulate_streaming_stoppable_fn, guard)
+    }
     req_id <- mergen_new_send_message_request_id()
     active_request_id(req_id)
 

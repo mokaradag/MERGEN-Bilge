@@ -273,8 +273,9 @@ testthat::test_that("oturum sahibi değişince istemciye bekleyen istemleri sıf
     # Aynı istemci kimliği yeni sahipte önceki sahibin sonucunu yinelemez; yeniden işlenir.
     session$setInputs(send_prompt_from_js = list(text = "B istemi", nonce = 31, client_id = "istem_sahip",
                                                  sahip_nesli = 1L))
-    # Nesil bildirmeyen istemci (bekleyen istem modülü yüklenemedi) kalıcı olarak engellenmez.
-    session$setInputs(send_prompt_from_js = list(text = "modülsüz istem", nonce = 33))
+    session$setInputs(send_prompt_from_js = list(text = "nesilsiz eski istem", nonce = 33))
+    session$setInputs(send_prompt_from_js = list(text = "ileri nesil", nonce = 34, sahip_nesli = 2L))
+    session$setInputs(send_prompt_from_js = list(text = "modülsüz istem", nonce = 35, sahip_nesli = 1L))
   })
   sifirla <- Filter(function(m) identical(m$type, "mergenBekleyenIstemSifirla"), kayit$mesajlar)
   testthat::expect_length(sifirla, 1L)
