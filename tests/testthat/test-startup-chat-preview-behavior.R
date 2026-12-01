@@ -603,7 +603,7 @@ testthat::test_that("büyük tam liste dilimlerle biçimlendirilir; sonuç tek s
     son <- Sys.time() + 5
     while (is.null(sonuc) && Sys.time() < son) {
       once <- length(bicimlenen)
-      later::run_now(0.02, all = FALSE)
+      later::run_now(0.02)
       # Her döngü turu en çok bir dilim biçimlendirir.
       testthat::expect_lte(length(bicimlenen) - once, 1L)
     }
@@ -752,32 +752,20 @@ testthat::test_that("zaman aşımı olmayan LOCK_TIMEOUT kurulum hatası ölümc
   testthat::expect_identical(veri$ChatID, 1L)
   testthat::expect_true(isTRUE(yakalanan$kapandi))
 
-  # Kurulum hatasından sonra sorgu TAZE değil KALAN bütçeyle sınırlıdır. Bütçe
-  # muhasebesi sanal saatle yürür (çalıştırıcı duraklaması sonucu değiştirmez):
-  # kurulum 0,6 sn'lik bütçenin 0,35 sn'sini anında tüketir; 0,45 sn süren
-  # sorgu taze bütçeyle tamamlanırdı, kalan (0,25 sn) gerçek süre sınırıyla kesilir.
-  mesgul <- function(sn) { b <- Sys.time(); while (as.numeric(difftime(Sys.time(), b, units = "secs")) < sn) sum(seq_len(10)) }
-  sanal <- new.env(parent = emptyenv())
-  sanal$t <- 0
+  # Sanal kurulum süresinden sonra yeniden kurulan sınırı doğrudan ölç.
+  okuyucu <- mergen_bounded_db_fetch_raw
+  environment(okuyucu) <- new.env(parent = environment(okuyucu))
+  sureler <- numeric()
+  environment(okuyucu)$setTimeLimit <- function(elapsed, ...) sureler <<- c(sureler, elapsed)
+  sanal <- 0
   testthat::local_mocked_bindings(
-    dbExecute = function(conn, statement, ...) { sanal$t <- sanal$t + 0.35; stop("sürücü SET deyimini desteklemiyor (test)") },
+    dbExecute = function(...) { sanal <<- 0.35; stop("desteklenmiyor") },
     .package = "DBI"
   )
-  yakalanan$sorgu_basladi <- NULL
-  .parcali_sorgu_bagla(function(sql) {
-    yakalanan$sorgu_basladi <- TRUE
-    mesgul(0.45)
-    yakalanan$sorgu_bitti <- TRUE
-    data.frame()
-  })
-  testthat::expect_error(
-    mergen_bounded_db_fetch_raw("SELECT 1", list(), dsn = "DSN", encoding = "UTF-8",
-                                name_encoding = "UTF-8", query_timeout = 0.6, saat = function() sanal$t),
-    class = "error"
-  )
-  # Sorgu başladı (erken ret değil) ama kalan bütçede kesildi.
-  testthat::expect_true(isTRUE(yakalanan$sorgu_basladi))
-  testthat::expect_null(yakalanan$sorgu_bitti)
+  veri <- okuyucu("SELECT 1", list(), dsn = "DSN", encoding = "UTF-8",
+                  name_encoding = "UTF-8", query_timeout = 0.6, saat = function() sanal)
+  testthat::expect_identical(veri$ChatID, 1L)
+  testthat::expect_equal(sureler, c(0.6, 0.25, Inf))
 })
 
 testthat::test_that("kurulum bütçeyi sanal saatte tükettiyse ana sorgu hiç gönderilmez", {
@@ -1388,4 +1376,12 @@ testthat::test_that("bağlantı kurulumu bütçeyi sanal saatte tükettiyse otur
   testthat::expect_null(yakalanan$execute)
   testthat::expect_null(sorgu$sql)
   testthat::expect_true(isTRUE(yakalanan$kapandi))
+})
+
+testthat::test_that("eşit sayıdaki özet kayıtsız istem kaydedilince hidrasyon ister", {
+  .startup_preview_source_once()
+  once <- list("7" = list(message_count = 3L, messages = list(list(id = "yerel", type = "user"))))
+  sonra <- list("7" = list(message_count = 4L, messages = list(list(id = "41", db_id = 41L, type = "user"))))
+  ozet <- list("7" = list(message_count = 3L))
+  testthat::expect_true(mergen_saved_chats_merge_newer(ozet, once, sonra)[["7"]]$transkript_yenile)
 })

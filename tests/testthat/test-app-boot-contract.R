@@ -76,9 +76,12 @@ test_that("app.R kaynak yüklemesi JIT seviyesini değiştirmez; üretim başlat
   expect_equal(compiler::enableJIT(-1), 3)
 
   # Operatör R_ENABLE_JIT verdiyse o seviye uygulanır.
+  compiler::enableJIT(0)
   withr::local_envvar(R_ENABLE_JIT = "3")
   run_mergen_app(host = "127.0.0.1", port = 8009L, launch.browser = FALSE, quiet = TRUE)
   expect_equal(calisirken, 3)
+  expect_equal(compiler::enableJIT(-1), 0)
+  compiler::enableJIT(3)
 
   # Başlatıcı .Renviron'u JIT başladıktan SONRA okuyup "0" verdiyse süreç önceki
   # seviyede (3) kalmaz: seviye uygulanır ve çıkışta geri yüklenir.

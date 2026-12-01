@@ -120,7 +120,8 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     }
     
     # Çift yüklemeyi engelle
-    if (load_chat_in_progress()) {
+    kilit_odunc <- isTRUE(load_chat_in_progress()) && !restore_tool
+    if (load_chat_in_progress() && !kilit_odunc) {
       return()
     }
 
@@ -131,7 +132,7 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
       return(invisible(NULL))
     }
 
-    load_chat_in_progress(TRUE)
+    if (!kilit_odunc) load_chat_in_progress(TRUE)
 
     # KİLİT HER ÇIKIŞ YOLUNDA BIRAKILIR.
     #
@@ -143,7 +144,7 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     # bayrağı yalnızca orada TRUE olur.
     basarili <- FALSE
     on.exit({
-      if (!isTRUE(basarili)) try(load_chat_in_progress(FALSE), silent = TRUE)
+      if (!kilit_odunc && !isTRUE(basarili)) try(load_chat_in_progress(FALSE), silent = TRUE)
     }, add = TRUE)
 
     # ANINDA görsel geri bildirim: özel mesajlar reaktif flush beklemeden
@@ -230,14 +231,12 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     
     if (isTRUE(kimlik_cozulmedi)) {
       showToast(session, "Oturum kimliği henüz hazır değil; lütfen kısa süre sonra tekrar deneyin.", "warning")
-      load_chat_in_progress(FALSE)
       return()
     }
 
     # Sohbet bulunamazsa çık
     if (is.null(chat_to_load)) {
       cat(sprintf("[SAVED_CHATS] Sohbet bulunamadı: %s\n", chat_id))
-      load_chat_in_progress(FALSE)
       return()
     }
     
@@ -508,7 +507,7 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     # Kilidi kısa bir gecikmeyle serbest bırak. SAHİPLİK BURADA DEVREDİLİR:
     # `on.exit()` güvenlik ağı artık devreye girmez.
     # SAHİPLİK YALNIZCA GERİ ÇAĞRI GERÇEKTEN KURULDUKTAN SONRA DEVREDİLİR: `shinyjs::delay()` (ör. websocket kapanırken) düşerse bayrak ZATEN `TRUE` olduğu için `on.exit()` güvenlik ağı kilidi bırakmıyor, `load_chat_in_progress` `TRUE` kalıyor ve sonraki HER söyleşi seçimi erken dönüyordu.
-    shinyjs::delay(500, {
+    if (!kilit_odunc) shinyjs::delay(500, {
       load_chat_in_progress(FALSE)
     })
     basarili <- TRUE
@@ -657,7 +656,10 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
       # Yetkili liste söyleşiyi hâlâ içeriyorsa silme gerçekleşmemiştir: korunan
       # kartın önbellek transkripti özet satırla değiştirilmez.
       onceki <- values$saved_chats %||% list()
-      if (!is.null(yeniden[[chat_id]]) && !silme_onayli && !is.null(onceki[[chat_id]])) yeniden[[chat_id]] <- onceki[[chat_id]]
+      if (!is.null(yeniden[[chat_id]]) && !silme_onayli && mergen_saved_chats_has_transcript(onceki[[chat_id]])) {
+        yeniden[[chat_id]]$messages <- onceki[[chat_id]]$messages
+        yeniden[[chat_id]]$transkript_yenile <- TRUE
+      }
       values$saved_chats <- mergen_saved_chats_carry_unsaved(yeniden, onceki)  # kayıtsız mesajlar korunur
       silme_onayli <- silme_onayli || is.null(yeniden[[chat_id]])
     } else if (silme_onayli) {

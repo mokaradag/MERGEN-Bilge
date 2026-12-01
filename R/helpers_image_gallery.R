@@ -354,12 +354,13 @@ delete_single_image <- function(file_path, user_id, chat_id) {
 #' Kullanıcının tüm görsellerini sil
 #' @param user_id Kullanıcı ID
 #' @return Silinen görsel sayısı
-delete_all_user_images <- function(user_id) {
+delete_all_user_images <- function(user_id, pending_chats = character()) {
   images <- scan_user_images(user_id)
-  if (nrow(images) == 0) return(0L)
+  if (nrow(images) == 0 && !length(pending_chats)) return(0L)
 
   deleted_count <- 0L
-  unique_chats <- unique(images$chat_id[!is.na(images$chat_id)])
+  unique_chats <- union(as.character(images$chat_id[!is.na(images$chat_id)]), pending_chats)
+  incomplete <- character()
 
   for (i in seq_len(nrow(images))) {
     row <- images[i, ]
@@ -379,18 +380,20 @@ delete_all_user_images <- function(user_id) {
   # Silinen görsellerin mesajlarını güncelle; yalnızca gerçekten değişenler izlenir
   guncellenen_soylesiler <- character(0)
   for (cid in unique_chats) {
-    if (isTRUE(update_messages_after_bulk_deletion(cid))) {
+    result <- update_messages_after_bulk_deletion(cid, user_id)
+    if (isTRUE(attr(result, "incomplete"))) incomplete <- c(incomplete, cid)
+    if (isTRUE(as.logical(result))) {
       guncellenen_soylesiler <- c(guncellenen_soylesiler, as.character(cid))
     }
   }
 
   # Boş klasörleri temizle
   user_dir <- file.path(getwd(), "user_images", as.character(user_id))
-  if (dir.exists(user_dir)) {
+  if (nrow(images) > 0 && dir.exists(user_dir)) {
     chat_dirs <- list.dirs(user_dir, recursive = FALSE, full.names = TRUE)
 
     for (cd in chat_dirs) {
-      remaining <- list.files(cd, recursive = FALSE)
+      remaining <- list.files(cd, recursive = FALSE, all.files = TRUE, no.. = TRUE)
       if (length(remaining) == 0) {
         unlink(cd, recursive = TRUE)
       }
@@ -398,7 +401,7 @@ delete_all_user_images <- function(user_id) {
 
     remaining_dirs <- list.dirs(user_dir, recursive = FALSE)
     if (length(remaining_dirs) == 0) {
-      remaining_files <- list.files(user_dir, recursive = FALSE)
+      remaining_files <- list.files(user_dir, recursive = FALSE, all.files = TRUE, no.. = TRUE)
       if (length(remaining_files) == 0) {
         unlink(user_dir, recursive = TRUE)
       }
@@ -409,6 +412,7 @@ delete_all_user_images <- function(user_id) {
   # Mesajı yerinde güncellenen söyleşiler çağırana bildirilir: Söyleşi Geçmişi
   # önbelleğinden yalnızca bunlar düşürülür (sayı sözleşmesi değişmez).
   attr(deleted_count, "chat_ids") <- guncellenen_soylesiler
+  attr(deleted_count, "incomplete") <- incomplete
   return(deleted_count)
 }
 
@@ -489,13 +493,14 @@ update_message_after_image_deletion <- function(image_path, chat_id) {
 
 #' Toplu silme sonrası sohbetteki tüm görsel mesajlarını güncelle
 #' @param chat_id Sohbet ID
-update_messages_after_bulk_deletion <- function(chat_id) {
+update_messages_after_bulk_deletion <- function(chat_id, user_id) {
   if (is.null(chat_id) || length(chat_id) != 1L || is.na(chat_id)) return(invisible(NULL))
 
   chat_id_int <- suppressWarnings(as.integer(chat_id))
   if (is.na(chat_id_int)) return(invisible(NULL))
 
   degisti <- FALSE
+  incomplete <- FALSE
 
   tryCatch({
     conn_info <- get_connection()
@@ -504,12 +509,12 @@ update_messages_after_bulk_deletion <- function(chat_id) {
 
     # `[` SQL Server LIKE kalıbında karakter kümesi açar; meta veri sorgusuyla
     # aynı biçimde kaçırılır (kaçırılmazsa hiçbir görsel mesajı eşleşmez).
-    query <- "SELECT MessageID, MessageContent FROM MB_Messages WHERE ChatID = ? AND MessageType IN ('ai', 'assistant') AND MessageContent LIKE '\\[GÖRSEL:%' ESCAPE '\\'"
+    query <- "SELECT MessageID, MessageContent FROM MB_Messages WHERE ChatID = ? AND EXISTS (SELECT 1 FROM MB_Chats c WHERE c.ChatID = MB_Messages.ChatID AND c.UserID = ? AND c.IsDeleted = 0) AND MessageType IN ('ai', 'assistant') AND MessageContent LIKE '\\[GÖRSEL:%' ESCAPE '\\'"
 
     rows <- DBI::dbGetQuery(
       conn,
       query,
-      params = normalize_db_params(list(chat_id_int))
+      params = normalize_db_params(list(chat_id_int, user_id))
     )
 
     if (exists("normalize_text_frame_utf8", mode = "function", inherits = TRUE)) {
@@ -528,20 +533,7 @@ update_messages_after_bulk_deletion <- function(chat_id) {
           img_path <- image_match[2]
 
           # Görselin hâlâ var olup olmadığını kontrol et
-          resolved <- NULL
-          if (file.exists(img_path)) {
-            resolved <- img_path
-          } else {
-            user_images_match <- regmatches(
-              img_path,
-              regexec("(user_images/.+)$", img_path)
-            )[[1]]
-
-            if (length(user_images_match) >= 2) {
-              candidate <- file.path(getwd(), user_images_match[2])
-              if (file.exists(candidate)) resolved <- candidate
-            }
-          }
+          resolved <- db_message_resolve_image_path(img_path, user_id)
 
           # Dosya artık yoksa mesajı güncelle
           if (is.null(resolved)) {
@@ -579,11 +571,13 @@ update_messages_after_bulk_deletion <- function(chat_id) {
       }
     }
   }, error = function(e) {
+    incomplete <<- TRUE
     cat("[IMAGE_GALLERY] Toplu mesaj güncelleme hatası:",
         if (exists("mergen_db_error_log_summary", mode = "function", inherits = TRUE))
           mergen_db_error_log_summary(e) else class(e)[1], "\n")
   })
 
+  if (incomplete) attr(degisti, "incomplete") <- TRUE
   invisible(degisti)
 }
 

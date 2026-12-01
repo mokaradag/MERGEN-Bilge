@@ -54,6 +54,10 @@ test_that("gallery_images_same anahtar kümesi eşitliğine göre karşılaştı
     expect_true(gallery_images_same(empty_images_df(), empty_images_df()))
     # Sıra farklı ama aynı dosyalar -> aynı.
     expect_true(gallery_images_same(a, b_reorder))
+    a$description <- c("eski", "b")
+    yeni <- a
+    yeni$description[1L] <- "güncel"
+    expect_false(gallery_images_same(a, yeni))
     # Farklı satır sayısı -> farklı.
     expect_false(gallery_images_same(a, farkli))
     # data.frame olmayan girdi -> FALSE.

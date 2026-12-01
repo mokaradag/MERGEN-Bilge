@@ -389,7 +389,7 @@ testthat::test_that("doğrulanmamış silmede yeniden okunan özet liste hedefin
   kayit$etkilenen <- 0L
   mesajlar <- list(list(id = "1", db_id = 1L, type = "user", content = "önbellek"),
                    list(id = "2", db_id = 2L, type = "ai", content = "yanıt"))
-  kayit$db_listesi <- list("1" = list(title = "Bir", message_count = 2L), "2" = list(title = "İki DB"))
+  kayit$db_listesi <- list("1" = list(title = "Yeni başlık", message_count = 4L), "2" = list(title = "İki DB"))
   env <- .silme_ortami(kayit)
   baslangic <- list("1" = list(title = "Bir", message_count = 2L, messages = mesajlar), "2" = list(title = "İki"))
   shiny::testServer(.silme_sunucusu(env, kayit, baslangic), {
@@ -399,6 +399,9 @@ testthat::test_that("doğrulanmamış silmede yeniden okunan özet liste hedefin
     liste <- shiny::isolate(session$userData$.values$saved_chats)
     # Hedef hâlâ listede: önbellek transkripti korunur; diğer kayıtlar yetkili özetten gelir.
     testthat::expect_identical(liste[["1"]]$messages, mesajlar)
+    testthat::expect_identical(liste[["1"]]$message_count, 4L)
+    testthat::expect_identical(liste[["1"]]$title, "Yeni başlık")
+    testthat::expect_true(liste[["1"]]$transkript_yenile)
     testthat::expect_identical(liste[["2"]]$title, "İki DB")
     testthat::expect_identical(session$userData$saved_chats_yetkili_surum, 1L)
     testthat::expect_true(any(grepl("doğrulanamadı", kayit$toast, fixed = TRUE)))

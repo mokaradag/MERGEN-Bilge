@@ -53,7 +53,8 @@ test_that("Son Konuşmalar ODBC duvar saati ile yerel anı aynı saat düzlemind
     db <- as.POSIXct("2026-11-20 12:00:00", tz = "UTC")
     # Yerel: gerçek an 10:00Z (İstanbul 13:00) -> daha yeni.
     yerel <- structure(as.numeric(as.POSIXct("2026-11-20 10:00:00", tz = "UTC")), class = c("POSIXct", "POSIXt"))
-    gece <- as.POSIXct("2026-11-20 23:30:00", tz = "UTC")  # İstanbul 20.11 23:30 (UTC düzleminde de 20.11)
+    gece <- yerel + 12 * 3600  # 22:00 UTC, İstanbul ertesi gün 01:00
+    attr(gece, "tzone") <- NULL
     sohbetler <- list(
       "db" = list(title = "DB", last_message_timestamp = db),
       "yerel" = list(title = "Yerel", last_message_timestamp = yerel),
@@ -62,6 +63,10 @@ test_that("Son Konuşmalar ODBC duvar saati ile yerel anı aynı saat düzlemind
     )
     ogeler <- env$mergen_welcome_recent_items(sohbetler)
     expect_identical(vapply(ogeler, function(x) x$id, character(1)), c("gece", "yerel", "db"), info = tz)
-    expect_identical(ogeler[[1]]$time, "20.11.2026", info = tz)
+    expect_identical(ogeler[[1]]$time, "21.11.2026", info = tz)
+    sohbetler$eksik$timestamp <- "2026-11-22 08:00:00"
+    gorunen <- env$mergen_welcome_recent_items(sohbetler)
+    expect_identical(gorunen[[1]]$id, "eksik", info = tz)
+    expect_identical(gorunen[[1]]$time, "22.11.2026", info = tz)
   })
 })

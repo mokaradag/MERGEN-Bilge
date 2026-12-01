@@ -267,3 +267,18 @@ testthat::test_that("görsel filtresi URL önbelleğinin kopyasını tutmaz ve k
     testthat::expect_identical(sort(ls(kapsam, all.names = TRUE)), "session")
   }
 })
+
+testthat::test_that("boyutu okunduktan sonra kaldırılan görsel 404 döner", {
+  env <- .imageServeEnv()
+  yol <- tempfile(fileext = ".png")
+  .writeTinyPng(yol)
+  env$file.info <- function(path) {
+    bilgi <- base::file.info(path)
+    unlink(path)
+    bilgi
+  }
+  session <- .makeFilterCapturingSession(7L)
+  env$.mergen_image_session_owner <- function(...) "7"
+  yanit <- env$.mergen_image_filter_factory(session)(list(owner = "7", path = yol, ctype = "image/png"), NULL)
+  testthat::expect_equal(yanit$status, 404L)
+})

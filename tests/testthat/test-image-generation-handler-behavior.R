@@ -160,7 +160,7 @@ testthat::test_that("görsel sonucu söyleşi sıfırlandıktan sonra gelirse me
 })
 
 # Sahipsiz sonuç senaryoları için ortak kurulum: sonuç sözü elle çözülür.
-.gorsel_sahiplik_kur <- function(values, ud, oturum_kapali = FALSE, sahip_hatasi = FALSE) {
+.gorsel_sahiplik_kur <- function(values, ud, sahip_hatasi = FALSE) {
   env <- new.env(parent = globalenv())
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
   kok <- resolve_repo_root_for_tests()
@@ -176,7 +176,10 @@ testthat::test_that("görsel sonucu söyleşi sıfırlandıktan sonra gelirse me
   env$`%...!%` <- promises::`%...!%`
   kayit$calistir <- function() env$handle_image_generation_mode(list(
     input = list(), settings_data = list(), values = values,
-    session = list(token = "gorsel-test", userData = ud, isClosed = function() oturum_kapali),
+    session = list(token = "gorsel-test", userData = ud, isClosed = function() {
+      kayit$kapanis_denetimi <- TRUE
+      isTRUE(kayit$kapali)
+    }),
     current_user_id = 7, user_message_text = "kedi",
     add_message_fn = function(content, type, html = NULL) kayit$mesajlar[[length(kayit$mesajlar) + 1L]] <- content,
     reset_chat_state_fn = function() kayit$sifirlama <- kayit$sifirlama + 1L
@@ -224,11 +227,15 @@ testthat::test_that("oturum kapandıktan sonra gelen sahipsiz görsel sonucu UI 
   ud <- new.env()
   testthat::local_mocked_bindings(runjs = function(...) NULL, .package = "shinyjs")
   later::with_temp_loop({
-    kayit <- .gorsel_sahiplik_kur(values, ud, oturum_kapali = TRUE, sahip_hatasi = TRUE)
+    kayit <- .gorsel_sahiplik_kur(values, ud, sahip_hatasi = TRUE)
     kayit$calistir()
+    kayit$kapanis_denetimi <- FALSE
+    kayit$kapali <- TRUE
     kayit$cozumle(list(success = TRUE, local_path = "x.png"))
     for (i in seq_len(50L)) { if (later::loop_empty()) break; later::run_now(timeout = 0) }
   })
   testthat::expect_length(kayit$mesajlar, 0L)
   testthat::expect_identical(kayit$sifirlama, 0L)
+  testthat::expect_true(kayit$kapanis_denetimi)
+  testthat::expect_true(values$typing)
 })

@@ -166,14 +166,17 @@ mergen_generated_image_card_html <- function(message_id, img_src, description = 
       ))
     }
     fpath <- data$path
-    if (!file.exists(fpath)) {
+    raw_bytes <- tryCatch({
+      size <- suppressWarnings(file.info(fpath)$size)
+      if (length(size) == 1L && is.finite(size)) suppressWarnings(readBin(fpath, "raw", size)) else NULL
+    }, error = function(e) NULL)
+    if (is.null(raw_bytes)) {
       return(shiny::httpResponse(
         status = 404L,
         content_type = "text/plain; charset=UTF-8",
         content = "Gorsel bulunamadi"
       ))
     }
-    raw_bytes <- readBin(fpath, "raw", file.info(fpath)$size)
     shiny::httpResponse(
       status = 200L,
       content_type = data$ctype,

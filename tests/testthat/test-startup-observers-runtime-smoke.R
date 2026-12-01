@@ -1598,6 +1598,23 @@ testthat::test_that("zengin şeritte sahip değişimi kimliksiz kalırsa Söyle�
   })
 })
 
+# Ön izleme sözünün devamı (hidrasyon kararı) sınırlı bir sürede gerçekten
+# tamamlanana dek döngü çalıştırılır; söz yoksa, reddedilirse ya da süre
+# dolarsa test başarısız olur (geçen döngü turu tamamlanma kanıtı sayılmaz).
+.on_izleme_sozunu_bekle <- function(session, soz = session$userData$initial_saved_chats_preview_promise, sure = 5) {
+  testthat::expect_true(promises::is.promise(soz), info = "ön izleme sözü saklanmalı")
+  if (!promises::is.promise(soz)) return(invisible(FALSE))
+  durum <- new.env(); durum$bitti <- FALSE; durum$hata <- NULL
+  promises::then(soz, onFulfilled = function(...) durum$bitti <- TRUE,
+                 onRejected = function(e) { durum$hata <- conditionMessage(e); durum$bitti <- TRUE })
+  son <- Sys.time() + sure
+  while (!isTRUE(durum$bitti) && Sys.time() < son) later::run_now(timeoutSecs = 0.05)
+  testthat::expect_true(isTRUE(durum$bitti), info = "ön izleme sözü süre içinde tamamlanmalı")
+  testthat::expect_null(durum$hata)
+  session$flushReact()
+  invisible(isTRUE(durum$bitti))
+}
+
 testthat::test_that("kimlik düşüp aynı kullanıcı dönse de eski nesle ait ön izleme uygulanmaz ve tam liste planlamaz", {
   testthat::skip_if_not_installed("shiny")
   testthat::skip_if_not_installed("shinyjs")
@@ -1625,6 +1642,7 @@ testthat::test_that("kimlik düşüp aynı kullanıcı dönse de eski nesle ait 
     session$flushReact()
     session$setInputs(startup_lane_resolved = list(lane = "fast_lane", source = "stored", ts = 1))
     session$setInputs(welcome_client_ready = list(fast_lane = TRUE, timestamp = 1))
+    eski_soz <- session$userData$initial_saved_chats_preview_promise
     eski_coz <- rec$resolve_preview
     # Yeni neslin (yerine geçen) ön izlemesi ayırt edilebilir başlık taşır.
     rec$preview_result <- list("yeni-on-izleme" = list(title = "Yeni ön izleme", message_count = 1L))
@@ -1638,16 +1656,14 @@ testthat::test_that("kimlik düşüp aynı kullanıcı dönse de eski nesle ait 
     session$flushReact()
     tam_once <- rec$full
     eski_coz()
-    for (i in 1:5) later::run_now(timeoutSecs = 0.05)
-    session$flushReact()
+    .on_izleme_sozunu_bekle(session, eski_soz)
     testthat::expect_false("eski-on-izleme" %in% names(shiny::isolate(session$userData$.values$saved_chats)))
     testthat::expect_identical(rec$full, tam_once)
     # Yerine geçen ön izleme kimlik dönünce uygulanır ve tam bir tam liste başlatır.
     yeni_coz <- rec$resolve_preview
     testthat::expect_false(identical(yeni_coz, eski_coz), info = "kimlik dönünce yeni ön izleme gönderilmeli")
     yeni_coz()
-    for (i in 1:5) later::run_now(timeoutSecs = 0.05)
-    session$flushReact()
+    .on_izleme_sozunu_bekle(session)
     testthat::expect_true("yeni-on-izleme" %in% names(shiny::isolate(session$userData$.values$saved_chats)))
     testthat::expect_identical(rec$full, tam_once + 1L)
   })
@@ -1729,24 +1745,6 @@ testthat::test_that("hızlı şerit tam listesi görünen dilimi değiştirirse 
   testthat::expect_false(any(grepl("history_module-hazirla", sonuc$js, fixed = TRUE)),
                          info = "karşılamanın yeniden çizimi geçmiş hazırlığını başlatmamalı")
 })
-
-# Ön izleme sözünün devamı (hidrasyon kararı) sınırlı bir sürede gerçekten
-# tamamlanana dek döngü çalıştırılır; söz yoksa, reddedilirse ya da süre
-# dolarsa test başarısız olur (geçen döngü turu tamamlanma kanıtı sayılmaz).
-.on_izleme_sozunu_bekle <- function(session, sure = 5) {
-  soz <- session$userData$initial_saved_chats_preview_promise
-  testthat::expect_true(promises::is.promise(soz), info = "ön izleme sözü saklanmalı")
-  if (!promises::is.promise(soz)) return(invisible(FALSE))
-  durum <- new.env(); durum$bitti <- FALSE; durum$hata <- NULL
-  promises::then(soz, onFulfilled = function(...) durum$bitti <- TRUE,
-                 onRejected = function(e) { durum$hata <- conditionMessage(e); durum$bitti <- TRUE })
-  son <- Sys.time() + sure
-  while (!isTRUE(durum$bitti) && Sys.time() < son) later::run_now(timeoutSecs = 0.05)
-  testthat::expect_true(isTRUE(durum$bitti), info = "ön izleme sözü süre içinde tamamlanmalı")
-  testthat::expect_null(durum$hata)
-  session$flushReact()
-  invisible(isTRUE(durum$bitti))
-}
 
 # Tümünü Temizle/silme senaryoları için ortak gecikmiş ön izleme düzeneği.
 .gecikmis_on_izleme <- function(rec, kurulum) {

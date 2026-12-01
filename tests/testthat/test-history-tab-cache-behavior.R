@@ -1329,15 +1329,16 @@ testthat::test_that("Bugün yenilemesi istemcinin aralık yankısıyla yeniden b
     session$setInputs(date_range = c(dun_aralik, dun_aralik))
     session$setInputs(today_filter = 1)
     nesil <- isitma$nesil
-    .zincir_bitene_dek(session)
-    # Yankıdan ÖNCE tablo ve dışa aktarma bekleyen Bugün aralığını kullanır.
-    testthat::expect_identical(nrow(filtered_history()), 130L)
+    testthat::expect_equal(as.Date(bugun_bekleyen()), rep(sabit_gun, 2L))
+    testthat::expect_true(isTRUE(isitma$aktif))
+    testthat::expect_gt(length(isitma$planli), 0L)
     # İstemci aralığı (priority: event) her tıklamada geri gönderir.
     session$setInputs(date_range = c(gun, gun))
     testthat::expect_identical(isitma$nesil, nesil, info = "yankı süren yenilemeyi geçersiz kılmamalı")
     .zincir_bitene_dek(session)
     testthat::expect_identical(sum(kayit$toast == "Bugünün kayıtları gösteriliyor."), 1L)
     testthat::expect_identical(kayit$cagri, 3L, info = "130 söyleşi tek yenilemede üç partiyle okunmalı")
+    testthat::expect_identical(nrow(filtered_history()), 130L)
     # Elle yapılan tarih seçimi (yankı değil) yine zorla yenileme başlatır.
     dun <- format(sabit_gun - 1, "%Y-%m-%d")
     session$setInputs(date_range = c(dun, gun))
@@ -1533,12 +1534,14 @@ testthat::test_that("Yenile ve liste değişimi hazır-olmayı da en yeni 60 sö
                            info = "kapsam dışı hata Yenile'de hazır-olmayı düşürmemeli")
     testthat::expect_true(any(grepl("kısmen yenilendi", kayit$toast)), info = "bildirim tam aralığı yansıtmalı")
     # Liste değişimi (sayfa etkin) aynı kapsamı kullanır.
+    once <- sum(kayit$isaret == "history_rows_ready")
     yeni <- shiny::isolate(sohbetler())
     yeni[["61"]]$message_count <- 5L
     shiny::isolate(sohbetler(yeni))
     session$flushReact()
     .zincir_bitene_dek(session)
     testthat::expect_false(isTRUE(kayit$detay[[length(kayit$detay)]]$degraded))
+    testthat::expect_gt(sum(kayit$isaret == "history_rows_ready"), once)
     # Kapsam içindeki söyleşi okunamazsa her yolda "kısmen".
     kayit$basarisiz <- "1"
     session$setInputs(refresh_history = 2)
@@ -1581,14 +1584,17 @@ testthat::test_that("partide aralık dışında olduğu için atlanan söyleşi 
     session$setInputs(date_range = c("2026-06-01", "2026-07-31"))   # 130 eksik: ısıtma
     son <- Sys.time() + 5
     while (kayit$cagri < 1L && Sys.time() < son) later::run_now(0.02, all = FALSE)
-    hedef <- setdiff(as.character(1:130), unlist(kayit$kimlikler))[1]
+    hedef <- isitma$planli[[1L]]
     asil <- shiny::isolate(sohbetler())
     # Hedef, partisi gelmeden aralık dışına çıkar ...
     gecici <- asil; gecici[[hedef]]$last_message_timestamp <- as.POSIXct("2026-09-15 09:00:00", tz = "UTC")
     shiny::isolate(sohbetler(gecici)); session$flushReact()
-    while (!(hedef %in% names(isitma$zincir)) && length(isitma$planli) && Sys.time() < son) {
+    while (hedef %in% isitma$planli && Sys.time() < son) {
       later::run_now(0.02, all = FALSE)
     }
+    testthat::expect_false(hedef %in% isitma$planli)
+    testthat::expect_false(hedef %in% unlist(kayit$kimlikler))
+    testthat::expect_true(isTRUE(isitma$aktif))
     # ... ve partisi geçtikten sonra aynı damgayla geri döner.
     shiny::isolate(sohbetler(asil)); session$flushReact()
     .zincir_bitene_dek(session)

@@ -222,6 +222,8 @@ test_that("galeri temizliği kullanıcının düz metnini değiştirmez", {
     "CREATE TABLE MB_Messages (MessageID INTEGER PRIMARY KEY,",
     "ChatID INTEGER, MessageType TEXT, MessageContent TEXT)"
   ))
+  DBI::dbExecute(conn, "CREATE TABLE MB_Chats (ChatID INTEGER, UserID INTEGER, IsDeleted INTEGER)")
+  DBI::dbExecute(conn, "INSERT INTO MB_Chats VALUES (5, 7, 0)")
   for (tekil in c(FALSE, TRUE)) {
     DBI::dbExecute(conn, "DELETE FROM MB_Messages")
     image_path <- tempfile(fileext = ".png")
@@ -233,7 +235,7 @@ test_that("galeri temizliği kullanıcının düz metnini değiştirmez", {
     invisible(utils::capture.output(if (tekil) {
       env$update_message_after_image_deletion(image_path, 5L)
     } else {
-      expect_true(env$update_messages_after_bulk_deletion(5L))
+      expect_true(env$update_messages_after_bulk_deletion(5L, 7L))
     }))
 
     rows <- DBI::dbGetQuery(conn, "SELECT MessageContent FROM MB_Messages ORDER BY MessageID")

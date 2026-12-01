@@ -92,11 +92,12 @@ testthat::test_that("update_messages_after_bulk_deletion geçerli girdide deği�
   # 1) Değişen mesaj yok -> FALSE; güncelleme HİÇ denenmez.
   guncelleme_cagrisi <- 0L
   withr::with_tempdir({
-    mevcut_dosya <- file.path(getwd(), "mevcut.png")
+    dir.create(file.path("user_images", "7", "42"), recursive = TRUE)
+    mevcut_dosya <- file.path(getwd(), "user_images", "7", "42", "mevcut.png")
     writeBin(raw(1), mevcut_dosya)
     testthat::local_mocked_bindings(
       dbGetQuery = function(conn, query, params = NULL) {
-        data.frame(MessageID = 10L, MessageContent = paste0("[GÖRSEL:", mevcut_dosya, "] açıklama"),
+        data.frame(MessageID = 10L, MessageContent = "[GÖRSEL:/eski/mevcut.png] açıklama",
                    stringsAsFactors = FALSE)
       },
       dbExecute = function(...) {
@@ -105,7 +106,7 @@ testthat::test_that("update_messages_after_bulk_deletion geçerli girdide deği�
       },
       .package = "DBI"
     )
-    testthat::expect_false(env$update_messages_after_bulk_deletion(42L))
+    testthat::expect_false(env$update_messages_after_bulk_deletion(42L, 7L))
   })
   testthat::expect_identical(guncelleme_cagrisi, 0L)
 
@@ -125,7 +126,7 @@ testthat::test_that("update_messages_after_bulk_deletion geçerli girdide deği�
     dbExecute = function(conn, query, params = NULL) { exec_say <<- exec_say + 1L; 1L },
     .package = "DBI"
   )
-  testthat::expect_true(env$update_messages_after_bulk_deletion("42"))
+  testthat::expect_true(env$update_messages_after_bulk_deletion("42", 7L))
   testthat::expect_identical(exec_say, 1L)
   testthat::expect_length(sorgular, 1L)
 
@@ -138,7 +139,7 @@ testthat::test_that("update_messages_after_bulk_deletion geçerli girdide deği�
     dbExecute = function(conn, query, params = NULL) 0L,
     .package = "DBI"
   )
-  testthat::expect_false(env$update_messages_after_bulk_deletion("42"))
+  testthat::expect_false(env$update_messages_after_bulk_deletion("42", 7L))
 
   # 2c) İlk güncelleme bir satır etkiledi, ikincisi sıfır: önceki başarı korunur.
   sira <- 0L
@@ -151,7 +152,7 @@ testthat::test_that("update_messages_after_bulk_deletion geçerli girdide deği�
     dbExecute = function(conn, query, params = NULL) { sira <<- sira + 1L; if (sira == 1L) 1L else 0L },
     .package = "DBI"
   )
-  testthat::expect_true(env$update_messages_after_bulk_deletion("42"))
+  testthat::expect_true(env$update_messages_after_bulk_deletion("42", 7L))
 
   # 3) Kısmi güncelleme (ilk mesaj güncellenir, ikinci DB hatası verir) -> TRUE
   exec_say <- 0L
@@ -170,10 +171,11 @@ testthat::test_that("update_messages_after_bulk_deletion geçerli girdide deği�
     .package = "DBI"
   )
   denenen <- integer()
-  testthat::expect_true(env$update_messages_after_bulk_deletion(42L))
+  testthat::expect_true(env$update_messages_after_bulk_deletion(42L, 7L))
   # İkinci satır da sırasıyla denendi (ilk başarıda durulmadı).
   testthat::expect_identical(denenen, c(11L, 12L))
 
+  denenen <- integer()
   # 3b) Sıfır satırlı güncellemenin ardından hata: değişim bildirilmez.
   testthat::local_mocked_bindings(
     dbGetQuery = function(conn, query, params = NULL) {
@@ -182,16 +184,19 @@ testthat::test_that("update_messages_after_bulk_deletion geçerli girdide deği�
                  stringsAsFactors = FALSE)
     },
     dbExecute = function(conn, query, params = NULL) {
+      denenen <<- c(denenen, as.integer(params[[length(params)]]))
       if (identical(as.integer(params[[length(params)]]), 12L)) stop("geçici DB hatası")
       0L
     },
     .package = "DBI"
   )
-  testthat::expect_false(env$update_messages_after_bulk_deletion(42L))
+  testthat::expect_false(env$update_messages_after_bulk_deletion(42L, 7L))
+
+  testthat::expect_identical(denenen, c(11L, 12L))
 
   # 4) İlk sorgu DB hatası -> FALSE
   env$get_connection <- function() stop("DB erişilemez")
-  testthat::expect_false(env$update_messages_after_bulk_deletion(42L))
+  testthat::expect_false(env$update_messages_after_bulk_deletion(42L, 7L))
 })
 
 testthat::test_that("delete_all_user_images yalnızca mesajı gerçekten değişen söyleşileri bildirir", {
@@ -206,14 +211,20 @@ testthat::test_that("delete_all_user_images yalnızca mesajı gerçekten değiş
       data.frame(file_path = c(f1, f2, f3), chat_id = c("10", "20", "gecersiz"),
                  stringsAsFactors = FALSE)
     }
-    env$update_messages_after_bulk_deletion <- function(cid) {
+    env$update_messages_after_bulk_deletion <- function(cid, user_id) {
       if (identical(cid, "10")) return(TRUE)
-      if (identical(cid, "20")) return(FALSE)
+      if (identical(cid, "20")) return(structure(FALSE, incomplete = TRUE))
       NULL
     }
     silinen <- env$delete_all_user_images(7L)
     testthat::expect_identical(as.integer(silinen), 3L)
     testthat::expect_identical(attr(silinen, "chat_ids"), "10")
+    testthat::expect_identical(attr(silinen, "incomplete"), "20")
+    env$scan_user_images <- function(...) data.frame(chat_id = character())
+    env$update_messages_after_bulk_deletion <- function(cid, user_id) identical(cid, "20") && identical(user_id, 7L)
+    tekrar <- env$delete_all_user_images(7L, attr(silinen, "incomplete"))
+    testthat::expect_identical(attr(tekrar, "chat_ids"), "20")
+    testthat::expect_length(attr(tekrar, "incomplete"), 0L)
   })
 })
 

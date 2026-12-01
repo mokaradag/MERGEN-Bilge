@@ -295,6 +295,9 @@ redact_connection_identifiers <- function(x) {
   # TIRNAKLI DEĞERLER GENEL REDAKTÖRDEN ÖNCE işlenir: genel redaktör kaçışlı
   # tırnağı (`\"`) kapanış sayıp `"<redacted>"kuyruk"` üretiyor, kuyruk da
   # sonraki geçişlerde maskelenmeden kalıyordu.
+  if (is.character(x)) {
+    x <- gsub("(?im)(\\b(?:pwd|password|passwd)[ \\t]*=[ \\t]*)(?=\\r?$)", "\\1<redacted>", x, perl = TRUE)
+  }
   on_isle <- tryCatch(.redact_quoted_log_values(x), error = function(e) NULL)
   if (is.null(on_isle) && !is.null(x)) return("<redaksiyon uygulanamadi>")
   # Bağımsız Bearer kimlik bilgisi RFC 6750 b64token karakterlerinin TAMAMIYLA
@@ -371,7 +374,7 @@ redact_connection_identifiers <- function(x) {
   # alan ayırıcısına kadar eksiksiz maskelenir.
   metin <- gsub(
     paste0("(?i)(^|[;{(\\[,\\s])(", .REDACT_CONN_KEYS,
-           ")(\\s*=\\s*)(?!<redacted>)(?!\\{)[^;,}\\])\\r\\n\"'<>]+(?=;)"),
+           ")(\\s*=\\s*)(?!<redacted>)(?!\\{)[^;}\\])\\r\\n\"'<>]+(?=;)"),
     "\\1\\2\\3<redacted>",
     metin,
     perl = TRUE
@@ -382,7 +385,7 @@ redact_connection_identifiers <- function(x) {
   # alan sınırı bilinmediğinden tanı düzyazısı uğruna değer açıkta bırakılmaz.
   metin <- gsub(
     paste0("(?im)(;\\s*)(", .REDACT_CONN_KEYS,
-           ")(\\s*=\\s*)(?!<redacted>)(?!\\{)[^;,}\\])\\r\\n\"'<>]+"),
+           ")(\\s*=\\s*)(?!<redacted>)(?!\\{)[^;}\\])\\r\\n\"'<>]+"),
     "\\1\\2\\3<redacted>",
     metin,
     perl = TRUE
@@ -392,7 +395,7 @@ redact_connection_identifiers <- function(x) {
   # yazılmaz (`Database=Ozel Rapor` -> `Database=<redacted>`).
   metin <- gsub(
     paste0("(?im)(^|[;{(\\[,\\s])(", .REDACT_CONN_KEYS,
-           ")(\\s*=\\s*)(?!\\{)[^;,}\\])\\r\\n\"'<>]*[^;,}\\])\\r\\n\"'<>\\s]"),
+           ")(\\s*=\\s*)(?!\\{)[^;}\\])\\r\\n\"'<>]*[^;}\\])\\r\\n\"'<>\\s]"),
     "\\1\\2\\3<redacted>",
     metin,
     perl = TRUE

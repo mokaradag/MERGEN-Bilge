@@ -87,7 +87,9 @@ mergen_saved_chats_merge_newer <- function(db_chats, dispatch_snapshot, current,
     # Gönderimden sonra hem DB hem yerel etkinlik ilerlediyse transkript iki
     # kaynağın birleşimidir; sayı eşitliği tam olduğunu kanıtlamaz.
     once_sayi <- sayi(once$message_count)
-    if (isTRUE(db_sayi > once_sayi) && isTRUE(yerel_sayi > once_sayi)) {
+    kayitsiz_vardi <- any(vapply(once$messages, mergen_chat_message_unsaved, logical(1)))
+    if ((isTRUE(db_sayi > once_sayi) && isTRUE(yerel_sayi > once_sayi)) ||
+        (kayitsiz_vardi && !identical(once$messages, current[[k]]$messages))) {
       birlesik[[k]]$transkript_yenile <- TRUE
     }
     # DB bu oturumun güncellemesini zaten içeriyorsa DB sırası korunur; yalnızca

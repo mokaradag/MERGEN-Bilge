@@ -136,8 +136,8 @@ testthat::test_that("etkinlik zamanı yalnızca desteklenen biçimin tamamı eş
                     "2026-11-20")
     beklenen <- as.numeric(as.POSIXct(c("2026-11-20 10:00:05.25", "2026-11-20 10:00:05", "2026-11-20 10:00:00",
                                         "2026-11-20 10:30:00", "2026-11-20 00:00:00"), tz = "Europe/Istanbul"))
-    testthat::expect_equal(env$mergen_chat_activity_seconds_vec(gecerli), beklenen, info = tz)
-    testthat::expect_equal(vapply(gecerli, env$mergen_chat_activity_seconds, numeric(1)), beklenen, info = tz)
+    testthat::expect_identical(env$mergen_chat_activity_seconds_vec(gecerli), beklenen, info = tz)
+    testthat::expect_identical(vapply(gecerli, env$mergen_chat_activity_seconds, numeric(1)), beklenen, info = tz)
   })
 })
 

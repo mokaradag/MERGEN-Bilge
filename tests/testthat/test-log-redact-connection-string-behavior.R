@@ -393,3 +393,10 @@ test_that("maskelenmiş DB uyarısı warn = 2 altında da fırlatmaz ve ham kiml
   expect_true(any(grepl("[TEST] okuma", yazilan, fixed = TRUE)))
   expect_false(any(grepl("GizliKaynak|gizli_kullanici", yazilan)))
 })
+
+test_that("ODBC alanında virgül korunmasız kalmaz ve boş parola sonraki tanıyı tüketmez", {
+  expect_identical(redacted_condition_message(simpleError("Database=Reporting,Payroll;UID=demo")),
+                   "Database=<redacted>;UID=<redacted>")
+  expect_identical(redacted_condition_message(simpleError("PWD=\nLogin timeout expired")),
+                   "PWD=<redacted>\nLogin timeout expired")
+})

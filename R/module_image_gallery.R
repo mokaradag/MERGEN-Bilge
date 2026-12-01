@@ -104,9 +104,9 @@ imageGalleryServer <- function(id, current_user_id) {
       if (!is.data.frame(a) || !is.data.frame(b)) return(FALSE)
       if (nrow(a) != nrow(b)) return(FALSE)
       if (nrow(a) == 0) return(TRUE)
-      a_key <- paste(a$file_path, a$file_size, sep = "|")
-      b_key <- paste(b$file_path, b$file_size, sep = "|")
-      setequal(a_key, b_key)
+      idx <- match(a$file_path, b$file_path)
+      identical(names(a), names(b)) && !anyNA(idx) &&
+        all(vapply(names(a), function(k) identical(a[[k]], b[[k]][idx]), logical(1)))
     }
 
     # Gerçek (senkron) tarama gövdesi; yalnızca ertelenmiş geri çağrıdan koşar.
@@ -211,6 +211,10 @@ imageGalleryServer <- function(id, current_user_id) {
     if (exists("mergen_session_on_owner_change", mode = "function", inherits = TRUE)) {
       mergen_session_on_owner_change(session, function(neden) {
         galeri_sahibi$uid <- NA_integer_
+        if (!is.null(onay_sahibi$tekil) || !is.null(onay_sahibi$tumu)) {
+          shinyjs::runjs(sprintf("if(document.getElementById('%s')) $('#shiny-modal').modal('hide');", ns("gallery_confirmation")))
+        }
+        onay_sahibi$bekleyen <- NULL
         onay_sahibi$tekil <- NULL
         onay_sahibi$tumu <- NULL
         cached_images(empty_images_df())
@@ -251,7 +255,7 @@ imageGalleryServer <- function(id, current_user_id) {
       belirtec <- sprintf("%s-%d", tur, onay_sahibi$sayac)
       onay_sahibi[[tur]] <- list(sahip = sahip, belirtec = belirtec, bilgi = bilgi)
       tags$button(if (identical(tur, "tumu")) "Evet, Tümünü Sil" else "Evet, Sil",
-                  type = "button", class = "btn btn-default btn-modern btn-danger",
+                  id = ns("gallery_confirmation"), type = "button", class = "btn btn-default btn-modern btn-danger",
                   onclick = sprintf("Shiny.setInputValue('%s', '%s', {priority: 'event'});",
                                     ns(paste0("confirm_", if (identical(tur, "tumu")) "clear_all_images" else "delete_image")),
                                     belirtec))
@@ -564,7 +568,7 @@ imageGalleryServer <- function(id, current_user_id) {
 
     observeEvent(input$clear_all_images, {
       imgs <- filtered_images()
-      if (nrow(imgs) > 0) {
+      if (nrow(imgs) > 0 || length(onay_sahibi$bekleyen)) {
         acan_sahip <- silme_sahibi()
         if (is.na(acan_sahip)) return(silme_reddedildi())
         showModal(modalDialog(
@@ -587,7 +591,10 @@ imageGalleryServer <- function(id, current_user_id) {
       removeModal()
       sahip <- silme_sahibi()
       if (is.na(sahip) || !identical(sahip, kayit$sahip)) return(silme_reddedildi())
-      deleted_count <- delete_all_user_images(sahip)
+      deleted_count <- if (length(onay_sahibi$bekleyen)) {
+        delete_all_user_images(sahip, onay_sahibi$bekleyen)
+      } else delete_all_user_images(sahip)
+      onay_sahibi$bekleyen <- attr(deleted_count, "incomplete")
       # Yalnızca mesajı değişen söyleşilerin geçmiş kaydı düşer; hiçbiri
       # değişmediyse önbellek korunur (ilgisiz söyleşiler yeniden okunmaz).
       etkilenen <- as.character(attr(deleted_count, "chat_ids") %||% character())
@@ -595,7 +602,9 @@ imageGalleryServer <- function(id, current_user_id) {
       clear_all_trigger(clear_all_trigger() + 1)
       refresh_trigger(refresh_trigger() + 1)
       current_page(1)
-      showToast(session, sprintf("%d görsel silindi.", deleted_count), "warning")
+      bildirim <- sprintf("%d görsel silindi.", deleted_count)
+      if (length(onay_sahibi$bekleyen)) bildirim <- paste(bildirim, "Bazı söyleşi kayıtları güncellenemedi. Tümünü Temizle ile yeniden deneyin.")
+      showToast(session, bildirim, "warning")
     })
 
     observeEvent(input$navigate_to_chat, {
