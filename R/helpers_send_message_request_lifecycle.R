@@ -255,10 +255,3 @@ mergen_resolve_existing_prompt <- function(prompt_id, values, user_id) {
   }
   list(prompt = candidate, context = messages[seq_len(last_user)])
 }
-
-# İstem koşulu istekle taşınır; gecikmiş yanıt güncel oturum durumundan almaz.
-mergen_bind_prompt_writer <- function(writer, guard) {
-  force(writer)
-  force(guard)
-  function(...) writer(..., prompt_guard = guard)
-}

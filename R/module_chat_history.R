@@ -718,9 +718,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
       mergen_session_on_owner_change(session, function(neden) {
         gecersiz_kil()
         acik_sekme <- try(shiny::isolate(session$rootScope()$input$tabs), silent = TRUE)
-        if (!identical(acik_sekme, "history")) {
-          isitma$etkin <- FALSE
-        }
+        isitma$etkin <- identical(acik_sekme, "history")
         messages_cache(list())
       })
     }

@@ -189,6 +189,8 @@ const context = vm.createContext({
   } }
 });
 context.window = context;
+context.localStorage = { getItem: () => null };
+vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../www/js/shiny_message_handlers.js'), 'utf8'), context);
 vm.runInContext(pendingSource, context, { filename: 'chat_pending_message.js' });
 vm.runInContext(source, context, { filename: 'input_handlers.js' });
 

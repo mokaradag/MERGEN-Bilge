@@ -45,24 +45,6 @@ $(document).ready(function() {
     refreshChatInput($input[0]);
   }
 
-  let sahipNesli = 0;
-  let eskiTaslakSilindi = false;
-  if (window.Shiny && typeof Shiny.addCustomMessageHandler === 'function') {
-    Shiny.addCustomMessageHandler('mergenBekleyenIstemSifirla', function(veri) {
-      const nesil = veri && veri.nesil;
-      if (Number.isSafeInteger(nesil)) sahipNesli = Math.max(sahipNesli, nesil);
-      if (window.MergenBekleyenIstem) window.MergenBekleyenIstem.sahipDegisti(veri);
-      else if (!veri || veri.neden !== 'yetki_degisti') {
-        clearChatInput($(getChatInputElement()));
-        eskiTaslakSilindi = true;
-      }
-    });
-  }
-  document.addEventListener('beforeinput', function(e) {
-    if (eskiTaslakSilindi && e.target === getChatInputElement() &&
-        (e.inputType === 'historyUndo' || e.inputType === 'historyRedo')) e.preventDefault();
-  }, true);
-
   function sendPromptFromInput(inputEl) {
     // İyimser bekleyen balon modülü (chat_pending_message.js) varsa kullanılır.
     const bekleyen = window.MergenBekleyenIstem;
@@ -95,7 +77,7 @@ $(document).ready(function() {
       text: promptText,
       nonce: Math.random(),
       client_id: istemKimligi,
-      sahip_nesli: sahipNesli
+      sahip_nesli: window.mergenIstemSahipNesli || 0
     }, { priority: "event" });
 
     clearChatInput($input);

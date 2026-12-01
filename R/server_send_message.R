@@ -132,8 +132,6 @@ sendMessageInit <- function(
 
     tool_family <- routing_info$tool_family
     current_settings <- routing_info$current_settings
-    cfg_excel_on <- routing_info$cfg_excel_on
-    cfg_sql_analysis_on <- routing_info$cfg_sql_analysis_on
 
     # Süreç-geneli kabul-denetimi (backpressure; varsayılan KAPALI). Tür araç ailesinden çözülür.
     bp_admission <- mergen_send_message_acquire_slot(mergen_send_message_backpressure_kind(tool_family))
@@ -151,7 +149,6 @@ sendMessageInit <- function(
       as.numeric(difftime(Sys.time(), request_start_time, units = "secs"))
     ))
 
-    pending_chat_title <- NULL
     defer_chat_creation <- is.null(values$current_chat_id) &&
       mergen_should_defer_chat_creation(
         tool_family = tool_family,
@@ -171,11 +168,8 @@ sendMessageInit <- function(
       generate_title_from_prompt = chat_generate_title_from_prompt
     )
 
-    if (!isTRUE(chat_prepare$ok)) {
-      return(invisible(NULL))
-    }
+    if (!isTRUE(chat_prepare$ok)) return(invisible(NULL))
 
-    pending_chat_title <- chat_prepare$pending_chat_title
     mergen_clear_welcome_for_send_message(session, values)
 
     display_text <- if (nchar(user_message_text) > 0) user_message_text else "Seçili dosyaların özeti istendi."
@@ -532,7 +526,7 @@ sendMessageInit <- function(
           user_message_text = user_message_text,
           user_prompt_msg = user_prompt_msg,
           chat_id_val = chat_id_val,
-          pending_chat_title = pending_chat_title,
+          pending_chat_title = chat_prepare$pending_chat_title,
           saved_chats_data = saved_chats_data,
           add_message_fn = add_message_fn,
           reset_chat_state_fn = reset_chat_state_fn,

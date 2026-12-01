@@ -81,6 +81,7 @@ async function testPromptIsolation() {
   });
   c.window = c;
   c.KeyboardEvent = c.Event;
+  vm.runInContext(source, c);
   vm.runInContext(inputSource, c);
   input.value = 'önceki oturum';
   c.Shiny.mergenBekleyenIstemSifirla({ neden: 'sahip_degisti', nesil: 2 });

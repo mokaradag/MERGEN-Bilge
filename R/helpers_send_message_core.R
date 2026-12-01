@@ -9,6 +9,13 @@ if (!exists("mergen_new_send_message_request_id", mode = "function", inherits = 
   safe_source("R/helpers_send_message_request_lifecycle.R", encoding = "UTF-8")
 }
 
+# İstem koşulu istekle taşınır; gecikmiş yanıt güncel oturum durumundan almaz.
+mergen_bind_prompt_writer <- function(writer, guard) {
+  force(writer)
+  force(guard)
+  function(...) writer(..., prompt_guard = guard)
+}
+
 # LLM bağlamına girecek mesaj listesini hazırlar: (1) include_in_context = FALSE
 # olan mesajları eler, (2) Langflow imzalı Kaynakça işaretleyici bloğunu
 # assistant/AI mesaj içeriğinden SÖKER. İşaretleyici görünen mesajda ve DB'de

@@ -1623,3 +1623,34 @@ testthat::test_that("işçi okuması sürerken ad A -> B -> A değişirse yerel 
     testthat::expect_identical(filtered_history()$Chat_ID[1], "Söyleşi 1")
   }))
 })
+
+testthat::test_that("sahip değişince yeni geçmiş listesi yalnız açık Geçmiş sekmesinde okunur", {
+  kayit <- .yeni_gecmis_kaydi()
+  env <- .gecmis_modul_ortami(kayit)
+  env$mergen_session_on_owner_change <- function(session, callback) kayit$degistir <- callback
+  sohbetler <- shiny::reactiveVal(list())
+  sahip <- shiny::reactiveVal(7L)
+  oku <- env$load_history_rows_batch
+  env$load_history_rows_batch <- function(chat_ids, user_id) {
+    kayit$okuyan <- user_id
+    oku(chat_ids, user_id)
+  }
+  shiny::testServer(env$historyServer, args = list(all_messages = sohbetler, current_user_id = sahip), {
+    session$flushReact()
+    session$rootScope()$setInputs(tabs = "history")
+    sahip(8L)
+    kayit$degistir("sahip_degisti")
+    sohbetler(stats::setNames(.gecmis_sohbetleri(1L), "41"))
+    session$flushReact()
+    testthat::expect_equal(kayit$okuyan, 8L)
+    testthat::expect_identical(names(messages_cache()), "41")
+
+    session$rootScope()$setInputs(tabs = "chat")
+    sahip(9L)
+    kayit$degistir("sahip_degisti")
+    sohbetler(stats::setNames(.gecmis_sohbetleri(1L), "42"))
+    session$flushReact()
+    testthat::expect_length(messages_cache(), 0L)
+    testthat::expect_identical(kayit$cagri, 1L)
+  })
+})
