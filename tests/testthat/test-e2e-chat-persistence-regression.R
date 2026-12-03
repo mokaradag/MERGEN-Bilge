@@ -243,8 +243,8 @@ test_that("runtime files keep saved chat, history and gallery race contracts wir
 
   required_saved_patterns <- c(
     "last_deleted_chat_id <- reactiveVal(NULL)",
-    "do_load_chat <- function(chat_id, restore_tool = TRUE)",
-    "do_load_chat(chat_id, restore_tool = FALSE)",
+    "do_load_chat <- function(chat_id, restore_tool = TRUE, yerel_olusturuldu = NULL)",
+    "do_load_chat(chat_id, restore_tool = FALSE, yerel_olusturuldu = yerel_olusturuldu)",
     "identical(chat_id, last_deleted_chat_id())",
     "load_chat_in_progress()",
     "values$show_welcome <- TRUE",

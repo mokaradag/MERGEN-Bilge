@@ -254,6 +254,8 @@ db_message_format_row <- function(row, user_id = NULL) {
   }
 
   content_text <- trimws(content_text)
+  tanilama <- identical(msg_type, "ai_diagnostic")
+  if (tanilama) msg_type <- "ai"
 
   processed <- db_message_process_image_content(
     content_text = content_text,
@@ -301,6 +303,8 @@ db_message_format_row <- function(row, user_id = NULL) {
     type = msg_type,
     timestamp = format(timestamp_val, "%d.%m.%Y - %H:%M", tz = ts_tz)
   )
+
+  if (tanilama) base_msg$include_in_context <- FALSE
 
   if (!is.null(reasoning_text_saved)) {
     base_msg$reasoning_content <- reasoning_text_saved

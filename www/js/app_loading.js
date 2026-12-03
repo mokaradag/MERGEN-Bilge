@@ -101,6 +101,7 @@
   var skipIntro = false;
   var seenKeys = {};
   var lastStageLabel = "Başlatılıyor";
+  var stageLabelTimer = null;
 
   function laneApi() {
     return window.MergenStartupLane || null;
@@ -323,7 +324,6 @@
     maybeFinishFastLane();
   }
 
-  var stageLabelTimer = null;
   var richFinishTimer = null;
   // Şerit seçimi çözülünce kuyruğa alınan kapanış; hazır-olma geri çekilirse iptal edilir.
   var laneFinishTimer = null;

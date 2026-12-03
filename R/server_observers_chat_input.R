@@ -201,7 +201,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
     # aşamaz; send_message aynı doğrulanmış tek değeri alır.
     ham_metin <- as.character(istem[["text", exact = TRUE]] %||% "")[1]
     if (is.na(ham_metin)) ham_metin <- ""
-    if (nchar(ham_metin) > 20000) {
+    if (mergen_user_prompt_too_long(ham_metin)) {
       showToast(session, "Mesaj çok uzun. Lütfen 20.000 karakterle sınırlayın.", "warning")
       return(invisible(NULL))
     }

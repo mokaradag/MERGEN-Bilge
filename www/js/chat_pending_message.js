@@ -29,6 +29,7 @@
 
 $(document).ready(function() {
   const bekleyenIstemler = [];
+  let istemSirasi = 0;
   const kabulBekleyenler = [];
   const KABUL_DUGUM_BEKLEME_MS = 4000;
   // Sunucu sonucu için üst sınır: kayıp bir gönderim olayı (bağlantı açık)
@@ -64,10 +65,21 @@ $(document).ready(function() {
   // Kilit yalnızca sonucu beklenen istemlere aittir: onaylanmış istem metni
   // girdide tutulmadığı için kabul sonrası ek bir kilit gerekmez.
   function kilitliMi() {
-    for (let i = 0; i < bekleyenIstemler.length; i++) {
-      if (!bekleyenIstemler[i].ayrildi) return true;
+    for (const kayit of bekleyenIstemler) {
+      if (!kayit.ayrildi) return true;
     }
     return false;
+  }
+
+  // Etiket/simge, sunucu bu sırada değiştirmediyse geri yüklenir.
+  function dugmeGorunumunuGeriYukle(btn, ikon) {
+    if (ikon && ikon.className === 'fa-solid fa-spinner fa-spin') ikon.className = 'fa-solid fa-paper-plane';
+    if (btn.getAttribute('title') === 'Gönderiliyor…') {
+      if (dugmeOnceki.title === null) btn.removeAttribute('title'); else btn.setAttribute('title', dugmeOnceki.title);
+    }
+    if (btn.getAttribute('aria-label') === 'İstem gönderiliyor') {
+      if (dugmeOnceki.aria === null) btn.removeAttribute('aria-label'); else btn.setAttribute('aria-label', dugmeOnceki.aria);
+    }
   }
 
   // Düğme bekleme durumu: Durdur simgesi GÖSTERİLMEZ (tıklama yutulurken
@@ -99,18 +111,7 @@ $(document).ready(function() {
     btn.classList.remove('mergen-istem-bekliyor');
     btn.removeAttribute('aria-busy');
     btn.removeAttribute('aria-disabled');
-    // Etiket/simge yalnızca hâlâ kilidin koyduğu değerdeyse geri yüklenir;
-    // sunucu bu arada etiketi değiştirdiyse (ör. durdurma modundan çıkış)
-    // sunucunun değeri korunur.
-    if (!durdurModu && dugmeOnceki) {
-      if (ikon && ikon.className === 'fa-solid fa-spinner fa-spin') ikon.className = 'fa-solid fa-paper-plane';
-      if (btn.getAttribute('title') === 'Gönderiliyor…') {
-        if (dugmeOnceki.title == null) btn.removeAttribute('title'); else btn.setAttribute('title', dugmeOnceki.title);
-      }
-      if (btn.getAttribute('aria-label') === 'İstem gönderiliyor') {
-        if (dugmeOnceki.aria == null) btn.removeAttribute('aria-label'); else btn.setAttribute('aria-label', dugmeOnceki.aria);
-      }
-    }
+    if (!durdurModu && dugmeOnceki) dugmeGorunumunuGeriYukle(btn, ikon);
     dugmeOnceki = null;
   }
 
@@ -129,9 +130,9 @@ $(document).ready(function() {
     let baslik;
     if (sonBaslik) {
       baslik = sonBaslik.cloneNode(true);
-      baslik.querySelectorAll('.message-actions, [id]').forEach(function(el) {
+      for (const el of baslik.querySelectorAll('.message-actions, [id]')) {
         if (el.classList.contains('message-actions')) el.remove(); else el.removeAttribute('id');
-      });
+      }
     } else {
       const yeni = function(sinif, ebeveyn) {
         const el = document.createElement(sinif === 'fas fa-user' ? 'i' : 'div');
@@ -318,6 +319,57 @@ $(document).ready(function() {
     return false;
   }
 
+  function bolumleKesisiyor(b, d, eski) {
+    if (d.bas !== d.eskiSon) return d.bas < b.son && d.eskiSon > b.bas;
+    if (d.bas > b.bas && d.bas < b.son) return true;
+    // Satır sonuyla ayrılan ekleme, bölümün dışında kalır.
+    if (d.bas === b.son) return eski[b.son - 1] !== '\n' && d.eklenen[0] !== '\n';
+    return d.bas === b.bas && d.eklenen[d.eklenen.length - 1] !== '\n';
+  }
+
+  // Düzenleme sonrası sahiplik aralığını güncelle; aralık tüketildiyse düşür.
+  function bolumDegisikliginiUygula(b, d, eski, fark) {
+    if (d.secimli && d.bas <= b.bas && d.eskiSon >= b.son) {
+      // Seçimle tamamen değiştirilen bölüm: eklenen metin sahiplenilmez.
+      return false;
+    }
+    if (b.oncekiAyirici != null) {
+      if (d.eskiSon <= b.oncekiAyirici) b.oncekiAyirici += fark;
+      else if (d.bas <= b.oncekiAyirici) b.oncekiAyirici = null;
+    }
+    if (!bolumleKesisiyor(b, d, eski)) {
+      if (d.eskiSon <= b.bas) { b.bas += fark; b.son += fark; }
+      return true;
+    }
+    const bas = Math.min(b.bas, d.bas);
+    const son = Math.max(b.son + fark, d.yeniSon);
+    if (son <= bas) return false;
+    b.bas = bas;
+    b.son = son;
+    // Sahipliği yalnızca gerçek Geri Al kaydı geri yükler.
+    b.duzenlendi = true;
+    return true;
+  }
+
+  // Her düzenleme yığına eklenir; Geri Al başka bir silmeyi geri almış sayılmaz.
+  function oncekiDuzenlemeyiKaydet(eski) {
+    const bolumler = geriYuklemeler.map(function(b) { return Object.assign({}, b); });
+    duzenlemeYigini.push({ eski: eski, bolumler: bolumler });
+    if (duzenlemeYigini.length > DUZENLEME_YIGINI_SINIRI) duzenlemeYigini.shift();
+  }
+
+  function cakisanBolumleriIsaretle() {
+    // Her karakter en çok bir isteğe aittir: çakışan bölümler kalıcı olarak
+    // "çakıştı" sayılır, geç kabul onları kaldırmaz (sahip sıfırlaması kaldırır).
+    for (let a = 0; a < geriYuklemeler.length; a++) {
+      for (let c = a + 1; c < geriYuklemeler.length; c++) {
+        const x = geriYuklemeler[a];
+        const y = geriYuklemeler[c];
+        if (x.bas < y.son && y.bas < x.son) { x.cakisti = true; y.cakisti = true; }
+      }
+    }
+  }
+
   // Girdinin bilinen son değerinden bu yana yapılan değişikliği bölümlere uygular.
   // Programatik atamalar (Escape, gönderim sonrası temizleme) da buradan geçer.
   function bolumleriEsitle(imlec, girdiTuru) {
@@ -338,59 +390,12 @@ $(document).ready(function() {
     if (yeni === eski && !sd) return;
     const d = sd || duzenlemeBolgesi(eski, yeni, imlec);
     const fark = yeni.length - eski.length;
-    const ekleme = d.bas === d.eskiSon;
-    const oncekiBolumler = [];
-    for (let k = 0; k < geriYuklemeler.length; k++) oncekiBolumler.push(Object.assign({}, geriYuklemeler[k]));
-    // Her kullanıcı düzenlemesi (Geri Al değil) yığına eklenir: daha sonraki bir
-    // düzenlemenin geri alınması silmenin geri alınması sanılmaz.
-    if (!geriAl) {
-      duzenlemeYigini.push({ eski: eski, bolumler: oncekiBolumler });
-      while (duzenlemeYigini.length > DUZENLEME_YIGINI_SINIRI) duzenlemeYigini.shift();
-    }
+    if (!geriAl) oncekiDuzenlemeyiKaydet(eski);
     for (let i = 0; i < geriYuklemeler.length;) {
-      const b = geriYuklemeler[i];
-      if (d.secimli && d.bas <= b.bas && d.eskiSon >= b.son) {
-        // Seçimle tamamen değiştirilen bölüm: eklenen metin sahiplenilmez.
-        geriYuklemeler.splice(i, 1);
-        continue;
-      }
-      if (b.oncekiAyirici != null) {
-        if (d.eskiSon <= b.oncekiAyirici) b.oncekiAyirici += fark;
-        else if (d.bas <= b.oncekiAyirici) b.oncekiAyirici = null;
-      }
-      let icinde;
-      if (ekleme) {
-        // Sınırdaki ekleme bölüme katılır; yalnızca satır sonuyla ayrılan ekleme
-        // (ayrı satırdaki taslak) bölümün dışında kalır.
-        const sonSinir = d.bas === b.son && eski[b.son - 1] !== '\n' && d.eklenen[0] !== '\n';
-        const basSinir = d.bas === b.bas && d.eklenen[d.eklenen.length - 1] !== '\n';
-        icinde = (d.bas > b.bas && d.bas < b.son) || sonSinir || basSinir;
-      } else {
-        icinde = d.bas < b.son && d.eskiSon > b.bas;
-      }
-      if (!icinde) {
-        if (d.eskiSon <= b.bas) { b.bas += fark; b.son += fark; }
-        i++;
-        continue;
-      }
-      const bas = Math.min(b.bas, d.bas);
-      const son = Math.max(b.son + fark, d.yeniSon);
-      if (son <= bas) { geriYuklemeler.splice(i, 1); continue; }
-      b.bas = bas;
-      b.son = son;
-      // Sahipliği yalnızca gerçek Geri Al kaydı geri yükler.
-      b.duzenlendi = true;
-      i++;
+      if (bolumDegisikliginiUygula(geriYuklemeler[i], d, eski, fark)) i++;
+      else geriYuklemeler.splice(i, 1);
     }
-    // Her karakter en çok bir isteğe aittir: çakışan bölümler kalıcı olarak
-    // "çakıştı" sayılır, geç kabul onları kaldırmaz (sahip sıfırlaması kaldırır).
-    for (let a = 0; a < geriYuklemeler.length; a++) {
-      for (let c = a + 1; c < geriYuklemeler.length; c++) {
-        const x = geriYuklemeler[a];
-        const y = geriYuklemeler[c];
-        if (x.bas < y.son && y.bas < x.son) { x.cakisti = true; y.cakisti = true; }
-      }
-    }
+    cakisanBolumleriIsaretle();
     sahipsizleriBudala();
   }
 
@@ -507,35 +512,39 @@ $(document).ready(function() {
   }
 
 
-  // gizliTut: sonucu belirsiz (zaman aşımı) istemin balonu kaldırılmaz, gizli
-  // görünüm çapası olarak kapta kalır. Kap temizlenirse (Yeni Söyleşi/yükleme)
-  // çapa da gider; geç kabul böylece görünümün değişip değişmediğini bilir.
-  function reddet(kayit, bildirim, gizliTut) {
-    const ayniGorunum = !kayit.ayrildi;
-    if (gizliTut && kayit.el) {
-      kayit.el.style.display = 'none';
-      kayit.el.removeAttribute('aria-busy');
-    } else {
-      balonuKaldir(kayit);
+  // Önceki zaman aşımlarının gizli çapaları görünür içerik sayılmaz.
+  function sohbetKabiBosMu(kendiBalonu) {
+    if (!sohbetKabi) return false;
+    for (const dugum of sohbetKabi.children) {
+      if (dugum === kendiBalonu) continue;
+      if (!dugum.classList?.contains('mergen-bekleyen-istem') || dugum.style?.display !== 'none') return false;
     }
-    const geriYuklendi = metniGeriYukle(kayit);
+    return true;
+  }
+
+  function karsilamayiGeriGetir(kayit) {
     // Karşılama yalnızca görünüm hâlâ aynıysa (kapta başka balon yoksa) geri gelir;
     // kullanıcı bu arada bir söyleşi açtıysa etkin söyleşi gizlenmez.
+    if (kayit.ayrildi || !kayit.karsilamaGizlendi) return;
     const $karsilama = $('#welcome_fullscreen_container');
-    // Gizli zaman aşımı çapaları (önceki istemlerin) görünür içerik sayılmaz;
-    // görünür mesaj ya da balon varsa etkin söyleşi gizlenmez.
-    let kapBos = !!sohbetKabi;
-    for (let k = 0; kapBos && k < sohbetKabi.children.length; k++) {
-      const c = sohbetKabi.children[k];
-      kapBos = c === kayit.el || !!(c.classList && c.classList.contains('mergen-bekleyen-istem') &&
-        c.style && c.style.display === 'none');
-    }
-    if (ayniGorunum && kayit.karsilamaGizlendi && kapBos &&
-        $karsilama.children().length > 0) {
+    if (sohbetKabiBosMu(kayit.el) && $karsilama.children().length > 0) {
       kayit.karsilamaGeriGeldi = true;
       $karsilama.removeClass('hidden');
       $(sohbetKabi).hide();
     }
+  }
+
+  // Görünen dosya adı, seçimin öncekiyle aynı olduğunu kanıtlamaz.
+  function dosyaRetBildirimi(kayit) {
+    const ekVar = !!document.querySelector('#file_prompt_indicator_ui')?.children?.length;
+    const adDegisti = ekVar && !!kayit.ekImzasi && ekImzasi() !== kayit.ekImzasi;
+    const metin = 'Dosya istemi gönderilemedi ya da iletildiği doğrulanamadı. ';
+    if (adDegisti) return metin + 'Seçili dosya eki değişmiş olabilir; göndermeden önce dosya seçimini kontrol edin.';
+    if (ekVar) return metin + 'Göndermeden önce seçili dosya ekini kontrol edip tekrar deneyin.';
+    return metin + 'Lütfen dosyayı yeniden ekleyip tekrar deneyin.';
+  }
+
+  function retBildirimi(kayit, bildirim, geriYuklendi) {
     let metin = bildirim || 'İstem gönderilemedi; metin giriş alanına geri yüklendi.';
     // Metin + dosya istemi: metin geri yüklenir ama ek seçimi gönderimdekiyle
     // aynı olmayabilir; yeniden gönderim isteğin anlamını sessizce değiştirmesin.
@@ -547,17 +556,23 @@ $(document).ready(function() {
           ? ' Seçili dosya eki değişmiş olabilir; göndermeden önce dosya seçimini kontrol edin.'
           : ' Göndermeden önce seçili dosya ekini kontrol edin.');
     }
-    // Yalnız dosya istemi (metin yok): görünen ad dosya kimliğini kanıtlamaz
-    // (aynı adlı yeni dosya seçilmiş olabilir); özgün ek kesinmiş gibi duyurulmaz.
-    if (!geriYuklendi && !String(kayit.hamMetin || '').trim()) {
-      const ek = document.querySelector('#file_prompt_indicator_ui');
-      const ekVar = !!(ek && ek.children && ek.children.length > 0);
-      const adDegisti = ekVar && !!kayit.ekImzasi && ekImzasi() !== kayit.ekImzasi;
-      metin = 'Dosya istemi gönderilemedi ya da iletildiği doğrulanamadı. ' +
-        (adDegisti ? 'Seçili dosya eki değişmiş olabilir; göndermeden önce dosya seçimini kontrol edin.'
-          : (ekVar ? 'Göndermeden önce seçili dosya ekini kontrol edip tekrar deneyin.'
-            : 'Lütfen dosyayı yeniden ekleyip tekrar deneyin.'));
+    if (!geriYuklendi && !String(kayit.hamMetin || '').trim()) return dosyaRetBildirimi(kayit);
+    return metin;
+  }
+
+  // gizliTut: sonucu belirsiz (zaman aşımı) istemin balonu kaldırılmaz, gizli
+  // görünüm çapası olarak kapta kalır. Kap temizlenirse (Yeni Söyleşi/yükleme)
+  // çapa da gider; geç kabul böylece görünümün değişip değişmediğini bilir.
+  function reddet(kayit, bildirim, gizliTut) {
+    if (gizliTut && kayit.el) {
+      kayit.el.style.display = 'none';
+      kayit.el.removeAttribute('aria-busy');
+    } else {
+      balonuKaldir(kayit);
     }
+    const geriYuklendi = metniGeriYukle(kayit);
+    karsilamayiGeriGetir(kayit);
+    const metin = retBildirimi(kayit, bildirim, geriYuklendi);
     // Daha yeni bir istem hâlâ gönderiliyorsa onun durumu silinmez: bildirim
     // önceki isteme ait olduğunu belirtir ve süren gönderimi yeniden duyurur.
     canliBildir(kilitliMi() ? 'Önceki istem: ' + metin + ' Yeni istem gönderiliyor…' : metin);
@@ -797,7 +812,9 @@ $(document).ready(function() {
       duzenlemeYigini.length = 0;
       kabulEdilenler = {};
       sahipsizleriBudala();
-      const istemKimligi = 'istem_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+      // Sayaç aynı zaman dilimindeki gönderimleri, sayfa zamanı yeniden yüklemeleri ayırır.
+      const sayfaZamani = Math.floor(window.performance?.timeOrigin || Date.now());
+      const istemKimligi = 'istem_' + sayfaZamani.toString(36) + '_' + (++istemSirasi).toString(36);
       const gosterilecek = hamMetin.trim() || 'Seçili dosyaların özeti istendi.';
       const kayit = { id: istemKimligi, metin: gosterilecek, hamMetin: hamMetin, el: null,
                       karsilamaGizlendi: false, ayrildi: false, sunucuDugumu: null, ekImzasi: ekImzasi() };

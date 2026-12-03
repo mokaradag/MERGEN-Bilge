@@ -151,14 +151,21 @@ chatActionsInit <- function(input, session, values,
     target <- edit_target()
     new_txt <- input$edited_message_text
     if (is.null(target) || !is.character(new_txt) || length(new_txt) != 1L || is.na(new_txt)) return()
+    if (mergen_user_prompt_too_long(new_txt)) {
+      showToast(session, "Mesaj çok uzun. Lütfen 20.000 karakterle sınırlayın.", "warning")
+      return()
+    }
     new_txt <- trimws(new_txt)
+    messages <- values$messages
+    hedef_indeksi <- which(vapply(messages, function(m) identical(m$id, target$id), logical(1)))
     if (!nzchar(new_txt) || identical(new_txt, trimws(target$content))) {
       showToast(session, "Yeni bir istem yazın.", "warning")
       return()
     }
     if (!identical(mergen_canonical_user_id(values$current_chat_id), target$chat) ||
         !identical(mergen_canonical_user_id(resolve_current_user_id()), target$owner) ||
-        !any(vapply(values$messages, function(m) identical(m$id, target$id), logical(1)))) {
+        length(hedef_indeksi) != 1L ||
+        !identical(mergen_canonical_user_id(messages[[hedef_indeksi]]$db_id), target$message)) {
       edit_target(NULL)
       shiny::removeModal(session = session)
       showToast(session, "Etkin söyleşi değişti. İstemi yeniden açın.", "warning")
@@ -166,6 +173,11 @@ chatActionsInit <- function(input, session, values,
     }
     if (isTRUE(values$is_sending) || isTRUE(values$typing)) {
       showToast(session, "Önceki yanıt tamamlandıktan sonra düzenlemeyi gönderin.", "warning")
+      return()
+    }
+    gecmis <- messages[seq_len(hedef_indeksi - 1L)]
+    if (any(vapply(gecmis, mergen_chat_message_unsaved, logical(1)))) {
+      showToast(session, "Önceki mesajların tümü kaydedilemedi. Geçmiş eksik kalacağı için yeni söyleşi açılmadı.", "warning")
       return()
     }
     loader <- session$userData$mergen_open_edited_chat
@@ -186,7 +198,7 @@ chatActionsInit <- function(input, session, values,
     }
     edit_target(NULL)
     shiny::removeModal(session = session)
-    loader(as.character(branch$chat_id))
+    loader(as.character(branch$chat_id), branch$yerel_olusturuldu)
     if (identical(mergen_canonical_user_id(values$current_chat_id), branch$chat_id)) {
       last <- utils::tail(values$messages, 1L)
       last <- if (length(last)) last[[1L]] else NULL

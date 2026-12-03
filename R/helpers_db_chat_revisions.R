@@ -71,6 +71,9 @@ fork_chat_at_edited_prompt <- function(chat_id, user_id, message_id, content, ti
   if (any(ids <= 0L)) return(NULL)
   validate_chat_title(title)
   validate_message_content(content)
+  if (mergen_user_prompt_too_long(content)) {
+    stop("Mesaj çok uzun. Lütfen 20.000 karakterle sınırlayın.", call. = FALSE)
+  }
   content <- normalize_db_visible_value(content)
 
   conn_info <- db_acquire_tx_connection("primary")
@@ -134,5 +137,5 @@ fork_chat_at_edited_prompt <- function(chat_id, user_id, message_id, content, ti
                                            reasoning_column_absent = !reasoning)
   DBI::dbCommit(conn)
   committed <- TRUE
-  list(chat_id = new_chat_id, prompt_id = prompt_id)
+  list(chat_id = new_chat_id, prompt_id = prompt_id, yerel_olusturuldu = as.numeric(Sys.time()))
 }

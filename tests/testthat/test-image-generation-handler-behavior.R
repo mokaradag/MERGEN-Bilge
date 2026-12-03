@@ -80,14 +80,14 @@ testthat::test_that("API anahtarı boşsa handler erken döner ve TRUE verir", {
   testthat::expect_true(sonuc)
 })
 
-testthat::test_that("API anahtarı boşsa kullanıcıya Türkçe uyarı mesajı eklenir", {
+testthat::test_that("API anahtarı boşsa uyarı model yanıtından ayrı kaydedilir", {
   env <- .source_image_gen_for_test()
   fix <- .make_image_ctx(api_key = "")
 
   env$handle_image_generation_mode(fix$ctx)
   testthat::expect_length(fix$rec$messages, 1L)
   msg <- fix$rec$messages[[1]]
-  testthat::expect_identical(msg$type, "ai")
+  testthat::expect_identical(msg$type, "ai_diagnostic")
   testthat::expect_true(grepl("API anahtarı gerekli", msg$content, fixed = TRUE))
 })
 

@@ -47,6 +47,8 @@ chat_add_message <- function(session, values, settings_data, output,
   timestamp <- format_timestamp()
   message_id <- paste0("msg_", floor(as.numeric(Sys.time()) * 1000), "_", sample(1000:9999, 1))
 
+  tanilama <- identical(type, "ai_diagnostic")
+  if (tanilama) type <- "ai"
   chart_info <- NULL
   if (identical(type, "ai") && is.character(content) && length(content) > 0 &&
       grepl("```chartlab", content[1], fixed = TRUE)) {
@@ -66,7 +68,7 @@ chat_add_message <- function(session, values, settings_data, output,
     html_content = processed$html, has_code = processed$has_code,
     type = type, timestamp = timestamp,
     audio_src = audio_src, audio_voice = audio_voice,
-    include_in_context = !isFALSE(include_in_context)
+    include_in_context = !tanilama && !isFALSE(include_in_context)
   )
   
   new_message$prompt_guard <- prompt_guard
@@ -86,6 +88,7 @@ chat_add_message <- function(session, values, settings_data, output,
   if (isTRUE(persist_to_db) && !is.null(values$current_chat_id)) {
     tryCatch({
       msg_to_persist <- new_message
+      if (tanilama) msg_to_persist$type <- "ai_diagnostic"
       if (is.character(msg_to_persist$content) && nchar(msg_to_persist$content) > 19900) {
         msg_to_persist$content <- paste0(
           substr(msg_to_persist$content, 1, 19500),

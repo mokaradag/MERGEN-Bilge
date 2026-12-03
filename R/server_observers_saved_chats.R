@@ -105,7 +105,7 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
   # -------------------------------------------------------------------------
   # Ortak Sohbet Yükleme Fonksiyonu
   # -------------------------------------------------------------------------
-  do_load_chat <- function(chat_id, restore_tool = TRUE) {
+  do_load_chat <- function(chat_id, restore_tool = TRUE, yerel_olusturuldu = NULL) {
     # Boş veya NULL chat_id'yi yoksay
     if (is.null(chat_id) || !nzchar(chat_id)) {
       return()
@@ -223,6 +223,7 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
             mergen_chat_reconcile_hydrated_detail(detail, chat_to_load)
           } else { detail$hidrate_edildi <- TRUE; detail$transkript_yenile <- NULL; detail }
           saved_copy <- values$saved_chats %||% list()
+          if (!is.null(yerel_olusturuldu)) chat_to_load$yerel_olusturuldu <- yerel_olusturuldu
           saved_copy[[chat_id]] <- chat_to_load
           values$saved_chats <- saved_copy
         }
@@ -519,7 +520,9 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
   
   # Karşılama ekranından doğrudan gelen sohbet yükleme isteği
   # (eventReactive zincirini atlayarak ilk tıklama sorununu önler)
-  session$userData$mergen_open_edited_chat <- function(chat_id) do_load_chat(chat_id, restore_tool = FALSE)
+  session$userData$mergen_open_edited_chat <- function(chat_id, yerel_olusturuldu = NULL) {
+    do_load_chat(chat_id, restore_tool = FALSE, yerel_olusturuldu = yerel_olusturuldu)
+  }
   observeEvent(input$welcome_load_chat_id, {
     do_load_chat(input$welcome_load_chat_id)
   }, ignoreInit = TRUE)

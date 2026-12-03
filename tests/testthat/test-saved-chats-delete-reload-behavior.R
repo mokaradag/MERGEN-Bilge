@@ -442,3 +442,27 @@ testthat::test_that("düzenlenen dal gecikme kilidi sırasında okunur ve mevcut
     testthat::expect_true(shiny::isolate(kilit()))
   })
 })
+
+testthat::test_that("düzenlemeyle oluşturulan söyleşi eski tam liste sonucunda korunur", {
+  kayit <- new.env()
+  env <- .silme_ortami(kayit)
+  env$updateTabItems <- function(...) invisible(NULL)
+  env$load_feedback_from_db <- function(...) NULL
+  env$render_message_bubble_ui <- function(...) shiny::div()
+  env$load_chat_messages_from_db <- function(chat_id, user_id) list(
+    title = "Yeni dal", message_count = 1L,
+    messages = list(list(id = "11", db_id = 11L, type = "user", content = "Düzenlenen istem"))
+  )
+  testthat::local_mocked_bindings(delay = function(...) invisible(NULL), runjs = function(...) invisible(NULL),
+                                  .package = "shinyjs")
+  shiny::testServer(.yukleme_sunucusu(env, kayit, list(), etkin = "1"), {
+    session$userData$mergen_open_edited_chat("8", yerel_olusturuldu = 100)
+    kayitlar <- shiny::isolate(session$userData$.values$saved_chats)
+    testthat::expect_true(kayitlar[["8"]]$hidrate_edildi)
+    testthat::expect_identical(kayitlar[["8"]]$yerel_olusturuldu, 100)
+    onceki <- mergen_saved_chats_merge_newer(list(), list(), kayitlar, db_okuma_zamani = 99)
+    sonraki <- mergen_saved_chats_merge_newer(list(), list(), kayitlar, db_okuma_zamani = 101)
+    testthat::expect_identical(names(onceki), "8")
+    testthat::expect_length(sonraki, 0L)
+  })
+})

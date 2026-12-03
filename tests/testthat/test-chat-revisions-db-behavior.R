@@ -161,3 +161,34 @@ testthat::test_that("yanıt yazma işlemi başka sekmenin yeni isteminden sonra 
   n <- DBI::dbGetQuery(f$conn, "SELECT COUNT(*) AS n FROM MB_Messages WHERE MessageContent = 'alternatif'")$n
   testthat::expect_equal(n, 1L)
 })
+
+testthat::test_that("düzenleme işlemi ham istem uzunluğu aşılırsa yeni söyleşi yazmaz", {
+  f <- .chat_revision_fixture()
+  on.exit(DBI::dbDisconnect(f$conn))
+  metin <- paste0("İstem", strrep(" ", 20000L))
+  testthat::expect_error(f$env$fork_chat_at_edited_prompt(1L, 7L, 3L, metin, "Dal"), "20.000", fixed = TRUE)
+  testthat::expect_equal(DBI::dbGetQuery(f$conn, "SELECT COUNT(*) AS n FROM MB_Chats")$n, 2)
+  testthat::expect_true(mergen_user_prompt_too_long(strrep("ğ", 20001L)))
+  testthat::expect_false(mergen_user_prompt_too_long(strrep("ğ", 20000L)))
+})
+
+testthat::test_that("kayıtlı görsel üretim uyarısı son başarılı yanıtı bağlamdan çıkarmaz", {
+  env <- new.env(parent = globalenv())
+  root <- resolve_repo_root_for_tests()
+  sys.source(file.path(root, "R/helpers_send_message_core.R"), env)
+  sys.source(file.path(root, "R/helpers_chat_message_formatting.R"), env)
+  env$render_safe_markdown_html <- function(metin, ...) htmltools::htmlEscape(metin)
+  satir <- function(id, tur, metin) list(
+    MessageID = id, MessageType = tur, MessageContent = metin,
+    MessageTimestamp = as.POSIXct("2026-01-01", tz = "UTC")
+  )
+  mesajlar <- lapply(list(satir(1L, "user", "görsel isteği"),
+                         satir(2L, "ai", "başarılı görsel"),
+                         satir(3L, "ai_diagnostic", "görsel oluşturulamadı")),
+                    env$db_message_format_row)
+  testthat::expect_identical(mesajlar[[3L]]$type, "ai")
+  testthat::expect_false(mesajlar[[3L]]$include_in_context)
+  baglam <- env$mergen_prepare_context_messages(mesajlar)
+  testthat::expect_identical(vapply(baglam, `[[`, character(1), "content"),
+                             c("görsel isteği", "başarılı görsel"))
+})

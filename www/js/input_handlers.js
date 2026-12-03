@@ -75,7 +75,6 @@ $(document).ready(function() {
     // istemi yeni sahip adına işlemez.
     Shiny.setInputValue("send_prompt_from_js", {
       text: promptText,
-      nonce: Math.random(),
       client_id: istemKimligi,
       sahip_nesli: window.mergenIstemSahipNesli || 0
     }, { priority: "event" });

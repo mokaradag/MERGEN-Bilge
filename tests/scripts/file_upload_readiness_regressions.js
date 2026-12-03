@@ -28,7 +28,11 @@ function dugum() {
     attr: (ad, deger) => { if (ad === 'id') dugumler.set('#' + deger, el); return el; },
     prop: (ad, deger) => { el[ad] = deger; return el; },
     data: (ad, deger) => deger === undefined ? veri.get(ad) : (veri.set(ad, deger), el),
-    text: deger => deger === undefined ? metin : (metin = deger, el),
+    text: deger => {
+      if (deger === undefined) return metin;
+      metin = deger;
+      return el;
+    },
     hasClass: c => siniflar.has(c),
     addClass: c => { siniflar.add(c); return el; },
     removeClass: c => { siniflar.delete(c); return el; },
