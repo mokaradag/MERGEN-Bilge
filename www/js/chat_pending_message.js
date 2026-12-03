@@ -71,17 +71,6 @@ $(document).ready(function() {
     return false;
   }
 
-  // Etiket/simge, sunucu bu sırada değiştirmediyse geri yüklenir.
-  function dugmeGorunumunuGeriYukle(btn, ikon) {
-    if (ikon && ikon.className === 'fa-solid fa-spinner fa-spin') ikon.className = 'fa-solid fa-paper-plane';
-    if (btn.getAttribute('title') === 'Gönderiliyor…') {
-      if (dugmeOnceki.title === null) btn.removeAttribute('title'); else btn.setAttribute('title', dugmeOnceki.title);
-    }
-    if (btn.getAttribute('aria-label') === 'İstem gönderiliyor') {
-      if (dugmeOnceki.aria === null) btn.removeAttribute('aria-label'); else btn.setAttribute('aria-label', dugmeOnceki.aria);
-    }
-  }
-
   // Düğme bekleme durumu: Durdur simgesi GÖSTERİLMEZ (tıklama yutulurken
   // yanıltıcıydı); döner simge + "gönderiliyor" erişilebilir adı kullanılır.
   // Sunucu durdurma moduna geçtiyse simge/etiket sunucuya aittir, dokunulmaz.
@@ -111,7 +100,18 @@ $(document).ready(function() {
     btn.classList.remove('mergen-istem-bekliyor');
     btn.removeAttribute('aria-busy');
     btn.removeAttribute('aria-disabled');
-    if (!durdurModu && dugmeOnceki) dugmeGorunumunuGeriYukle(btn, ikon);
+    // Etiket/simge yalnızca hâlâ kilidin koyduğu değerdeyse geri yüklenir;
+    // sunucu bu arada etiketi değiştirdiyse (ör. durdurma modundan çıkış)
+    // sunucunun değeri korunur.
+    if (!durdurModu && dugmeOnceki) {
+      if (ikon && ikon.className === 'fa-solid fa-spinner fa-spin') ikon.className = 'fa-solid fa-paper-plane';
+      if (btn.getAttribute('title') === 'Gönderiliyor…') {
+        if (dugmeOnceki.title === null) btn.removeAttribute('title'); else btn.setAttribute('title', dugmeOnceki.title);
+      }
+      if (btn.getAttribute('aria-label') === 'İstem gönderiliyor') {
+        if (dugmeOnceki.aria === null) btn.removeAttribute('aria-label'); else btn.setAttribute('aria-label', dugmeOnceki.aria);
+      }
+    }
     dugmeOnceki = null;
   }
 
@@ -319,57 +319,6 @@ $(document).ready(function() {
     return false;
   }
 
-  function bolumleKesisiyor(b, d, eski) {
-    if (d.bas !== d.eskiSon) return d.bas < b.son && d.eskiSon > b.bas;
-    if (d.bas > b.bas && d.bas < b.son) return true;
-    // Satır sonuyla ayrılan ekleme, bölümün dışında kalır.
-    if (d.bas === b.son) return eski[b.son - 1] !== '\n' && d.eklenen[0] !== '\n';
-    return d.bas === b.bas && d.eklenen[d.eklenen.length - 1] !== '\n';
-  }
-
-  // Düzenleme sonrası sahiplik aralığını güncelle; aralık tüketildiyse düşür.
-  function bolumDegisikliginiUygula(b, d, eski, fark) {
-    if (d.secimli && d.bas <= b.bas && d.eskiSon >= b.son) {
-      // Seçimle tamamen değiştirilen bölüm: eklenen metin sahiplenilmez.
-      return false;
-    }
-    if (b.oncekiAyirici != null) {
-      if (d.eskiSon <= b.oncekiAyirici) b.oncekiAyirici += fark;
-      else if (d.bas <= b.oncekiAyirici) b.oncekiAyirici = null;
-    }
-    if (!bolumleKesisiyor(b, d, eski)) {
-      if (d.eskiSon <= b.bas) { b.bas += fark; b.son += fark; }
-      return true;
-    }
-    const bas = Math.min(b.bas, d.bas);
-    const son = Math.max(b.son + fark, d.yeniSon);
-    if (son <= bas) return false;
-    b.bas = bas;
-    b.son = son;
-    // Sahipliği yalnızca gerçek Geri Al kaydı geri yükler.
-    b.duzenlendi = true;
-    return true;
-  }
-
-  // Her düzenleme yığına eklenir; Geri Al başka bir silmeyi geri almış sayılmaz.
-  function oncekiDuzenlemeyiKaydet(eski) {
-    const bolumler = geriYuklemeler.map(function(b) { return Object.assign({}, b); });
-    duzenlemeYigini.push({ eski: eski, bolumler: bolumler });
-    if (duzenlemeYigini.length > DUZENLEME_YIGINI_SINIRI) duzenlemeYigini.shift();
-  }
-
-  function cakisanBolumleriIsaretle() {
-    // Her karakter en çok bir isteğe aittir: çakışan bölümler kalıcı olarak
-    // "çakıştı" sayılır, geç kabul onları kaldırmaz (sahip sıfırlaması kaldırır).
-    for (let a = 0; a < geriYuklemeler.length; a++) {
-      for (let c = a + 1; c < geriYuklemeler.length; c++) {
-        const x = geriYuklemeler[a];
-        const y = geriYuklemeler[c];
-        if (x.bas < y.son && y.bas < x.son) { x.cakisti = true; y.cakisti = true; }
-      }
-    }
-  }
-
   // Girdinin bilinen son değerinden bu yana yapılan değişikliği bölümlere uygular.
   // Programatik atamalar (Escape, gönderim sonrası temizleme) da buradan geçer.
   function bolumleriEsitle(imlec, girdiTuru) {
@@ -390,12 +339,59 @@ $(document).ready(function() {
     if (yeni === eski && !sd) return;
     const d = sd || duzenlemeBolgesi(eski, yeni, imlec);
     const fark = yeni.length - eski.length;
-    if (!geriAl) oncekiDuzenlemeyiKaydet(eski);
-    for (let i = 0; i < geriYuklemeler.length;) {
-      if (bolumDegisikliginiUygula(geriYuklemeler[i], d, eski, fark)) i++;
-      else geriYuklemeler.splice(i, 1);
+    const ekleme = d.bas === d.eskiSon;
+    const oncekiBolumler = [];
+    for (let k = 0; k < geriYuklemeler.length; k++) oncekiBolumler.push(Object.assign({}, geriYuklemeler[k]));
+    // Her kullanıcı düzenlemesi (Geri Al değil) yığına eklenir: daha sonraki bir
+    // düzenlemenin geri alınması silmenin geri alınması sanılmaz.
+    if (!geriAl) {
+      duzenlemeYigini.push({ eski: eski, bolumler: oncekiBolumler });
+      while (duzenlemeYigini.length > DUZENLEME_YIGINI_SINIRI) duzenlemeYigini.shift();
     }
-    cakisanBolumleriIsaretle();
+    for (let i = 0; i < geriYuklemeler.length;) {
+      const b = geriYuklemeler[i];
+      if (d.secimli && d.bas <= b.bas && d.eskiSon >= b.son) {
+        // Seçimle tamamen değiştirilen bölüm: eklenen metin sahiplenilmez.
+        geriYuklemeler.splice(i, 1);
+        continue;
+      }
+      if (b.oncekiAyirici != null) {
+        if (d.eskiSon <= b.oncekiAyirici) b.oncekiAyirici += fark;
+        else if (d.bas <= b.oncekiAyirici) b.oncekiAyirici = null;
+      }
+      let icinde;
+      if (ekleme) {
+        // Sınırdaki ekleme bölüme katılır; yalnızca satır sonuyla ayrılan ekleme
+        // (ayrı satırdaki taslak) bölümün dışında kalır.
+        const sonSinir = d.bas === b.son && eski[b.son - 1] !== '\n' && d.eklenen[0] !== '\n';
+        const basSinir = d.bas === b.bas && d.eklenen[d.eklenen.length - 1] !== '\n';
+        icinde = (d.bas > b.bas && d.bas < b.son) || sonSinir || basSinir;
+      } else {
+        icinde = d.bas < b.son && d.eskiSon > b.bas;
+      }
+      if (!icinde) {
+        if (d.eskiSon <= b.bas) { b.bas += fark; b.son += fark; }
+        i++;
+        continue;
+      }
+      const bas = Math.min(b.bas, d.bas);
+      const son = Math.max(b.son + fark, d.yeniSon);
+      if (son <= bas) { geriYuklemeler.splice(i, 1); continue; }
+      b.bas = bas;
+      b.son = son;
+      // Sahipliği yalnızca gerçek Geri Al kaydı geri yükler.
+      b.duzenlendi = true;
+      i++;
+    }
+    // Her karakter en çok bir isteğe aittir: çakışan bölümler kalıcı olarak
+    // "çakıştı" sayılır, geç kabul onları kaldırmaz (sahip sıfırlaması kaldırır).
+    for (let a = 0; a < geriYuklemeler.length; a++) {
+      for (let c = a + 1; c < geriYuklemeler.length; c++) {
+        const x = geriYuklemeler[a];
+        const y = geriYuklemeler[c];
+        if (x.bas < y.son && y.bas < x.son) { x.cakisti = true; y.cakisti = true; }
+      }
+    }
     sahipsizleriBudala();
   }
 
