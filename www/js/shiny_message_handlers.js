@@ -3,6 +3,30 @@
 
 $(document).ready(function() {
 
+  // Giriş alanı isteğe bağlı balon modülü yüklenmediğinde de sahip değişimini izler.
+  function eskiTaslakGecmisiniEngelle(e) {
+    if ((e.inputType === 'historyUndo' || e.inputType === 'historyRedo') &&
+        e.target === window.getMergenChatInputElement()) e.preventDefault();
+  }
+
+  Shiny.addCustomMessageHandler('mergenBekleyenIstemSifirla', function(veri) {
+    const nesil = veri && veri.nesil;
+    if (Number.isSafeInteger(nesil)) {
+      window.mergenIstemSahipNesli = Math.max(window.mergenIstemSahipNesli || 0, nesil);
+    }
+    if (window.MergenBekleyenIstem) {
+      window.MergenBekleyenIstem.sahipDegisti(veri);
+    } else if ((!veri || veri.neden !== 'yetki_degisti') && window.getMergenChatInputElement) {
+      const input = window.getMergenChatInputElement();
+      if (input) {
+        input.value = '';
+        if (window.adjustTextareaHeight) window.adjustTextareaHeight(input);
+        if (window.updateCharCounter) window.updateCharCounter();
+      }
+      document.addEventListener('beforeinput', eskiTaslakGecmisiniEngelle, true);
+    }
+  });
+
   function normalizeMessagePayload(value) {
     if (window.MergenEncoding &&
         typeof window.MergenEncoding.normalizePayload === 'function') {

@@ -211,8 +211,6 @@ serverBindChatEngineRuntime <- function(input,
     values,
     current_user_id = identity$current_user_id_provider,
     send_message_fn = send_message_proxy,
-    stop_generation = state$stop_generation,
-    reset_chat_state = reset_chat_state,
     feedback_modal = feedback_modal
   )
 

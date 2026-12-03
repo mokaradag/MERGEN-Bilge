@@ -48,19 +48,11 @@ pk_filter_status_is_degraded <- function(status) {
 }
 
 # Bozulma kodlarının Türkçe, kullanıcıya görünen karşılıkları.
+# Filtre durumu sonucun kapsamını söylemez: v2, bozuk filtrede analiz yapmaz.
 .pk_degradation_messages <- list(
-  filter_timeout = paste0(
-    "Filtre çıkarımı zaman aşımına uğradı; sorunuzdaki kısıt UYGULANAMADI ve ",
-    "analiz yetkiniz dâhilindeki tüm kayıtlar üzerinden yapıldı."
-  ),
-  filter_error = paste0(
-    "Filtre çıkarımı sırasında hata oluştu; sorunuzdaki kısıt UYGULANAMADI ve ",
-    "analiz yetkiniz dâhilindeki tüm kayıtlar üzerinden yapıldı."
-  ),
-  filter_malformed = paste0(
-    "Filtre çıkarımı geçersiz bir yanıt üretti; sorunuzdaki kısıt UYGULANAMADI ve ",
-    "analiz yetkiniz dâhilindeki tüm kayıtlar üzerinden yapıldı."
-  )
+  filter_timeout = "Filtre çıkarımı zaman aşımına uğradı; sorunuzdaki kısıt UYGULANAMADI.",
+  filter_error = "Filtre çıkarımı sırasında hata oluştu; sorunuzdaki kısıt UYGULANAMADI.",
+  filter_malformed = "Filtre çıkarımı geçersiz bir yanıt üretti; sorunuzdaki kısıt UYGULANAMADI."
 )
 
 #' Filtre durumundan kullanıcıya görünen bozulma kaydı üret

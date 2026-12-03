@@ -99,3 +99,22 @@ testthat::test_that("özel normalize_fn accumulated_text'e uygulanır", {
   )
   testthat::expect_identical(plan$final_text, "bosluklu")
 })
+
+test_that("upstream HTTP failures give actionable localized messages without provider text", {
+  cases <- c(
+    "401" = "API anahtar", "429" = "yoğun",
+    "408" = "zamanında", "504" = "zamanında",
+    "503" = "geçici", "422" = "Model seçiminizi"
+  )
+  for (code in names(cases)) {
+    plan <- mergen_stream_abort_cleanup_plan(
+      "", result = list(error = paste0("API_HTTP_ERROR_", code, ": provider-internal detail"))
+    )
+    expect_true(plan$track_error)
+    expect_match(plan$error, cases[[code]], fixed = TRUE)
+    expect_false(grepl("API_HTTP_ERROR|provider-internal", plan$error))
+  }
+  partial <- mergen_stream_abort_cleanup_plan("Partial", list(error = "API_HTTP_ERROR_503"))
+  expect_identical(partial$action, "finalize_partial")
+  expect_identical(partial$toast_type, "warning")
+})

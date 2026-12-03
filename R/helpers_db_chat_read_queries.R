@@ -78,7 +78,7 @@ db_chat_messages_query_sql <- function(with_reasoning, scoped) {
     if (isTRUE(scoped)) " AND c.UserID = ?" else "",
     " AND c.IsDeleted = 0",
     "
-      ORDER BY m.MessageOrder ASC
+      ORDER BY m.MessageOrder ASC, m.MessageID ASC
     "
   )
 }
@@ -95,7 +95,7 @@ db_chat_messages_batch_query_sql <- function(placeholder, with_reasoning, scoped
     " WHERE c.ChatID IN (", placeholder, ")",
     if (isTRUE(scoped)) " AND c.UserID = ?" else "",
     " AND c.IsDeleted = 0",
-    " ORDER BY c.ChatID ASC, m.MessageOrder ASC"
+    " ORDER BY c.ChatID ASC, m.MessageOrder ASC, m.MessageID ASC"
   )
 }
 

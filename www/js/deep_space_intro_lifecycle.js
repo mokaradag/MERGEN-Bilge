@@ -104,7 +104,15 @@ window.DeepSpaceIntroLifecycle = (function() {
     options = options || {};
     var documentRef = options.document || document;
     var callback = function() {
-      autoInit(options);
+      var lane = window.MergenStartupLane;
+      if (!lane || typeof lane.whenResolved !== 'function') {
+        autoInit(options);
+        return;
+      }
+      // Seçim yapılmadan WebGL başlatma; hızlı şerit sahneyi hiç kurmaz.
+      lane.whenResolved(function (resolved) {
+        if (resolved === 'rich_lane') autoInit(options);
+      });
     };
 
     if (documentRef.readyState === 'loading') {

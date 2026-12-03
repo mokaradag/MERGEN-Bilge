@@ -63,13 +63,18 @@ fileManagerUI <- function(id) {
 
           try {
             var $wrap = $(input).closest('.form-group');
-            $wrap.find('.progress').remove();
+            var $progress = $wrap.find('.shiny-file-input-progress');
+            $progress.removeClass('active').hide();
+            $progress.find('.progress-bar')
+              .removeClass('progress-bar-danger upload-complete upload-complete-success')
+              .css('width', '0%%').empty();
           } catch (e) {}
         }
 
-        $(document).off('change.mergenUploadLimit', '#' + inputId);
-        $(document).on('change.mergenUploadLimit', '#' + inputId, function(evt) {
+        // Dosyayı Shiny’nin input dinleyicisinden önce denetle.
+        document.addEventListener('change', function(evt) {
           var input = evt.target;
+          if (input.id !== inputId) return;
           var files = input.files || [];
           var rejected = [];
 
@@ -99,9 +104,8 @@ fileManagerUI <- function(id) {
             }
 
             alert('Dosya yüklenmedi. Dosya başına en fazla ' + maxMb + ' MB yükleyebilirsiniz.');
-            return false;
           }
-        });
+        }, true);
       })();
     ",
     jsonlite::toJSON(ns("bulk_upload"), auto_unbox = TRUE),

@@ -123,20 +123,16 @@ $(document).ready(function() {
     if (!$progress.length) return;
 
     const $bar = $progress.find('.progress-bar');
-    const $label = $progress.find('span');
+    const text = ($bar.text() || '').trim();
+    // Shiny, ancak uploadEnd onayından sonra ilerleme çubuğunu tamamlar.
+    const ready = !$progress.hasClass('active') && !$bar.hasClass('progress-bar-danger') &&
+      (text === 'Upload complete' || text === 'Aktarım için hazır');
+    if (ready && text === 'Upload complete') $bar.text('Aktarım için hazır');
+    else if (text === 'Finishing upload') $bar.text('Yükleme tamamlanıyor...');
+    $bar.toggleClass('upload-complete', ready);
 
-    if ($label.length) {
-      const text = ($label.text() || '').trim();
-      if (/upload complete/i.test(text)) {
-        $label.text('Aktarım için hazır');
-        $bar.addClass('upload-complete');
-      } else if (/uploading/i.test(text)) {
-        $label.text('Yükleniyor...');
-        $bar.removeClass('upload-complete');
-      } else {
-        $bar.removeClass('upload-complete');
-      }
-    }
+    const $uploadBtn = $('#file_manager_module-execute_bulk_upload');
+    $uploadBtn.prop('disabled', !ready || $uploadBtn.data('mergenDispatched') === true);
   }
 
   function initBulkUploadProgressObserver() {
@@ -144,7 +140,7 @@ $(document).ready(function() {
     if (!container || container._bulkProgressObserver) return;
 
     const observer = new MutationObserver(() => updateBulkUploadProgressBar());
-    observer.observe(container, { childList: true, subtree: true, characterData: true });
+    observer.observe(container, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
     container._bulkProgressObserver = observer;
     updateBulkUploadProgressBar();
   }
@@ -179,6 +175,7 @@ $(document).ready(function() {
       
       const $uploadBtn = $('<button></button>')
         .attr('id', 'file_manager_module-execute_bulk_upload')
+        .prop('disabled', true)
         .addClass('btn btn-modern btn-success')
         .html('<i class="fas fa-upload"></i> Dosyaları Yükle');
       
@@ -192,20 +189,10 @@ $(document).ready(function() {
       
       $uploadBtn.off('click').on('click', function(e) {
         e.preventDefault();
+        if (this.disabled) return;
+        // Çift tıklama aynı aktarımı iki kez başlatmasın; temizliği sunucu yapar.
+        $uploadBtn.data('mergenDispatched', true).prop('disabled', true);
         Shiny.setInputValue('file_manager_module-execute_bulk_upload', Math.random(), {priority: 'event'});
-          const $input = $('#file_manager_module-bulk_upload');
-          if ($input.length) {
-            const $grp = $input.closest('.input-group');
-            $input.val('');
-            $grp.find('.form-control').val('').attr('placeholder', 'Henüz dosya seçilmedi');
-           }
-          const $progress = $('#bulk_upload_div .shiny-file-input-progress');
-          $progress.hide();
-          $progress.find('.progress-bar').removeClass('upload-complete');
-          $('#bulk_upload_div .progress').hide();
-          $progress.find('.progress-bar').css('width', '0%');
-          $progress.find('.progress-bar').text('');
-          $progress.find('span').text('');
       });
 
       $clearBtn.off('click').on('click', function(e) {

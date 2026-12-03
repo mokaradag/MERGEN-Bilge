@@ -20,7 +20,7 @@ serverInitChatRuntime <- function(session, values, settings_data, output,
   # ---------------------------------------------------------------------------
   add_message <- function(content, type = "user", html = NULL, followups = NULL,
                           audio_src = NULL, audio_voice = NULL,
-                          reasoning_content = NULL) {
+                          reasoning_content = NULL, prompt_guard = NULL) {
 
     # SQL analizinin doğrudan dönen karakter/hata yanıtları normal LLM
     # sonlandırıcılarına uğramaz. Mesaj ekleme sınırı, bekleyen köken alt
@@ -66,7 +66,7 @@ serverInitChatRuntime <- function(session, values, settings_data, output,
       followups = followups,
       audio_src = audio_src,
       audio_voice = audio_voice,
-      reasoning_content = reasoning_content
+      reasoning_content = reasoning_content, prompt_guard = prompt_guard
     )
   }
 
@@ -83,9 +83,9 @@ serverInitChatRuntime <- function(session, values, settings_data, output,
   simulate_streaming_stoppable <- function(full_response, followups = NULL,
                                            on_complete = NULL, on_start = NULL,
                                            tts_engine = NULL, tts_voice = NULL,
-                                           request_id = NULL) {
+                                           request_id = NULL, prompt_guard = NULL) {
     chat_simulate_streaming(
-      request_id = request_id,
+      request_id = request_id, prompt_guard = prompt_guard,
       full_response = full_response,
       session = session,
       values = values,

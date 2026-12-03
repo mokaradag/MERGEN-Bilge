@@ -124,6 +124,7 @@
   top: 80px;
   right: 20px;
   z-index: 9999;
+  pointer-events: none; /* Bildirimler alttaki düğmelere tıklamayı engellemez. */
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -175,6 +176,7 @@
 }
 
 .toast-close {
+  pointer-events: auto;
   background: transparent;
   border: none;
   color: var(--text-muted);

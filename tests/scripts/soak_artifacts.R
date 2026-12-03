@@ -886,6 +886,9 @@ soak_build_evidence <- function(cfg, summary, inprocess, proxy_summary,
         key_owner_mismatch_rejected = isTRUE(interactive$key_owner_mismatch_rejected),
         tx_rollback_clean = isTRUE(interactive$rollback_pass),
         upload_validation_pass = isTRUE(interactive$upload_pass),
+        file_ingestion_pass = isTRUE(interactive$ingest_pass),
+        file_ingestion_failures = interactive$ingest_failures,
+        file_ingestion_bytes = interactive$ingest_bytes,
         mojibake_hits = interactive$mojibake_hits,
         note = interactive$note
       )

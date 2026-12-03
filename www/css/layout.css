@@ -207,13 +207,15 @@ body {
 }
 
 /* Geniş Ekran (Widescreen) Modu Düzeni */
-.content-wrapper.widescreen-mode {
-  margin-left: 250px !important;
-  transition: margin-left 0.3s ease;
-}
+@media (min-width: 769px) {
+  .content-wrapper.widescreen-mode {
+    margin-left: 250px !important;
+    transition: margin-left 0.3s ease;
+  }
 
-.sidebar-collapse .content-wrapper.widescreen-mode {
-  margin-left: 50px !important;
+  .sidebar-collapse .content-wrapper.widescreen-mode {
+    margin-left: 50px !important;
+  }
 }
 
 /* Navigasyon için içerik ayarlaması */
@@ -246,6 +248,28 @@ body {
 @media (max-width: 768px) {
   .content-wrapper {
     margin-left: 0 !important;
+    padding-top: 50px !important;
+  }
+
+  .main-header {
+    left: 0;
+    right: 0;
+  }
+
+  .main-header .logo {
+    width: 100%;
+  }
+
+  .main-header .navbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin-left: 0 !important;
+    background: transparent !important;
+  }
+
+  .main-header .sidebar-toggle {
+    display: block !important;
   }
 }
 

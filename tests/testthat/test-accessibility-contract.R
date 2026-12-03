@@ -182,6 +182,27 @@ testthat::test_that("toast sistemi canlı bölge ve etiketli kapat düğmesi iç
 })
 
 # ------------------------------------------------------------------------------
+test_that("toast bildirim gövdesi tıklamayı engellemez, kapatma düğmesi çalışabilir", {
+  css <- paste(readLines(file.path(resolve_repo_root_for_tests(), "www", "css", "components.css"),
+                         warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  expect_match(css, "\\.toast-container\\s*\\{[^}]*pointer-events:\\s*none", perl = TRUE)
+  expect_match(css, "\\.toast-close\\s*\\{[^}]*pointer-events:\\s*auto", perl = TRUE)
+})
+
+test_that("dar sohbet başlığı eylemler için yer ayırır ve simge düğmesi etiketlidir", {
+  header <- .a11y_read_repo_text("www/css/chat_header.css")
+  ui <- .a11y_read_repo_text("ui.R")
+  expect_match(header, "#chat_main_wrapper > \\.chat-header\\s*\\{[^}]*height:\\s*auto", perl = TRUE)
+  expect_match(header, "#new_chat_btn\\s*\\{[^}]*min-height:\\s*44px", perl = TRUE)
+  expect_match(ui, '"new_chat_btn"[^\n]*\n[^\n]*`aria-label` = "Yeni Söyleşi"', perl = TRUE)
+})
+
+test_that("mobil karşılama ve büyüyen giriş alanı birbirini örtmez", {
+  css <- .a11y_read_repo_text("www/css/welcome_modern.css")
+  expect_match(css, ".welcome-fullscreen-wrapper:not(.hidden) ~ .input-container", fixed = TRUE)
+  expect_match(css, "\\.modern-welcome-content\\s*\\{[^}]*overflow-y:\\s*auto", perl = TRUE)
+})
+
 # 5) Gönder/Durdur düğmesinin ekran okuyucu etiketi mod ile birlikte güncellenir.
 #    Görünür `title` zaten güncelleniyordu; aria-label de aynı çapalardan
 #    güncellenmelidir, böylece ekran okuyucu kullanıcısı modu kaybetmez.
