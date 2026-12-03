@@ -647,8 +647,7 @@ $(document).ready(function() {
     });
     // Görsel eşleşmesi kaptan ayrılan bekleyen istem yeniden görünür olur
     // (sonuç gelene dek istem kaybolmaz; kilit sonuca kadar sürer).
-    for (let i = 0; i < bekleyenIstemler.length; i++) {
-      const b = bekleyenIstemler[i];
+    for (const b of bekleyenIstemler) {
       if (b.sunucuDugumu && !kaptaMi(b.sunucuDugumu)) {
         b.sunucuDugumu = null;
         if (b.el) b.el.style.display = '';
