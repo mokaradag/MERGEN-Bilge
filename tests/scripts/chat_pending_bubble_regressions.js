@@ -183,7 +183,7 @@ const context = vm.createContext({
   TextDecoder, Uint8Array,
   MutationObserver: function (cb) { this.observe = (target, options) => observers.push({ cb, target, options, kuyruk: [] }); },
   // Gerçek Shiny gibi: işleyici tam bir parametre bildirmezse kayıt hata verir.
-  Shiny: { setInputValue: (name, value) => sent.push({ name, value }), addCustomMessageHandler: (n, fn) => {
+  Shiny: { setInputValue: (name, value, secenekler) => sent.push({ name, value, secenekler }), addCustomMessageHandler: (n, fn) => {
     if (typeof fn !== 'function' || fn.length !== 1) throw new Error('handler must be a function that takes one argument: ' + n);
     shinyHandlers[n] = fn;
   } }
@@ -1405,7 +1405,16 @@ context.MergenBekleyenIstem = null;
 input.value = 'eski sahip';
 shinyHandlers.mergenBekleyenIstemSifirla({ neden: 'sahip_degisti', nesil: 17 });
 assert.equal(input.value, '');
+// Balon modülü yokken özdeş iki gönderim de Shiny olay önceliğiyle iletilir.
+const gonderimSayisi = sent.length;
 sendClick('yeni sahip');
-assert.equal(sent[sent.length - 1].value.sahip_nesli, 17);
+sendClick('yeni sahip');
+assert.equal(sent.length, gonderimSayisi + 2);
+for (const olay of sent.slice(gonderimSayisi)) {
+  assert.equal(olay.name, 'send_prompt_from_js');
+  assert.equal(olay.value.text, 'yeni sahip');
+  assert.equal(olay.value.sahip_nesli, 17);
+  assert.equal(olay.secenekler.priority, 'event');
+}
 console.log('chat_pending_bubble_regressions: OK');
 })().catch(e => { console.error(e); process.exit(1); });

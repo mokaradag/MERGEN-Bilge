@@ -17,7 +17,7 @@ function dugum() {
   const el = { disabled: false };
   return Object.assign(el, {
     length: 1,
-    css: () => el, html: () => el, empty: () => el, show: () => el,
+    css: () => el, html: () => el, empty: () => { metin = ''; return el; }, show: () => el,
     hide: () => el, append: () => el, off: () => el, val: () => el,
     closest: () => el, ready: fn => fn(),
     on: (ad, secici, fn) => {
@@ -35,13 +35,19 @@ function dugum() {
     },
     hasClass: c => siniflar.has(c),
     addClass: c => { siniflar.add(c); return el; },
-    removeClass: c => { siniflar.delete(c); return el; },
+    removeClass: c => { for (const ad of c.split(' ')) siniflar.delete(ad); return el; },
     toggleClass: (c, acik) => { if (acik) siniflar.add(c); else siniflar.delete(c); return el; },
     find: c => c === '.progress-bar' ? cubuk : dugum()
   });
 }
 
-const belge = { querySelector: () => ({}) };
+let yakalananDegisiklik;
+const belge = {
+  querySelector: () => ({}),
+  addEventListener: (olay, isle, yakala) => {
+    if (olay === 'change') yakalananDegisiklik = { isle, yakala };
+  }
+};
 const durum = dugum();
 const cubuk = dugum();
 dugumler.set('#bulk_upload_div .shiny-file-input-progress', durum);
@@ -56,6 +62,39 @@ vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../www/js/file_handl
 const sec = () => olaylar.get('change:#file_manager_module-bulk_upload').call(secim);
 const tikla = btn => btn.click.call(btn, { preventDefault() {} });
 const aktifAnahtar = '#file_manager_module-execute_bulk_upload';
+
+if (process.argv.includes('--boyut-korumasini-sina')) {
+  const uyarilar = [];
+  baglam.alert = uyari => uyarilar.push(uyari);
+  const boyutKorumaBetigi = Buffer.from(fs.readFileSync(0, 'utf8'), 'base64').toString('utf8');
+  vm.runInContext(boyutKorumaBetigi, baglam);
+  assert.equal(yakalananDegisiklik?.yakala, true, 'sınır denetimi Shiny giriş dinleyicisinden önce çalışmalı');
+  const buyukSecim = {
+    id: 'file_manager_module-bulk_upload',
+    files: [{ name: 'büyük.txt', size: Number.MAX_SAFE_INTEGER }],
+    set value(deger) {
+      assert.equal(deger, '');
+      this.files = [];
+    }
+  };
+  const sarmal = dugum();
+  sarmal.find = secici => {
+    assert.equal(secici, '.shiny-file-input-progress');
+    return durum;
+  };
+  dugumler.set(buyukSecim, sarmal);
+  durum.addClass('active');
+  cubuk.addClass('upload-complete');
+  cubuk.text('Upload complete');
+
+  yakalananDegisiklik.isle({ target: buyukSecim });
+  assert.equal(buyukSecim.files.length, 0);
+  assert.equal(uyarilar.length, 1);
+  assert.equal(gonderilen.pop()[0], 'file_manager_module-bulk_upload_client_error');
+  assert.equal(durum.hasClass('active'), false);
+  assert.equal(cubuk.hasClass('upload-complete'), false);
+  assert.equal(cubuk.text(), '');
+}
 
 durum.addClass('active');
 sec();
