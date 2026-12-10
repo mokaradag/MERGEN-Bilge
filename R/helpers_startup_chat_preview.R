@@ -97,7 +97,11 @@ mergen_bounded_db_fetch_raw <- function(sql, params, dsn, encoding, name_encodin
   }
   if (sinirli) baglanti_args$interruptible <- TRUE
   conn <- do.call(DBI::dbConnect, baglanti_args)
-  on.exit(try(DBI::dbDisconnect(conn), silent = TRUE), add = TRUE)
+  sonuc_kumesi <- NULL
+  on.exit({
+    if (!is.null(sonuc_kumesi)) try(DBI::dbClearResult(sonuc_kumesi), silent = TRUE)
+    try(DBI::dbDisconnect(conn), silent = TRUE)
+  }, add = TRUE)
   connect_ms <- as.numeric(difftime(Sys.time(), connect_started, units = "secs")) * 1000
   # Bağlantı kurulumu bütçeyi tükettiyse oturum kurulumu (SET LOCK_TIMEOUT) dahil
   # hiçbir deyim gönderilmez; bağlantı on.exit ile kapanır.
@@ -138,23 +142,16 @@ mergen_bounded_db_fetch_raw <- function(sql, params, dsn, encoding, name_encodin
         stop("mergen_bounded_db_fetch_raw: sorgu süre bütçesi satır getirme sırasında tükendi.", call. = FALSE)
       }
     }
-    parcali_getir <- function() {
-      sonuc_kumesi <- DBI::dbSendQuery(conn, sql)
-      on.exit({
-        setTimeLimit(elapsed = Inf)
-        try(DBI::dbClearResult(sonuc_kumesi), silent = TRUE)
-      })
-      parcalar <- list()
-      repeat {
-        butce_denetle()
-        parca <- DBI::dbFetch(sonuc_kumesi, n = 1000L)
-        butce_denetle()
-        parcalar[[length(parcalar) + 1L]] <- parca
-        if (isTRUE(DBI::dbHasCompleted(sonuc_kumesi)) || !NROW(parca)) break
-      }
-      if (length(parcalar) == 1L) parcalar[[1L]] else do.call(rbind, parcalar)
+    sonuc_kumesi <- DBI::dbSendQuery(conn, sql)
+    parcalar <- list()
+    repeat {
+      butce_denetle()
+      parca <- DBI::dbFetch(sonuc_kumesi, n = 1000L)
+      butce_denetle()
+      parcalar[[length(parcalar) + 1L]] <- parca
+      if (isTRUE(DBI::dbHasCompleted(sonuc_kumesi)) || !NROW(parca)) break
     }
-    parcali_getir()
+    if (length(parcalar) == 1L) parcalar[[1L]] else do.call(rbind, parcalar)
   } else {
     DBI::dbGetQuery(conn, sql, params = params)
   }

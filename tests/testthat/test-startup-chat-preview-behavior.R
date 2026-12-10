@@ -756,16 +756,23 @@ testthat::test_that("zaman aşımı olmayan LOCK_TIMEOUT kurulum hatası ölümc
   okuyucu <- mergen_bounded_db_fetch_raw
   environment(okuyucu) <- new.env(parent = environment(okuyucu))
   sureler <- numeric()
-  environment(okuyucu)$setTimeLimit <- function(elapsed, ...) sureler <<- c(sureler, elapsed)
+  kapanis <- character()
+  environment(okuyucu)$setTimeLimit <- function(elapsed, ...) {
+    sureler <<- c(sureler, elapsed)
+    if (is.infinite(elapsed)) kapanis <<- c(kapanis, "sınır kalktı")
+  }
   sanal <- 0
   testthat::local_mocked_bindings(
     dbExecute = function(...) { sanal <<- 0.35; stop("desteklenmiyor") },
+    dbClearResult = function(...) { kapanis <<- c(kapanis, "sonuç kapandı"); invisible(TRUE) },
+    dbDisconnect = function(...) { kapanis <<- c(kapanis, "bağlantı kapandı"); invisible(TRUE) },
     .package = "DBI"
   )
   veri <- okuyucu("SELECT 1", list(), dsn = "DSN", encoding = "UTF-8",
                   name_encoding = "UTF-8", query_timeout = 0.6, saat = function() sanal)
   testthat::expect_identical(veri$ChatID, 1L)
   testthat::expect_equal(sureler, c(0.6, 0.25, Inf))
+  testthat::expect_identical(kapanis, c("sınır kalktı", "sonuç kapandı", "bağlantı kapandı"))
 })
 
 testthat::test_that("kurulum bütçeyi sanal saatte tükettiyse ana sorgu hiç gönderilmez", {

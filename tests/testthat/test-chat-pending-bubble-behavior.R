@@ -343,11 +343,17 @@ testthat::test_that("mesaj kaydı DB'ye yazılamasa da kullanıcı balonu yerel 
   testthat::expect_identical(mesaj2$id, "123")
   testthat::expect_identical(mesaj2$db_id, 123L)
 
+  onceki_mesajlar <- values$messages
+  onceki_kayitlar <- values$saved_chats[["5"]]$messages
+  cizim$eklendi <- FALSE
   env$save_message_safely <- function(...) stop(errorCondition("Son istem değişti.", class = "mergen_stale_prompt"))
   eski <- env$chat_add_message(oturum, values, ayarlar, output = NULL, content = "eski yanıt",
                                type = "ai", current_user_id = 7L, prompt_guard = list(user_id = 7L, message_id = 1L))
-  testthat::expect_false(eski$include_in_context)
-  testthat::expect_false(tail(values$messages, 1L)[[1]]$include_in_context)
+  testthat::expect_null(eski)
+  testthat::expect_false(cizim$eklendi)
+  testthat::expect_identical(values$messages, onceki_mesajlar)
+  testthat::expect_identical(values$saved_chats[["5"]]$messages, onceki_kayitlar)
+  testthat::expect_true(values$saved_chats[["5"]]$transkript_yenile)
 })
 
 testthat::test_that("bekleyen istem balonu istemci davranışı gerçek JavaScript ile korunur", {
