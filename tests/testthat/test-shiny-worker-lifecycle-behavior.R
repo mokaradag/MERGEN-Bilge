@@ -439,7 +439,10 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
     .lifecycle_drain()
     session$flushReact()
     expect_length(rec$saved, 1L)
-    expect_identical(rec$saved[[1]]$content, "kısmi yanıt")
+    expect_identical(rec$saved[[1]]$content, "*Yanıt tamamlanmadı.*\n\nkısmi yanıt")
+    expect_identical(rec$saved[[1]]$type, "ai_diagnostic")
+    expect_false(rec$saved[[1]]$include_in_context)
+    expect_false(values$messages[[1]]$include_in_context)
     expect_false(rec$saved[[1]]$is_streaming)
     expect_null(shiny::isolate(active()))
     expect_false(shiny::isolate(values$is_sending))
@@ -494,7 +497,8 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       env$handle_true_streaming_mode(ctx)
       rec$stream$ui_started <- TRUE
       rec$stream$accumulated_text <- "kısmi yanıt"
-      values$messages <- list(list(id = rec$stream$msg_id, content = "kısmi yanıt", is_streaming = TRUE))
+      values$messages <- list(list(id = rec$stream$msg_id, type = "ai", content = "kısmi yanıt",
+                                   is_streaming = TRUE, include_in_context = TRUE))
       # İşçi başarıyla biter; yoklayıcı sonucu henüz tüketmemiştir.
       rec$resolve(list(success = TRUE, content = "tam yanıt"))
       .lifecycle_drain()
@@ -502,7 +506,15 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       session$flushReact()
       .lifecycle_drain()
       expect_length(rec$saved, 1L)
-      expect_identical(rec$saved[[1]]$content, if (change == "stop") "kısmi yanıt" else "tam yanıt", info = change)
+      if (change == "stop") {
+        expect_identical(rec$saved[[1]]$content, "*Yanıt tamamlanmadı.*\n\nkısmi yanıt")
+        expect_identical(rec$saved[[1]]$type, "ai_diagnostic")
+        expect_false(rec$saved[[1]]$include_in_context)
+      } else {
+        expect_identical(rec$saved[[1]]$content, "tam yanıt")
+        expect_identical(rec$saved[[1]]$type, "ai")
+        expect_true(rec$saved[[1]]$include_in_context)
+      }
       expect_identical(rec$followups, if (change == "stop") 0L else 1L, info = change)
       expect_null(shiny::isolate(active()))
       expect_false(shiny::isolate(values$is_sending))
