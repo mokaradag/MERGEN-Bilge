@@ -341,7 +341,7 @@ mergen_chat_activity_seconds <- function(value, tz = "Europe/Istanbul") {
     if (is.na(value)) return(NA_real_)
     bolge <- attr(value, "tzone")
     if (length(bolge) && toupper(as.character(bolge[1])) %in% c("UTC", "GMT")) {
-      return(as.numeric(as.POSIXct(format(value, "%Y-%m-%d %H:%M:%S", tz = "UTC"), tz = tz)))
+      return(mergen_chat_activity_seconds_vec(list(value), tz = tz)[1])
     }
     return(as.numeric(value))
   }
@@ -401,8 +401,9 @@ mergen_chat_activity_seconds_vec <- function(degerler, tz = "Europe/Istanbul") {
   sonuc[sayi] <- ham[sayi]
   utc <- which(tur == "utc")
   if (length(utc)) {
-    duvar <- format(as.POSIXct(ham[utc], origin = "1970-01-01", tz = "UTC"), "%Y-%m-%d %H:%M:%S", tz = "UTC")
-    sonuc[utc] <- as.numeric(as.POSIXct(duvar, tz = tz))
+    tam <- floor(ham[utc])
+    duvar <- format(as.POSIXct(tam, origin = "1970-01-01", tz = "UTC"), "%Y-%m-%d %H:%M:%S", tz = "UTC")
+    sonuc[utc] <- as.numeric(as.POSIXct(duvar, tz = tz)) + (ham[utc] - tam)
   }
   kalan <- which(tur == "metin")
   if (length(kalan)) sonuc[kalan] <- mergen_chat_activity_text_seconds(metin[kalan], tz)
@@ -412,7 +413,7 @@ mergen_chat_activity_seconds_vec <- function(degerler, tz = "Europe/Istanbul") {
 
 # Yerel mesaj DB'ye kaydedilmemiş mi (db_id yok ve DB kimlikleri arasında değil)?
 mergen_chat_message_unsaved <- function(m, db_ids = character()) {
-  if (!is.list(m)) return(FALSE)
+  if (!is.list(m) || isTRUE(m$yalnizca_gorunum) || isTRUE(m$bayat_istem)) return(FALSE)
   db_id <- m$db_id
   if (!is.null(db_id) && length(db_id) > 0L && !is.na(db_id[1]) && nzchar(trimws(as.character(db_id[1])))) return(FALSE)
   mid <- suppressWarnings(as.character(m$id %||% "")[1])

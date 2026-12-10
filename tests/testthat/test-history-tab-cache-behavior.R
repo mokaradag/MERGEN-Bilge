@@ -280,16 +280,15 @@ testthat::test_that("liste değişimi sınırı aşan eşzamanlı SQL çalışt�
     hesap <- 0L
     # Tam liste geldi: 300 söyleşi. Gözlemci tek seferde 290 söyleşiyi çekmemeli.
     shiny::isolate(sohbetler(.gecmis_sohbetleri(300L)))
-    session$flushReact()
+    reaktif_bosalt <- getFromNamespace("flushReact", "shiny")
+    reaktif_bosalt()
     testthat::expect_true(all(lengths(kayit$kimlikler) <= 60L))
     # Partiler TEK TEK çalıştırılır ve her birinden sonra Shiny boşaltılır: ara
     # partiler tabloyu yeniden kurmaz, yalnızca zincir sonundaki yayın kurar.
     parti_adimlari <- integer()   # parti çalıştıran her adımdaki yeniden kurulum sayısı
     diger <- 0L                    # parti dışı geri çağrılardaki yeniden kurulumlar
-    # Her adımda TAM BİR geri çağrı çalışır: session$flushReact() later
-    # kuyruğunu da boşalttığı (geçen süreye göre birden çok parti koşturabildiği)
-    # için yalnızca reaktif boşaltma yapılır.
-    reaktif_bosalt <- getFromNamespace("flushReact", "shiny")
+    # Yalnız reaktifleri boşaltmak zamanlayıcı kuyruğunun ilk partisini
+    # ölçüm başlamadan tüketmez ve her turda tek partiyi ölçmeye izin verir.
     son <- Sys.time() + 10
     while (!later::loop_empty() && Sys.time() < son) {
       oncesi <- hesap
@@ -1174,7 +1173,7 @@ testthat::test_that("Yenile sıfırlamayı hemen yayımlar, başarıyı yeni sat
   }))
 })
 
-testthat::test_that("sekme açılışı yalnızca ilk 60 söyleşinin süresi dolmuş kayıtlarını yeniden doğrular", {
+testthat::test_that("sekme açılışı ilk sayfa dışındaki süresi dolmuş kayıtları da partili doğrular", {
   kayit <- .yeni_gecmis_kaydi()
   env <- .gecmis_modul_ortami(kayit)
   later::with_temp_loop(shiny::testServer(env$historyServer,
@@ -1198,9 +1197,9 @@ testthat::test_that("sekme açılışı yalnızca ilk 60 söyleşinin süresi do
     kayit$etiket <- "güncel alıntı çğış"
     session$setInputs(external_refresh_trigger = 3)
     testthat::expect_identical(kayit$cagri, onceki + 1L)
-    testthat::expect_identical(kayit$kimlikler[[length(kayit$kimlikler)]], "1")
+    testthat::expect_setequal(kayit$kimlikler[[length(kayit$kimlikler)]], c("1", "70"))
     testthat::expect_identical(messages_cache()[["1"]]$rows[[1]]$Soru, "güncel alıntı çğış")
-    testthat::expect_false(identical(messages_cache()[["70"]]$rows[[1]]$Soru, "güncel alıntı çğış"))
+    testthat::expect_identical(messages_cache()[["70"]]$rows[[1]]$Soru, "güncel alıntı çğış")
   }))
 })
 
@@ -1653,4 +1652,33 @@ testthat::test_that("sahip değişince yeni geçmiş listesi yalnız açık Geç
     testthat::expect_length(messages_cache(), 0L)
     testthat::expect_identical(kayit$cagri, 1L)
   })
+})
+
+testthat::test_that("Excel yüklenmeyen satırları kısmi olarak bildirir ve tam okumada uyarıyı kaldırır", {
+  testthat::skip_if_not_installed("writexl")
+  testthat::skip_if_not_installed("readxl")
+  kayit <- .yeni_gecmis_kaydi()
+  env <- .gecmis_modul_ortami(kayit)
+  env$downloadHandler <- function(filename, content, ...) {
+    kayit$disari_aktar <- content
+    shiny::downloadHandler(filename, content, ...)
+  }
+  dosya <- withr::local_tempfile(fileext = ".xlsx")
+  sohbetler <- .gecmis_sohbetleri(2L)
+  later::with_temp_loop(shiny::testServer(env$historyServer,
+                    args = list(all_messages = shiny::reactive(sohbetler), current_user_id = function() 7L), {
+    session$userData$saved_chats_full_loaded <- TRUE
+    session$flushReact()
+    kayit$basarisiz <- "2"
+    session$setInputs(external_refresh_trigger = 1L)
+    kayit$disari_aktar(dosya)
+    testthat::expect_identical(readxl::excel_sheets(dosya), c("Bilgi", "Geçmiş"))
+    testthat::expect_match(readxl::read_xlsx(dosya, "Bilgi")$Durum, "Kısmi sonuç", fixed = TRUE)
+    kayit$basarisiz <- character()
+    session$setInputs(refresh_history = 1L)
+    .zincir_bitene_dek(session)
+    kayit$disari_aktar(dosya)
+    testthat::expect_length(readxl::excel_sheets(dosya), 1L)
+    testthat::expect_equal(nrow(readxl::read_xlsx(dosya)), 2L)
+  }))
 })

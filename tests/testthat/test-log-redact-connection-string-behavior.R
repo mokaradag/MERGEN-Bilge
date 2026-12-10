@@ -400,3 +400,26 @@ test_that("ODBC alanında virgül korunmasız kalmaz ve boş parola sonraki tan�
   expect_identical(redacted_condition_message(simpleError("PWD=\nLogin timeout expired")),
                    "PWD=<redacted>\nLogin timeout expired")
 })
+
+test_that("sürücü tanısında geçersiz baytlar güvenli biçimde yer değiştirir", {
+  bozuk <- rawToChar(as.raw(0xff))
+  Encoding(bozuk) <- "UTF-8"
+  expect_identical(redact_connection_identifiers(c("Bağlantı zaman aşımı", bozuk, NA_character_)),
+                   c("Bağlantı zaman aşımı", "<redaksiyon uygulanamadi>", NA_character_))
+})
+
+test_that("log katmanı hassas URL alanlarını maskeler ve tanı kodunu korur", {
+  .redact_env_yalit()
+  veri <- "https://test.invalid/status?auth_token=ornek&sayfa=1&client_secret=deneme#durum"
+  expect_identical(redact_connection_identifiers(veri),
+                   "https://test.invalid/status?auth_token=<redacted>&sayfa=1&client_secret=<redacted>#durum")
+})
+
+test_that("izin reddi kategorisi sorgu gövdesi saklanırken korunur", {
+  izin <- mergen_db_error_log_summary(simpleError("The SELECT permission was denied on this object. <SQL> SELECT Başlık"))
+  sozdizimi <- mergen_db_error_log_summary(simpleError("Incorrect syntax near SELECT. <SQL> SELECT Başlık"))
+  expect_match(izin, "İzin reddedildi", fixed = TRUE)
+  expect_no_match(sozdizimi, "İzin reddedildi", fixed = TRUE)
+  expect_match(izin, "<SQL gizlendi>", fixed = TRUE)
+  expect_no_match(izin, "Başlık", fixed = TRUE)
+})

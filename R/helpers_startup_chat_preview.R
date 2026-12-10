@@ -140,7 +140,10 @@ mergen_bounded_db_fetch_raw <- function(sql, params, dsn, encoding, name_encodin
     }
     parcali_getir <- function() {
       sonuc_kumesi <- DBI::dbSendQuery(conn, sql)
-      on.exit(try(DBI::dbClearResult(sonuc_kumesi), silent = TRUE))
+      on.exit({
+        setTimeLimit(elapsed = Inf)
+        try(DBI::dbClearResult(sonuc_kumesi), silent = TRUE)
+      })
       parcalar <- list()
       repeat {
         butce_denetle()

@@ -96,7 +96,7 @@ imageGalleryServer <- function(id, current_user_id) {
     gallery_loading <- reactiveVal(FALSE)
 
     delete_image_trigger <- reactiveVal(NULL)
-    clear_all_trigger <- reactiveVal(0)
+    clear_all_trigger <- reactiveVal(NULL)
     navigate_to_chat_trigger <- reactiveVal(NULL)
 
     # İki galeri tarama sonucunun aynı görselleri içerip içermediğini karşılaştır
@@ -129,6 +129,16 @@ imageGalleryServer <- function(id, current_user_id) {
       }
       tarama_baslangici <- Sys.time()
       scanned <- scan_user_images(uid)
+      eksik <- attr(scanned, "okunamayan_alanlar")
+      if (length(eksik)) {
+        onceki <- cached_images()
+        konum <- match(scanned$file_path, onceki$file_path)
+        eslesen <- which(!is.na(konum))
+        ayni <- eslesen[which(scanned$created_at[eslesen] == onceki$created_at[konum[eslesen]] &
+                              scanned$file_size[eslesen] == onceki$file_size[konum[eslesen]])]
+        for (alan in eksik) scanned[[alan]][ayni] <- onceki[[alan]][konum[ayni]]
+        attr(scanned, "okunamayan_alanlar") <- NULL
+      }
       cat(sprintf(
         "[IMAGE_GALLERY] tarama tamamlandı: %d görsel, %.0f ms\n",
         nrow(scanned),
@@ -209,7 +219,7 @@ imageGalleryServer <- function(id, current_user_id) {
         if (!is.null(onay_sahibi$tekil) || !is.null(onay_sahibi$tumu)) {
           shinyjs::runjs(sprintf("if(document.getElementById('%s')) $('#shiny-modal').modal('hide');", ns("gallery_confirmation")))
         }
-        onay_sahibi$bekleyen <- NULL
+        if (!identical(neden, "yetki_degisti")) onay_sahibi$bekleyen <- NULL
         onay_sahibi$tekil <- NULL
         onay_sahibi$tumu <- NULL
         cached_images(empty_images_df())
@@ -562,15 +572,15 @@ imageGalleryServer <- function(id, current_user_id) {
     })
 
     observeEvent(input$clear_all_images, {
-      imgs <- filtered_images()
+      imgs <- cached_images()
       if (nrow(imgs) > 0 || length(onay_sahibi$bekleyen)) {
         acan_sahip <- silme_sahibi()
         if (is.na(acan_sahip)) return(silme_reddedildi())
         showModal(modalDialog(
           title = "Tüm Görselleri Sil",
-          sprintf("Toplam %d görselinizi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz. İlgili söyleşilerdeki mesajlarda görsellerin silindiği belirtilecektir.", nrow(cached_images())),
+          sprintf("Toplam %d görselinizi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz. İlgili söyleşilerdeki mesajlarda görsellerin silindiği belirtilecektir.", nrow(imgs)),
           footer = tagList(
-            onay_penceresi_ac("tumu", acan_sahip),
+            onay_penceresi_ac("tumu", acan_sahip, as.character(imgs$file_path)),
             tags$button("İptal", type = "button", class = "btn-modern btn-success", `data-dismiss` = "modal", `data-bs-dismiss` = "modal")
           ),
           easyClose = TRUE
@@ -586,15 +596,16 @@ imageGalleryServer <- function(id, current_user_id) {
       removeModal()
       sahip <- silme_sahibi()
       if (is.na(sahip) || !identical(sahip, kayit$sahip)) return(silme_reddedildi())
-      deleted_count <- if (length(onay_sahibi$bekleyen)) {
-        delete_all_user_images(sahip, onay_sahibi$bekleyen)
-      } else delete_all_user_images(sahip)
+      deleted_count <- delete_all_user_images(sahip, onay_sahibi$bekleyen,
+                                               onayli_yollar = kayit$bilgi)
       onay_sahibi$bekleyen <- attr(deleted_count, "incomplete")
       # Yalnızca mesajı değişen söyleşilerin geçmiş kaydı düşer; hiçbiri
       # değişmediyse önbellek korunur (ilgisiz söyleşiler yeniden okunmaz).
       etkilenen <- as.character(attr(deleted_count, "chat_ids") %||% character())
-      if (length(etkilenen)) gecmis_onbellegini_dusur(etkilenen)
-      clear_all_trigger(clear_all_trigger() + 1)
+      if (length(etkilenen)) {
+        gecmis_onbellegini_dusur(etkilenen)
+        clear_all_trigger(list(chat_ids = etkilenen, onay = kayit$belirtec))
+      }
       refresh_trigger(refresh_trigger() + 1)
       current_page(1)
       bildirim <- sprintf("%d görsel silindi.", deleted_count)

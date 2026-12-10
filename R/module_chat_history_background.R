@@ -161,6 +161,7 @@ history_rows_format_staged <- function(ids, uid, cerceve, dilim = 500L, gecerli 
   okuma_zamani <- attr(cerceve, "mergen_okuma_zamani")
   n <- if (is.data.frame(cerceve)) nrow(cerceve) else 0L
   if (n <= dilim) {
+    if (is.function(gecerli) && !isTRUE(gecerli())) return(NULL)
     sonuc <- load_history_rows_batch(ids, user_id = uid, result = cerceve)
     if (inherits(okuma_zamani, "POSIXt") && is.list(sonuc)) attr(sonuc, "mergen_okuma_zamani") <- okuma_zamani
     return(sonuc)
@@ -211,7 +212,12 @@ history_prepare_rows_async <- function(session, ids, damgalar, uid, isitma, reso
   baslik_surumleri <- isitma$baslik_surum %||% integer()
   gecerli <- function() !isTRUE(session$isClosed()) && identical(isitma$nesil, nesil) &&
     identical(shiny::isolate(resolve_uid()), uid)
-  okuma <- tryCatch(history_rows_worker_promise(ids, uid, session$token, gecerli = gecerli),
+  onbellek_hazir <- function() shiny::isolate({
+    if (!is.function(guncel_sohbetler) || !is.function(damga_fn)) return(FALSE)
+    history_all_cached(ids, guncel_sohbetler(), messages_cache(), damga_fn)
+  })
+  okuma <- tryCatch(history_rows_worker_promise(ids, uid, session$token,
+                                              gecerli = function() gecerli() && !onbellek_hazir()),
                     error = function(e) promises::promise_reject(e))
   promises::then(okuma, onFulfilled = function(sonuc) {
     if (!gecerli()) return(NULL)
@@ -258,6 +264,7 @@ history_prepare_rows_async <- function(session, ids, damgalar, uid, isitma, reso
     NULL
   }, onRejected = function(e) {
     if (!gecerli()) return(NULL)
+    if (onbellek_hazir()) return(shiny::isolate(bildir(TRUE)))
     .history_log_warn(sprintf("[HISTORY] açılış hazırlığı okunamadı: %s", mergen_db_error_log_summary(e)))
     shiny::isolate(bildir(FALSE))
     NULL

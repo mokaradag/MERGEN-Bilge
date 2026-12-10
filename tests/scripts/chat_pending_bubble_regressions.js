@@ -945,6 +945,26 @@ assert.doesNotMatch(liveText(), /hâlâ seçili/);
 ekAlani.children.slice().forEach(c => ekAlani.removeChild(c));
 await temizle();
 
+// Yalnızca dosya içeren istemin belirsiz teslimi görünür uyarı verir.
+for (const ekKalsin of [true, false]) {
+  const ek = el('div', { class: 'file-chip' });
+  ek.textContent = 'Belge.pdf';
+  ekAlani.appendChild(ek);
+  const uyari = [];
+  context.showToast = (metin, tur) => uyari.push({ metin, tur });
+  input.value = '';
+  trigger('click', '#send_stop_btn', btn);
+  if (!ekKalsin) ekAlani.removeChild(ek);
+  ilerlet(60000);
+  assert.equal(uyari.length, 1, 'dosya istemi zaman aşımı görünür olmalı');
+  assert.equal(uyari[0].tur, 'warning');
+  assert.match(uyari[0].metin, /doğrulanamadı/);
+  assert.match(liveText(), /doğrulanamadı/);
+  if (ekKalsin) ekAlani.removeChild(ek);
+  delete context.showToast;
+  await temizle();
+}
+
 // 11s) Ayırıcı sınırının her iki yanına yeni satır eklendiğinde ilgisiz taslak
 // geri yüklenen isteme katılmaz; geç kabul B\nD bırakır.
 for (const senaryo of ['sonra', 'once']) {
@@ -1001,6 +1021,30 @@ assert.equal(input.value, 'düzenlenecek istem düzenlendi', 'düzenlenmiş böl
 assert.ok(!btn.classList.contains('mergen-istem-bekliyor'));
 await temizle();
 
+// Ayırıcıyı silerek birleştirilen taslak, geç kabulde parçalanmaz.
+sendClick('Özetle');
+const birlesenIstem = lastId();
+userType('bu belgeyi');
+ilerlet(60000);
+assert.equal(input.value, 'Özetle\nbu belgeyi');
+userType('Özetlebu belgeyi', 6);
+result(birlesenIstem, 'kabul', 'mesaj_birlesen');
+assert.equal(input.value, 'Özetlebu belgeyi');
+await temizle();
+
+// Bağlantı kapalıyken kurtarılan taslak tıklama veya Enter ile tüketilmez.
+sendClick('Bağlantı koptuğunda korunacak taslak');
+context.Shiny.shinyapp = { isConnected: () => false };
+trigger('shiny:disconnected', '', document);
+const kopmaSonrasi = sent.length;
+trigger('click', '#send_stop_btn', btn);
+enter('Bağlantı koptuğunda korunacak taslak');
+assert.equal(sent.length, kopmaSonrasi);
+assert.equal(input.value, 'Bağlantı koptuğunda korunacak taslak');
+assert.equal(gorunurBekleyen().length, 0);
+delete context.Shiny.shinyapp;
+await temizle();
+
 // 11u) Tüm girdi değişiminden sonra Geri Al ile dönen (artık izlenmeyen)
 // önceki sahip istemi de sahip sıfırlamasında girdiden kalkar (girdi tümüyle
 // temizlenir) ve sıfırlamadan sonra Geri Al/Yinele engellenir.
@@ -1024,6 +1068,13 @@ for (const tur of ['historyUndo', 'historyRedo']) {
 let yazimEngellendi = false;
 beforeinputListeners.forEach(fn => fn({ target: input, inputType: 'insertText', preventDefault: () => { yazimEngellendi = true; } }));
 assert.ok(!yazimEngellendi, 'olağan yazım engellenmemeli');
+input.value = 'Yeni hesabın taslağı';
+inputListeners.forEach(fn => fn({ target: input, inputType: 'insertText', isTrusted: true }));
+for (const tur of ['historyUndo', 'historyRedo']) {
+  let engellendi = false;
+  beforeinputListeners.forEach(fn => fn({ target: input, inputType: tur, preventDefault: () => { engellendi = true; } }));
+  assert.equal(engellendi, false, 'yeni sahibin kendi düzenleme geçmişi kullanılabilmeli');
+}
 await temizle();
 
 // 11v) Seçili bölümün üzerine yapıştırma seçime göre konumlanır: geri

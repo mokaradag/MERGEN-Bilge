@@ -408,7 +408,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
     # --- Liste görünümleri -----------------------------------------------------
 
     # Kurulum yönlendirmesi yalnızca DOĞRULANMIŞ eksik tabloda; geçici yoklama hatası yeniden deneme gösterir.
-    tablo_yok_durumu <- function() if (exists("ortak_db_tablo_prob_hatasi_mi", mode = "function") && ortak_db_tablo_prob_hatasi_mi()) okuma_hatasi_durumu() else
+    tablo_yok_durumu <- function(liste = FALSE) if (exists("ortak_db_tablo_prob_hatasi_mi", mode = "function") && ortak_db_tablo_prob_hatasi_mi(liste = liste)) okuma_hatasi_durumu() else
       div(class = "oo-bos-durum oo-tablo-yok", icon("database"),
       p("Ortak Oturum tabloları henüz kurulmamış. Kurulum: docs/sql/2026-07-ortak-oturumlar.sql (DBA/operatör)." ))
 
@@ -442,11 +442,10 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
         return(div(class = "oo-bos-durum", p("Kimlik doğrulaması tamamlanıyor...")))
       }
 
-      if (!ortak_db_tablolar_hazir_mi()) return(tablo_yok_durumu())
-
       filtre <- as.character(input$hub_filtre %||% "Tümü")[1]
 
       if (identical(filtre, "Davetlerim")) {
+        if (!ortak_db_tablolar_hazir_mi()) return(tablo_yok_durumu())
         davetler <- ortak_db_davetlerim(uid)
         if (!is.data.frame(davetler) || nrow(davetler) == 0L) {
           return(div(class = "oo-bos-durum", icon("envelope"), p("Bekleyen davetiniz yok.")))
@@ -461,6 +460,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
       }
 
       arsivde <- identical(filtre, "Arşivlenmiş Ortak Oturumlar")
+      if (!ortak_db_tablolar_hazir_mi(liste = TRUE)) return(tablo_yok_durumu(liste = TRUE))
       liste_olustur(
         ortak_db_oturum_listesi(uid, arsiv_gorunumu = arsivde),
         arsivde = arsivde,
@@ -472,7 +472,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
       liste_yenile(); if (exists("mergen_session_identity_signal", mode = "function")) mergen_session_identity_signal(session)()
       uid <- gecerli_kullanici()
       req(!is.na(uid))
-      if (!ortak_db_tablolar_hazir_mi()) return(tablo_yok_durumu())
+      if (!ortak_db_tablolar_hazir_mi(liste = TRUE)) return(tablo_yok_durumu(liste = TRUE))
       liste_olustur(
         ortak_db_sohbet_listesi_onbellekten(sohbet_onbellek, uid),
         bos_mesaj = "Henüz ortak söyleşi yok."
@@ -483,7 +483,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
       liste_yenile()
       uid <- gecerli_kullanici()
       req(!is.na(uid))
-      if (!ortak_db_tablolar_hazir_mi()) return(tablo_yok_durumu())
+      if (!ortak_db_tablolar_hazir_mi(liste = TRUE)) return(tablo_yok_durumu(liste = TRUE))
       liste_olustur(
         ortak_db_oturum_listesi(uid, kaynak_turu = "BilgeYolaç"),
         bos_mesaj = "Henüz ortak Bilge Yolaç oturumu yok."

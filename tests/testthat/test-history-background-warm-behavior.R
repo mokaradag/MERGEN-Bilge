@@ -275,3 +275,11 @@ testthat::test_that("en yeni söyleşi seçimi liste konumuna değil etkinliğe 
   testthat::expect_identical(env$history_ids_by_activity(names(sohbetler), sohbetler), c("61", "1", "2", "9", "x"))
   testthat::expect_identical(env$history_ids_by_activity("5", list()), "5")
 })
+
+testthat::test_that("geçersiz küçük hazırlık sonucu ana döngüde biçimlendirilmez", {
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "module_chat_history_background.R"), envir = env)
+  env$load_history_rows_batch <- function(...) stop("Bayat satır biçimlendirildi.")
+  testthat::expect_null(env$history_rows_format_staged("1", 1L, data.frame(ChatID = 1L),
+                                                     gecerli = function() FALSE))
+})

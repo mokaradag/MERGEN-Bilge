@@ -368,6 +368,11 @@ $(document).ready(function() {
         icinde = (d.bas > b.bas && d.bas < b.son) || sonSinir || basSinir;
       } else {
         icinde = d.bas < b.son && d.eskiSon > b.bas;
+        if (!icinde) {
+          const sol = d.eskiSon === b.bas && eski[b.bas - 1] === '\n' && /[^\n]/.test(yeni.charAt(d.yeniSon - 1));
+          const sag = d.bas === b.son && eski[b.son] === '\n' && /[^\n]/.test(yeni.charAt(d.bas));
+          if (sol || sag) b.duzenlendi = true;
+        }
       }
       if (!icinde) {
         if (d.eskiSon <= b.bas) { b.bas += fark; b.son += fark; }
@@ -569,6 +574,7 @@ $(document).ready(function() {
     const geriYuklendi = metniGeriYukle(kayit);
     karsilamayiGeriGetir(kayit);
     const metin = retBildirimi(kayit, bildirim, geriYuklendi);
+    if (gizliTut && !geriYuklendi && typeof window.showToast === 'function') window.showToast(metin, 'warning');
     // Daha yeni bir istem hâlâ gönderiliyorsa onun durumu silinmez: bildirim
     // önceki isteme ait olduğunu belirtir ve süren gönderimi yeniden duyurur.
     canliBildir(kilitliMi() ? 'Önceki istem: ' + metin + ' Yeni istem gönderiliyor…' : metin);
@@ -691,6 +697,8 @@ $(document).ready(function() {
     geriAlEngeli = true;
     const giris = girisAlani();
     if (giris) {
+      // Boş alanda bile önceki sahibin yerel düzenleme geçmişini sıfırla.
+      giris.value = ' ';
       giris.value = '';
       sonDeger = '';
       girisiYenile(giris);
@@ -790,6 +798,7 @@ $(document).ready(function() {
   // onu silmez; düzenlenen bölüm sahip sıfırlamasına dek izlenir.
   if (typeof document.addEventListener === 'function') document.addEventListener('input', function(e) {
     if (!e.target || e.target !== girisAlani()) return;
+    if (e.isTrusted && e.inputType && !e.inputType.startsWith('history')) geriAlEngeli = false;
     const imlec = typeof e.target.selectionEnd === 'number' ? e.target.selectionEnd : undefined;
     bolumleriEsitle(imlec, e.inputType);
     dugmeDurumunuGuncelle();

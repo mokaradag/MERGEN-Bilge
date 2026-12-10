@@ -107,11 +107,21 @@ chatActionsInit <- function(input, session, values,
     if (!is.character(msg_id) || length(msg_id) != 1L || is.na(msg_id)) return()
     messages <- values$messages
     idx <- which(vapply(messages, function(m) identical(m$id, msg_id), logical(1)))
-    if (length(idx) != 1L || !messages[[idx]]$type %in% c("ai", "assistant")) return()
+    if (length(idx) != 1L) return()
     users <- which(vapply(messages, function(m) identical(m$type, "user"), logical(1)))
-    if (!length(users) || tail(users, 1L) >= idx) {
+    retry <- identical(messages[[idx]]$type, "user") && identical(idx, length(messages)) &&
+      identical(edit_target()$id, msg_id)
+    if (!retry && !messages[[idx]]$type %in% c("ai", "assistant")) return()
+    if (!length(users) || (!retry && tail(users, 1L) >= idx)) {
       showToast(session, "Yalnızca son istemin yanıtı yeniden oluşturulabilir.", "warning")
       return()
+    }
+    if (retry) {
+      hedef <- edit_target()
+      if (!identical(hedef$chat, mergen_canonical_user_id(values$current_chat_id)) ||
+          !identical(hedef$owner, mergen_canonical_user_id(resolve_current_user_id()))) return()
+      edit_target(NULL)
+      shiny::removeModal(session = session)
     }
     prompt <- messages[[tail(users, 1L)]]
     send_message_fn(prompt$content, existing_prompt_id = prompt$id)
@@ -136,6 +146,11 @@ chatActionsInit <- function(input, session, values,
       shiny::tags$p("Düzenlenen istem yeni bir söyleşide açılır. Özgün söyleşi ve geri bildirimler korunur."),
       shiny::textAreaInput("edited_message_text", label = "İstem", value = msg$content, width = "100%", rows = 6),
       footer = shiny::tagList(
+        if (identical(utils::tail(values$messages, 1L)[[1L]]$id, msg_id) && !isTRUE(values$is_sending)) {
+          shiny::tags$button("Kayıtlı İstemi Yeniden Dene", type = "button", class = "btn-modern btn-secondary",
+            onclick = sprintf("Shiny.setInputValue('regenerate_message', %s, {priority: 'event'})",
+                              jsonlite::toJSON(msg_id, auto_unbox = TRUE)))
+        },
         shiny::actionButton("save_edited_message", "Yeni Söyleşide Gönder", class = "btn-modern btn-primary"),
         shiny::tags$button("İptal", class = "btn-modern btn-secondary", `data-dismiss` = "modal")
       ),

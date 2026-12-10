@@ -133,7 +133,8 @@ testthat::test_that("Kayıtlı Söyleşiler ODBC duvar saati ile yerel anı ayn�
   for (tz in c("UTC", "Europe/Istanbul")) withr::with_envvar(c(TZ = tz), {
     sohbetler <- list(
       # DB: İstanbul 12:00 (UTC etiketli) = 09:00Z.
-      "1" = list(title = "DB", last_message_timestamp = as.POSIXct("2026-11-20 12:00:00", tz = "UTC"), message_count = 1L),
+      "1" = list(title = "DB", last_message_timestamp = as.POSIXct(NA, tz = "UTC"),
+                 timestamp = as.POSIXct("2026-11-20 12:00:00", tz = "UTC"), message_count = 1L),
       # Yerel Sys.time() benzeri an: 10:00Z (İstanbul 13:00).
       "2" = list(title = "Yerel", message_count = 1L,
                  last_message_timestamp = structure(as.numeric(as.POSIXct("2026-11-20 10:00:00", tz = "UTC")),

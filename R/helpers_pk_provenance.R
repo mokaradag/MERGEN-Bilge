@@ -256,6 +256,12 @@ pk_build_provenance_footer <- function(provenance) {
   }
 
   lines <- c(lines, sprintf("- **Filtre:** %s", .pk_footer_filter_line(provenance)))
+  if (identical(provenance$engine, "v1") && identical(provenance$outcome, "Basarili") &&
+      pk_filter_status_is_degraded(provenance$filter_status) &&
+      isTRUE(provenance$authorized_rows == provenance$filtered_rows) &&
+      isTRUE(provenance$filtered_rows > 0) && !length(provenance$filters)) {
+    lines <- c(lines, "- **Kapsam:** Analiz yetkiniz dâhilindeki tüm satırlar üzerinden yapıldı.")
+  }
 
   row_line <- .pk_footer_row_line(provenance)
   if (!is.null(row_line)) {

@@ -203,3 +203,22 @@ testthat::test_that("düzenleme eksik geçmişi ve ham istem sınırını kayıt
     testthat::expect_identical(fix$rec$acilan, list("9", 100))
   })
 })
+
+testthat::test_that("yanıtsız kayıtlı istem modal üzerinden aynı kimlikle yeniden gönderilir", {
+  fix <- .source_chat_actions_for_test()
+  rec <- fix$rec
+  shiny::testServer(function(input, output, session) {
+    values <- shiny::reactiveValues(current_chat_id = 3L, is_sending = FALSE,
+                                    messages = list(list(id = "10", db_id = 10L, type = "user", content = "Özgün istem")))
+    fix$env$chatActionsInit(input, session, values, 5L, function(prompt, existing_prompt_id) {
+      rec$sent <- list(metin = prompt, id = existing_prompt_id)
+    })
+  }, {
+    session$flushReact()
+    session$setInputs(edit_message_request = "10")
+    session$setInputs(edited_message_text = "Farklı taslak")
+    session$setInputs(regenerate_message = "10")
+    testthat::expect_identical(rec$sent, list(metin = "Özgün istem", id = "10"))
+    testthat::expect_length(values$messages, 1L)
+  })
+})

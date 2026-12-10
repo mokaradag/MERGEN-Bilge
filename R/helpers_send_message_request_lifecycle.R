@@ -248,10 +248,12 @@ mergen_resolve_existing_prompt <- function(prompt_id, values, user_id) {
   if (!length(users)) return(NULL)
   last_user <- tail(users, 1L)
   candidate <- messages[[last_user]]
-  if (!identical(candidate$id, prompt_id) ||
-      !isTRUE(tryCatch(chat_prompt_is_current(values$current_chat_id, user_id, candidate$db_id),
+  if (!identical(candidate$id, prompt_id)) return(NULL)
+  if (!isTRUE(tryCatch(chat_prompt_is_current(values$current_chat_id, user_id, candidate$db_id),
                        error = function(e) FALSE))) {
+    mergen_saved_chats_mark_transcript_stale(values)
     return(NULL)
   }
+  if (isTRUE(endsWith(candidate$content %||% "", "[Not: Mesaj çok uzun olduğu için yalnızca veritabanına kaydedilen kısım kısaltıldı. Ekrandaki içerik tamdır.]"))) return(NULL)
   list(prompt = candidate, context = messages[seq_len(last_user)])
 }

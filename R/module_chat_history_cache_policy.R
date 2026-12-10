@@ -57,8 +57,8 @@ history_title_revisions <- function(onceki, yeni, surumler = integer()) {
   surumler <- surumler %||% integer()
   ortak <- intersect(names(onceki %||% list()), names(yeni %||% list()))
   if (!length(ortak) || identical(onceki, yeni)) return(surumler)
-  baslik <- function(liste) vapply(ortak, function(id) {
-    b <- liste[[id]]$title
+  baslik <- function(liste) vapply(liste[match(ortak, names(liste))], function(soylesi) {
+    b <- soylesi$title
     if (is.character(b) && length(b) == 1L && !is.na(b)) b else ""
   }, character(1), USE.NAMES = FALSE)
   degisen <- ortak[baslik(onceki) != baslik(yeni)]
@@ -90,18 +90,19 @@ history_mark_local_titles <- function(cache, chats) {
 history_mark_stale_for_revalidation <- function(cache, ids, ttl_sn = 60, simdi = Sys.time()) {
   ttl <- suppressWarnings(as.numeric(ttl_sn)[1])
   if (!length(cache) || !length(ids) || length(ttl) != 1L || is.na(ttl)) return(cache)
-  temizlenen <- character()
-  for (id in intersect(as.character(ids), names(cache))) {
-    kayit <- cache[[id]]
-    if (identical(id, "current_chat") || is.null(kayit) || is.null(kayit$stamp)) next
+  konumlar <- match(setdiff(ids, "current_chat"), names(cache), nomatch = 0L)
+  temizlenen <- logical(length(cache))
+  for (i in konumlar[konumlar > 0L]) {
+    kayit <- cache[[i]]
+    if (is.null(kayit$stamp)) next
     yas <- if (inherits(kayit$okuma, "POSIXt")) as.numeric(difftime(simdi, kayit$okuma, units = "secs")) else NA_real_
     if (is.na(yas) || yas < 0 || yas > ttl) {
       kayit["stamp"] <- list(NULL)
-      cache[[id]] <- kayit
-      temizlenen <- c(temizlenen, id)
+      cache[[i]] <- kayit
+      temizlenen[i] <- TRUE
     }
   }
   # Damgası gerçekten düşürülen kimlikler çağırana bildirilir.
-  attr(cache, "temizlenen") <- temizlenen
+  attr(cache, "temizlenen") <- as.character(names(cache)[temizlenen])
   cache
 }

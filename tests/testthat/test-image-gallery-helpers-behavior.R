@@ -243,3 +243,23 @@ test_that("galeri temizliği kullanıcının düz metnini değiştirmez", {
     expect_match(rows$MessageContent[2], "[İlgili görsel kullanıcı tarafından silinmiştir]", fixed = TRUE)
   }
 })
+
+testthat::test_that("onaysız yeni görsel onarımda ve eski dosyanın onayında korunur", {
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_image_gallery.R"), env)
+  withr::local_dir(withr::local_tempdir())
+  eski <- file.path(getwd(), "eski.png")
+  yeni <- file.path(getwd(), "yeni.png")
+  writeBin(raw(1L), eski)
+  writeBin(raw(1L), yeni)
+  env$scan_user_images <- function(uid) data.frame(file_path = c(eski, yeni), chat_id = c("10", "20"))
+  env$update_messages_after_bulk_deletion <- function(cid, uid) identical(cid, "10") && identical(uid, 7L)
+  onarilan <- env$delete_all_user_images(7L, "10", character())
+  testthat::expect_identical(as.integer(onarilan), 0L)
+  testthat::expect_identical(attr(onarilan, "chat_ids"), "10")
+  testthat::expect_true(all(file.exists(eski, yeni)))
+  silinen <- env$delete_all_user_images(7L, onayli_yollar = eski)
+  testthat::expect_identical(as.integer(silinen), 1L)
+  testthat::expect_false(file.exists(eski))
+  testthat::expect_true(file.exists(yeni))
+})

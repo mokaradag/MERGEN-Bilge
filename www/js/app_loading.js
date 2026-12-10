@@ -92,9 +92,7 @@
   var pendingFinishUntilLaneResolved = false;
   // Sunucunun kısmi hazır bildirimi kapanış etiketini belirler (niteliksiz "Hazır" değil).
   var kapanisEtiketi = null;
-  // Süren kapanış sunucu hazır-olmasından mı başladı? Yalnızca bu kapanış,
-  // kabuk kapısı bırakılmadan önce gelen geri çekilmeyle iptal edilebilir
-  // (SSO hatası, gözcü ve Hızlı Başlangıç kapanışları hazır-olmaya bağlı değildir).
+  // Hazır-olmaya bağlı kapanış, kabuk kapısı bırakılana dek geri alınabilir.
   var kapanisHazirOlmaya = false;
   var fadeStarted = false;
   var ssoActive = false;
@@ -259,18 +257,18 @@
   // Hızlı şeritte tüm zorunlu kontrol noktaları görüldüyse katmanı kapat.
   // Sunucu ready bayrağı (zengin sözleşme) beklenmez; medya/galeri/dosya
   // indeksi arka planda sürebilir.
+  function hizliSeritHazirMi() {
+    return FAST_LANE_REQUIRED.every(key => seenKeys[key] === true);
+  }
+
   function maybeFinishFastLane() {
-    if (finished || !isFastLane()) return;
-    for (var i = 0; i < FAST_LANE_REQUIRED.length; i++) {
-      if (seenKeys[FAST_LANE_REQUIRED[i]] !== true) return;
-    }
-    finish();
+    if (finished || !isFastLane() || !hizliSeritHazirMi()) return;
+    kapanisEtiketi = null;
+    finish({ hazirOlmaya: true });
   }
 
   function setStage(key) {
-    if (key) {
-      seenKeys[key] = true;
-    }
+    if (key === "connect") seenKeys.connect = true;
 
     // Hızlı şeritte yalnızca hızlı plan (FAST_LANE_PCT) aşamaları yüzde/etiket
     // ilerletir. Ertelenen medya kontrol noktası (character_media_ready,
@@ -362,8 +360,13 @@
       // çekilen hazır-olma tamamlanmayı iptal eder: katman açık kalır, etiket
       // hazır olmayan duruma döner; sonraki geçerli hazır bildirimi kapanışı
       // yeniden başlatır. Kapı bırakıldıktan (erime başladıktan) sonra geri dönülmez.
+      var tamam = [].concat(msg.required_done || []);
+      for (var key of FAST_LANE_REQUIRED) {
+        if (key !== "connect") seenKeys[key] = tamam.includes(key);
+      }
       var kapanisSuruyor = finished && !fadeStarted;
-      if (msg.ready !== true && kapanisSuruyor && kapanisHazirOlmaya) {
+      var hazirlikGeriCekildi = isFastLane() ? !hizliSeritHazirMi() : msg.ready !== true;
+      if (hazirlikGeriCekildi && kapanisSuruyor && kapanisHazirOlmaya) {
         targetPct = stagePct("ready", 99);
         displayPct = Math.min(displayPct, targetPct);
         applyProgress();
@@ -413,7 +416,6 @@
 
       // Zengin açılışta yalnızca Söyleşi Yönetimi hazırlığı bekleniyorsa
       // kullanıcı neyin beklendiğini görür; bekleyen aşama zamanlayıcısı iptal edilir.
-      var tamam = [].concat(msg.required_done || []);
       var kismen = [].concat(msg.kismen || []);
       var yonetimBekleniyor = msg.ready !== true && !isFastLane() &&
           tamam.indexOf("management_pages_ready") < 0 &&

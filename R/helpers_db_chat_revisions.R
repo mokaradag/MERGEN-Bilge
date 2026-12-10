@@ -24,19 +24,18 @@ chat_prompt_is_current <- function(chat_id, user_id, message_id, conn = NULL) {
   nrow(row) == 1L
 }
 
-# Dalın görselleri aynı dosya sisteminde ayrı dizin girdileri alır. Böylece
-# özgün söyleşinin silinmesi dalı bozmaz; görsel baytları tekrar kopyalanmaz.
+# Dalın görselleri özgün söyleşi silindikten sonra da ayrı dizinde kalır.
 chat_link_branch_images <- function(conn, chat_id, user_id, created) {
   rows <- dbGetQuery(conn, "
     SELECT MessageID, LEFT(MessageContent, CHARINDEX(']', MessageContent)) AS Marker
     FROM MB_Messages WHERE ChatID = ? AND MessageType IN ('ai', 'assistant')
-      AND MessageContent LIKE '\\[GÖRSEL:%' ESCAPE '\\'
+      AND MessageContent LIKE '%\\[%]%' ESCAPE '\\'
   ", params = list(chat_id))
   owner <- file.path("user_images", as.character(user_id))
   target <- file.path(owner, as.character(chat_id))
   for (i in seq_len(nrow(rows))) {
-    marker <- rows$Marker[i]
-    if (is.na(marker) || !endsWith(marker, "]")) next
+    marker <- trimws(normalize_db_read_visible_value(rows$Marker[i], repair_mojibake = TRUE))
+    if (is.na(marker) || !startsWith(marker, "[GÖRSEL:") || !endsWith(marker, "]")) next
     path <- substr(marker, 9L, nchar(marker) - 1L)
     source <- db_message_resolve_image_path(path, user_id)
     if (is.null(source)) next
@@ -55,12 +54,16 @@ chat_link_branch_images <- function(conn, chat_id, user_id, created) {
       created$dir <- target
     }
     dest <- file.path(target, paste0("gorsel_", rows$MessageID[i], ".", ext))
-    if (!mergen_path_inside_root(dest, owner) || !isTRUE(suppressWarnings(file.link(source, dest)))) {
-      stop("Görsel yeni söyleşiye bağlanamadı.", call. = FALSE)
+    if (!mergen_path_inside_root(dest, owner) || file.exists(dest)) {
+      stop("Dalın hedef görsel yolu doğrulanamadı.", call. = FALSE)
     }
     created$files <- c(created$files, dest)
-    dbExecute(conn, "UPDATE MB_Messages SET MessageContent = STUFF(MessageContent, 9, CHARINDEX(']', MessageContent) - 9, ?) WHERE MessageID = ? AND ChatID = ?",
-              params = normalize_db_params(list(dest, rows$MessageID[i], chat_id)))
+    if (!isTRUE(suppressWarnings(file.link(source, dest))) &&
+        !isTRUE(suppressWarnings(file.copy(source, dest, overwrite = FALSE)))) {
+      stop("Görsel yeni söyleşiye aktarılamadı.", call. = FALSE)
+    }
+    dbExecute(conn, "UPDATE MB_Messages SET MessageContent = STUFF(MessageContent, 1, CHARINDEX(']', MessageContent), ?) WHERE MessageID = ? AND ChatID = ?",
+              params = normalize_db_params(list(paste0("[GÖRSEL:", dest, "]"), rows$MessageID[i], chat_id)))
   }
 }
 
@@ -110,7 +113,7 @@ fork_chat_at_edited_prompt <- function(chat_id, user_id, message_id, content, ti
       (ChatID, MessageContent, MessageType, MessageTimestamp, MessageOrder", reasoning_sql, ")
     SELECT ?, MessageContent, MessageType, MessageTimestamp, ROW_NUMBER() OVER (ORDER BY MessageOrder, MessageID)", reasoning_sql, "
     FROM MB_Messages
-    WHERE ChatID = ? AND (MessageOrder < ? OR (MessageOrder = ? AND MessageID < ?))
+    WHERE ChatID = ? AND (MessageOrder IS NULL OR MessageOrder < ? OR (MessageOrder = ? AND MessageID < ?))
   "), params = list(new_chat_id, ids[1], anchor$MessageOrder[1], anchor$MessageOrder[1], ids[3]))
 
   created <- new.env(parent = emptyenv())

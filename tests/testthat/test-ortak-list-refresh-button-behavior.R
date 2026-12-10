@@ -293,3 +293,15 @@ testthat::test_that("başarısız tablo probu eski olumsuz önbelleği temizler 
   testthat::expect_false(yardimci$ortak_db_tablolar_hazir_mi(force_refresh = TRUE))
   testthat::expect_identical(sayac, 2L)
 })
+
+testthat::test_that("liste tablosu yoklaması kişisel dosya kopyası tablosunu gerektirmez", {
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_ortak_oturum_db.R"), env)
+  env$.oo_db_acquire <- function(...) list(conn = "fikstür")
+  env$.oo_db_release <- function(...) invisible(NULL)
+  testthat::local_mocked_bindings(dbExistsTable = function(conn, name, ...) {
+    !identical(name, "MB_OrtakOturum_DosyaKopyalari")
+  }, .package = "DBI")
+  testthat::expect_false(env$ortak_db_tablolar_hazir_mi())
+  testthat::expect_true(env$ortak_db_tablolar_hazir_mi(liste = TRUE))
+})

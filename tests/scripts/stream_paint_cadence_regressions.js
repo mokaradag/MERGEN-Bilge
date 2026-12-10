@@ -9,7 +9,10 @@ const timers = new Map();
 const icerik = { textContent: '' };
 const mesaj = { dataset: {}, querySelector: () => icerik };
 const handlers = {};
+let kaydirmaSayisi = 0;
 const pencere = {
+  isNearBottom: true,
+  smartScrollToBottom: () => { kaydirmaSayisi++; },
   setTimeout: (fn, ms) => { const id = ++sayac; timers.set(id, { fn, at: zaman + ms }); return id; }
 };
 const baglam = vm.createContext({
@@ -34,11 +37,20 @@ handlers.initStreamingMessage({ id: 'cevap', requestId: 'istek' });
 for (let ms = 0; ms <= 40; ms += 5) {
   ilerle(ms);
   handlers.streamingDelta({ id: 'cevap', requestId: 'istek', delta: 'ç' });
-  if (ms === 20) assert.equal(icerik.textContent, 'ç'.repeat(4), 'sürekli delta ilk çizimi ertelememeli');
+  if (ms === 20) {
+    assert.equal(icerik.textContent, 'ç'.repeat(4), 'sürekli delta ilk çizimi ertelememeli');
+    assert.equal(kaydirmaSayisi, 1, 'alttaki kullanıcı ilk çizimi izlemeli');
+    pencere.isNearBottom = false;
+  }
+  if (ms === 40) {
+    assert.equal(icerik.textContent, 'ç'.repeat(8), 'yukarı kaydırmak çizimi durdurmamalı');
+    assert.equal(kaydirmaSayisi, 1, 'geçmişi okurken çizim konumu değiştirmemeli');
+  }
   assert.ok(timers.size <= 1, 'en çok bir çizim beklemeli');
 }
 handlers.finalizeStreamingMessage({ id: 'cevap', requestId: 'istek', html: '<p>tamam</p>' });
 ilerle(100);
 assert.equal(timers.size, 0, 'sonradan gelen zamanlayıcı nihai yanıtı değiştirmemeli');
 assert.equal(mesaj.innerHTML, '<p>tamam</p>');
+assert.equal(kaydirmaSayisi, 1, 'nihai çizim de geçmiş okuma konumunu korumalı');
 console.log('stream_paint_cadence_regressions: OK');

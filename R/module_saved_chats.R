@@ -170,13 +170,11 @@ savedChatsServer <- function(id, saved_chats) {
       onceki <- zaman_onbellegi
       yeni_onbellek <- new.env(hash = TRUE, parent = emptyenv())
       timestamps <- vapply(seq_along(chats), function(i) {
-        raw <- chats[[i]]$last_message_timestamp %||% chats[[i]]$timestamp
-        ham_eksik <- is.null(raw) || length(raw) == 0L || is.na(raw[1]) ||
-          (is.character(raw) && !nzchar(trimws(raw[1])))
-        if (ham_eksik) {
-          # Eksik zaman damgasında Sys.time() geri dönüşü önbelleklenmez.
-          return(as.numeric(parse_timestamp(raw)))
+        raw <- chats[[i]]$last_message_timestamp
+        if (!length(raw) || is.na(raw[1]) || (is.character(raw) && !nzchar(trimws(raw[1])))) {
+          raw <- chats[[i]]$timestamp
         }
+        if (!length(raw) || is.na(raw[1])) return(as.numeric(parse_timestamp(NULL)))
         anahtar <- ids[[i]]
         gecerli_anahtar <- !is.na(anahtar) && nzchar(anahtar)
         kayit <- if (gecerli_anahtar) get0(anahtar, envir = onceki, inherits = FALSE) else NULL
@@ -464,8 +462,13 @@ savedChatsServer <- function(id, saved_chats) {
       current_page(1)  # Reset to first page
     })
     
-    # Refresh handler
     observeEvent(input$refresh_saved_chats, {
+      tam_listeyi_iste <- session$userData$mergen_saved_chats_full_request
+      if (is.function(tam_listeyi_iste) && !isTRUE(session$userData$saved_chats_full_loaded)) {
+        tam_listeyi_iste("saved_chats")
+        showToast(session, "Söyleşi listesi yükleniyor.", "info")
+        return()
+      }
       refresh_trigger(refresh_trigger() + 1)
       shinyjs::runjs(sprintf("$('#%s').fadeOut(200).fadeIn(200);", ns("saved_chats_list")))
       showToast(session, "Söyleşiler yenilendi.", "info")

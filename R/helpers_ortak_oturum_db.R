@@ -20,6 +20,7 @@
 # ==============================================================================
 
 .oo_db_state <- new.env(parent = emptyenv())
+.oo_db_state$liste <- new.env(parent = emptyenv())
 
 .oo_db_log_warn <- function(...) {
   msg <- paste(..., collapse = " ")
@@ -46,15 +47,20 @@
 # değil)? olumsuzu_temizle = TRUE: kullanıcının "Yenile" isteğinde yalnızca
 # OLUMSUZ tablo sonucu düşer (tablolar 60 sn içinde kurulduysa hemen yeniden
 # yoklanır); olumlu sonuç korunur.
-ortak_db_tablo_prob_hatasi_mi <- function(olumsuzu_temizle = FALSE) {
-  if (isTRUE(olumsuzu_temizle) && !isTRUE(.oo_db_state$available)) {
-    .oo_db_state$available <- NULL
-    .oo_db_state$checked_at <- NULL
+ortak_db_tablo_prob_hatasi_mi <- function(olumsuzu_temizle = FALSE, liste = FALSE) {
+  if (isTRUE(olumsuzu_temizle)) {
+    for (durum in list(.oo_db_state, .oo_db_state$liste)) {
+      if (!isTRUE(durum$available)) {
+        durum$available <- NULL
+        durum$checked_at <- NULL
+      }
+    }
   }
-  isTRUE(.oo_db_state$probe_hatasi)
+  durum <- if (isTRUE(liste)) .oo_db_state$liste else .oo_db_state
+  isTRUE(durum$probe_hatasi)
 }
-
 ortak_db_reset_availability_cache <- function() {
+  .oo_db_state$liste <- new.env(parent = emptyenv())
   .oo_db_state$available <- NULL
   .oo_db_state$checked_at <- NULL
   .oo_db_state$persona_col <- NULL
@@ -262,8 +268,9 @@ ortak_db_reset_availability_cache <- function() {
 #' kontrol hatası (geçici DB sorunu) önbelleğe alınmaz ve
 #' `ortak_db_tablo_prob_hatasi_mi()` ile ayrıca bildirilir: arayüz kurulum
 #' yönlendirmesi yerine yeniden deneme durumunu gösterir, sonraki istek yeniden yoklar.
-ortak_db_tablolar_hazir_mi <- function(conn = NULL, force_refresh = FALSE, otomatik_yoklama = FALSE) {
-  cached <- .oo_db_state$available
+ortak_db_tablolar_hazir_mi <- function(conn = NULL, force_refresh = FALSE, otomatik_yoklama = FALSE, liste = FALSE) {
+  durum <- if (isTRUE(liste)) .oo_db_state$liste else .oo_db_state
+  cached <- durum$available
 
   if (!isTRUE(force_refresh)) {
     if (!is.null(cached)) {
@@ -271,18 +278,18 @@ ortak_db_tablolar_hazir_mi <- function(conn = NULL, force_refresh = FALSE, otoma
         return(TRUE)
       }
 
-      checked_at <- .oo_db_state$checked_at
+      checked_at <- durum$checked_at
       if (!is.null(checked_at) &&
           as.numeric(difftime(Sys.time(), checked_at, units = "secs")) < 60) {
         return(FALSE)
       }
-    } else if (isTRUE(otomatik_yoklama) && isTRUE(.oo_db_state$probe_hatasi) &&
-               !is.null(.oo_db_state$probe_hata_zamani)) {
+    } else if (isTRUE(otomatik_yoklama) && isTRUE(durum$probe_hatasi) &&
+               !is.null(durum$probe_hata_zamani)) {
       # DB erişilemezken her oturumun 20-30 sn'lik otomatik yoklaması ana olay
       # döngüsünü art arda eşzamanlı probla bloklamaz; kısa geri çekilme uygulanır.
       geri_cekilme <- suppressWarnings(as.numeric(getOption("mergen.ortak_db_probe_backoff_secs", 15))[1])
       if (length(geri_cekilme) == 1L && is.finite(geri_cekilme) && geri_cekilme > 0 &&
-          as.numeric(difftime(Sys.time(), .oo_db_state$probe_hata_zamani, units = "secs")) < geri_cekilme) {
+          as.numeric(difftime(Sys.time(), durum$probe_hata_zamani, units = "secs")) < geri_cekilme) {
         return(FALSE)
       }
     }
@@ -300,20 +307,12 @@ ortak_db_tablolar_hazir_mi <- function(conn = NULL, force_refresh = FALSE, otoma
     on.exit(.oo_db_release(handle), add = TRUE)
 
     ok <- .oo_db_try({
-      gerekli_tablolar <- c(
-        "MB_OrtakOturumlar",
-        "MB_OrtakOturum_Katilimcilar",
-        "MB_OrtakOturum_Davetler",
-        "MB_Kullanici_CanliDurum",
-        "MB_Bildirimler",
-        "MB_OrtakOturum_Mesajlar",
-        "MB_OrtakOturum_YapayZekaKuyrugu",
-        "MB_OrtakOturum_AktifUretimler",
-        "MB_OrtakBilgeYolac_Oturumlar",
-        "MB_OrtakBilgeYolac_Calistirmalar",
-        "MB_OrtakOturum_Dosyalar",
-        "MB_OrtakOturum_DosyaKopyalari",
-        "MB_OrtakOturum_Olaylar"
+      gerekli_tablolar <- c("MB_OrtakOturumlar", "MB_OrtakOturum_Katilimcilar", "MB_OrtakOturum_Dosyalar")
+      if (!isTRUE(liste)) gerekli_tablolar <- c(
+        gerekli_tablolar, "MB_OrtakOturum_Davetler", "MB_Kullanici_CanliDurum", "MB_Bildirimler",
+        "MB_OrtakOturum_Mesajlar", "MB_OrtakOturum_YapayZekaKuyrugu", "MB_OrtakOturum_AktifUretimler",
+        "MB_OrtakBilgeYolac_Oturumlar", "MB_OrtakBilgeYolac_Calistirmalar",
+        "MB_OrtakOturum_DosyaKopyalari", "MB_OrtakOturum_Olaylar"
       )
 
       all(vapply(
@@ -329,16 +328,16 @@ ortak_db_tablolar_hazir_mi <- function(conn = NULL, force_refresh = FALSE, otoma
   if (length(ok) != 1L || is.na(ok)) {
     # Prob başarısız olduysa eski doğrulanmış olumsuz önbellek temizlenir;
     # böylece DB düzelince sıradan çağrı eski FALSE sonucuna takılmaz.
-    .oo_db_state$available <- NULL
-    .oo_db_state$checked_at <- NULL
-    .oo_db_state$probe_hatasi <- TRUE
-    .oo_db_state$probe_hata_zamani <- Sys.time()
+    durum$available <- NULL
+    durum$checked_at <- NULL
+    durum$probe_hatasi <- TRUE
+    durum$probe_hata_zamani <- Sys.time()
     return(FALSE)
   }
-  .oo_db_state$probe_hatasi <- FALSE
-  .oo_db_state$probe_hata_zamani <- NULL
-  .oo_db_state$available <- isTRUE(ok)
-  .oo_db_state$checked_at <- Sys.time()
+  durum$probe_hatasi <- FALSE
+  durum$probe_hata_zamani <- NULL
+  durum$available <- isTRUE(ok)
+  durum$checked_at <- Sys.time()
 
   isTRUE(ok)
 }

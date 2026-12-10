@@ -292,10 +292,24 @@ mergen_build_runtime_error_record <- function(error,
 #' bağlantı tanımlayıcı DEĞERLERİ maskelenir. Yalnızca LOG yolunda çağrılır; kullanıcıya
 #' dönen metinler için `pk_safe_error_message()` zaten genel mesaja düşer.
 redact_connection_identifiers <- function(x) {
+  tryCatch({
+    if (is.character(x)) {
+      x <- enc2utf8(x)
+      bozuk <- !is.na(x) & !validUTF8(x)
+      x[bozuk] <- "<redaksiyon uygulanamadi>"
+    }
+    .redact_connection_identifiers(x)
+  }, error = function(e) "<redaksiyon uygulanamadi>")
+}
+
+.redact_connection_identifiers <- function(x) {
   # TIRNAKLI DEĞERLER GENEL REDAKTÖRDEN ÖNCE işlenir: genel redaktör kaçışlı
   # tırnağı (`\"`) kapanış sayıp `"<redacted>"kuyruk"` üretiyor, kuyruk da
   # sonraki geçişlerde maskelenmeden kalıyordu.
   if (is.character(x)) {
+    # Sorgu parametresi değerlerini URL ayırıcılarına kadar maskele.
+    x <- gsub(paste0("(?i)([?&](?:", .REDACT_CONN_KEYS, "|", .REDACT_LOG_SECRET_KEYS,
+                     ")=)[^&#[:space:]]+"), "\\1<redacted>", x, perl = TRUE)
     x <- gsub("(?im)(\\b(?:pwd|password|passwd)[ \\t]*=[ \\t]*)(?=\\r?$)", "\\1<redacted>", x, perl = TRUE)
   }
   on_isle <- tryCatch(.redact_quoted_log_values(x), error = function(e) NULL)
@@ -305,6 +319,11 @@ redact_connection_identifiers <- function(x) {
   if (is.character(on_isle)) {
     # Şemadan sonra yalnızca YATAY boşluk: boş kimlik bilgisinde sonraki satır yutulmaz.
     on_isle <- gsub("(?i)(?<![A-Za-z0-9_])(Bearer[ \\t]+)[A-Za-z0-9._~+/-]+=*", "\\1<redacted>", on_isle, perl = TRUE)
+  }
+  if (is.character(on_isle)) {
+    on_isle <- gsub(paste0(.REDACT_LOG_KEY_ONU, "(", .REDACT_LOG_SECRET_KEYS, ")", .REDACT_LOG_KEY_SONU,
+                           "(?![{\"'])[^;,}\\])\\s]+"),
+                    "\\1\\2\\3\\4<redacted>", on_isle, perl = TRUE)
   }
   metin <- tryCatch(redact_sensitive_text(on_isle), error = function(e) NULL)
   if (is.null(metin)) return("<redaksiyon uygulanamadi>")
@@ -374,7 +393,7 @@ redact_connection_identifiers <- function(x) {
   # alan ayırıcısına kadar eksiksiz maskelenir.
   metin <- gsub(
     paste0("(?i)(^|[;{(\\[,\\s])(", .REDACT_CONN_KEYS,
-           ")(\\s*=\\s*)(?!<redacted>)(?!\\{)[^;}\\])\\r\\n\"'<>]+(?=;)"),
+           ")(\\s*=\\s*)(?!<redacted>)(?![{\"'])[^;}\\])\\r\\n]+(?=;)"),
     "\\1\\2\\3<redacted>",
     metin,
     perl = TRUE
@@ -385,7 +404,7 @@ redact_connection_identifiers <- function(x) {
   # alan sınırı bilinmediğinden tanı düzyazısı uğruna değer açıkta bırakılmaz.
   metin <- gsub(
     paste0("(?im)(;\\s*)(", .REDACT_CONN_KEYS,
-           ")(\\s*=\\s*)(?!<redacted>)(?!\\{)[^;}\\])\\r\\n\"'<>]+"),
+           ")(\\s*=\\s*)(?!<redacted>)(?![{\"'])[^;}\\])\\r\\n]+"),
     "\\1\\2\\3<redacted>",
     metin,
     perl = TRUE
@@ -395,7 +414,7 @@ redact_connection_identifiers <- function(x) {
   # yazılmaz (`Database=Ozel Rapor` -> `Database=<redacted>`).
   metin <- gsub(
     paste0("(?im)(^|[;{(\\[,\\s])(", .REDACT_CONN_KEYS,
-           ")(\\s*=\\s*)(?!\\{)[^;}\\])\\r\\n\"'<>]*[^;}\\])\\r\\n\"'<>\\s]"),
+           ")(\\s*=\\s*)(?!<redacted>)(?![{\"'])[^;}\\])\\r\\n]*[^;}\\])\\r\\n\\s]"),
     "\\1\\2\\3<redacted>",
     metin,
     perl = TRUE
@@ -427,17 +446,7 @@ redact_connection_identifiers <- function(x) {
     metin,
     perl = TRUE
   )
-  # Çıplak SIR değerleri (`secret=abcde`, `"token": 12345`) uzunluktan bağımsız
-  # maskelenir; genel redaktörün eşiği değişmez, bu yalnızca log katmanıdır.
-  # Genel geçişin başını maskelediği değerin kuyruğu (`<redacted>&kuyruk`) da
-  # bütünüyle maskelenir; zaten maskeli değer değişmez.
-  gsub(
-    paste0(.REDACT_LOG_KEY_ONU, "(", .REDACT_LOG_SECRET_KEYS, ")", .REDACT_LOG_KEY_SONU,
-           "(?![{\"'])[^;,}\\])\\s\"']+"),
-    "\\1\\2\\3\\4<redacted>",
-    metin,
-    perl = TRUE
-  )
+  metin
 }
 
 # Log katmanının SIR anahtarları. Genel redaktör listesine ek olarak camelCase
@@ -525,11 +534,14 @@ redacted_condition_message <- function(e) {
 # anahtar sözcüğünden sonrası) atılır, yalnızca hata sınıflaması kalır.
 mergen_db_error_log_summary <- function(e) {
   sinif <- tryCatch(class(e)[1], error = function(x) "error")
-  metin <- if (exists("redacted_condition_message", mode = "function", inherits = TRUE)) {
-    redacted_condition_message(e)
-  } else "(ayrıntı gizlendi)"
-  metin <- sub("(?is)(<SQL>|\\b(SELECT|WITH|INSERT|UPDATE|DELETE|EXEC|MERGE)\\b).*$", "<SQL gizlendi>", metin, perl = TRUE)
-  sprintf("[%s] %s", sinif, substr(metin, 1L, 300L))
+  ham <- tryCatch(conditionMessage(e), error = function(x) "")
+  ayirac <- isTRUE(validUTF8(enc2utf8(ham))) && isTRUE(grepl("(?i)<SQL>", ham, perl = TRUE))
+  if (ayirac) e <- simpleError(sub("(?is)<SQL>.*$", "", ham, perl = TRUE))
+  metin <- redacted_condition_message(e)
+  yetki_hatasi <- grepl("(?i)\\bpermission (?:was )?denied\\b", metin, perl = TRUE)
+  metin <- sub("(?is)\\b(SELECT|WITH|INSERT|UPDATE|DELETE|EXEC|MERGE)\\b.*$", "<SQL gizlendi>", metin, perl = TRUE)
+  if (ayirac && !grepl("<SQL gizlendi>", metin, fixed = TRUE)) metin <- paste(trimws(metin), "<SQL gizlendi>")
+  sprintf("[%s] %s%s", sinif, if (yetki_hatasi) "İzin reddedildi. " else "", substr(metin, 1L, 300L))
 }
 
 # DB hatasını maskelenmiş özetle uyarı olarak yazar. Uyarı hataya çevrilirse

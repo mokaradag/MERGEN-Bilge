@@ -66,7 +66,8 @@ mergen_saved_chats_merge_newer <- function(db_chats, dispatch_snapshot, current,
       for (alan in names(current[[k]])) {
         deger <- current[[k]][[alan]]
         if (eksik(deger) || (alan %in% etkinlik_alanlari && !yerel_ileride)) next
-        if (identical(alan, "title") && yerel_hidrate) next
+        if (identical(alan, "title") && (yerel_hidrate ||
+            (identical(deger, "Yeni Söyleşi") && !isTRUE(current[[k]]$baslik_yerel_degisti)))) next
         taban[alan] <- list(deger)
       }
       if (yerel_ileride) etkin <- c(etkin, k)
@@ -112,38 +113,47 @@ mergen_saved_chats_merge_newer <- function(db_chats, dispatch_snapshot, current,
     setdiff(setdiff(degisen, names(birlesik)), names(dispatch_snapshot))
   )
   sonuc <- c(current[yerel_yeni], birlesik[etkin], birlesik[setdiff(names(birlesik), etkin)])
-  if (length(sonuc) > 1L && (length(yerel_yeni) > 0L || length(etkin) > 0L)) {
-    # SQL ile aynı sıra: etkinlik zamanı, sonra oluşturma zamanı (yeni önce);
-    # ikisi de eşitse girdi sırası korunur.
-    # Anahtarlar toplu dönüştürülür (öğe başına ayrıştırma yapılmaz).
-    anahtar <- function(x) { v <- mergen_chat_activity_seconds_vec(x); v[!is.finite(v)] <- -Inf; v }
-    ts_deger <- anahtar(lapply(sonuc, function(s) {
-      if (!eksik(s$last_message_timestamp)) s$last_message_timestamp else s$timestamp
-    }))
-    olusturma <- anahtar(lapply(sonuc, function(s) s$timestamp))
-    if (any(is.finite(ts_deger))) sonuc <- sonuc[order(-ts_deger, -olusturma, seq_along(sonuc))]
-  }
-  mergen_saved_chats_carry_unsaved(sonuc, current)
+  mergen_saved_chats_carry_unsaved(sonuc, current, db_chats, length(c(yerel_yeni, etkin)) > 0L)
 }
 
 # Sonuçtaki söyleşinin yerel önbelleğinde kayıtsız (DB'ye yazılamamış) mesaj
 # varsa yerel transkript korunur ve açılışta kapsamlı yeniden okuma istenir;
 # hidrasyon uzlaştırması kayıtsız mesajı konumuyla geri ekler.
-mergen_saved_chats_carry_unsaved <- function(sonuc, current) {
-  for (k in intersect(names(sonuc), names(current))) {
-    yerel <- current[[k]]$messages
+mergen_saved_chats_carry_unsaved <- function(sonuc, current, db_chats = sonuc, yeniden_sirala = FALSE) {
+  yerel_konum <- match(names(sonuc), names(current))
+  db_konum <- match(names(sonuc), names(db_chats))
+  for (i in which(!is.na(yerel_konum))) {
+    onceki <- current[[yerel_konum[i]]]
+    yerel <- onceki$messages
     if (!is.list(yerel) || !length(yerel)) next
-    if (!any(vapply(yerel, mergen_chat_message_unsaved, logical(1)))) next
+    kayitsiz <- sum(vapply(yerel, mergen_chat_message_unsaved, logical(1)))
+    if (!kayitsiz) next
     # Eşitlik yalnızca kopyayı atlar; yeniden okuma işareti her durumda konur.
-    if (!identical(sonuc[[k]]$messages, yerel)) sonuc[[k]]$messages <- yerel
-    sonuc[[k]]$transkript_yenile <- TRUE
+    db_sayi <- if (!is.na(db_konum[i])) db_chats[[db_konum[i]]]$message_count
+    if (!identical(sonuc[[i]]$messages, yerel)) sonuc[[i]]$messages <- yerel
+    sonuc[[i]]$message_count <- max(length(yerel), sonuc[[i]]$message_count,
+                                    db_sayi + kayitsiz, na.rm = TRUE)
+    sonuc[[i]]$transkript_yenile <- TRUE
     # Kayıtsız yerel mesaj DB'nin son etkinliğinden yeniyse etkinlik zamanı korunur.
-    yerel_zaman <- current[[k]]$last_message_timestamp
+    yerel_zaman <- onceki$last_message_timestamp
     yerel_sn <- mergen_chat_activity_seconds(yerel_zaman)
-    db_sn <- mergen_chat_activity_seconds(sonuc[[k]]$last_message_timestamp)
+    db_sn <- mergen_chat_activity_seconds(sonuc[[i]]$last_message_timestamp)
     if (is.finite(yerel_sn) && (!is.finite(db_sn) || yerel_sn > db_sn)) {
-      sonuc[[k]]$last_message_timestamp <- yerel_zaman
+      sonuc[[i]]$last_message_timestamp <- yerel_zaman
+      yeniden_sirala <- TRUE
     }
+  }
+  if (length(sonuc) > 1L && yeniden_sirala) {
+    # SQL ile aynı sıra: etkinlik zamanı, sonra oluşturma zamanı (yeni önce);
+    # ikisi de eşitse girdi sırası korunur.
+    # Anahtarlar toplu dönüştürülür (öğe başına ayrıştırma yapılmaz).
+    anahtar <- function(x) { v <- mergen_chat_activity_seconds_vec(x); v[!is.finite(v)] <- -Inf; v }
+    ts_deger <- anahtar(lapply(sonuc, function(s) {
+      son <- s$last_message_timestamp
+      if (length(son) && !is.na(son[1])) son else s$timestamp
+    }))
+    olusturma <- anahtar(lapply(sonuc, function(s) s$timestamp))
+    if (any(is.finite(ts_deger))) sonuc <- sonuc[order(-ts_deger, -olusturma, seq_along(sonuc))]
   }
   sonuc
 }
@@ -197,12 +207,12 @@ mergen_saved_chats_delete_rows <- function(delete_fn, chat_id, user_id) {
 }
 
 # Beğeni durumu söyleşi açılışında okunur; okuma hatası açılışı kesmez (Kayıtlı
-# Söyleşiler ve Görsel Galerisi ortak yolu): beğeni durumu boş kalır, uyarı yazılır.
+# Söyleşiler ve Görsel Galerisi ortak yolu): hata NULL ile bildirilir.
 # oku: çağıranın çözdüğü okuyucu (varsayılan load_feedback_from_db).
 mergen_saved_chats_load_feedback <- function(user_id, oku = load_feedback_from_db) {
   tryCatch(oku(user_id), error = function(e) {
     mergen_saved_chats_warn("[SAVED_CHATS] Beğeni durumu okunamadı", e)
-    list(liked = character(0), disliked = character(0))
+    NULL
   })
 }
 
@@ -219,4 +229,13 @@ mergen_saved_chats_stop_active_request <- function(session) {
 mergen_saved_chats_is_active <- function(etkin_id, chat_id) {
   etkin <- mergen_canonical_user_id(if (length(etkin_id) == 1L) as.character(etkin_id) else NULL)
   isTRUE(etkin > 0L) && identical(etkin, mergen_canonical_user_id(as.character(chat_id)))
+}
+
+# DB istemi reddettiğinde bir sonraki açılış söyleşiyi yeniden okur.
+mergen_saved_chats_mark_transcript_stale <- function(values) {
+  anahtar <- as.character(values$current_chat_id)
+  if (length(anahtar) == 1L && !is.null(values$saved_chats[[anahtar]])) {
+    values$saved_chats[[anahtar]]$transkript_yenile <- TRUE
+  }
+  invisible(NULL)
 }

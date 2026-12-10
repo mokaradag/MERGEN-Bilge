@@ -189,3 +189,20 @@ testthat::test_that("geçmiş hazırlık tetiği yalnızca tek, sonlu, tam sayı
   testthat::expect_false(dogrula(2L))
   testthat::expect_true(dogrula(3L))
 })
+
+testthat::test_that("kuyruk denetimi yalnızca güncel açılış nesline ve yetkili liste sürümüne izin verir", {
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_startup_lane.R"), envir = env)
+  state <- new.env()
+  state$full_load_generation <- 1L
+  user_data <- new.env()
+  session <- list(userData = user_data, isClosed = function() FALSE)
+  onizleme <- env$mergen_startup_queue_guard(session, state, 1L)
+  testthat::expect_true(onizleme())
+  state$full_load_generation <- 2L
+  testthat::expect_false(onizleme())
+  tam <- env$mergen_startup_queue_guard(session, state, 2L)
+  testthat::expect_true(tam())
+  user_data$saved_chats_yetkili_surum <- 1L
+  testthat::expect_false(tam())
+})

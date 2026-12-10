@@ -258,6 +258,8 @@ pk_analysis_observe <- function(session, conn, info) {
     query_id        = info$query_id,
     query_name      = info$query_name,
     filter_status   = status,
+    engine          = info$engine,
+    outcome         = info$outcome,
     filters         = info$filters %||% list(),
     authorized_rows = info$authorized_rows,
     filtered_rows   = info$filtered_rows,

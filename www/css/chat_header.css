@@ -141,9 +141,12 @@
   }
 
   /* İki satırın da yerini ayır: taşan eylemleri sohbet gövdesi örtemez. */
-  #chat_main_wrapper > .chat-header {
-    height: auto;
-    padding-block: 8px;
+  #chat_main_wrapper > .chat-header,
+  html[data-theme="light"] #chat_main_wrapper > .chat-header {
+    height: auto !important;
+    min-height: 50px !important;
+    max-height: none !important;
+    padding-block: 8px !important;
     gap: 8px;
   }
 }

@@ -364,7 +364,7 @@ testthat::test_that("Tümünü Temizle etkin söyleşiyi tek silmeyle aynı sıf
   })
 })
 
-testthat::test_that("beğeni durumu okunamasa da kayıtlı söyleşi açılır", {
+testthat::test_that("geri bildirim okunamazsa son bilinen tepkiyle söyleşi açılır", {
   kayit <- new.env()
   env <- .silme_ortami(kayit)
   env$load_feedback_from_db <- function(user_id) stop("geri bildirim tablosu okunamadı (test)")
@@ -376,11 +376,12 @@ testthat::test_that("beğeni durumu okunamasa da kayıtlı söyleşi açılır",
                                                list(id = "2", type = "ai", content = "yanıt"))))
   suppressWarnings(shiny::testServer(.yukleme_sunucusu(env, kayit, baslangic, etkin = 9L), {
     session$flushReact()
+    session$userData$.values$liked_messages <- "2"
     session$userData$.yukle("5")
     session$flushReact()
     testthat::expect_identical(shiny::isolate(session$userData$.values$current_chat_id), "5")
     testthat::expect_length(shiny::isolate(session$userData$.values$messages), 2L)
-    testthat::expect_identical(shiny::isolate(session$userData$.values$liked_messages), character(0))
+    testthat::expect_identical(shiny::isolate(session$userData$.values$liked_messages), "2")
   }))
 })
 

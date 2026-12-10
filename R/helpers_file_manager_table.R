@@ -108,6 +108,7 @@ fm_build_attach_cell_html <- function(file_id, file_name, ns) {
       id = ns(paste0("attach_", file_id)),
       type = "checkbox",
       class = "attach-checkbox",
+      `data-shiny-no-bind-input` = "",
       `data-file-id` = file_id,
       `data-filename` = file_name,
       title = "Bu dosyayı model bağlamına ekle/çıkar",

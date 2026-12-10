@@ -62,7 +62,8 @@ $(document).ready(function() {
       return false;
     }
 
-    if (typeof Shiny === 'undefined' || typeof Shiny.setInputValue !== 'function') {
+    if (typeof Shiny === 'undefined' || typeof Shiny.setInputValue !== 'function' ||
+        Shiny.shinyapp?.isConnected?.() === false) {
       if (typeof window.showToast === 'function') {
         window.showToast('Gönderim için Shiny bağlantısı henüz hazır değil.', 'warning');
       }

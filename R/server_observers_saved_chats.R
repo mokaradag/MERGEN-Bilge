@@ -273,8 +273,10 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
 	
     effective_user_id <- resolve_current_user_id()
     all_feedback <- mergen_saved_chats_load_feedback(effective_user_id, load_feedback_from_db)
-    values$liked_messages <- all_feedback$liked
-    values$disliked_messages <- all_feedback$disliked
+    if (is.list(all_feedback)) {
+      values$liked_messages <- all_feedback$liked
+      values$disliked_messages <- all_feedback$disliked
+    }
     # Faz 6 (§5.10): başka bir sohbete geçildiğinde, sonucu ZATEN atılacak bir
     # PK işçisi DB bağlantısını ve işçi yuvasını doğal bitişine kadar tutmaya
     # devam ederdi. Terk edilen istekler burada iptal edilir.
@@ -305,12 +307,10 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
       try(pk_entity_context_clear(session), silent = TRUE)
     }
 
-    # Mesaj içeriğinden aktif aracı tespit et ve etkinleştir
-    # Görsel Uzmanı tespiti güvenilir çalışıyor (görsel yanıtlar belirgin işaretçiler içerir).
-    # Diğer araçlar için içerik tabanlı tespit yapılır; eşleşme yoksa araç durumu değiştirilmez.
+    # Aracı yalnızca en son tamamlanmış yanıttan çıkar.
     detected_tool <- NULL
-    for (m in if (restore_tool) values$messages else list()) {
-      if (m$type %||% "" %in% c("ai", "assistant")) {
+    for (m in if (restore_tool) rev(values$messages) else list()) {
+      if ((m$type %||% "") %in% c("ai", "assistant") && !isFALSE(m$include_in_context)) {
         msg_content <- m$content %||% ""
         msg_html    <- m$html_content %||% ""
         combined_text <- paste(msg_content, msg_html)
@@ -324,8 +324,8 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
         # Süreç yönetimi araç tespiti
         if (grepl("source-link|kaynakca-entry", combined_text, perl = TRUE)) {
           detected_tool <- "enable_process_tools"
-          break
         }
+        break
       }
     }
 
@@ -419,15 +419,12 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     character_data <- get_character_record(isolate(settings_data$selected_character))
 
     # Mesajları UI'ya ekle
-    user_indices <- which(vapply(values$messages, function(m) identical(m$type, "user"), logical(1)))
-    last_user_index <- tail(c(0L, user_indices), 1L)
-    for (i in seq_along(values$messages)) {
-      msg <- values$messages[[i]]
-      is_last_user_msg <- identical(i, last_user_index)
-      
+    for (msg in values$messages) {
+      duzenlenebilir <- identical(msg$type, "user") && mergen_canonical_user_id(msg$db_id) > 0L
+
       ui_to_insert <- render_message_bubble_ui(
         msg, settings_data,
-        is_last_user_message = is_last_user_msg,
+        is_last_user_message = duzenlenebilir,
         character_data = character_data,
         liked_ids = values$liked_messages,
         disliked_ids = values$disliked_messages

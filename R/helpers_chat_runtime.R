@@ -72,6 +72,7 @@ chat_add_message <- function(session, values, settings_data, output,
   )
   
   new_message$prompt_guard <- prompt_guard
+  if (!isTRUE(persist_to_db) && !isTRUE(add_to_saved_chats)) new_message$yalnizca_gorunum <- TRUE
   if (!is.null(followups) && length(followups) > 0) {
     new_message$followups <- followups
   }
@@ -89,7 +90,7 @@ chat_add_message <- function(session, values, settings_data, output,
     tryCatch({
       msg_to_persist <- new_message
       if (tanilama) msg_to_persist$type <- "ai_diagnostic"
-      if (is.character(msg_to_persist$content) && nchar(msg_to_persist$content) > 19900) {
+      if (!identical(type, "user") && is.character(msg_to_persist$content) && nchar(msg_to_persist$content) > 19900) {
         msg_to_persist$content <- paste0(
           substr(msg_to_persist$content, 1, 19500),
           "\n\n[Not: Mesaj çok uzun olduğu için yalnızca veritabanına kaydedilen kısım kısaltıldı. Ekrandaki içerik tamdır.]"
@@ -109,9 +110,13 @@ chat_add_message <- function(session, values, settings_data, output,
 		  try(update_message_reasoning_content(new_db_id, new_message$reasoning_content), silent = TRUE)
 		}
     }, error = function(e) {
-      if (inherits(e, "mergen_stale_prompt")) new_message$include_in_context <<- FALSE
+      if (inherits(e, "mergen_stale_prompt")) {
+        new_message$bayat_istem <<- TRUE
+        mergen_saved_chats_mark_transcript_stale(values)
+      }
       showToast(session, paste("Mesaj kaydedilemedi:", e$message), "error")
     })
+    if (isTRUE(new_message$bayat_istem)) return(invisible(NULL))
   }
 
   values$messages <- append(values$messages, list(new_message))

@@ -149,3 +149,17 @@ mergen_startup_history_trigger_validator <- function(guncel_nesil) {
     length(guncel) == 1L && !is.na(guncel) && tetik == guncel
   }
 }
+
+# Kuyrukta geçersizleşen okumalar SQL bağlantısı açmadan bırakılır.
+mergen_startup_queue_guard <- function(session, state, nesil, surum = session$userData$saved_chats_yetkili_surum %||% 0L) {
+  force(nesil)
+  force(surum)
+  function() !isTRUE(session$isClosed()) && identical(state$full_load_generation, nesil) &&
+    identical(session$userData$saved_chats_yetkili_surum %||% 0L, surum)
+}
+
+mergen_startup_dispatch_chats <- function(gonder, uid, limit, token, gecerli) {
+  args <- list(uid, limit = limit, session_token = token)
+  if ("gecerli_mi" %in% names(formals(gonder))) args$gecerli_mi <- gecerli
+  do.call(gonder, args)
+}

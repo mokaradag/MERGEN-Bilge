@@ -334,7 +334,7 @@ testthat::test_that("sahip değiştikten sonra gelen silme onayı önceki sahibi
     silinen$tek[[length(silinen$tek) + 1L]] <- user_id
     TRUE
   }
-  env$delete_all_user_images <- function(user_id) {
+  env$delete_all_user_images <- function(user_id, ...) {
     silinen$tum[[length(silinen$tum) + 1L]] <- user_id
     1L
   }
@@ -386,7 +386,7 @@ testthat::test_that("toplu görsel silme yalnızca mesajı değişen söyleşile
   env$scan_user_images <- function(uid) { scan_recorder$count <- scan_recorder$count + 1L; .gallery_tek_satir(uid) }
   etkilenen <- c("1", "3")
   silme_cagrisi <- 0L
-  env$delete_all_user_images <- function(user_id) {
+  env$delete_all_user_images <- function(user_id, ...) {
     silme_cagrisi <<- silme_cagrisi + 1L
     structure(2L, chat_ids = etkilenen)
   }
@@ -427,7 +427,7 @@ testthat::test_that("onay penceresi açıldıktan sonra sahip değişip tarama b
   env <- .lazy_gallery_env(scan_recorder)
   env$scan_user_images <- function(uid) { scan_recorder$count <- scan_recorder$count + 1L; .gallery_tek_satir(uid) }
   silinen_sahipler <- integer(0)
-  env$delete_all_user_images <- function(user_id) { silinen_sahipler <<- c(silinen_sahipler, as.integer(user_id)); 1L }
+  env$delete_all_user_images <- function(user_id, ...) { silinen_sahipler <<- c(silinen_sahipler, as.integer(user_id)); 1L }
   aktif_uid <- 7L
   loop <- later::create_loop(parent = NULL)
   on.exit(later::destroy_loop(loop), add = TRUE)
@@ -541,7 +541,7 @@ testthat::test_that("diğer türde onay penceresi açılınca önceki pencerenin
   env <- .lazy_gallery_env(scan_recorder)
   env$scan_user_images <- function(uid) { scan_recorder$count <- scan_recorder$count + 1L; .gallery_tek_satir(uid) }
   toplu <- 0L; tekil <- 0L
-  env$delete_all_user_images <- function(user_id) { toplu <<- toplu + 1L; 1L }
+  env$delete_all_user_images <- function(user_id, ...) { toplu <<- toplu + 1L; 1L }
   env$delete_single_image <- function(path, uid, chat_id) { tekil <<- tekil + 1L; TRUE }
   loop <- later::create_loop(parent = NULL)
   on.exit(later::destroy_loop(loop), add = TRUE)

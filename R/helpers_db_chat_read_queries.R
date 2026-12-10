@@ -122,8 +122,7 @@ db_history_rows_query_sql <- function(placeholder, scoped) {
     "    FROM filtered ",
     "   WHERE MessageType = 'user'",
     ") ",
-    # Her soru, kendisinden SONRA ve bir sonraki sorudan ÖNCE gelen ilk asistan
-    # yanıtıyla eşlenir; yeniden üretilen yanıtlar sıra-numarası eşlemesini kaydırmaz.
+    # Her soru son tamamlanmış yanıtıyla, yoksa son tanı bildirimiyle eşlenir.
     "SELECT u.ChatID, u.ChatTitle, u.MessageTimestamp, ",
     "       LEFT(u.MessageContent, 100) AS Soru, ",
     "       LEFT(a.MessageContent, 100) AS Cevap, ",
@@ -136,7 +135,7 @@ db_history_rows_query_sql <- function(placeholder, scoped) {
     "        SELECT TOP (1) f.MessageContent ",
     "          FROM filtered f ",
     "         WHERE f.ChatID = u.ChatID ",
-    "           AND f.MessageType IN ('ai', 'assistant') ",
+    "           AND f.MessageType IN ('ai', 'assistant', 'ai_diagnostic') ",
     # Aynı MessageOrder'a sahip ama MessageID'si BÜYÜK olan asistan yanıtı da
     # bu sorunun yanıtıdır; sıkı `>` karşılaştırması onu düşürüp soruyu
     # geçmişten tamamen siliyordu.
@@ -147,7 +146,8 @@ db_history_rows_query_sql <- function(placeholder, scoped) {
     "           AND (u.NextUserOrder IS NULL ",
     "                OR f.MessageOrder < u.NextUserOrder ",
     "                OR (f.MessageOrder = u.NextUserOrder AND f.MessageID < u.NextUserId)) ",
-    "         ORDER BY f.MessageOrder ASC, f.MessageID ASC",
+    "         ORDER BY CASE WHEN f.MessageType = 'ai_diagnostic' THEN 1 ELSE 0 END, ",
+    "                  f.MessageOrder DESC, f.MessageID DESC",
     "  ) a ",
     " ORDER BY u.ChatID ASC, u.rn ASC"
   )

@@ -154,3 +154,30 @@ testthat::test_that("vektörel etkinlik zamanı tekil dönüştürücüyle aynı
   testthat::expect_identical(env$mergen_chat_activity_seconds_vec(degerler), unname(tekil))
   testthat::expect_identical(env$mergen_chat_activity_seconds_vec(list()), numeric(0))
 })
+
+testthat::test_that("tam liste özgün başlığı, kayıtsız mesajı ve son etkinlik sırasını birlikte korur", {
+  env <- .onbellek_ortami()
+  zaman <- as.POSIXct("2026-11-20 12:00:00", tz = "Europe/Istanbul")
+  db <- list("2" = list(title = "İkinci", message_count = 1L, last_message_timestamp = zaman),
+             "1" = list(title = "Bütçe tahmini", message_count = 2L, last_message_timestamp = zaman - 60))
+  yerel <- list("1" = list(title = "Yeni Söyleşi", message_count = 1L, last_message_timestamp = zaman + 60,
+                           messages = list(list(id = "yerel_1", db_id = NULL, type = "user"))))
+  guncel <- env$mergen_saved_chats_merge_newer(db, list(), yerel)
+  testthat::expect_identical(guncel[["1"]]$title, "Bütçe tahmini")
+  testthat::expect_identical(guncel[["1"]]$messages, yerel[["1"]]$messages)
+  testthat::expect_identical(guncel[["1"]]$message_count, 3L)
+  testthat::expect_identical(names(guncel), c("1", "2"))
+  testthat::expect_identical(names(env$mergen_saved_chats_merge_newer(db, yerel, yerel)), c("1", "2"))
+  yerel[["1"]]$title <- "Yerel başlık"
+  yerel[["1"]]$baslik_yerel_degisti <- TRUE
+  testthat::expect_identical(env$mergen_saved_chats_merge_newer(db, list(), yerel)[["1"]]$title, "Yerel başlık")
+})
+
+testthat::test_that("SQL Server duvar saatindeki saniye kesirleri iki dönüştürücüde de korunur", {
+  env <- .onbellek_ortami()
+  an <- as.POSIXct("2026-11-20 12:00:00", tz = "UTC")
+  degerler <- list(an + 0.9, an + 0.1)
+  saniye <- env$mergen_chat_activity_seconds_vec(degerler)
+  testthat::expect_equal(saniye[1] - saniye[2], 0.8, tolerance = 1e-6)
+  testthat::expect_identical(saniye, vapply(degerler, env$mergen_chat_activity_seconds, numeric(1)))
+})

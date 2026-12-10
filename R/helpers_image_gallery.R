@@ -91,6 +91,9 @@ scan_user_images <- function(user_id) {
   result <- do.call(rbind, records)
   result <- result[order(result$created_at, decreasing = TRUE), , drop = FALSE]
   rownames(result) <- NULL
+  eksik <- c(description = isTRUE(attr(descriptions_map, "okuma_hatasi")),
+             chat_title = isTRUE(attr(chat_titles_map, "okuma_hatasi")))
+  if (any(eksik)) attr(result, "okunamayan_alanlar") <- names(eksik)[eksik]
   return(result)
 }
 
@@ -128,7 +131,8 @@ load_image_chat_titles_for_user <- function(user_id) {
       }
     }
   }, error = function(e) {
-    cat("[IMAGE_GALLERY] Söyleşi başlığı toplu yükleme hatası:", e$message, "\n")
+    result_map <<- structure(list(), okuma_hatasi = TRUE)
+    mergen_db_error_warn("[IMAGE_GALLERY] Söyleşi başlığı okunamadı", e)
   })
 
   result_map
@@ -201,7 +205,8 @@ load_image_descriptions_for_user <- function(user_id) {
       }
     }
   }, error = function(e) {
-    cat("[IMAGE_GALLERY] Açıklama yükleme hatası:", e$message, "\n")
+    result_map <<- structure(list(), okuma_hatasi = TRUE)
+    mergen_db_error_warn("[IMAGE_GALLERY] Açıklama okunamadı", e)
   })
 
   return(result_map)
@@ -354,8 +359,11 @@ delete_single_image <- function(file_path, user_id, chat_id) {
 #' Kullanıcının tüm görsellerini sil
 #' @param user_id Kullanıcı ID
 #' @return Silinen görsel sayısı
-delete_all_user_images <- function(user_id, pending_chats = character()) {
-  images <- scan_user_images(user_id)
+delete_all_user_images <- function(user_id, pending_chats = character(), onayli_yollar = NULL) {
+  images <- if (!is.null(onayli_yollar) && !length(onayli_yollar)) data.frame() else scan_user_images(user_id)
+  if (!is.null(onayli_yollar) && nrow(images)) {
+    images <- images[images$file_path %in% onayli_yollar, , drop = FALSE]
+  }
   if (nrow(images) == 0 && !length(pending_chats)) return(0L)
 
   deleted_count <- 0L

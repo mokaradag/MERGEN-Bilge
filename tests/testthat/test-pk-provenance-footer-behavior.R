@@ -292,3 +292,15 @@ test_that("PK dışı yanıtlarda metin aynen kalır", {
   expect_no_error(pk_provenance_decorate("x", NULL))
   expect_identical(pk_provenance_decorate("x", NULL), "x")
 })
+
+test_that("v1 başarıyla sonuç ürettiyse uygulanamayan filtrenin veri kapsamı açıklanır", {
+  for (durum in c("timeout", "error", "malformed")) {
+    provenance <- .pk_prov_base(filter_status = durum, filters = list(),
+                                 authorized_rows = 2L, filtered_rows = 2L)
+    provenance$engine <- "v1"
+    provenance$outcome <- "Basarili"
+    expect_match(pk_build_provenance_footer(provenance), "tüm satırlar üzerinden", fixed = TRUE)
+    provenance$outcome <- "Reddedildi"
+    expect_no_match(pk_build_provenance_footer(provenance), "tüm satırlar üzerinden", fixed = TRUE)
+  }
+})

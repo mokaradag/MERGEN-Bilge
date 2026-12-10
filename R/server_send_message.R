@@ -63,7 +63,6 @@ sendMessageInit <- function(
 	  )
 	}
 
-  # Ana mesaj gönderme fonksiyonu
   send_message <- function(prompt_text, is_summarization_request = FALSE,
                            existing_prompt_id = NULL) {
     if (isTRUE(SSO_ENABLED) && !isTRUE(session$userData$auth_initialized)) {
@@ -87,10 +86,14 @@ sendMessageInit <- function(
 
     existing <- mergen_resolve_existing_prompt(existing_prompt_id, values, effective_user_id)
     if (!is.null(existing_prompt_id) && is.null(existing)) {
-      showToast(session, "Yanıtı yeniden oluşturmak için kaydedilmiş son istemi açın.", "warning")
+      showToast(session, "Yanıtı yeniden oluşturmak için eksiksiz kaydedilmiş son istemi açın.", "warning")
       return(invisible(NULL))
     }
     if (!is.null(existing)) prompt_text <- existing$prompt$content
+    if (!is.null(existing) && identical(prompt_text, "Seçili dosyaların özeti istendi.")) {
+      showToast(session, "Dosya eklerini seçip istemi yeniden gönderin.", "warning")
+      return(invisible(NULL))
+    }
 
     if (!is.null(values$last_request_time)) {
       time_since_last <- as.numeric(difftime(Sys.time(), values$last_request_time, units = "secs"))
@@ -105,7 +108,7 @@ sendMessageInit <- function(
 
     prompt_snapshot <- mergen_build_send_message_prompt_snapshot(
       prompt_text = prompt_text,
-      session_files = function() isolate(session_files())
+      session_files = function() if (is.null(existing)) isolate(session_files()) else list()
     )
 
     user_message_text <- prompt_snapshot$user_message_text
@@ -238,8 +241,6 @@ sendMessageInit <- function(
     recent_history_limit <- if ((identical(tool_family, "none") || identical(tool_family, "coding")) &&
                                 uploaded_count == 0) 3 else 5
 
-    # include_in_context filtresi + Langflow imzalı Kaynakça işaretleyicisini LLM
-    # bağlamından söker (mesajda/DB'de kalır, model geçmişine taşınmaz).
     context_messages <- mergen_prepare_context_messages(existing$context %||% isolate(values$messages))
 
     recent_messages <- tail(context_messages, recent_history_limit)

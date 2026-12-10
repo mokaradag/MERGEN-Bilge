@@ -332,14 +332,12 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 		startup_state$preview_hydration_nesil <- hydration_nesil
 
 		dispatch_started <- Sys.time()
+		baslangic_gecerli <- mergen_startup_queue_guard(session, startup_state, hydration_nesil)
 		preview_promise <- tryCatch({
 		  if (exists("mergen_startup_chat_preview_promise",
 					 mode = "function", inherits = TRUE)) {
-			mergen_startup_chat_preview_promise(
-			  hydration_user_id,
-			  limit = 6L,
-			  session_token = session$token
-			)
+			mergen_startup_dispatch_chats(mergen_startup_chat_preview_promise, hydration_user_id,
+			  6L, session$token, baslangic_gecerli)
 		  } else {
 			# İzole bağlamlar için korumalı geri dönüş: eski otomatik-tarama yolu.
 			tracked_future_promise(
@@ -380,7 +378,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 			  startup_state$preview_hydration_started <- FALSE
 			  startup_state$preview_hydration_user_id <- NULL
 			}
-			warning(sprintf("[SERVER] Preview chat load failed: %s", (if (exists("mergen_db_error_log_summary", mode = "function")) mergen_db_error_log_summary(err) else "(ayrıntı gizlendi)")))
+			if (baslangic_gecerli()) warning(sprintf("[SERVER] Preview chat load failed: %s", (if (exists("mergen_db_error_log_summary", mode = "function")) mergen_db_error_log_summary(err) else "(ayrıntı gizlendi)")))
 			NULL
 		  }
 		)
@@ -401,7 +399,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 		  later::later(function() {
 			startup_state$preview_fallback_pending <- FALSE
 			calistir <- startup_state$run_preview_hydration
-			if (is.function(calistir)) try(calistir("fallback_timer"), silent = TRUE)
+			if (is.function(calistir)) shiny::withReactiveDomain(session, try(calistir("fallback_timer"), silent = TRUE))
 		  }, delay = fallback_secs)
 		}
 	  }
@@ -459,36 +457,24 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 	  # gönderilir (limit = NA): otomatik bağımlılık taraması ana olay döngüsünü
 	  # saniyelerce bloklamaz; biçim load_chats_from_db(include_messages = FALSE)
 	  # ile aynıdır.
-	  gonderim_gecerli <- function() !session_closed() &&
-		identical(startup_state$full_load_generation, full_load_generation)
-	  gonderim <- tryCatch({
-		if ("gecerli_mi" %in% names(formals(mergen_startup_chat_preview_promise))) {
-		  mergen_startup_chat_preview_promise(
-			run_user_id,
-			limit = NA_integer_,
-			session_token = session$token,
-			gecerli_mi = gonderim_gecerli
-		  )
-		} else {
-		  mergen_startup_chat_preview_promise(
-			run_user_id,
-			limit = NA_integer_,
-			session_token = session$token
-		  )
-		}
-	  }, error = function(e) promises::promise_reject(e))
+	  gonderim_surumu <- session$userData$saved_chats_yetkili_surum %||% 0L
+	  gonderim_gecerli <- mergen_startup_queue_guard(session, startup_state, full_load_generation, gonderim_surumu)
+	  gonderim <- tryCatch(
+		mergen_startup_dispatch_chats(mergen_startup_chat_preview_promise, run_user_id,
+		  NA_integer_, session$token, gonderim_gecerli),
+		error = function(e) promises::promise_reject(e)
+	  )
 	  # Gönderim anındaki yerel durum: sonuç geldiğinde arada yerelde
 	  # eklenen/değişen/silinen söyleşiler eski DB görüntüsüyle ezilmez.
 	  gonderim_aninda <- shiny::isolate(values$saved_chats)
 	  # Silme/Tümünü Temizle listeyi DB'den yetkili olarak yeniden kurar ve bu
 	  # sürümü artırır; gönderimden sonra artmışsa eski DB görüntüsü uygulanmaz.
-	  gonderim_surumu <- session$userData$saved_chats_yetkili_surum %||% 0L
 	  # Asılı kalan bir DB sorgusu/işçi Söyleşi Yönetimi hazırlığını sonsuza dek
 	  # bekletmez: süre dolunca durum dürüstçe "kısmen" bildirilir (tek seferlik;
 	  # zamanında tamamlanırsa etkisizdir). Tam liste geç gelse de uygulanır.
 	  # Yalnızca Zengin Deneyim'de: Hızlı Başlangıç bu anahtarı beklemez.
 	  if (!isTRUE(fast_lane)) schedule_management_deadline(function() {
-		if (!session_closed() && identical(startup_state$full_load_generation, full_load_generation)) {
+		if (gonderim_gecerli()) {
 		  session$userData$mergen_yonetim_hazir("management_pages_ready",
 		    "Söyleşi Yönetimi hazırlığı süre sınırını aştı; veri arka planda yüklenmeye devam ediyor",
 		    detail = list(degraded = TRUE, timeout = TRUE))
@@ -570,6 +556,14 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 			cat("[STARTUP] Tam söyleşi yüklemesi hatası eski kimliğe ait, güncel kimlik için yeniden deneme bekletiliyor\n")
 			return(NULL)
 		  }
+		  if (!identical(session$userData$saved_chats_yetkili_surum %||% 0L, gonderim_surumu)) {
+			startup_state$initial_saved_chats_status <- "done"
+			startup_state$yukleme_sirasinda_ziyaret <- FALSE
+			session$userData$saved_chats_full_loaded <- TRUE
+			session$userData$mergen_yonetim_hazir("saved_chats_full_loaded", "Tüm söyleşiler yenilendi")
+			if (!isTRUE(fast_lane)) yonetim_hazirla(full_load_generation)
+			return(NULL)
+		  }
 		  # Başarısızlıkta tembel yol yeniden deneyebilsin.
 		  startup_state$initial_saved_chats_status <- "deferred"
 		  session$userData$saved_chats_full_pending <- TRUE
@@ -642,6 +636,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 	# açtığında tam liste bir kez arka planda yüklenir. Gözlemci oturumda bir
 	# kez kaydolur; sahip değişiminde yalnız güncel tetikleyici değişir.
 	startup_state$trigger_lazy_full_saved_chats_load <- trigger_lazy_full_saved_chats_load
+	session$userData$mergen_saved_chats_full_request <- trigger_lazy_full_saved_chats_load
 	if (!isTRUE(startup_state$lazy_tabs_observer_registered)) {
 	  startup_state$lazy_tabs_observer_registered <- TRUE
 	  observeEvent(input$tabs, {
@@ -696,6 +691,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 	  startup_state$preview_hydration_user_id <- NULL
 	  session$userData$saved_chats_full_pending <- FALSE
 	  session$userData$saved_chats_full_loaded <- FALSE
+	  session$userData$mergen_saved_chats_full_request <- NULL
 	  # Sahibe özgü hazır-olma anahtarları yeni sahip için baştan bildirilir;
 	  # kimlik düştüyse kimliğe bağlı ön koşullar da temizlenir ki Zengin Deneyim
 	  # kimlik yokken hazır görünmesin.
@@ -707,6 +703,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 		                    "saved_chats_preview_hydrated", sifirlanacak)
 		}
 		boot_ready$reset(sifirlanacak)
+		if (isTRUE(startup_state$kimlik_bekleniyor)) mark_boot("auth_waiting", "Kullanıcı kimliği bekleniyor")
 	  }
 	  # Yeni sahibin listesi boşsa önceki sahibin söyleşileri görünmez.
 	  values$saved_chats <- list()

@@ -270,8 +270,9 @@ const kimlikKaybi = k => k.kontrol({ key: 'management_pages_ready', ready: false
 for (const bagli of [false, true]) {
   const k = yeniKatman({ bagli });
   k.serit.hizli = true;
-  k.kontrol({ key: 'auth_ready', ready: false });
-  k.kontrol({ key: 'welcome_client_ready', ready: false });
+  k.kontrol({ key: 'auth_ready', ready: false, required_done: 'auth_ready', required_total: ZENGIN.length });
+  k.kontrol({ key: 'welcome_client_ready', ready: false,
+              required_done: ['auth_ready', 'welcome_client_ready'], required_total: ZENGIN.length });
   if (!bagli) {
     assert.equal(k.kapandi(), false, 'soket bağlanmadan kapanmamalı');
     k.shinyBaglandi();
@@ -321,3 +322,32 @@ for (const secim of ['fast_lane', 'rich_lane']) {
 }
 
 console.log('app_loading_readiness_regressions: OK');
+
+// Şerit seçilmeden geri çekilen kimlik, yeni sunucu onayıyla geri gelmelidir.
+{
+  const k = yeniKatman({ bagli: true });
+  k.serit.secimGerekli = true;
+  k.kontrol({ key: 'auth_ready', ready: false, required_done: 'auth_ready', required_total: ZENGIN.length });
+  k.kontrol({ key: 'welcome_client_ready', ready: false, required_done: yonetimHaric, required_total: ZENGIN.length });
+  hazir(k);
+  kimlikKaybi(k);
+  k.serit.hizli = true;
+  k.serit.secimGerekli = false;
+  k.durum.seritCozuldu();
+  assert.equal(k.kapandi(), false, 'eski kimlik onayı hızlı açılışı tamamlamamalı');
+  k.kontrol({ key: 'auth_ready', ready: false, required_done: yonetimHaric, required_total: ZENGIN.length });
+  assert.equal(k.kapandi(), true);
+  assert.equal(k.durumMetni.textContent, 'Hazır', 'başarılı hızlı açılış bekleme etiketi göstermemeli');
+}
+
+// Hızlı kapanış henüz kabuğu bırakmadıysa kimlik kaybı onu da geri alır.
+{
+  const k = yeniKatman({ bagli: true });
+  k.serit.hizli = true;
+  k.kontrol({ key: 'welcome_client_ready', ready: false, required_done: yonetimHaric, required_total: ZENGIN.length });
+  assert.equal(k.kapandi(), true);
+  kimlikKaybi(k);
+  assert.equal(k.kapandi(), false);
+  k.ilerlet(2500);
+  assert.equal(k.durum.kapiBirakma, 0);
+}

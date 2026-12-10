@@ -44,7 +44,7 @@ $(document).ready(function() {
 
         state.renderTimer = null;
 
-        if (typeof window.smartScrollToBottom === 'function') {
+        if (window.isNearBottom === true && typeof window.smartScrollToBottom === 'function') {
             window.smartScrollToBottom(false);
         }
     }
@@ -196,11 +196,7 @@ $(document).ready(function() {
             followupBox.classList.remove('pending');
         }
 
-        const kullaniciAltaYakinMi = (typeof window.isNearBottom === 'function')
-            ? window.isNearBottom()
-            : false;
-
-        if (kullaniciAltaYakinMi && typeof window.smartScrollToBottom === 'function') {
+        if (window.isNearBottom === true && typeof window.smartScrollToBottom === 'function') {
             window.smartScrollToBottom();
         }
     }

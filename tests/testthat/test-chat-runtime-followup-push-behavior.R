@@ -253,3 +253,38 @@ test_that("yeni mesaj balonu önceki sahibin ayar kimliğini kullanmaz", {
     expect_null(kayit)
   })
 })
+
+test_that("uzun istem eksiksiz kaydolur ve kesin ret kayıtlı önbelleğe taşınmaz", {
+  env <- .chat_runtime_env()
+  env$format_timestamp <- function() "2026-09-30"
+  env$normalize_character_id <- identity
+  env$get_character_record <- function(...) list()
+  env$insertUI <- function(...) invisible(NULL)
+  env$render_message_bubble_ui <- function(...) shiny::div("mesaj")
+  env$showToast <- function(...) invisible(NULL)
+  kaynak <- resolve_repo_root_for_tests()
+  sys.source(file.path(kaynak, "R", "helpers_saved_chats_merge.R"), env)
+  yazilan <- NULL
+  env$save_message_safely <- function(chat_id, msg, uid) {
+    if (identical(msg$type, "ai")) {
+      stop(structure(list(message = "İstem değişti"), class = c("mergen_stale_prompt", "error", "condition")))
+    }
+    yazilan <<- msg$content
+    30L
+  }
+
+  shiny::testServer(function(input, output, session) NULL, {
+    values <- shiny::reactiveValues(show_welcome = FALSE, messages = list(), current_chat_id = 4L,
+                                    saved_chats = list(), liked_messages = character(), disliked_messages = character())
+    settings <- shiny::reactiveValues(selected_character = "bilge")
+    istem <- paste0(strrep("ğ", 19994L), " Çıkış")
+    env$chat_add_message(session, values, settings, output, istem, html = "İstem", current_user_id = 7L)
+    expect_identical(yazilan, istem)
+    yanit <- env$chat_add_message(session, values, settings, output, "Yanıt", type = "ai",
+                                 html = "Yanıt", current_user_id = 7L)
+    expect_null(yanit)
+    expect_length(values$messages, 1L)
+    expect_length(values$saved_chats[["4"]]$messages, 1L)
+    expect_true(values$saved_chats[["4"]]$transkript_yenile)
+  })
+})

@@ -650,9 +650,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
           backgroundColor = 'transparent'
         )
     })
-	# Gizli Geçmiş sayfası arka plan hazırlığının yayınlarıyla yeniden kurulmaz;
-	# tablo sayfa görünür olunca çizilir (dışa aktarma filtered_history()'yi
-	# doğrudan çağırır, etkilenmez).
+	# Gizli sekmede tablo arka plan hazırlığı sırasında yeniden kurulmaz.
 	outputOptions(output, "history_table", suspendWhenHidden = TRUE)
     output$export_history <- downloadHandler(
       filename = function() {
@@ -663,6 +661,10 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
         if (nrow(export_data) == 0) {
           export_data <- data.frame(Bilgi = "Dışa aktarılacak veri bulunamadı.")
         }
+        tam <- isTRUE(session$userData$saved_chats_full_loaded) &&
+          history_all_cached(aralik_kimlikleri(), all_messages(), messages_cache(), stamp_for_chat)
+        if (!tam) export_data <- list(Bilgi = data.frame(Durum = "Kısmi sonuç: Bazı söyleşiler yüklenmedi veya okunamadı."),
+                                      Geçmiş = export_data)
         writexl::write_xlsx(export_data, file)
       }
     )
@@ -762,12 +764,12 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
     # çekilir (ilk 60 eşzamanlı, kalanı partilerle). Tam yenileme yalnızca
     # kullanıcının "Yenile"/"Bugün"/tarih eylemlerindedir.
     # Başka oturumdaki yerinde içerik düzenlemesi (galeriden görsel silme)
-    # damgayı değiştirmez; sekme açılışında ilk sayfanın (en çok 60) planlı
-    # olmayan yaşlı kayıtları ısıtma sürerken bile yeniden doğrulanır.
+    # damgayı değiştirmez; sekme açılışında planlı olmayan yaşlı kayıtlar
+    # aynı sınırlı partilerle yeniden doğrulanır.
     observeEvent(input$external_refresh_trigger, {
       kimlikler <- aralik_kimlikleri()
       dogrulanacak <- setdiff(
-        utils::head(kimlikler, 60L),
+        kimlikler,
         if (isTRUE(isitma$aktif)) isitma$planli else character()
       )
       if (length(dogrulanacak)) {

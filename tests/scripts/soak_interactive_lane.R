@@ -50,7 +50,7 @@ soak_interactive_bootstrap <- function() {
     "R/utils_common.R", "R/utils_text_encoding.R",
     "R/helpers_db_unicode_escape.R", "R/helpers_db_encoding.R",
     "R/helpers_db_connection.R", "R/helpers_db_pool.R",
-    "R/utils_safe_path.R", "R/utils_atomic_write.R", "R/utils_upload_validator.R",
+    "R/utils_safe_path.R", "R/utils_path_reservation.R", "R/utils_atomic_write.R", "R/utils_upload_validator.R",
     "R/utils_path_helpers.R", "R/helpers_process_ownership.R", "R/helpers_files_path.R",
     "R/helpers_files_promote_probe.R", "R/helpers_files_promote_target.R",
     "R/helpers_files_staging_copy.R", "R/helpers_files_copy_promote.R",

@@ -16,20 +16,21 @@
   DBI::dbExecute(conn, "INSERT INTO MB_Feedback VALUES (4,'Keep with original')")
   env <- new.env(parent = globalenv())
   root <- resolve_repo_root_for_tests()
-  for (name in c("utils_common.R", "helpers_db_validation.R", "helpers_db_chat_revisions.R", "helpers_send_message_request_lifecycle.R")) {
+  for (name in c("utils_common.R", "helpers_db_validation.R", "helpers_db_chat_revisions.R", "helpers_send_message_request_lifecycle.R", "helpers_saved_chats_merge.R")) {
     sys.source(file.path(root, "R", name), envir = env, keep.source = FALSE)
   }
   env$db_acquire_tx_connection <- env$get_connection <- function(...) list(conn = conn)
   env$db_release_tx_connection <- env$release_connection <- function(...) invisible(NULL)
   env$normalize_db_visible_value <- env$normalize_db_params <- identity
+  env$normalize_db_read_visible_value <- function(x, ...) x
   env$.mb_messages_has_reasoning_column <- function(...) reasoning
   env$assert_mb_message_visible_encoding_clean <- function(conn, message_id, expected_content, ...) {
     row <- DBI::dbGetQuery(conn, "SELECT MessageContent FROM MB_Messages WHERE MessageID = ?", params = list(message_id))
     stopifnot(identical(row$MessageContent, expected_content))
   }
   env$dbExecute <- function(conn, statement, ...) {
-    statement <- sub("STUFF(MessageContent, 9, CHARINDEX(']', MessageContent) - 9, ?)",
-                     "substr(MessageContent,1,8) || ? || substr(MessageContent,instr(MessageContent,']'))",
+    statement <- sub("STUFF(MessageContent, 1, CHARINDEX(']', MessageContent), ?)",
+                     "? || substr(MessageContent,instr(MessageContent,']') + 1)",
                      statement, fixed = TRUE)
     DBI::dbExecute(conn, statement, ...)
   }
@@ -131,8 +132,9 @@ testthat::test_that("dal görseli kaynak söyleşinin silinmesinden sonra da oku
   dir.create(dizin, recursive = TRUE)
   kaynak <- file.path(dizin, "resim.png")
   writeBin(as.raw(1:3), kaynak)
-  DBI::dbExecute(f$conn, "UPDATE MB_Messages SET MessageContent = ? WHERE MessageID = 2",
-                 params = list(paste0("[GÖRSEL:", kaynak, "] açıklama")))
+  f$env$file.link <- function(...) FALSE
+  DBI::dbExecute(f$conn, "UPDATE MB_Messages SET MessageContent = ?, MessageOrder = NULL WHERE MessageID = 2",
+                 params = list(paste0("  [GÖRSEL:", kaynak, "] açıklama")))
   dal <- f$env$fork_chat_at_edited_prompt(1L, 7L, 3L, "Yeni", "Dal")
   unlink(dizin, recursive = TRUE)
   satir <- DBI::dbGetQuery(f$conn, "SELECT MessageContent FROM MB_Messages WHERE ChatID = ? AND MessageType = 'ai'",
