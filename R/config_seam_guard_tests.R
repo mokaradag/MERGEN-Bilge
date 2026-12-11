@@ -216,9 +216,7 @@ mergen_seam_guard_tests <- function() {
         "tests/testthat/test-claude-code-stream-html-safety-contract.R",
         "tests/testthat/test-claude-code-process-refactor-contract.R",
         "tests/testthat/test-claude-code-runtime-workdir-contract.R",
-        "tests/testthat/test-claude-code-document-download-link-encoding.R",
-        "tests/testthat/test-bilge-savunmasi-db-behavior.R",
-        "tests/testthat/test-bilge-savunmasi-lifecycle-contract.R"
+        "tests/testthat/test-claude-code-document-download-link-encoding.R"
       ),
       focused_validation = c(
         "testthat::test_file(\"tests/testthat/test-claude-code-security-policy-contract.R\")",

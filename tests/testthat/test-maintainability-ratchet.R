@@ -101,13 +101,7 @@ test_that("büyük dosya ve fonksiyon sayaçları mevcut taban çizgisinden köt
   # ayrılan Bilge Yolaç DB katmanı R/helpers_ortak_oturum_db_bilge_yolac.R) ve
   # sunum-karar yardımcıları R/helpers_ortak_oturum_sunum.R'ye taşındı
   # (permissions 27 -> 24) — böylece fonksiyon tavanı gevşetilmedi.
-  # 761L -> 778L bilinçli güncelleme (Bilge Savunması codex P2 düzeltmeleri):
-  # R/helpers_db_bilge_savunmasi_topluluk.R (778; haftalık koşulardan plan
-  # yayınının reddi + sezon ConfigJson'undan değiştirici okuma) yeni tabanı
-  # oluşturdu. 800+ satır dosya sayısı 0, 25+ fonksiyon dosya sayısı 0 (bu
-  # dosya 20 fonksiyon) ve en yüksek fonksiyon sayısı 24 KORUNUR; yalnızca
-  # en büyük dosya satır tavanı yükseldi.
-  # 778L -> 795L bilinçli güncelleme (Bilge Yolaç çalıştırma hattı codex
+  # 795L satır tabanı (Bilge Yolaç çalıştırma hattı
   # düzeltmeleri): R/helpers_claude_code_run_completion.R (795; kesilmiş
   # çıktı taramasında staging/sync'i atlayan erken dönüş + arka plan çıktı
   # işleme için hazırlık aşamasındakiyle aynı bağımsız deadline) yeni tabanı
@@ -682,11 +676,6 @@ test_that("near-limit runtime files do not silently consume remaining headroom",
   # htmltools etiket render katmanı config_ui_asset_tags.R'ye taşındı. VERİ dosyası
   # düşük fonksiyon sayısında kilitlenir (fonksiyon mantığı geri sızmasını engeller);
   # bütçeler geri birleşmeyi ve büyümeyi yakalar.
-  # 470L -> 485L bilinçli güncelleme: Bilge Savunması kule/2.5D/sahne/müzik
-  # genişletmesi 5 yeni oyun JS dosyası (sim_kuleler, varliklar, cizim_zemin,
-  # sahne) + ortak piksel çizici (pixel_sprite_render.js) manifeste eklendi.
-  # Bu bir DATA-dosyası manifest genişlemesidir; fonksiyon sayısı 2L değişmedi
-  # (load-order tek sahibi bu dosyadır, girdiler yardımcıya çıkarılamaz).
   # Bloklamayan dosya alım hattı: her katman tek sorumlulukta ve küçük kalmalı.
   # Saf plan / worker yürütme / kuyruk / ana süreç orkestrasyonu ayrımı geri
   # birleştirilmemelidir.
@@ -698,7 +687,7 @@ test_that("near-limit runtime files do not silently consume remaining headroom",
   assert_current_budget("R/helpers_file_ingestion_queue.R", 220L, 20L)
   assert_current_budget("R/helpers_file_ingestion_runtime.R", 265L, 19L)
 
-  assert_current_budget("R/config_ui_assets.R", 485L, 2L)
+  assert_current_budget("R/config_ui_assets.R", 424L, 2L)
   assert_current_budget("R/config_ui_asset_validators.R", 300L, 13L)
   assert_current_budget("R/config_ui_asset_tags.R", 110L, 8L)
 })

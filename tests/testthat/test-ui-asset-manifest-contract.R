@@ -112,35 +112,6 @@ test_that("UI varlık manifesti dosyaları, sırası ve çevrimdışı sözleşm
     )
   )
 
-  # Bilinçli güncelleme: eski Bilge Yolaç karşılama mini oyunu kaldırıldı;
-  # yerine adanmış sayfada yaşayan Bilge Savunması (kule savunma) grubu geldi.
-  # Kule sistemi, 2.5D görsel katmanları (varlık yükleyici + zemin ressamı) ve
-  # sahne destek katmanı (tam ekran/müzik/öğretici) eklenince grup genişledi.
-  expect_identical(
-    asset_env$ui_asset_js_groups$bilge_savunmasi,
-    c(
-      "js/bilge_savunmasi_cekirdek.js",
-      "js/bilge_savunmasi_denge.js",
-      "js/bilge_savunmasi_haritalar.js",
-      "js/bilge_savunmasi_dalga.js",
-      "js/bilge_savunmasi_sim_kuleler.js",
-      "js/bilge_savunmasi_sim.js",
-      "js/bilge_savunmasi_varliklar.js",
-      "js/bilge_savunmasi_cizim_zemin.js",
-      "js/bilge_savunmasi_cizim.js",
-      "js/bilge_savunmasi_efekt.js",
-      "js/bilge_savunmasi_girdi.js",
-      "js/bilge_savunmasi_hud.js",
-      "js/bilge_savunmasi_ses.js",
-      "js/bilge_savunmasi_sahne.js",
-      "js/bilge_savunmasi_kopru.js",
-      "js/bilge_savunmasi_menu.js",
-      "js/bilge_savunmasi_sonuc.js",
-      "js/bilge_savunmasi_dogrulama.js",
-      "js/bilge_savunmasi_uygulama.js"
-    )
-  )
-
   deferred_paths <- asset_env$ui_asset_deferred_js_paths()
 
   expect_true("js/audio_lifecycle_guard.js" %in% deferred_paths)
@@ -357,9 +328,7 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/claude_code_plugins.css",
     # Bilinçli güncelleme: Bilge Yolaç Oturumları sayfası stilleri eklendi.
     "css/claude_code_sessions.css",
-    "css/bilge_yolac_welcome.css",
-    # Bilinçli güncelleme: Bilge Savunması sayfa stilleri eklendi.
-    "css/bilge_savunmasi.css"
+    "css/bilge_yolac_welcome.css"
   )
 
   expected_deferred_js <- c(
@@ -421,7 +390,7 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     # duyarlı kontur) persona verisinden SONRA, tüketicilerden ÖNCE yüklenir.
     "js/pixel_sprite_render.js",
     # Bilinçli güncelleme: retro (8-bit) Çalışma Alanı karşılama sahnesi;
-    # piksel persona verisinden SONRA yüklenir, oyun döngüsü içermez.
+    # piksel persona verisinden SONRA yüklenir.
     "js/bilge_yolac_karsilama.js",
     "js/claude_code.js",
     "js/claude_code_streaming.js",

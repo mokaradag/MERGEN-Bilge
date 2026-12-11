@@ -57,7 +57,6 @@
   "module_ai_audio",
   "module_identity_startup",
   "module_claude_code",
-  "bilge_savunmasi",
   "ortak_oturumlar",
   "module_analysis",
   "module_support",
@@ -340,14 +339,6 @@
   # (R/module_claude_code_sessions_ui.R + R/module_claude_code_sessions.R)
   # stream_poll'dan sonra, ana server modülünden önce eklendi.
   module_claude_code = list(first = "R/module_claude_code_plugins.R", last = "R/module_claude_code.R", n = 7L),
-  # Bilinçli ekleme: Bilge Savunması (kule savunma oyunu) bölümü.
-  # Yapılandırma/persona manifesti + saf doğrulama + MB_Game_* DB katmanı
-  # (çekirdek -> koşu -> topluluk) + UI/sunucu modülü (7 dosya,
-  # module_claude_code'dan sonra, ortak_oturumlar'dan önce).
-  # 7L -> 8L bilinçli güncelleme (PR #717 inceleme düzeltmeleri): savunma planı
-  # (blueprint) DB katmanı R/helpers_db_bilge_savunmasi_plan.R dosyasına ayrıldı;
-  # böylece R/helpers_db_bilge_savunmasi_topluluk.R 800 satır cırcırının altında kaldı.
-  bilge_savunmasi = list(first = "R/config_bilge_savunmasi.R", last = "R/module_bilge_savunmasi.R", n = 8L),
   # Bilinçli güncelleme: Ortak Oturumlar (işbirlikçi çalışma odaları) bölümü
   # eklendi: saf yetki/e-posta yardımcıları + MB_OrtakOturumlar DB katmanı +
   # oda/davet/hub modülleri (12 dosya, module_claude_code'dan sonra).
@@ -619,8 +610,6 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # 333L -> 343L bilinçli güncelleme: hibrit VoxCPM2 konuşma katmanı: yeni
   # speech_assets bölümü (8 dosya) + server_handlers_send_message başına
   # R/server_speech_assets_runtime.R ve R/server_speech_pcm_stream.R eklendi.
-  # 343L -> 350L bilinçli güncelleme: Bilge Savunması bölümü (7 dosya:
-  # config + doğrulama + MB_Game_* DB katmanı + UI/sunucu modülü) eklendi.
   # 350L -> 351L bilinçli güncelleme: AI Uzman TTS parça hattı (sınırlı
   # eşzamanlılık + sıralı teslim + başlangıç tamponu kapısı)
   # R/helpers_ai_expert_chunk_pipeline.R olarak ai_expert_helpers bölümüne
@@ -729,8 +718,6 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # 481 -> 482: PR #717 inceleme düzeltmeleri, R/helpers_claude_code_run_output_dispatch.R
   # (çıktı raporlama + deadline'lı worker gönderimi; `helpers_claude_code_run_completion.R`
   # KÜRESEL 796 satır / 24 fonksiyon tavanındaydı). Ratchet bölünmesidir; yeni davranış eklemez.
-  # 482 -> 483: aynı PR, R/helpers_db_bilge_savunmasi_plan.R (savunma planı DB
-  # katmanı; `helpers_db_bilge_savunmasi_topluluk.R` 800 satır tavanına dayandı).
   # 483 -> 484: aynı PR, R/helpers_claude_code_runtime_lease.R (aktif çalışma
   # lease bırakma + heartbeat; `helpers_claude_code_run_lifecycle.R` KÜRESEL 24
   # fonksiyon tavanındaydı). Ratchet bölünmesidir; yeni davranış eklemez.
@@ -789,7 +776,7 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # R/module_chat_history_cache_policy.R 25 fonksiyon cırcırı nedeniyle
   # helpers_startup_chat_preview.R ve module_chat_history_background.R'den ayrıldı.
   # 528L -> 529L: R/helpers_db_chat_revisions.R, veritabanı yazma bütçesini korur.
-  expect_equal(length(runtime), 529L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  expect_equal(length(runtime), 521L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

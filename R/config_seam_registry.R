@@ -200,8 +200,7 @@ mergen_seam_registry <- function() {
       manifest_sections = c(
         "config_claude_code",
         "claude_code_helpers",
-        "module_claude_code",
-        "bilge_savunmasi"
+        "module_claude_code"
       ),
       extra_runtime_files = character(0),
       related_seams = c("api_anahtar_model", "dosya_yasam_dongusu")

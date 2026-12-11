@@ -53,8 +53,7 @@
   "ayarlar_api_anahtar",
   "geri_bildirim_destek",
   "yonetici_saglik",
-  "bilge_yolac_calisma",
-  "bilge_yolac_oyun"
+  "bilge_yolac_calisma"
 )
 
 test_that("frontend bölge haritası beklenen bölge id listesini içerir", {
@@ -162,7 +161,7 @@ test_that("seam frontend bölgeleri tek kaynaktan türetilir", {
 
   bilge_zones <- env$ui_asset_zones_for_seam("bilge_yolac", zones)
 
-  expect_setequal(bilge_zones, c("bilge_yolac_calisma", "bilge_yolac_oyun"))
+  expect_identical(bilge_zones, "bilge_yolac_calisma")
 
   frontend_zones <- env$ui_asset_zones_for_seam("frontend_varlik", zones)
 

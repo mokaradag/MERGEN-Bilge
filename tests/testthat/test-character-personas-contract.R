@@ -185,8 +185,6 @@ test_that("yeni persona varlık dizinleri mevcut, eskileri kaldırılmış", {
       )
     }
     expect_true(dir.exists(file.path(.personas_repo_root, "www", "music", "Karakter", id)))
-    expect_true(dir.exists(file.path(.personas_repo_root, "www", "assets", "bilge_yolac", "worlds", id)))
-    expect_true(dir.exists(file.path(.personas_repo_root, "www", "assets", "bilge_yolac", "projectiles", id)))
   }
 
   for (old_id in .old_character_ids) {
@@ -204,62 +202,6 @@ test_that("explore_character_step.js varsayılan persona olarak emre kullanır",
   js_path <- file.path(.personas_repo_root, "www", "js", "explore_character_step.js")
   js <- .read_file_bytes_safe(js_path)
   expect_true(grepl("_selectedCharId = 'emre'", js, fixed = TRUE))
-})
-
-test_that("Bilge Savunması oyun dosyaları yalnızca yeni persona kimliklerini kullanır", {
-  # Bilinçli güncelleme: eski Bilge Yolaç karşılama mini oyunu kaldırıldı;
-  # tarama artık adanmış Bilge Savunması sayfasının dosyalarını kapsar.
-  game_files <- c(
-    "bilge_savunmasi_cekirdek.js",
-    "bilge_savunmasi_denge.js",
-    "bilge_savunmasi_haritalar.js",
-    "bilge_savunmasi_dalga.js",
-    "bilge_savunmasi_sim.js",
-    "bilge_savunmasi_cizim.js",
-    "bilge_savunmasi_efekt.js",
-    "bilge_savunmasi_girdi.js",
-    "bilge_savunmasi_hud.js",
-    "bilge_savunmasi_ses.js",
-    "bilge_savunmasi_kopru.js",
-    "bilge_savunmasi_menu.js",
-    "bilge_savunmasi_sonuc.js",
-    "bilge_savunmasi_uygulama.js"
-  )
-
-  # Kelime sınırı kullanılır; aksi halde "erlik", "rehberlik" gibi Türkçe
-  # kelimelerin içinde yanlış eşleşir.
-  for (fname in game_files) {
-    js <- .read_file_bytes_safe(file.path(.personas_repo_root, "www", "js", fname))
-    for (old_id in .old_character_ids) {
-      expect_false(
-        grepl(paste0("\\b", old_id, "\\b"), js, perl = TRUE),
-        info = paste0(fname, " dosyası eski kimlik '", old_id, "' içermemeli")
-      )
-    }
-    expect_false(
-      grepl("umay_ana", js, fixed = TRUE),
-      info = paste0(fname, " dosyası eski 'umay_ana' kimliğini içermemeli")
-    )
-  }
-})
-
-test_that("Bilge Savunması kahraman tanımları yeni kimlikleri taşır", {
-  # Kahraman sırası girdi katmanında kanonik beşliyi kullanır.
-  girdi <- .read_file_bytes_safe(
-    file.path(.personas_repo_root, "www", "js", "bilge_savunmasi_girdi.js")
-  )
-  expect_true(grepl('["emre", "selin", "deniz", "can", "ipek"]', girdi, fixed = TRUE))
-
-  # Denge tablosu her kanonik persona için kahraman kaydı içerir.
-  denge <- .read_file_bytes_safe(
-    file.path(.personas_repo_root, "www", "js", "bilge_savunmasi_denge.js")
-  )
-  for (id in .new_persona_ids) {
-    expect_true(
-      grepl(paste0(id, ":"), denge, fixed = TRUE),
-      info = paste0("kahramanlar tablosu '", id, "' kaydını içermeli")
-    )
-  }
 })
 
 test_that("claude_code pixel persona verisi yeni kimlikleri kullanır", {

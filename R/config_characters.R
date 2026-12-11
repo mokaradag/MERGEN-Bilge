@@ -19,7 +19,7 @@
 # adıdır; Mergen artık seçilebilir bir persona değildir.
 # ==============================================================================
 
-# Varsayılan persona kimliği. Hiçbir startup, ayar, müzik, video veya oyun
+# Varsayılan persona kimliği. Hiçbir startup, ayar, müzik veya video
 # kodu artık eski karakterlere düşmemelidir.
 CHARACTER_DEFAULT_ID <- "emre"
 

@@ -2,8 +2,7 @@
 // Bilge Yolaç "Çalışma Alanı" retro karşılama sahnesi: 8-bit piksel persona
 // (www/js/claude_code_pixel_chars.js verisinden) ekran boyunca canlanır ve
 // Claude Code CLI girişini andıran esprili bir terminal kutusu yazı yazar.
-// Bu DEKORATİF bir sahnedir; oyun değildir: girdi yakalamaz, ses çalmaz,
-// yalnızca karşılama görünürken (cc-welcome-active + claude_code sekmesi +
+// Sahne dekoratiftir ve yalnızca karşılama görünürken (cc-welcome-active + claude_code sekmesi +
 // görünür pencere) çalışır ve ayrılınca döngüyü tamamen durdurur.
 // Azaltılmış hareket tercihinde tek kare + tam metin gösterilir.
 
@@ -27,7 +26,6 @@
     "İpucu: Ajan düşünürken piksel karakter de düşünüyormuş gibi yapar.",
     "İpucu: 'Durdur' düğmesi ajanı durdurur; ilhamı durduramaz.",
     "İpucu: Büyük dosya mı? Önce özet iste, sonra derin dalış yap.",
-    "İpucu: Bilge Savunması'nda çekirdeği korumak buradaki koddan kolay.",
     "İpucu: Her şey yolundaysa bu satır sadece süs. Merhaba!"
   ];
 
@@ -375,7 +373,7 @@
     if (durum.calisiyor) boyutlandir();
   });
 
-  // Küçük, adlandırılmış kontrol yüzeyi (test/teşhis için; oyun API'si değil).
+  // Küçük, adlandırılmış kontrol yüzeyi (test ve teşhis için).
   window.MergenBilgeYolacKarsilama = {
     baslat: baslat,
     durdur: durdur,

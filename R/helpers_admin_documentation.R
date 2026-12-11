@@ -93,9 +93,7 @@ admin_doc_registry <- function() {
         belge("pk_sql_gate", "PK SQL Salt-Okunur Kapısı", "docs/pk-sql-readonly-gate.md",
               "Analiz sorgularının salt-okunur güvenlik kapısı."),
         belge("ortak_oturumlar", "Ortak Oturumlar", "docs/ortak-oturumlar.md",
-              "İşbirlikçi çalışma odaları tasarımı ve kullanımı."),
-        belge("bilge_savunmasi", "Bilge Savunması", "docs/bilge-savunmasi.md",
-              "Kule savunma oyunu tasarım ve operasyon rehberi.")
+              "İşbirlikçi çalışma odaları tasarımı ve kullanımı.")
       )
     ),
     list(
@@ -120,18 +118,12 @@ admin_doc_registry <- function() {
     list(
       id = "varliklar", title = "Varlıklar", icon = "cubes",
       docs = list(
-        belge("offline_assets", "Çevrimdışı Varlık Kontrol Listesi",
-              "offline_asset_checklist.md",
-              "Çevrimdışı kurulumda yerelden yüklenecek görsel varlıklar."),
         belge("threejs_assets", "Three.js Yerel Dosyaları",
               "www/lib/threejs/INDIRME_TALIMATLARI.md",
               "Three.js yerel dosyalarının indirme talimatları."),
         belge("api_key_assets", "API Anahtarı Modalı Varlıkları",
               "www/assets/api-key-choice/README.md",
-              "API anahtarı seçim modalının yerel görsel/medya varlıkları."),
-        belge("savunma_assets", "Bilge Savunması Varlıkları",
-              "www/assets/bilge_savunmasi/README.md",
-              "Bilge Savunması oyununun yerel varlıkları.")
+              "API anahtarı seçim modalının yerel görsel/medya varlıkları.")
       )
     ),
     list(

@@ -531,7 +531,7 @@ encoding preflight kapılarıyla doğrulanmalıdır (RUNBOOK).
    yoksa sahte başarı ÜRETİLMEZ ve soru normal sohbet LLM'ine SESSİZCE
    DÜŞMEZ: odaya açık "CLI bağlı değil; komut çalıştırılamadı" engelleyici
    mesajı düşer, kilit bırakılır ve komut sohbette yeniden gönderilebilir
-   biçimde kalır. Mini oyun bilinçli olarak ortak moda taşınmaz.
+   biçimde kalır.
 
    **Çalışma alanı paneli (yeniden tasarım).** Panel, tek kullanıcılı Bilge
    Yolaç ayar kartlarının oda sürümüdür ve VARSAYILAN KAPALI açılır: sohbet

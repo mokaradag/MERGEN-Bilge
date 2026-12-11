@@ -1416,8 +1416,7 @@ break of the whole tool, including working v1 analyses. Required: detect table
 readiness once per process, degrade to disabled with a single logged warning when it is
 absent, wrap every write in `tryCatch` so an insert error can never propagate into the
 user request, and cover "missing table keeps the tool fully functional" in the contract
-test. This mirrors the `MB_Ortak*` / `MB_Game_*` rule that missing tables must keep the
-feature usable.
+test. `MB_Ortak*` ailesinde de tablo eksikken özellik kullanılabilir kalır.
 
 **Telemetry table `MB_Analiz_Log`** (idempotent DDL under `docs/sql/`, manual DBA
 apply, never at startup — same rules as the other `MB_*` families): question hash,
