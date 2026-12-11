@@ -95,7 +95,7 @@ Sys.setenv(
   TZ = Sys.getenv("TZ", "Europe/Istanbul")
 )
 
-# Türkçe UTF-8 yerel ayarı yalnız sistem kod sayfası izin veriyorsa denenir.
+# Windows'ta Türkçe UTF-8 yerel ayarı yalnız sistem ve etkin R kodlaması UTF-8 ise denenir.
 # CP1254 VM'de geçiş, repo_root/getwd() gibi yerel yolları bozup açılışı
 # normalizePath() "geçersiz çokbaytlı dize" hatasıyla durduruyordu.
 local({

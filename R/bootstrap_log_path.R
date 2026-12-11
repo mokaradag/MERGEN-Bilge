@@ -289,16 +289,17 @@ normalize_mergen_log_dir_env <- function(max_passes = 2L) {
 # geçilirse önceden üretilmiş yollar (çalışma klasörü, testthat _snaps klasörü)
 # ve ANSI API çıktıları CP1254 baytı taşır ("Geli\xFEtirme"); R bunları UTF-8
 # sanar ve normalizePath()/dir.create() "geçersiz çokbaytlı dize" ile düşer.
-# Bu yüzden Windows'ta deneme yalnız sistem kod sayfası zaten UTF-8 ise yapılır;
-# hata ve uyarılar sessizce yutulur.
+# Windows'ta hem sistem hem de R'nin etkin kodlaması UTF-8 ise deneme yapılır.
+# Bağımsız sıralama denemesi de Windows VM'de doğrulanana kadar bu korumaya tabidir.
 mergen_utf8_yerel_ayari_dene <- function(kategori, yerel, bilgi = l10n_info(),
                                          windows = identical(.Platform$OS.type, "windows")) {
-  if (isTRUE(windows)) {
-    sistem <- suppressWarnings(as.integer(bilgi[["system.codepage"]]))
-    if (!(length(sistem) == 1L && !is.na(sistem) && sistem == 65001L)) {
-      return(invisible(FALSE))
-    }
+  if (isTRUE(windows) &&
+      !(identical(bilgi[["system.codepage"]], 65001L) &&
+        identical(bilgi[["codepage"]], 65001L) &&
+        isTRUE(bilgi[["UTF-8"]]))) {
+    return(invisible(FALSE))
   }
   sonuc <- try(suppressWarnings(Sys.setlocale(kategori, yerel)), silent = TRUE)
-  invisible(is.character(sonuc) && length(sonuc) == 1L && nzchar(sonuc))
+  invisible(!inherits(sonuc, "try-error") && is.character(sonuc) &&
+              length(sonuc) == 1L && !is.na(sonuc) && nzchar(sonuc))
 }

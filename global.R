@@ -47,9 +47,8 @@ options(
   shiny.maxRequestSize = mergen_upload_max_mb * 1024^2
 )
 
-# UTF-8 yerel ayar geçişi merkezi yardımcıdan yapılır: Windows'ta sistem kod
-# sayfası UTF-8 değilse (VM'de CP1254) geçiş atlanır; aksi hâlde Türkçe yollar
-# (ör. "Geliştirme") normalizePath()/addResourcePath() içinde bozulur.
+# Merkezi yardımcı Windows'ta yalnız sistem ve etkin R kodlaması UTF-8 ise
+# yerel ayarı dener. Böylece mevcut Türkçe yollar kullanılabilir kalır.
 if (!exists("mergen_utf8_yerel_ayari_dene", mode = "function")) {
   source("R/bootstrap_log_path.R", encoding = "UTF-8", local = globalenv())
 }

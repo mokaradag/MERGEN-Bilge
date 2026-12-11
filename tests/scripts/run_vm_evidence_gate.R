@@ -262,13 +262,13 @@ if (!file.exists(rscript_bin)) {
   stop(sprintf("Rscript bulunamadi: %s", rscript_bin), call. = FALSE)
 }
 
-# Cocuk runner basligi: once UTF-8 locale dene (POSIX/C ana surec altinda
-# Turkce icerikli betiklerin source(encoding='UTF-8') ile sessiz kirpilmasini
-# onler; Windows'ta sessizce basarisiz olur ve zarar vermez), sonra test modu.
+# UTF-8 yerel ayar denemesi sadece POSIX ortamda gerekli.
 child_runner_header <- c(
-  "for (.loc in c('C.UTF-8', 'en_US.UTF-8', 'tr_TR.UTF-8')) {",
-  "  ok <- tryCatch(nzchar(Sys.setlocale('LC_CTYPE', .loc)), error = function(e) FALSE, warning = function(w) FALSE)",
-  "  if (isTRUE(ok)) break",
+  "if (.Platform$OS.type != 'windows') {",
+  "  for (.loc in c('C.UTF-8', 'en_US.UTF-8', 'tr_TR.UTF-8')) {",
+  "    ok <- tryCatch(nzchar(Sys.setlocale('LC_CTYPE', .loc)), error = function(e) FALSE, warning = function(w) FALSE)",
+  "    if (isTRUE(ok)) break",
+  "  }",
   "}",
   "Sys.setenv(MERGEN_RUN_APP = 'false', MERGEN_DISABLE_FUTURES = 'true')",
   "options(warn = 1)"
