@@ -1,6 +1,7 @@
 # ==============================================================================
 # Dosya Yolu: R/bootstrap_log_path.R
-# Açıklama: MERGEN_LOG_DIR için ortak, erken ve Windows/UNC güvenli onarım katmanı.
+# Açıklama: MERGEN_LOG_DIR için ortak, erken ve Windows/UNC güvenli onarım katmanı;
+#           ayrıca erken açılıştaki güvenli UTF-8 yerel ayar denemesi.
 # ==============================================================================
 
 .mergen_decode_strong_mojibake_once <- function(text, byte_mapper) {
@@ -281,4 +282,23 @@ normalize_mergen_log_dir_env <- function(max_passes = 2L) {
   }
 
   invisible(repaired)
+}
+
+# Windows'ta R'nin yerel kodlaması (LC_CTYPE) sistem (ANSI) kod sayfasıyla aynı
+# kalmalıdır. Sistem kod sayfası CP1254 iken çalışma zamanında UTF-8 yerel ayara
+# geçilirse önceden üretilmiş yollar (çalışma klasörü, testthat _snaps klasörü)
+# ve ANSI API çıktıları CP1254 baytı taşır ("Geli\xFEtirme"); R bunları UTF-8
+# sanar ve normalizePath()/dir.create() "geçersiz çokbaytlı dize" ile düşer.
+# Bu yüzden Windows'ta deneme yalnız sistem kod sayfası zaten UTF-8 ise yapılır;
+# hata ve uyarılar sessizce yutulur.
+mergen_utf8_yerel_ayari_dene <- function(kategori, yerel, bilgi = l10n_info(),
+                                         windows = identical(.Platform$OS.type, "windows")) {
+  if (isTRUE(windows)) {
+    sistem <- suppressWarnings(as.integer(bilgi[["system.codepage"]]))
+    if (!(length(sistem) == 1L && !is.na(sistem) && sistem == 65001L)) {
+      return(invisible(FALSE))
+    }
+  }
+  sonuc <- try(suppressWarnings(Sys.setlocale(kategori, yerel)), silent = TRUE)
+  invisible(is.character(sonuc) && length(sonuc) == 1L && nzchar(sonuc))
 }
