@@ -250,8 +250,7 @@ $(function(){
 
           div(
             class = "cc-output-wrapper",
-            # Retro (8-bit) karşılama sahnesi. Eski etkileşimli mini OYUN
-            # kaldırıldı: burada oyun döngüsü, girdi yakalama veya ses YOKTUR.
+            # Retro (8-bit) karşılama sahnesi.
             # www/js/bilge_yolac_karsilama.js piksel personayı (mevcut
             # claude_code_pixel_chars verisiyle) dekoratif olarak canlandırır
             # ve CLI-esintili esprili ipucu satırını daktilo eder. Sahne

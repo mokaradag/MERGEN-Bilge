@@ -19,7 +19,7 @@
 #     açık engelleyici mesaj verilir, komut sohbette kalır.
 #   * Model veya proje dizini değişince CLI devam (resume) bağlamı sıfırlanır
 #     ve katılımcılara görünür sistem notu düşer.
-#   * Kişisel dosyalar OTOMATİK kopyalanmaz. Mini oyun ortak moda taşınmaz.
+#   * Kişisel dosyalar OTOMATİK kopyalanmaz.
 # ==============================================================================
 
 # Oda başına paylaşılan Bilge Yolaç çalışma alanı dizini (yoksa oluşturur).

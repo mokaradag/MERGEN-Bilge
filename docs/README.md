@@ -55,7 +55,6 @@ kullanılır. Arşiv canlı Claude yönergelerine `@` ile import edilmez.
 | [`technical-reference.md`](technical-reference.md) | Ayrıntılı teknik referans. |
 | [`refactor-log.md`](refactor-log.md) | Davranışı değiştirmeden karmaşıklık/onboarding yükünü azaltan yapısal iyileştirmelerin günlüğü. |
 | [`ortak-oturumlar.md`](ortak-oturumlar.md) | Ortak Oturumlar (işbirlikçi çalışma odaları) tasarımı, yetki modeli ve kullanım akışı. |
-| [`bilge-savunmasi.md`](bilge-savunmasi.md) | Bilge Savunması kule savunma oyununun tasarım ve operasyon rehberi. |
 | [`templates/library_query_aliases_local.template.R`](templates/library_query_aliases_local.template.R) | On-prem VM için yerel sorgu alias şablonu (proje/birim/program adlarının kullanıcı yazımları); kullanım [`pk-phase3b-operator-runbook.md`](pk-phase3b-operator-runbook.md) içinde. |
 
 ## Kısa Uyarılar

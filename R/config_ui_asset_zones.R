@@ -449,11 +449,13 @@ ui_asset_ownership_zones <- list(
       "css/claude_code_generated_files.css",
       "css/claude_code_streaming.css",
       "css/claude_code_plugins.css",
-      "css/claude_code_sessions.css"
+      "css/claude_code_sessions.css",
+      "css/bilge_yolac_welcome.css"
     ),
     js = c(
       "js/claude_code_pixel_chars.js",
       "js/pixel_sprite_render.js",
+      "js/bilge_yolac_karsilama.js",
       "js/claude_code.js",
       "js/claude_code_streaming.js",
       "js/claude_code_plugins.js",
@@ -461,19 +463,8 @@ ui_asset_ownership_zones <- list(
     ),
     guard_tests = c(
       "tests/testthat/test-claude-code-stream-html-safety-contract.R",
-      "tests/testthat/test-claude-code-sessions-module-contract.R"
-    )
-  ),
-
-  bilge_yolac_oyun = list(
-    title = "Bilge Savunması oyunu ve Bilge Yolaç karşılama katmanı",
-    owner_seam = "bilge_yolac",
-    css_groups = character(0),
-    js_groups = c("bilge_savunmasi"),
-    css = c("css/bilge_yolac_welcome.css", "css/bilge_savunmasi.css"),
-    js = c("js/bilge_yolac_karsilama.js"),
-    guard_tests = c(
-      "tests/testthat/test-bilge-savunmasi-lifecycle-contract.R",
+      "tests/testthat/test-claude-code-sessions-module-contract.R",
+      "tests/testthat/test-persona-sprite-contract.R",
       "tests/testthat/test-frontend-maintainability-ratchet.R"
     )
   )

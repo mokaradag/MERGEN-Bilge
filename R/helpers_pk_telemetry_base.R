@@ -11,7 +11,7 @@
 #     * tablo hazırlığı SÜREÇ BAŞINA BİR KEZ tespit edilir,
 #     * tablo yoksa telemetri TEK bir log satırıyla devre dışı bırakılır,
 #     * her yazım tryCatch ile sarılır; hiçbir hata kullanıcı isteğine sızmaz.
-#   Bu, MB_Ortak* / MB_Game_* ailelerindeki "tablo yoksa özellik yine çalışır"
+#   Bu, MB_Ortak* ailesindeki "tablo yoksa özellik yine çalışır"
 #   kuralının aynısıdır.
 #
 # GİZLİLİK:

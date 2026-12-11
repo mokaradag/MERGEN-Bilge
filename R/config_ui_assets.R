@@ -148,8 +148,7 @@ ui_asset_css_groups <- list(
       "css/claude_code_streaming.css",
       "css/claude_code_plugins.css",
       "css/claude_code_sessions.css",
-      "css/bilge_yolac_welcome.css",
-      "css/bilge_savunmasi.css"
+      "css/bilge_yolac_welcome.css"
     )
   )),
   # Gerçek CodeMirror 5 (çevrimdışı; www/codemirror/README.md); renkler codemirror-custom.css.
@@ -292,35 +291,10 @@ ui_asset_js_groups <- list(
       "js/claude_code_sessions.js",
       "js/ortak_oturumlar.js"
     )
-  )),
-  # Bilge Savunması (kule savunma): çekirdek -> denge/harita -> dalga -> sim
-  # (kule uzantısı + çekirdek) -> görsel (varlık/zemin/çizim) -> efekt/girdi/
-  # HUD -> ses -> sahne -> köprü -> menü/sonuç -> orkestratör. Sayfa açılana
-  # kadar başlatılmaz; grup yalnızca tanımları yükler.
-  bilge_savunmasi = c(
-    "js/bilge_savunmasi_cekirdek.js",
-    "js/bilge_savunmasi_denge.js",
-    "js/bilge_savunmasi_haritalar.js",
-    "js/bilge_savunmasi_dalga.js",
-    "js/bilge_savunmasi_sim_kuleler.js",
-    "js/bilge_savunmasi_sim.js",
-    "js/bilge_savunmasi_varliklar.js",
-    "js/bilge_savunmasi_cizim_zemin.js",
-    "js/bilge_savunmasi_cizim.js",
-    "js/bilge_savunmasi_efekt.js",
-    "js/bilge_savunmasi_girdi.js",
-    "js/bilge_savunmasi_hud.js",
-    "js/bilge_savunmasi_ses.js",
-    "js/bilge_savunmasi_sahne.js",
-    "js/bilge_savunmasi_kopru.js",
-    "js/bilge_savunmasi_menu.js",
-    "js/bilge_savunmasi_sonuc.js",
-    "js/bilge_savunmasi_dogrulama.js",
-    "js/bilge_savunmasi_uygulama.js"
-  )
+  ))
 )
 
-ui_asset_deferred_js_groups <- c("threejs", "deferred", "bilge_savunmasi")
+ui_asset_deferred_js_groups <- c("threejs", "deferred")
 
 ui_asset_js_render_plan <- list(
   list(group = "diagnostics", defer = FALSE),
@@ -330,8 +304,7 @@ ui_asset_js_render_plan <- list(
   list(group = "threejs", defer = TRUE),
   list(group = "sso", defer = FALSE),
   list(group = "critical", defer = FALSE),
-  list(group = "deferred", defer = TRUE),
-  list(group = "bilge_savunmasi", defer = TRUE)
+  list(group = "deferred", defer = TRUE)
 )
 
 # Kritik istemci tarafı bağımlılık sırası.
@@ -417,28 +390,7 @@ ui_asset_js_order_rules <- list(
   c("js/claude_code_streaming.js", "js/claude_code_plugins.js"),
   # Oturum hidrasyonu claude_code.js'in window.MergenClaudeCode köprüsüne bağlıdır.
   c("js/claude_code.js", "js/claude_code_sessions.js"),
-  c("js/claude_code_plugins.js", "js/claude_code_sessions.js"),
-
-  # Bilge Savunması bağımlılık zinciri (altyapı -> veri -> sim -> görsel ->
-  # ses/sahne -> köprü/menü -> orkestratör).
-  c("js/bilge_savunmasi_cekirdek.js", "js/bilge_savunmasi_denge.js"),
-  c("js/bilge_savunmasi_denge.js", "js/bilge_savunmasi_haritalar.js"),
-  c("js/bilge_savunmasi_haritalar.js", "js/bilge_savunmasi_dalga.js"),
-  c("js/bilge_savunmasi_dalga.js", "js/bilge_savunmasi_sim_kuleler.js"),
-  c("js/bilge_savunmasi_sim_kuleler.js", "js/bilge_savunmasi_sim.js"),
-  c("js/bilge_savunmasi_sim.js", "js/bilge_savunmasi_varliklar.js"),
-  c("js/bilge_savunmasi_varliklar.js", "js/bilge_savunmasi_cizim_zemin.js"),
-  c("js/bilge_savunmasi_cizim_zemin.js", "js/bilge_savunmasi_cizim.js"),
-  c("js/bilge_savunmasi_cizim.js", "js/bilge_savunmasi_efekt.js"),
-  c("js/bilge_savunmasi_efekt.js", "js/bilge_savunmasi_girdi.js"),
-  c("js/bilge_savunmasi_girdi.js", "js/bilge_savunmasi_hud.js"),
-  c("js/bilge_savunmasi_hud.js", "js/bilge_savunmasi_ses.js"),
-  c("js/bilge_savunmasi_ses.js", "js/bilge_savunmasi_sahne.js"),
-  c("js/bilge_savunmasi_sahne.js", "js/bilge_savunmasi_kopru.js"),
-  c("js/bilge_savunmasi_kopru.js", "js/bilge_savunmasi_menu.js"),
-  c("js/bilge_savunmasi_menu.js", "js/bilge_savunmasi_sonuc.js"),
-  c("js/bilge_savunmasi_sonuc.js", "js/bilge_savunmasi_dogrulama.js"),
-  c("js/bilge_savunmasi_dogrulama.js", "js/bilge_savunmasi_uygulama.js")
+  c("js/claude_code_plugins.js", "js/claude_code_sessions.js")
 )
 
 # Kritik CSS katman/kaskad sırası kuralları.

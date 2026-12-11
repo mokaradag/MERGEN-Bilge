@@ -1,24 +1,12 @@
 ---
 paths:
-  - "R/config_bilge_savunmasi.R"
-  - "R/helpers_bilge_savunmasi*.R"
-  - "R/helpers_db_bilge_savunmasi*.R"
   - "R/**/*ortak_oturum*.R"
-  - "R/module_bilge_savunmasi*.R"
   - "R/module_ortak_oturum*.R"
-  - "tests/**/*bilge-savunmasi*.R"
   - "tests/**/*ortak-oturum*.R"
   - "docs/ortak-oturumlar.md"
 ---
 
 # Isolated feature contracts
-
-## Bilge Savunması
-
-- Preserve the canonical game/config/DB ownership seams and active-run/checkpoint
-  query limits.
-- Do not widen permissions or move game state into unrelated shared runtime
-  helpers to avoid local maintainability limits.
 
 ## Ortak Oturumlar
 

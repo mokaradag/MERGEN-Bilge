@@ -89,7 +89,6 @@ Every H2–H4 heading from the former file is listed below. The archive remains 
 | 688 | H3 | Brand title single-source contract | `.claude/rules/frontend-ui.md` |
 | 697 | H3 | Tool contextual background animation contract | `.claude/rules/frontend-ui.md` |
 | 712 | H3 | Tool-mode model lock and Excel/Coding deep-thinking contract | `.claude/rules/llm-chat-streaming.md` |
-| 728 | H3 | Bilge Savunması (tower defense) game contract | `.claude/rules/special-features.md` |
 | 750 | H3 | Bilge Yolaç / Claude Code security regression contract | `.claude/rules/security-identity.md` |
 | 783 | H3 | Identity fail-closed contract (PR #717) | `.claude/rules/security-identity.md` |
 | 1123 | H3 | Log redaction and secret-fixture contract | `.claude/rules/security-identity.md` |
