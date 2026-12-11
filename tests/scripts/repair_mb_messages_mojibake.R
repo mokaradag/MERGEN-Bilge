@@ -153,7 +153,7 @@ repair_mb_messages_replace_common_mojibake <- function(value) {
 
   out <- enc2utf8(as.character(value[1]))
 
-  # Yerel kod sayfasına sığmayan desenler argüman adı yerine dize olarak kalır.
+  # Desenler yerel kodlama gerektiren R simgeleri yerine metin olarak kalacak.
   replacements <- list(
     c("\u00C4\u00B0", "\u0130"),
     c("\u00C4\u00B1", "\u0131"),
