@@ -95,9 +95,15 @@ Sys.setenv(
   TZ = Sys.getenv("TZ", "Europe/Istanbul")
 )
 
-# Windows VM üzerinde Türkçe karakter davranışını iyileştirmek için en iyi çaba.
-try(suppressWarnings(Sys.setlocale("LC_CTYPE", "Turkish_Turkey.UTF-8")), silent = TRUE)
-try(suppressWarnings(Sys.setlocale("LC_COLLATE", "Turkish_Turkey.UTF-8")), silent = TRUE)
+# Windows'ta Türkçe UTF-8 yerel ayarı yalnız sistem ve etkin R kodlaması UTF-8 ise denenir.
+# CP1254 VM'de geçiş, repo_root/getwd() gibi yerel yolları bozup açılışı
+# normalizePath() "geçersiz çokbaytlı dize" hatasıyla durduruyordu.
+local({
+  yerel_env <- new.env(parent = baseenv())
+  source(file.path(repo_root, "R", "bootstrap_log_path.R"), encoding = "UTF-8", local = yerel_env)
+  yerel_env$mergen_utf8_yerel_ayari_dene("LC_CTYPE", "Turkish_Turkey.UTF-8")
+  yerel_env$mergen_utf8_yerel_ayari_dene("LC_COLLATE", "Turkish_Turkey.UTF-8")
+})
 
 # ------------------------------------------------------------------------------
 # 3. Repo .Renviron dosyasını çalışma dizini ayarlandıktan sonra elle yükle

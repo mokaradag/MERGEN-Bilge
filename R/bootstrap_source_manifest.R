@@ -302,6 +302,10 @@ source_manifest_validate_files <- function(paths, repo_root = getwd()) {
 source_manifest_try_parse_file <- function(path) {
   encodings <- c("UTF-8", "WINDOWS-1254", "latin1")
   last_error <- NULL
+  # safe_source() içindeki source(encoding = "UTF-8") metni yerel kodlamaya
+  # çevirip ayrıştırır; doğrulama da aynısını yapar. CP1254 VM'de UTF-8 baytlar
+  # doğrudan ayrıştırılınca "Geçmiş = ..." gibi geçerli Türkçe adlar reddediliyordu.
+  yerel_utf8 <- isTRUE(l10n_info()[["UTF-8"]])
 
   for (encoding_name in encodings) {
     txt <- source_manifest_read_file_with_encoding(path, encoding_name)
@@ -314,7 +318,11 @@ source_manifest_try_parse_file <- function(path) {
     parse_result <- tryCatch(
       withCallingHandlers(
         {
-          parse(text = txt, keep.source = FALSE, encoding = "UTF-8")
+          if (yerel_utf8) {
+            parse(text = txt, keep.source = FALSE, encoding = "UTF-8")
+          } else {
+            parse(text = enc2native(txt), keep.source = FALSE)
+          }
           TRUE
         },
         warning = function(w) {

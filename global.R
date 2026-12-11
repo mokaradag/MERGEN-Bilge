@@ -47,11 +47,13 @@ options(
   shiny.maxRequestSize = mergen_upload_max_mb * 1024^2
 )
 
-# Yerel ayarları İngilizce UTF-8 olarak ayarlamayı dene (hataları gizle)
-try(suppressWarnings(Sys.setlocale("LC_ALL", "en_US.UTF-8")), silent = TRUE)
-
-# Sadece bu yerel ayar çağrısı için uyarıları bastır (Türkçe karakter desteği)
-try(suppressWarnings(Sys.setlocale("LC_CTYPE", "Turkish_Turkey.UTF-8")), silent = TRUE)
+# Merkezi yardımcı Windows'ta yalnız sistem ve etkin R kodlaması UTF-8 ise
+# yerel ayarı dener. Böylece mevcut Türkçe yollar kullanılabilir kalır.
+if (!exists("mergen_utf8_yerel_ayari_dene", mode = "function")) {
+  source("R/bootstrap_log_path.R", encoding = "UTF-8", local = globalenv())
+}
+mergen_utf8_yerel_ayari_dene("LC_ALL", "en_US.UTF-8")
+mergen_utf8_yerel_ayari_dene("LC_CTYPE", "Turkish_Turkey.UTF-8")
 
 # ------------------------------------------------------------------------------
 # GÜVENLİ KAYNAK YÜKLEME FONKSİYONU (SAFE SOURCE)
