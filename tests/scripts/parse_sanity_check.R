@@ -3,11 +3,8 @@
 # Açıklama: Repo içindeki ana R dosyalarının UTF-8 ile parse edilebildiğini
 # doğrulayan basit sözdizim kontrol betiği.
 #
-# NOT:
-# - Bu betik BİLEREK fallback decode / text-reparse yapmaz.
-# - Çünkü VM ortamında asıl bozulan şey parse değil, fallback decode yoluydu.
-# - App ve testthat zaten çalışıyorsa, burada en güvenli kontrol parse(file=...)
-#   ile doğrudan UTF-8 parse etmektir.
+# Kaynaklar yalnızca UTF-8 olarak okunur. R ayrıştırıcısına yerel kodlama
+# verilir ki Türkçe argüman adları Windows CP1254 oturumunda da tanınsın.
 # ==============================================================================
 
 root_files <- c(
@@ -45,12 +42,17 @@ all_files <- unique(c(
 
 all_files <- all_files[file.exists(all_files)]
 
+manifest_ortami <- new.env(parent = baseenv())
+source("R/bootstrap_source_manifest.R", encoding = "UTF-8", local = manifest_ortami)
+
 parse_errors <- character(0)
 
 for (f in all_files) {
   tryCatch(
     {
-      parse(file = f, keep.source = FALSE, encoding = "UTF-8")
+      metin <- manifest_ortami$source_manifest_read_file_with_encoding(f, "UTF-8")
+      if (is.na(metin)) stop("Kaynak dosya geçerli UTF-8 değil.", call. = FALSE)
+      parse(text = enc2native(metin), keep.source = FALSE)
       invisible(TRUE)
     },
     error = function(e) {
