@@ -69,6 +69,11 @@ test_that("tüm runtime R dosyaları UTF-8 olarak parse edilebilir", {
     )
 
     txt <- .read_runtime_r_file_for_parse_contract(path)
+    # source(encoding = "UTF-8") gibi UTF-8 olmayan yerelde (VM'de CP1254) metin
+    # önce yerel kodlamaya çevrilir; aksi hâlde Türkçe argüman adları reddedilir.
+    if (!isTRUE(l10n_info()[["UTF-8"]])) {
+      txt <- enc2native(txt)
+    }
 
     err <- tryCatch(
       {
