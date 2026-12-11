@@ -51,7 +51,7 @@ for (f in all_files) {
   tryCatch(
     {
       metin <- manifest_ortami$source_manifest_read_file_with_encoding(f, "UTF-8")
-      if (is.na(metin)) stop("Kaynak dosya geçerli UTF-8 değil.", call. = FALSE)
+      if (is.na(metin)) stop("Kaynak dosya ge\u00E7erli UTF-8 de\u011Fil.", call. = FALSE)
       parse(text = enc2native(metin), keep.source = FALSE)
       invisible(TRUE)
     },
@@ -65,7 +65,7 @@ if (length(parse_errors) > 0) {
   for (f in names(parse_errors)) {
     cat(sprintf("[PARSE ERROR] %s: %s\n", f, parse_errors[[f]]))
   }
-  stop(sprintf("%d dosyada parse hatası var.", length(parse_errors)))
+  stop(sprintf("%d dosyada parse hatas\u0131 var.", length(parse_errors)))
 }
 
 cat(sprintf("OK: %d dosya parse edildi.\n", length(all_files)))
