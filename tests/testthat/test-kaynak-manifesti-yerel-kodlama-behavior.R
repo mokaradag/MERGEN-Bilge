@@ -88,7 +88,8 @@ test_that("depodaki tüm R dosyaları UTF-8 olmayan Türkçe yerelde manifest do
   expect_gt(length(dosyalar), 100L)
 
   ortam <- .km_dogrulayici_ortami()
-  iso_8859_9 <- l10n_info()[["codeset"]] %in% c("ISO-8859-9", "ISO8859-9")
+  # Windows yerel bilgisinde codeset alanı bulunmayabilir.
+  iso_8859_9 <- isTRUE(l10n_info()[["codeset"]] %in% c("ISO-8859-9", "ISO8859-9"))
   atla <- if (iso_8859_9) {
     vapply(dosyalar, function(yol) .km_cp1254_ozel_karakter_iceriyor(.km_dosya_metni(yol)), logical(1))
   } else {
