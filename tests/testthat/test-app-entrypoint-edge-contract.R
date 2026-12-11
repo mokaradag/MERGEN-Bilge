@@ -15,6 +15,7 @@ if (!exists("restore_test_log_stubs", mode = "function", inherits = TRUE)) {
 
 if (!exists("load_app_entrypoint_for_tests", mode = "function", inherits = TRUE)) {
   source_app_safely_for_tests_edge <- function() {
+    withr::local_options(list(encoding = getOption("encoding")))
     withCallingHandlers(
       source("app.R", encoding = "UTF-8", local = globalenv()),
       warning = function(w) {

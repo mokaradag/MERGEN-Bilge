@@ -11,6 +11,7 @@ restore_test_log_stubs_env <- function() {
 }
 
 source_app_safely_env_tests <- function() {
+  withr::local_options(list(encoding = getOption("encoding")))
   withCallingHandlers(
     source("app.R", encoding = "UTF-8", local = globalenv()),
     warning = function(w) {

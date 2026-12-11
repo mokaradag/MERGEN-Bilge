@@ -51,17 +51,19 @@ test_that("çalışma zamanı kodunda fixed + ignore.case birleşimi yoktur", {
 
   ihlaller <- character(0)
   for (f in dosyalar) {
-    ifadeler <- tryCatch(parse(f, keep.source = FALSE, encoding = "UTF-8"),
-                         error = function(e) NULL)
-    expect_false(is.null(ifadeler), info = basename(f))
+    # Türkçe argüman adları için ayrıştırıcıya yerel kodlamada metin verilir.
+    ifadeler <- tryCatch(
+      parse(text = enc2native(read_source_text_utf8(f)), keep.source = FALSE),
+      error = function(e) stop(sprintf("%s: %s", basename(f), conditionMessage(e)), call. = FALSE)
+    )
+    expect_type(ifadeler, "expression")
     isabet <- .lm_birlesik_cagrilar(ifadeler)
     if (length(isabet)) ihlaller <- c(ihlaller, sprintf("%s:%s", basename(f), isabet))
   }
   expect_identical(ihlaller, character(0))
 
   # Kayıtlı Söyleşiler başlık aramasının düz eşleşme yedeği harf duyarsızdır.
-  kayitli <- paste(readLines(file.path(kok, "R", "module_saved_chats.R"),
-                             warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  kayitli <- read_source_text_utf8(file.path(kok, "R", "module_saved_chats.R"))
   expect_true(grepl("grepl(tolower(search_term), tolower(meta$title), fixed = TRUE)",
                     kayitli, fixed = TRUE))
 })

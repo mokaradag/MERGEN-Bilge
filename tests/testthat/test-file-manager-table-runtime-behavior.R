@@ -228,9 +228,10 @@ test_that("tablo runtime: files_table çıktısı dolu ve boş veri için hatas�
 })
 
 test_that("DT yeniden çiziminde dosya indirme bağlantıları yeniden bağlanır", {
-  runtime <- paste(readLines(file.path(resolve_repo_root_for_tests(), "R",
-                                      "helpers_file_manager_table_runtime.R"),
-                             encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  withr::local_options(list(encoding = "UTF-8"))
+  yol <- file.path(resolve_repo_root_for_tests(), "R", "helpers_file_manager_table_runtime.R")
+  runtime <- read_source_text_utf8(yol)
+  expect_true(validUTF8(runtime))
   expect_match(runtime, "preDrawCallback = DT::JS", fixed = TRUE)
   expect_match(runtime, "Shiny.unbindAll(body)", fixed = TRUE)
   expect_match(runtime, "drawCallback = DT::JS", fixed = TRUE)

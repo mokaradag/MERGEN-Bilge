@@ -15,7 +15,7 @@
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
   kok <- resolve_repo_root_for_tests()
   for (f in c("helpers_chat_message_formatting.R", "helpers_saved_chats_merge.R", "helpers_chat_runtime.R")) {
-    sys.source(file.path(kok, "R", f), envir = env, keep.source = FALSE)
+    source(file.path(kok, "R", f), encoding = "UTF-8", local = env, keep.source = FALSE)
   }
   env
 }
@@ -171,6 +171,8 @@ testthat::test_that("tam liste özgün başlığı, kayıtsız mesajı ve son et
   yerel[["1"]]$title <- "Yerel başlık"
   yerel[["1"]]$baslik_yerel_degisti <- TRUE
   testthat::expect_identical(env$mergen_saved_chats_merge_newer(db, list(), yerel)[["1"]]$title, "Yerel başlık")
+  yerel[["1"]]$title <- "Yeni Söyleşi"
+  testthat::expect_identical(env$mergen_saved_chats_merge_newer(db, list(), yerel)[["1"]]$title, "Yeni Söyleşi")
 })
 
 testthat::test_that("SQL Server duvar saatindeki saniye kesirleri iki dönüştürücüde de korunur", {

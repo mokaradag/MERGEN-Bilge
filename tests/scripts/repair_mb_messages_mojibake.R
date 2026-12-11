@@ -153,40 +153,41 @@ repair_mb_messages_replace_common_mojibake <- function(value) {
 
   out <- enc2utf8(as.character(value[1]))
 
-  replacements <- c(
-    "\u00C4\u00B0" = "\u0130",
-    "\u00C4\u00B1" = "\u0131",
-    "\u00C3\u00BC" = "\u00FC",
-    "\u00C3\u0153" = "\u00DC",
-    "\u00C3\u00B6" = "\u00F6",
-    "\u00C3\u2013" = "\u00D6",
-    "\u00C3\u00A7" = "\u00E7",
-    "\u00C3\u2021" = "\u00C7",
-    "\u00C4\u0178" = "\u011F",
-    "\u00C4\u017E" = "\u011E",
-    "\u00C5\u0178" = "\u015F",
-    "\u00C5\u017E" = "\u015E",
-    "\u00C2\u00B0" = "\u0130",
-    "\u00C2\u00B1" = "\u0131",
-    "\u00E2\u0080\u0099" = "'",
-    "\u00E2\u0080\u0098" = "'",
-    "\u00E2\u0080\u009C" = "\"",
-    "\u00E2\u0080\u009D" = "\"",
-    "\u00E2\u0080\u0093" = "-",
-    "\u00E2\u0080\u0094" = "-",
-    "\u00E2\u0080\u00A6" = "...",
-    "\u00C2\u00A0" = " ",
-    "\u00C2\u00AD" = "",
-    "\u00EF\u00B8\u008F" = "",
-    "g\u0178S" = "",
-    "g\u0178" = ""
+  # Yerel kod sayfasına sığmayan desenler argüman adı yerine dize olarak kalır.
+  replacements <- list(
+    c("\u00C4\u00B0", "\u0130"),
+    c("\u00C4\u00B1", "\u0131"),
+    c("\u00C3\u00BC", "\u00FC"),
+    c("\u00C3\u0153", "\u00DC"),
+    c("\u00C3\u00B6", "\u00F6"),
+    c("\u00C3\u2013", "\u00D6"),
+    c("\u00C3\u00A7", "\u00E7"),
+    c("\u00C3\u2021", "\u00C7"),
+    c("\u00C4\u0178", "\u011F"),
+    c("\u00C4\u017E", "\u011E"),
+    c("\u00C5\u0178", "\u015F"),
+    c("\u00C5\u017E", "\u015E"),
+    c("\u00C2\u00B0", "\u0130"),
+    c("\u00C2\u00B1", "\u0131"),
+    c("\u00E2\u0080\u0099", "'"),
+    c("\u00E2\u0080\u0098", "'"),
+    c("\u00E2\u0080\u009C", "\""),
+    c("\u00E2\u0080\u009D", "\""),
+    c("\u00E2\u0080\u0093", "-"),
+    c("\u00E2\u0080\u0094", "-"),
+    c("\u00E2\u0080\u00A6", "..."),
+    c("\u00C2\u00A0", " "),
+    c("\u00C2\u00AD", ""),
+    c("\u00EF\u00B8\u008F", ""),
+    c("g\u0178S", ""),
+    c("g\u0178", "")
   )
 
   for (pass in seq_len(6L)) {
     before <- out
 
-    for (bad in names(replacements)) {
-      out <- gsub(bad, replacements[[bad]], out, fixed = TRUE)
+    for (pair in replacements) {
+      out <- gsub(pair[1L], pair[2L], out, fixed = TRUE)
     }
 
     out <- gsub("\u00F0\u009F[\u0080-\u00BF][\u0080-\u00BF]", "", out, perl = TRUE)
