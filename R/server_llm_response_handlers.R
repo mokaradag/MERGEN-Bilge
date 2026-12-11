@@ -48,6 +48,9 @@ llmResponseHandlersInit <- function(
     request_id = NULL
   ) {
 
+    if (!is.null(user_prompt_msg$prompt_guard)) {
+      add_message_fn <- mergen_bind_prompt_writer(add_message_fn, user_prompt_msg$prompt_guard)
+    }
     # send_message tarafından oluşturulan request_id'yi koru.
     # Düşünce Akışı paneli bu request_id ile başlatıldığı için,
     # non-streaming/MCP tarafı yeni bir request_id üretmemeli.

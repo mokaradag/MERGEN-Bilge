@@ -38,7 +38,7 @@ chat_add_message <- function(session, values, settings_data, output,
                              persist_to_db = TRUE,
                              add_to_saved_chats = TRUE,
                              include_in_context = TRUE,
-                             reasoning_content = NULL) {
+                             reasoning_content = NULL, prompt_guard = NULL) {
   if (isTRUE(values$show_welcome)) {
     removeUI(selector = "#chat_content_container > *", multiple = TRUE, immediate = TRUE)
     values$show_welcome <- FALSE
@@ -47,6 +47,8 @@ chat_add_message <- function(session, values, settings_data, output,
   timestamp <- format_timestamp()
   message_id <- paste0("msg_", floor(as.numeric(Sys.time()) * 1000), "_", sample(1000:9999, 1))
 
+  tanilama <- identical(type, "ai_diagnostic")
+  if (tanilama) type <- "ai"
   chart_info <- NULL
   if (identical(type, "ai") && is.character(content) && length(content) > 0 &&
       grepl("```chartlab", content[1], fixed = TRUE)) {
@@ -66,9 +68,11 @@ chat_add_message <- function(session, values, settings_data, output,
     html_content = processed$html, has_code = processed$has_code,
     type = type, timestamp = timestamp,
     audio_src = audio_src, audio_voice = audio_voice,
-    include_in_context = !isFALSE(include_in_context)
+    include_in_context = !tanilama && !isFALSE(include_in_context)
   )
   
+  new_message$prompt_guard <- prompt_guard
+  if (!isTRUE(persist_to_db) && !isTRUE(add_to_saved_chats)) new_message$yalnizca_gorunum <- TRUE
   if (!is.null(followups) && length(followups) > 0) {
     new_message$followups <- followups
   }
@@ -85,23 +89,34 @@ chat_add_message <- function(session, values, settings_data, output,
   if (isTRUE(persist_to_db) && !is.null(values$current_chat_id)) {
     tryCatch({
       msg_to_persist <- new_message
-      if (is.character(msg_to_persist$content) && nchar(msg_to_persist$content) > 19900) {
+      if (tanilama) msg_to_persist$type <- "ai_diagnostic"
+      if (!identical(type, "user") && is.character(msg_to_persist$content) && nchar(msg_to_persist$content) > 19900) {
         msg_to_persist$content <- paste0(
           substr(msg_to_persist$content, 1, 19500),
           "\n\n[Not: Mesaj çok uzun olduğu için yalnızca veritabanına kaydedilen kısım kısaltıldı. Ekrandaki içerik tamdır.]"
         )
       }
 		new_db_id <- save_message_safely(values$current_chat_id, msg_to_persist, current_user_id)
-		new_message$db_id <- new_db_id
-		new_message$id <- as.character(new_db_id)
+		# Kayıt başarısızsa (NULL/NA) yerel kimlik korunur: boş kimlik balon
+		# çizimini bozuyor ve istemci kabul edilen istemi eşleyemiyordu.
+		kayit_kimligi <- suppressWarnings(as.character(new_db_id)[1])
+		if (length(new_db_id) == 1L && !is.na(kayit_kimligi) && nzchar(kayit_kimligi)) {
+		  new_message$db_id <- new_db_id
+		  new_message$id <- kayit_kimligi
+		}
 
-		if (!is.null(new_message$reasoning_content) &&
+		if (!is.null(new_message$db_id) && !is.null(new_message$reasoning_content) &&
 			exists("update_message_reasoning_content", mode = "function", inherits = TRUE)) {
 		  try(update_message_reasoning_content(new_db_id, new_message$reasoning_content), silent = TRUE)
 		}
     }, error = function(e) {
+      if (inherits(e, "mergen_stale_prompt")) {
+        new_message$bayat_istem <<- TRUE
+        mergen_saved_chats_mark_transcript_stale(values)
+      }
       showToast(session, paste("Mesaj kaydedilemedi:", e$message), "error")
     })
+    if (isTRUE(new_message$bayat_istem)) return(invisible(NULL))
   }
 
   values$messages <- append(values$messages, list(new_message))
@@ -110,8 +125,8 @@ chat_add_message <- function(session, values, settings_data, output,
     chat_store_message_in_saved_chats(values, new_message)
   }
 
-  is_last_user_msg <- (new_message$type == "user" && length(values$messages) > 0 &&
-                         tail(values$messages, 1)[[1]]$id == new_message$id)
+  is_last_user_msg <- (identical(new_message$type, "user") && length(values$messages) > 0 &&
+                         identical(as.character(tail(values$messages, 1)[[1]]$id), as.character(new_message$id)))
 
   selected_char_id <- normalize_character_id(isolate(settings_data$selected_character))
   character_data <- get_character_record(selected_char_id)
@@ -174,11 +189,16 @@ chat_store_message_in_saved_chats <- function(values, message) {
 
   entry <- saved_chats_copy[[chat_key]]
   if (is.null(entry)) {
+    # Söyleşi bu oturumda yerel listeye ilk kez mesajla girer: yerel oluşturma
+    # ANI (uygulama saati, saniye) kaynak kanıtı olarak saklanır ve hidrasyondan
+    # sonra da korunur. Süren tam liste okuması bu andan SONRA başladıysa
+    # söyleşiyi içermesi gerekirdi; önce başladıysa listede olmaması silme kanıtı değildir.
     entry <- list(
       title = NULL,
       timestamp = Sys.time(),
       messages = list(),
-      message_count = 0L
+      message_count = 0L,
+      yerel_olusturuldu = as.numeric(Sys.time())
     )
   }
 
@@ -187,8 +207,29 @@ chat_store_message_in_saved_chats <- function(values, message) {
     existing_messages <- list()
   }
 
+  # Aynı yerel kimlikli kayıt (ör. ilk kaydı başarısız olup SSE yeniden
+  # denemesinde kaydedilen istem) yerinde güncellenir; ikinci kopya eklenmez.
+  mesaj_kimligi <- suppressWarnings(as.character(message$id %||% "")[1])
+  mevcut_sira <- if (!is.na(mesaj_kimligi) && nzchar(mesaj_kimligi) && length(existing_messages)) {
+    which(vapply(existing_messages, function(m) {
+      identical(suppressWarnings(as.character(m$id %||% "")[1]), mesaj_kimligi)
+    }, logical(1)))
+  } else integer()
+  if (length(mevcut_sira)) {
+    existing_messages[[mevcut_sira[1]]] <- message
+    entry$messages <- existing_messages
+    saved_chats_copy[[chat_key]] <- entry
+    values$saved_chats <- saved_chats_copy
+    return(invisible(NULL))
+  }
+
+  # Önbellek transkripti eksikse (ör. silme sonrası özet liste) sayı uzunluğa
+  # indirgenmez; aksi halde yeniden açılışta eksik transkript tam sanılırdı.
+  onceki_sayi <- suppressWarnings(as.integer(entry$message_count %||% 0L)[1])
+  if (is.na(onceki_sayi)) onceki_sayi <- 0L
+  eksik_onbellek <- onceki_sayi > length(existing_messages)
   entry$messages <- append(existing_messages, list(message))
-  entry$message_count <- length(entry$messages)
+  entry$message_count <- if (eksik_onbellek) onceki_sayi + 1L else length(entry$messages)
   entry$last_message_timestamp <- Sys.time()
 
   if (is.null(entry$timestamp) || is.na(entry$timestamp)) {
@@ -206,7 +247,7 @@ chat_store_message_in_saved_chats <- function(values, message) {
 
 chat_simulate_streaming <- function(full_response, session, values, settings_data, output, stop_generation,
                                    followups = NULL, on_complete = NULL, on_start = NULL,
-                                   tts_engine = NULL, tts_voice = NULL, request_id = NULL) {
+                                   tts_engine = NULL, tts_voice = NULL, request_id = NULL, prompt_guard = NULL) {
   pk_request_id <- tryCatch({ rid <- as.character(request_id %||% "")[1]; if (is.na(rid) || !nzchar(rid)) rid <- as.character(pk_provenance_current_request_id(session) %||% "")[1]; if (is.na(rid) || !nzchar(rid)) NULL else rid }, error = function(e) NULL)  # -- 1. SETUP PREPARATION --
   .cr_kimlik_oku <- function() { if (!exists("mergen_pk_chat_identity", mode = "function", inherits = TRUE)) return(NULL); v <- try(mergen_pk_chat_identity(session, values), silent = TRUE); if (inherits(v, "try-error")) NULL else v }
   pk_chat_kimlik <- .cr_kimlik_oku()
@@ -252,7 +293,7 @@ chat_simulate_streaming <- function(full_response, session, values, settings_dat
       html_content = '<div class="streaming-content" data-streaming="true"></div>',
       has_code = FALSE,
       type = "ai",
-      timestamp = timestamp,
+      timestamp = timestamp, prompt_guard = prompt_guard,
       is_streaming = TRUE
     )
     
@@ -386,7 +427,12 @@ chat_simulate_streaming <- function(full_response, session, values, settings_dat
               }
               chat_store_message_in_saved_chats(values, values$messages[[msg_index]])
               completed_msg <- values$messages[[msg_index]]
-            }, error = function(e) print(paste("Error saving message:", e$message)))
+            }, error = function(e) {
+              if (inherits(e, "mergen_stale_prompt")) {
+                values$messages[[msg_index]]$include_in_context <- FALSE
+                showToast(session, conditionMessage(e), "error")
+              } else print(paste("Error saving message:", e$message))
+            })
           }
 
           if (is.function(on_complete)) try(on_complete(completed_msg), silent = TRUE)

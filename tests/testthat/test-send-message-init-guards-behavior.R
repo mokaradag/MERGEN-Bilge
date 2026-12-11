@@ -128,3 +128,22 @@ test_that("boş mesaj + yükleme yoksa reddedilir (girdi doğrulama)", {
   expect_length(.smi_rec$toasts, 1L)
   expect_match(.smi_rec$toasts[[1]]$message, "Lütfen bir mesaj yazın")
 })
+
+test_that("ilk söyleşi hazırlanamazsa karşılama ekranı açık kalır", {
+  .smi_env$SSO_ENABLED <- FALSE
+  .smi_env$resolve_effective_user_id <- function(...) 7L
+  .smi_env$mergen_build_send_message_prompt_snapshot <- function(...) list(user_message_text = "İstem", uploaded_count = 0L)
+  .smi_env$reactiveValuesToList <- function(...) list()
+  .smi_env$mergen_determine_tool_family <- function(...) list(tool_family = "none", current_settings = list())
+  .smi_env$mergen_send_message_acquire_slot <- function(...) list(acquired = TRUE, token = NULL)
+  .smi_env$mergen_should_defer_chat_creation <- function(...) FALSE
+  .smi_env$mergen_prepare_send_message_chat <- function(...) { .smi_rec$hazirlama <- TRUE; list(ok = FALSE) }
+  .smi_env$mergen_clear_welcome_for_send_message <- function(session, values) values$show_welcome <- FALSE
+  durum <- .smi_values()
+  durum$show_welcome <- TRUE
+  .smi_rec$hazirlama <- FALSE
+  gonder <- .smi_make_send(.smi_session(), durum)
+  expect_null(gonder("İstem"))
+  expect_true(.smi_rec$hazirlama)
+  expect_true(durum$show_welcome)
+})

@@ -309,7 +309,7 @@ test_that("modern welcome screen renders quick actions, recent chats and Turkish
   expect_true(pos_mid < pos_old)
 })
 
-test_that("client boot wiring keeps quick action, prompt send and restore paths separate", {
+test_that("istemci açılış bağları hızlı eylem, istem gönderimi ve geri yüklemeyi ayrı tutar", {
   ui_text <- e2e_boot_read_text("ui.R")
   ui_asset_text <- e2e_boot_read_text("R/config_ui_assets.R")
   shiny_handlers <- e2e_boot_read_text(file.path("www", "js", "shiny_message_handlers.js"))
@@ -391,7 +391,7 @@ test_that("client boot wiring keeps quick action, prompt send and restore paths 
       "$(document).on('click', '#send_stop_btn'",
       "hasClass('stop-mode')",
       "Shiny.setInputValue(\"send_prompt_from_js\"",
-      "nonce: Math.random()",
+      'priority: "event"',
       "Lütfen bir mesaj yazın."
     ),
     "input_handlers.js normal prompt gönderim sözleşmesi eksik:"

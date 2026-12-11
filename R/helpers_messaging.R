@@ -351,7 +351,8 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
   # Oturum-yerel user_config varsa onu kullan, yoksa global'e düş (çoklu kullanıcı güvenliği)
   uc <- settings$user_config %||% user_config
 
-  div(id = paste0("message_wrapper_", msg$id), {
+  div(id = paste0("message_wrapper_", msg$id),
+      class = if (identical(msg$type, "user")) "mergen-kullanici-istemi", {
 
     if (msg$type == "user") {
       div(
@@ -508,8 +509,10 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
               ),
               tags$button(
                 id = paste0("regenerate_", msg$id),
-                class = paste("btn btn-default message-action-btn", if(is_streaming) "streaming-hidden" else ""),
-                title = "Yeniden Oluştur",
+                class = paste("btn btn-default message-action-btn mergen-alternatif-yanit",
+                              if (is_streaming) "streaming-hidden" else ""),
+                title = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
+                `aria-label` = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
                 onclick = sprintf("Shiny.setInputValue('regenerate_message', '%s', {priority: 'event'})", msg$id),
                 icon("sync-alt")
               )

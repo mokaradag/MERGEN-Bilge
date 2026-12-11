@@ -90,11 +90,16 @@
   var stageIndex = -1;
   var finished = false;
   var pendingFinishUntilLaneResolved = false;
+  // Sunucunun kısmi hazır bildirimi kapanış etiketini belirler (niteliksiz "Hazır" değil).
+  var kapanisEtiketi = null;
+  // Hazır-olmaya bağlı kapanış, kabuk kapısı bırakılana dek geri alınabilir.
+  var kapanisHazirOlmaya = false;
   var fadeStarted = false;
   var ssoActive = false;
   var skipIntro = false;
   var seenKeys = {};
   var lastStageLabel = "Başlatılıyor";
+  var stageLabelTimer = null;
 
   function laneApi() {
     return window.MergenStartupLane || null;
@@ -252,18 +257,18 @@
   // Hızlı şeritte tüm zorunlu kontrol noktaları görüldüyse katmanı kapat.
   // Sunucu ready bayrağı (zengin sözleşme) beklenmez; medya/galeri/dosya
   // indeksi arka planda sürebilir.
+  function hizliSeritHazirMi() {
+    return FAST_LANE_REQUIRED.every(key => seenKeys[key] === true);
+  }
+
   function maybeFinishFastLane() {
-    if (finished || !isFastLane()) return;
-    for (var i = 0; i < FAST_LANE_REQUIRED.length; i++) {
-      if (seenKeys[FAST_LANE_REQUIRED[i]] !== true) return;
-    }
-    finish();
+    if (finished || !isFastLane() || !hizliSeritHazirMi()) return;
+    kapanisEtiketi = null;
+    finish({ hazirOlmaya: true });
   }
 
   function setStage(key) {
-    if (key) {
-      seenKeys[key] = true;
-    }
+    if (key === "connect") seenKeys.connect = true;
 
     // Hızlı şeritte yalnızca hızlı plan (FAST_LANE_PCT) aşamaları yüzde/etiket
     // ilerletir. Ertelenen medya kontrol noktası (character_media_ready,
@@ -299,15 +304,29 @@
     }
     setTarget(pct);
     if (statusText) {
+      if (stageLabelTimer) {
+        window.clearTimeout(stageLabelTimer);
+        stageLabelTimer = null;
+      }
       statusText.classList.add("alo-status-fade");
-      window.setTimeout(function () {
-        lastStageLabel = STAGES[idx].label;
-        statusText.textContent = STAGES[idx].label;
+      stageLabelTimer = window.setTimeout(function () {
+        stageLabelTimer = null;
+        // Hazır aşaması kapanış etiketini kullanır: kısmen hazır sonuç önce
+        // niteliksiz "Hazır" olarak görünmez.
+        var etiket = (STAGES[idx].key === "ready" && kapanisEtiketi) ? kapanisEtiketi : STAGES[idx].label;
+        lastStageLabel = etiket;
+        statusText.textContent = etiket;
         statusText.classList.remove("alo-status-fade");
       }, 200);
     }
     maybeFinishFastLane();
   }
+
+  var richFinishTimer = null;
+  // Şerit seçimi çözülünce kuyruğa alınan kapanış; hazır-olma geri çekilirse iptal edilir.
+  var laneFinishTimer = null;
+  // "Söyleşi Yönetimi verisi hazırlanıyor" etiketi gösteriliyor mu?
+  var yonetimEtiketiGosteriliyor = false;
 
   // Server tarafı boot kontrol noktası mesajlarını dinle. İlerleme tamamen
   // bu mesajlarla sürülür; ekran ancak ready=true geldiğinde kapanır.
@@ -320,17 +339,134 @@
     if (window.__mergenBootReadinessHandlerInstalled) return;
     window.__mergenBootReadinessHandlerInstalled = true;
 
+    // Shiny bağlantıyı jQuery olayıyla bildirir; yerel DOM dinleyicisi
+    // bu olayı görmez. Dinleyici geç kurulursa açık soketi de tanı.
+    if (window.jQuery) {
+      window.jQuery(document).one("shiny:connected.mergenAppLoading", function () {
+        setStage("connect");
+      });
+    }
+    if (Shiny.shinyapp && typeof Shiny.shinyapp.isConnected === "function" && Shiny.shinyapp.isConnected()) {
+      setStage("connect");
+    }
+
     Shiny.addCustomMessageHandler("bootReadinessCheckpoint", function (msg) {
-      if (!msg || !msg.key) return;
+      if (!msg || !msg.key || fadeStarted) return;
 
       // Her gerçek kontrol noktası ilerleme etkinliği sayılır (stall gözcüsü).
       markProgress();
 
+      // Hazır-olmayla başlayan kapanış henüz kabuk kapısını bırakmadıysa geri
+      // çekilen hazır-olma tamamlanmayı iptal eder: katman açık kalır, etiket
+      // hazır olmayan duruma döner; sonraki geçerli hazır bildirimi kapanışı
+      // yeniden başlatır. Kapı bırakıldıktan (erime başladıktan) sonra geri dönülmez.
+      var tamam = [].concat(msg.required_done || []);
+      for (var key of FAST_LANE_REQUIRED) {
+        if (key !== "connect") seenKeys[key] = tamam.includes(key);
+      }
+      var kapanisSuruyor = finished && !fadeStarted;
+      var hazirlikGeriCekildi = isFastLane() ? !hizliSeritHazirMi() : msg.ready !== true;
+      if (hazirlikGeriCekildi && kapanisSuruyor && kapanisHazirOlmaya) {
+        targetPct = stagePct("ready", 99);
+        displayPct = Math.min(displayPct, targetPct);
+        applyProgress();
+        finished = false;
+        kapanisHazirOlmaya = false;
+        kapanisSuruyor = false;
+        overlay.classList.remove("alo-complete");
+      }
+
+      // Hazır-olma geri çekildiyse (ör. sahip değişimi) bekleyen veya şerit seçimine
+      // ertelenmiş kapanış ve kapanış etiketi iptal edilir. Bekleyen ya da
+      // görünen "hazır" etiketi de geri alınır: hazır olmayan durumda "Hazır"
+      // yazmaz (aşama monoton olduğundan setStage bunu değiştiremez).
+      var hazirAsamasinda = !finished && stageIndex >= 0 && STAGES[stageIndex] &&
+          STAGES[stageIndex].key === "ready";
+      var gelenAsama = null;
+      for (var s = 0; s < STAGES.length; s++) if (STAGES[s].key === msg.key) gelenAsama = STAGES[s];
+      var hazirOlmayanEtiket = (gelenAsama && gelenAsama.key !== "ready") ? gelenAsama.label : "Hazırlık sürüyor";
+      // Bekleme etiketi kalkınca güncel engel bilinmiyorsa nötr etiket gösterilir:
+      // tamamlanmış (en ileri) aşamanın etiketi etkin durum gibi geri yazılmaz.
+      var notrEtiket = "Hazırlık sürüyor";
+      if (msg.ready !== true && hazirAsamasinda) {
+        if (stageLabelTimer) {
+          window.clearTimeout(stageLabelTimer);
+          stageLabelTimer = null;
+        }
+        if (statusText) {
+          statusText.classList.remove("alo-status-fade");
+          lastStageLabel = hazirOlmayanEtiket;
+          statusText.textContent = lastStageLabel;
+        }
+      }
+      if (msg.ready !== true && !finished) {
+        if (richFinishTimer) {
+          window.clearTimeout(richFinishTimer);
+          richFinishTimer = null;
+        }
+        if (laneFinishTimer) {
+          window.clearTimeout(laneFinishTimer);
+          laneFinishTimer = null;
+        }
+        pendingFinishUntilLaneResolved = false;
+        if (kapanisEtiketi) kapanisEtiketi = "Hazırlık sürüyor";
+      }
+
       setStage(msg.key);
 
+      // Zengin açılışta yalnızca Söyleşi Yönetimi hazırlığı bekleniyorsa
+      // kullanıcı neyin beklendiğini görür; bekleyen aşama zamanlayıcısı iptal edilir.
+      var kismen = [].concat(msg.kismen || []);
+      var yonetimBekleniyor = msg.ready !== true && !isFastLane() &&
+          tamam.indexOf("management_pages_ready") < 0 &&
+          typeof msg.required_total === "number" && tamam.length === msg.required_total - 1;
+      if (yonetimBekleniyor && statusText) {
+        if (stageLabelTimer) {
+          window.clearTimeout(stageLabelTimer);
+          stageLabelTimer = null;
+        }
+        statusText.classList.remove("alo-status-fade");
+        lastStageLabel = "Söyleşi Yönetimi verisi hazırlanıyor";
+        statusText.textContent = lastStageLabel;
+        yonetimEtiketiGosteriliyor = true;
+      } else if (yonetimEtiketiGosteriliyor && msg.ready !== true && statusText) {
+        // Koşul artık geçerli değil (ör. kimlik kaybı): bekleme etiketi güncel
+        // aşamanın etiketiyle değiştirilir; hazırlık sürüyormuş gibi görünmez.
+        // Aşama "ready" ise hazır etiketi geri yazılmaz (hazır-olma geri çekildi).
+        yonetimEtiketiGosteriliyor = false;
+        lastStageLabel = !(stageIndex >= 0 && STAGES[stageIndex]) ? "Başlatılıyor" : notrEtiket;
+        statusText.textContent = lastStageLabel;
+      }
+
       if (msg.ready === true) {
+        yonetimEtiketiGosteriliyor = false;
+        // Kısmen hazır (ör. okuma hatası ya da süre sınırı) niteliksiz "Hazır"
+        // veya kesin tamamlanma/kurtarma sözü göstermez. Etiket hazır aşaması
+        // çizilmeden ÖNCE belirlenir.
+        var etiket = kismen.length === 0 ? "Hazır" :
+          (kismen.indexOf("management_pages_ready") >= 0 ?
+            "Kısmen hazır — Söyleşi Yönetimi verisi henüz tamamlanmadı" : "Kısmen hazır");
+        kapanisEtiketi = etiket;
+        // Geri çekilmeden sonra yeniden hazır: aşama zaten "ready" olduğundan
+        // setStage etiketi yazmaz; etiket doğrudan yayımlanır. Kapanış sürerken
+        // gelen toparlanma (kısmen -> tam) görünen etiketi animasyonu yeniden
+        // başlatmadan günceller.
+        if ((hazirAsamasinda || kapanisSuruyor) && statusText) {
+          if (stageLabelTimer) {
+            window.clearTimeout(stageLabelTimer);
+            stageLabelTimer = null;
+          }
+          statusText.classList.remove("alo-status-fade");
+          lastStageLabel = etiket;
+          statusText.textContent = etiket;
+        }
         setStage("ready");
-        window.setTimeout(function () {
+        if (richFinishTimer) {
+          window.clearTimeout(richFinishTimer);
+          richFinishTimer = null;
+        }
+        richFinishTimer = window.setTimeout(function () {
+          richFinishTimer = null;
           finish({ deferForLane: true });
         }, 260);
       }
@@ -347,7 +483,11 @@
       maybeFinishFastLane();
       if (pendingFinishUntilLaneResolved) {
         pendingFinishUntilLaneResolved = false;
-        window.setTimeout(finish, 0);
+        if (laneFinishTimer) window.clearTimeout(laneFinishTimer);
+        laneFinishTimer = window.setTimeout(function () {
+          laneFinishTimer = null;
+          finish({ hazirOlmaya: true });
+        }, 0);
       }
     });
   }
@@ -379,9 +519,16 @@
     }
     if (finished) return;
     finished = true;
+    // Şerit ertelemeli kapanış yalnızca sunucu hazır-olmasından başlar.
+    kapanisHazirOlmaya = opts.hazirOlmaya === true || opts.deferForLane === true;
+    if (stageLabelTimer) {
+      window.clearTimeout(stageLabelTimer);
+      stageLabelTimer = null;
+    }
     overlay.classList.add("alo-complete");
     if (statusText) {
-      statusText.textContent = "Hazır";
+      statusText.classList.remove("alo-status-fade");
+      statusText.textContent = kapanisEtiketi || "Hazır";
     }
     // Giriş atlandıysa (veya Hızlı Başlangıç şeridi aktifse) derin uzay intro
     // müziği karşılama ekranına devretmeden burada yumuşakça durdurulur.
@@ -395,7 +542,9 @@
     // İlerleme kesin olarak %100'e sürülür; ekran yalnızca yedigen tamamen
     // dolduktan sonra progressFrame içinden eritilir.
     setTarget(100);
-    if (rafId === null && displayPct < targetPct) {
+    // Gösterge zaten %100'deyse de (iptal edilen kapanıştan sonra yeniden hazır)
+    // bir kare planlanır; erime yalnızca progressFrame içinden başlar.
+    if (rafId === null) {
       rafId = window.requestAnimationFrame(progressFrame);
     }
   }
@@ -405,7 +554,7 @@
   function startSsoWatch() {
     var ssoTimer = window.setInterval(function () {
       if (finished) {
-        window.clearInterval(ssoTimer);
+        if (fadeStarted) window.clearInterval(ssoTimer);
         return;
       }
       var ssoErr = document.getElementById("sso_module-sso_error");
@@ -537,8 +686,10 @@
   // çalışma görünür kılınır.
   var waitingDots = 0;
   var waitingTimer = window.setInterval(function () {
+    // Kapanış geri alınabilir (hazır-olma geri çekilirse): zamanlayıcılar ancak
+    // erime başlayınca (geri dönüşsüz) durur; kapanış sürerken yalnızca beklenir.
     if (finished) {
-      window.clearInterval(waitingTimer);
+      if (fadeStarted) window.clearInterval(waitingTimer);
       return;
     }
     if (!statusText || laneSelectorOpen()) return;
@@ -582,8 +733,10 @@
   var HARD_CAP_MS = 180000;
   var watchdogStart = Date.now();
   var watchdogTimer = window.setInterval(function () {
+    // Gözcü iptal edilen bir kapanıştan sonra da çalışmaya devam eder: katman
+    // hiçbir koşulda kalıcı olarak açık kalmaz (son çare kapanışı iptal edilemez).
     if (finished) {
-      window.clearInterval(watchdogTimer);
+      if (fadeStarted) window.clearInterval(watchdogTimer);
       return;
     }
     // İlk açılış şerit seçicisi açıkken kullanıcı karar veriyordur; gözcü

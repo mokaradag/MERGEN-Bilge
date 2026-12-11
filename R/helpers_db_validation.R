@@ -91,6 +91,12 @@ mergen_max_message_chars <- function() {
   as.integer(parsed)
 }
 
+mergen_user_prompt_too_long <- function(content) {
+  n_chars <- nchar(content, type = "chars", allowNA = TRUE)
+  if (is.na(n_chars)) n_chars <- nchar(content, type = "bytes")
+  n_chars > 20000L
+}
+
 validate_message_content <- function(content) {
   if (is.null(content) || length(content) != 1L || is.na(content)) {
     stop("Message content cannot be empty.", call. = FALSE)

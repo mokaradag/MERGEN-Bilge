@@ -41,15 +41,17 @@
 }
 
 /* Geniş Ekran Modu - Giriş Konteyneri */
-.input-container.widescreen-mode {
-  left: 250px !important;
-  right: 0 !important;
-  max-width: calc(100% - 250px) !important;
-}
+@media (min-width: 769px) {
+  .input-container.widescreen-mode {
+    left: 250px !important;
+    right: 0 !important;
+    max-width: calc(100% - 250px) !important;
+  }
 
-.sidebar-collapse .input-container.widescreen-mode {
-  left: 50px !important;
-  max-width: calc(100% - 50px) !important;
+  .sidebar-collapse .input-container.widescreen-mode {
+    left: 50px !important;
+    max-width: calc(100% - 50px) !important;
+  }
 }
 
 #voice_btn,

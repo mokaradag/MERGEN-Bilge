@@ -573,3 +573,10 @@
     display: none !important;
   }
 }
+/* Alternatif yanıt yalnızca son kullanıcı isteminden sonraki yanıtlarda görünür. */
+@supports selector(:has(~ .mergen-kullanici-istemi)) {
+  #chat_content_container > :not(.mergen-kullanici-istemi ~ *) .mergen-alternatif-yanit,
+  #chat_content_container > :has(~ .mergen-kullanici-istemi) .mergen-alternatif-yanit {
+    display: none !important;
+  }
+}

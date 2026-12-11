@@ -39,11 +39,31 @@ test_that("fileManagerUI public fonksiyonu ayrı UI dosyasında tanımlıdır", 
   expect_false(grepl("fileManagerUI <- function\\(id\\)", server_text, perl = TRUE))
 })
 
-test_that("file manager UI upload limit helper sözleşmesini kullanır", {
+test_that("Dosya Yönetimi yükleme sınırını ortak yardımcıdan alır", {
   ui_text <- .read_repo_text_file_manager_ui_refactor("R/module_file_manager_ui.R")
 
   expect_true(grepl("fm_upload_limit_mb\\(\\)", ui_text, perl = TRUE))
   expect_true(grepl("fm_upload_limit_bytes\\(upload_limit_mb\\)", ui_text, perl = TRUE))
-  expect_true(grepl("change\\.mergenUploadLimit", ui_text, perl = TRUE))
   expect_true(grepl("bulk_upload_client_error", ui_text, fixed = TRUE))
+})
+
+test_that("büyük dosya Shiny aktarımından önce reddedilir ve sonraki seçim hazır olabilir", {
+  node <- Sys.which("node")
+  skip_if(!nzchar(node), "Node kullanılamıyor")
+  kok <- resolve_repo_root_for_tests()
+  ortam <- new.env(parent = asNamespace("shiny"))
+  source(file.path(kok, "R", "helpers_file_manager_policy.R"), local = ortam, encoding = "UTF-8")
+  source(file.path(kok, "R", "module_file_manager_ui.R"), local = ortam, encoding = "UTF-8")
+
+  arayuz <- htmltools::div(ortam$fileManagerUI("file_manager_module"))
+  ogeler <- htmltools::tagQuery(arayuz)$find("script")$selectedTags()
+  betikler <- vapply(ogeler, function(oge) paste(unlist(oge$children), collapse = "\n"), character(1))
+  koruma <- betikler[grepl("bulk_upload_client_error", betikler, fixed = TRUE)]
+  expect_length(koruma, 1L)
+
+  betik <- file.path(kok, "tests", "scripts", "file_upload_readiness_regressions.js")
+  sonuc <- system2(node, c(shQuote(betik), "--boyut-korumasini-sina"),
+                   input = jsonlite::base64_enc(charToRaw(enc2utf8(koruma))), stdout = TRUE, stderr = TRUE, timeout = 30)
+  expect_null(attr(sonuc, "status"), info = paste(sonuc, collapse = "\n"))
+  expect_match(paste(sonuc, collapse = "\n"), "file_upload_readiness_regressions: OK", fixed = TRUE)
 })

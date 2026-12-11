@@ -194,7 +194,7 @@ handle_true_streaming_mode <- function(ctx) {
       html_content = '<div class="streaming-content" data-streaming="true"></div>',
       has_code = FALSE,
       type = "ai",
-      timestamp = stream_env$timestamp,
+      timestamp = stream_env$timestamp, prompt_guard = ctx$user_prompt_msg$prompt_guard,
       is_streaming = TRUE
     )
 
@@ -255,16 +255,13 @@ handle_true_streaming_mode <- function(ctx) {
 
     final_text <- enc2utf8(normalize_llm_scalar_content(final_text))
 
-    # Savunmacı üst sınır (aşırı uzun yanıt UTF-8 sınırında kırpılır; <=0 = sınırsız).
     final_text <- mergen_stream_apply_text_cap(
       final_text, mergen_stream_text_char_limit("text"),
       note = "\n\n*(Yanıt çok uzun olduğu için yapılandırılmış üst sınırda kısaltıldı.)*",
       metric_name = "stream_text_truncated"
     )$text
 
-    # PK köken alt bilgisi (sahibi R, model değil); üst sınırdan SONRA eklenir.
-    #
-    # Köken doğrulaması hata verse de akış güvenli biçimde sonlandırılır.
+    # PK köken bilgisi metin sınırından sonra, sunucuda eklenir.
     pk_akis <- tryCatch(
       mergen_pk_stream_validated_text(
         final_text, session, stream_env$req_id,
@@ -283,6 +280,7 @@ handle_true_streaming_mode <- function(ctx) {
       pk_akis <- list(display = yedek, tts = yedek, validated = FALSE)
     }
     final_text <- pk_akis$display
+    if (!isTRUE(request_success)) final_text <- paste0("*Yanıt tamamlanmadı.*\n\n", final_text)
     stream_env$pk_validated <- pk_akis$validated
     stream_env$validated_final_text <- pk_akis$tts
 
@@ -296,10 +294,7 @@ handle_true_streaming_mode <- function(ctx) {
       final_hascode <- final_processed$has_code
     }
 
-    # Düşünen modeller için biriken akıl yürütme metni ayrı bir alan olarak
-    # tutulur. Canlı panel istemci tarafında görünür kalır; DB'de ise ayrı
-    # bir sütunda (MB_Messages.ReasoningContent) saklanır ve geçmişten
-    # yüklenen mesajlarda <details> arşivi olarak geri üretilir.
+    # Akıl yürütme arşivi ayrı DB alanında kalır.
     reasoning_trace <- mergen_stream_apply_text_cap(
       mergen_pk_neutral_text(stream_env$accumulated_reasoning %||% ""), mergen_stream_text_char_limit("reasoning"),
       metric_name = "stream_reasoning_truncated"
@@ -310,6 +305,7 @@ handle_true_streaming_mode <- function(ctx) {
     values$messages[[idx]]$html_content <- final_html
     values$messages[[idx]]$has_code <- final_hascode
     values$messages[[idx]]$is_streaming <- FALSE
+    if (!isTRUE(request_success)) values$messages[[idx]]$include_in_context <- FALSE
     values$messages[[idx]]$reasoning_trace <- reasoning_trace_value
     values$messages[[idx]]$reasoning_content <- reasoning_trace_value
 
@@ -363,7 +359,9 @@ handle_true_streaming_mode <- function(ctx) {
 
     tryCatch({
       if (!is.null(values$current_chat_id)) {
-        new_db_id <- save_message_to_db(values$current_chat_id, values$messages[[idx]])
+        kayit <- values$messages[[idx]]
+        if (!isTRUE(request_success)) kayit$type <- "ai_diagnostic"
+        new_db_id <- save_message_to_db(values$current_chat_id, kayit)
         values$messages[[idx]]$db_id <- new_db_id
 
         if (!is.null(reasoning_trace_value) &&
@@ -374,6 +372,11 @@ handle_true_streaming_mode <- function(ctx) {
       chat_store_message_in_saved_chats(values, values$messages[[idx]])
       mergen_schedule_saved_chats_refresh(session, ctx$saved_chats_data)
     }, error = function(e) {
+      if (inherits(e, "mergen_stale_prompt")) {
+        stream_env$bayat_istem <- values$messages[[idx]]$bayat_istem <- TRUE
+        mergen_saved_chats_mark_transcript_stale(values)
+        values$messages[[idx]]$include_in_context <- FALSE
+      }
       showToast(session, paste("Mesaj kaydedilemedi:", e$message), "error")
     })
 
@@ -464,14 +467,9 @@ handle_true_streaming_mode <- function(ctx) {
   ))
 
   sse_promise <- tryCatch(tracked_future_promise(
-    task_fn = function() {
-      call_local_llm_sse_worker(
-        chat_history = chat_history_for_sse,
-        current_settings = settings_for_sse,
-        stream_file = stream_file_for_sse,
-        stop_file = stop_file_for_sse
-      )
-    },
+    task_fn = mergen_true_streaming_task_fn(
+      chat_history_for_sse, settings_for_sse, stream_file_for_sse, stop_file_for_sse
+    ),
     task_type = "llm_true_streaming",
     cancel_check = mergen_stream_worker_guard(ctx, stream_env),
     session_token = session$token,
@@ -526,7 +524,11 @@ handle_true_streaming_mode <- function(ctx) {
       return(invisible(NULL))
     }
     req(!isTRUE(stream_env$finalized))
-    invalidateLater(stream_env$current_poll_interval_ms %||% poll_interval_ms, session)
+    # Yoklama eşzamanlı etkileşimli iş sayısıyla ölçeklenir (tek akışta profil
+    # aralığı aynen; N işte ~N kat seyrek, en çok 250 ms): tek döngü doymaz.
+    yuk <- tryCatch(length(.mergen_cancellable_live_jobs("interactive")), error = function(e) 1L)
+    aralik <- stream_env$current_poll_interval_ms %||% poll_interval_ms
+    invalidateLater(max(aralik, min(250L, aralik * max(1L, yuk))), session)
 
     if (isTRUE(stop_generation()) && !file.exists(stream_env$stop_file)) {
       file.create(stream_env$stop_file)
@@ -685,7 +687,6 @@ handle_true_streaming_mode <- function(ctx) {
       final_text <- paste0(final_text, ctx$final_text_suffix)
     }
 
-    # Takip üretimi yanıtın sonlandırılmasını bekletmez.
     finalize_stream_message(
       final_text = final_text,
       followups = NULL,
@@ -693,9 +694,8 @@ handle_true_streaming_mode <- function(ctx) {
       duration_value = result$duration
     )
 
-    # Takip (follow-up) önerileri: kritik yolun DIŞINDA, bloklamayan bir later()
-    # döngüsünde üretilip push edilir (yük denetimi yardımcısına delege edilir).
-    if (isTRUE(stream_env$pk_validated)) {
+    # Takip önerileri ana yanıtın ardından ayrı bir olay döngüsünde hazırlanır.
+    if (!isTRUE(stream_env$bayat_istem) && isTRUE(stream_env$pk_validated)) {
       mergen_stream_dispatch_followups(
         session = session,
         msg_id = stream_env$msg_id,

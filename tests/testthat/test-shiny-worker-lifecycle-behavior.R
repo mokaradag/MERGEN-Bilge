@@ -19,6 +19,8 @@ test_that("geç SSE sonucu yeni isteği, sohbeti veya sahibi değiştirmez", {
     env$get_characters_data <- function() NULL
     env$format_timestamp <- function() "zaman"
     env$mergen_true_streaming_worker_globals <- function(...) list()
+    # Görev kapanışı fabrikası: test, işleyici çerçevesindeki stream_env'e erişir.
+    env$mergen_true_streaming_task_fn <- function(...) { stream_env <- get("stream_env", envir = parent.frame()); function() NULL }
     env$log_info <- env$log_warn <- function(...) NULL
     rec <- new.env()
     rec$resets <- 0L
@@ -398,6 +400,8 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
   env$get_characters_data <- function() NULL
   env$format_timestamp <- function() "zaman"
   env$mergen_true_streaming_worker_globals <- function(...) list()
+  # Görev kapanışı fabrikası: test, işleyici çerçevesindeki stream_env'e erişir.
+  env$mergen_true_streaming_task_fn <- function(...) { stream_env <- get("stream_env", envir = parent.frame()); function() NULL }
   env$log_info <- env$log_warn <- env$log_ai_usage <- env$mergen_log_chat_perf_summary <- function(...) NULL
   env$mb_api_key_invalidate_send_cache_on_auth_error <- function(...) NULL
   env$build_chartlab_message <- function(...) list(found = FALSE)
@@ -435,7 +439,10 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
     .lifecycle_drain()
     session$flushReact()
     expect_length(rec$saved, 1L)
-    expect_identical(rec$saved[[1]]$content, "kısmi yanıt")
+    expect_identical(rec$saved[[1]]$content, "*Yanıt tamamlanmadı.*\n\nkısmi yanıt")
+    expect_identical(rec$saved[[1]]$type, "ai_diagnostic")
+    expect_false(rec$saved[[1]]$include_in_context)
+    expect_false(values$messages[[1]]$include_in_context)
     expect_false(rec$saved[[1]]$is_streaming)
     expect_null(shiny::isolate(active()))
     expect_false(shiny::isolate(values$is_sending))
@@ -457,6 +464,8 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
     env$get_characters_data <- function() NULL
     env$format_timestamp <- function() "zaman"
     env$mergen_true_streaming_worker_globals <- function(...) list()
+    # Görev kapanışı fabrikası: test, işleyici çerçevesindeki stream_env'e erişir.
+    env$mergen_true_streaming_task_fn <- function(...) { stream_env <- get("stream_env", envir = parent.frame()); function() NULL }
     env$log_info <- env$log_warn <- env$log_ai_usage <- env$mergen_log_chat_perf_summary <- function(...) NULL
     env$mb_api_key_invalidate_send_cache_on_auth_error <- function(...) NULL
     env$build_chartlab_message <- function(...) list(found = FALSE)
@@ -488,7 +497,8 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       env$handle_true_streaming_mode(ctx)
       rec$stream$ui_started <- TRUE
       rec$stream$accumulated_text <- "kısmi yanıt"
-      values$messages <- list(list(id = rec$stream$msg_id, content = "kısmi yanıt", is_streaming = TRUE))
+      values$messages <- list(list(id = rec$stream$msg_id, type = "ai", content = "kısmi yanıt",
+                                   is_streaming = TRUE, include_in_context = TRUE))
       # İşçi başarıyla biter; yoklayıcı sonucu henüz tüketmemiştir.
       rec$resolve(list(success = TRUE, content = "tam yanıt"))
       .lifecycle_drain()
@@ -496,7 +506,15 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       session$flushReact()
       .lifecycle_drain()
       expect_length(rec$saved, 1L)
-      expect_identical(rec$saved[[1]]$content, if (change == "stop") "kısmi yanıt" else "tam yanıt", info = change)
+      if (change == "stop") {
+        expect_identical(rec$saved[[1]]$content, "*Yanıt tamamlanmadı.*\n\nkısmi yanıt")
+        expect_identical(rec$saved[[1]]$type, "ai_diagnostic")
+        expect_false(rec$saved[[1]]$include_in_context)
+      } else {
+        expect_identical(rec$saved[[1]]$content, "tam yanıt")
+        expect_identical(rec$saved[[1]]$type, "ai")
+        expect_true(rec$saved[[1]]$include_in_context)
+      }
       expect_identical(rec$followups, if (change == "stop") 0L else 1L, info = change)
       expect_null(shiny::isolate(active()))
       expect_false(shiny::isolate(values$is_sending))

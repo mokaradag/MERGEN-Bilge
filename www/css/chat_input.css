@@ -373,6 +373,15 @@
   .input-container {
     padding: 12px;
   }
+
+  .input-wrapper {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+
+  .chat-input {
+    min-width: 0;
+  }
 }
 
 @media print {

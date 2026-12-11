@@ -37,6 +37,24 @@ mergen_stream_abort_cleanup_plan <- function(accumulated_text,
   has_error <- !aborted && nzchar(error_text)
   has_partial <- nzchar(partial_text)
 
+  # Sağlayıcı kodu oturum/telemetri kararında korunur. İstemciye üst akış
+  # gövdesi veya iç tanı kodu yerine kullanıcının uygulayabileceği adım gider.
+  http <- regmatches(error_text, regexec("^API_HTTP_ERROR_([45][0-9]{2})([^0-9]|$)", error_text))[[1]]
+  if (has_error && length(http) >= 2L) {
+    code <- as.integer(http[2])
+    error_text <- if (code %in% c(401L, 403L)) {
+      "Model erişimi doğrulanamadı. Ayarlar'daki API anahtarınızı kontrol edin."
+    } else if (code == 429L) {
+      "Model hizmeti şu anda yoğun. Biraz bekleyip yeniden deneyin."
+    } else if (code %in% c(408L, 504L)) {
+      "Model zamanında yanıt vermedi. Lütfen yeniden deneyin."
+    } else if (code >= 500L) {
+      "Model hizmeti geçici olarak yanıt veremiyor. Lütfen biraz sonra tekrar deneyin."
+    } else {
+      "Model isteği tamamlanamadı. Model seçiminizi veya isteğinizi kontrol edin."
+    }
+  }
+
   list(
     action = if (has_partial) "finalize_partial" else "remove_placeholder",
     final_text = partial_text,

@@ -58,11 +58,10 @@
     env$chatActionsInit(
       input = input, session = session, values = values,
       current_user_id = 5L,
-      send_message_fn = function(prompt) {
-        rec$sent[[length(rec$sent) + 1L]] <- prompt; invisible(NULL)
+      send_message_fn = function(prompt, existing_prompt_id = NULL) {
+        rec$sent[[length(rec$sent) + 1L]] <- list(prompt = prompt, id = existing_prompt_id)
+        invisible(NULL)
       },
-      stop_generation = function(...) invisible(NULL),
-      reset_chat_state = function(...) invisible(NULL),
       feedback_modal = feedback_modal
     )
     output$probe <- renderText(paste(values$messages |> length(), collapse = ""))
@@ -128,21 +127,29 @@ testthat::test_that("dislike_message db_id'li yeni beğenmemede modalı 'dislike
 # ------------------------------------------------------------------------------
 # regenerate
 # ------------------------------------------------------------------------------
-testthat::test_that("regenerate_message önceki kullanıcı sorusunu yeniden gönderir ve AI mesajını siler", {
+testthat::test_that("regenerate_message son kullanici istemini tekrar yazmadan kullanir", {
   fix <- .source_chat_actions_for_test()
   msgs <- list(
-    list(id = "u1", type = "user", content = "Türkiye'nin başkenti?"),
-    list(id = "a1", type = "ai", content = "Ankara")
+    list(id = "u1", type = "user", db_id = 1L, content = "Test prompt"),
+    list(id = "a1", type = "ai", db_id = 2L, content = "Test answer")
   )
   .drive_chat_action(fix, "regenerate_message", "a1", "a1", msgs)
 
-  # send_message_fn önceki kullanıcı sorusuyla çağrılmalı.
-  testthat::expect_true(length(fix$rec$sent) >= 1L)
-  testthat::expect_identical(fix$rec$sent[[length(fix$rec$sent)]], "Türkiye'nin başkenti?")
-  # AI mesajı listeden çıkarılmış olmalı (yalnızca kullanıcı mesajı kalır).
-  kalan <- fix$rec$values_snapshot$messages
-  testthat::expect_length(kalan, 1L)
-  testthat::expect_identical(kalan[[1]]$id, "u1")
+  testthat::expect_identical(fix$rec$sent, list(list(prompt = "Test prompt", id = "u1")))
+  testthat::expect_identical(fix$rec$values_snapshot$messages, msgs)
+})
+
+testthat::test_that("regenerate_message daha yeni bir istem varsa eski yaniti degistirmez", {
+  fix <- .source_chat_actions_for_test()
+  msgs <- list(
+    list(id = "u1", type = "user", db_id = 1L, content = "First"),
+    list(id = "a1", type = "ai", db_id = 2L, content = "Answer"),
+    list(id = "u2", type = "user", db_id = 3L, content = "Second")
+  )
+  .drive_chat_action(fix, "regenerate_message", "a1", "a1", msgs)
+
+  testthat::expect_length(fix$rec$sent, 0L)
+  testthat::expect_identical(fix$rec$values_snapshot$messages, msgs)
 })
 
 testthat::test_that("regenerate_message ilk mesaj (idx<=1) için işlem yapmaz", {
@@ -161,4 +168,57 @@ testthat::test_that("regenerate_message bilinmeyen mesaj kimliğinde sessizce ç
   )
   .drive_chat_action(fix, "regenerate_message", "yok", "yok", msgs)
   testthat::expect_length(fix$rec$sent, 0L)
+})
+
+testthat::test_that("düzenleme eksik geçmişi ve ham istem sınırını kayıt öncesinde denetler", {
+  fix <- .source_chat_actions_for_test()
+  fix$env$fork_chat_at_edited_prompt <- function(chat_id, user_id, message_id, content, title) {
+    fix$rec$dal <- list(chat_id = chat_id, user_id = user_id, message_id = message_id, content = content)
+    list(chat_id = 9L, prompt_id = 11L, yerel_olusturuldu = 100)
+  }
+  fix$env$chat_generate_title_from_prompt <- function(...) "Örnek"
+  shiny::testServer(function(input, output, session) {
+    values <- shiny::reactiveValues(current_chat_id = "7", messages = list(
+      list(id = "kaydedilmedi", db_id = NULL, type = "ai", content = "Önceki yanıt"),
+      list(id = "3", db_id = 3L, type = "user", content = "İlk istem")
+    ))
+    session$userData$mergen_open_edited_chat <- function(id, yerel_olusturuldu) {
+      fix$rec$acilan <- list(id, yerel_olusturuldu)
+    }
+    fix$env$chatActionsInit(input, session, values, 5L, function(...) NULL)
+  }, {
+    session$flushReact()
+    session$setInputs(edit_message_request = "3")
+    session$setInputs(edited_message_text = paste0("İstem", strrep(" ", 20000L)), save_edited_message = 1)
+    testthat::expect_match(fix$rec$toasts[[1L]]$message, "20.000", fixed = TRUE)
+    testthat::expect_null(fix$rec$dal)
+
+    session$setInputs(edited_message_text = "Düzeltilmiş istem", save_edited_message = 2)
+    testthat::expect_match(fix$rec$toasts[[2L]]$message, "Geçmiş eksik")
+    testthat::expect_null(fix$rec$dal)
+
+    values$messages[[1L]]$db_id <- 2L
+    session$setInputs(save_edited_message = 3)
+    testthat::expect_identical(fix$rec$dal$content, "Düzeltilmiş istem")
+    testthat::expect_identical(fix$rec$acilan, list("9", 100))
+  })
+})
+
+testthat::test_that("yanıtsız kayıtlı istem modal üzerinden aynı kimlikle yeniden gönderilir", {
+  fix <- .source_chat_actions_for_test()
+  rec <- fix$rec
+  shiny::testServer(function(input, output, session) {
+    values <- shiny::reactiveValues(current_chat_id = 3L, is_sending = FALSE,
+                                    messages = list(list(id = "10", db_id = 10L, type = "user", content = "Özgün istem")))
+    fix$env$chatActionsInit(input, session, values, 5L, function(prompt, existing_prompt_id) {
+      rec$sent <- list(metin = prompt, id = existing_prompt_id)
+    })
+  }, {
+    session$flushReact()
+    session$setInputs(edit_message_request = "10")
+    session$setInputs(edited_message_text = "Farklı taslak")
+    session$setInputs(regenerate_message = "10")
+    testthat::expect_identical(rec$sent, list(metin = "Özgün istem", id = "10"))
+    testthat::expect_length(values$messages, 1L)
+  })
 })

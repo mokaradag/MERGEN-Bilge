@@ -445,7 +445,7 @@ ortakOturumYzBind <- function(input, output, session, ctx, motor) {
           "Lütfen sistem yöneticisiyle iletişime geçin."
         ))
       } else {
-        oo_arac_langflow_uret(lf, soru_metni, session$token, bitir)
+        oo_arac_langflow_uret(lf, soru_metni, NULL, bitir)
       }
       return(invisible(NULL))
     }
@@ -522,7 +522,7 @@ ortakOturumYzBind <- function(input, output, session, ctx, motor) {
         oo_arac_mcp_uret(
           gecmis, ayarlar, secili_belgeler_df,
           soran_id = soran_id,
-          session_token = session$token,
+          session_token = NULL,
           bitir_fn = bitir
         )
       } else {
@@ -556,8 +556,8 @@ ortakOturumYzBind <- function(input, output, session, ctx, motor) {
             stop_file_for_sse
           )
         },
+        # İsteğin sahibi oda kuyruğudur; başlatan sekme kapanınca iş sürer.
         task_type = "ortak_oturum_llm",
-        session_token = session$token,
         globals = mergen_true_streaming_worker_globals(
           chat_history_for_sse = gecmis,
           settings_for_sse = ayarlar,
@@ -592,8 +592,7 @@ ortakOturumYzBind <- function(input, output, session, ctx, motor) {
         task_fn = function() {
           call_local_llm(gecmis, ayarlar)
         },
-        task_type = "ortak_oturum_llm",
-        session_token = session$token
+        task_type = "ortak_oturum_llm"
       )
 
       promises::then(

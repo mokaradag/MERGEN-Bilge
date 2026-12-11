@@ -9,6 +9,13 @@ if (!exists("mergen_new_send_message_request_id", mode = "function", inherits = 
   safe_source("R/helpers_send_message_request_lifecycle.R", encoding = "UTF-8")
 }
 
+# İstem koşulu istekle taşınır; gecikmiş yanıt güncel oturum durumundan almaz.
+mergen_bind_prompt_writer <- function(writer, guard) {
+  force(writer)
+  force(guard)
+  function(...) writer(..., prompt_guard = guard)
+}
+
 # LLM bağlamına girecek mesaj listesini hazırlar: (1) include_in_context = FALSE
 # olan mesajları eler, (2) Langflow imzalı Kaynakça işaretleyici bloğunu
 # assistant/AI mesaj içeriğinden SÖKER. İşaretleyici görünen mesajda ve DB'de
@@ -19,6 +26,12 @@ if (!exists("mergen_new_send_message_request_id", mode = "function", inherits = 
 # içerik değişmeden kalır.
 mergen_prepare_context_messages <- function(messages) {
   filtered <- Filter(function(m) !isFALSE(m$include_in_context %||% TRUE), messages)
+  # Gösterim tüm yanıtları korur; model her kullanıcı isteminin son yanıtını alır.
+  roller <- vapply(filtered, function(m) as.character(m$type %||% "")[1L], character(1))
+  turlar <- cumsum(roller %in% "user")
+  yanitlar <- which(turlar > 0L & roller %in% c("ai", "assistant"))
+  eski <- yanitlar[duplicated(turlar[yanitlar], fromLast = TRUE)]
+  if (length(eski)) filtered <- filtered[-eski]
   if (!exists("mergen_strip_kaynakca_marker", mode = "function", inherits = TRUE)) {
     return(filtered)
   }

@@ -26,9 +26,10 @@ function debounce(func, wait) {
 window.adjustTextareaHeight = function(textarea) {
   if (!textarea) return;
   textarea.style.height = 'auto';
-  var newHeight = Math.min(textarea.scrollHeight, 120);
-  textarea.style.height = newHeight + 'px';
-  textarea.style.overflowY = textarea.scrollHeight > 120 ? 'auto' : 'hidden';
+  // Dar ekranda yer tutucu satırları boş düzenleyiciyi büyütmesin.
+  var naturalHeight = textarea.value ? textarea.scrollHeight : 24;
+  textarea.style.height = Math.min(naturalHeight, 120) + 'px';
+  textarea.style.overflowY = naturalHeight > 120 ? 'auto' : 'hidden';
 };
 
 // Sohbet penceresini en alta kaydır

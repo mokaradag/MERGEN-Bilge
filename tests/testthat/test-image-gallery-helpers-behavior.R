@@ -209,3 +209,57 @@ test_that("galeri silme düğmesi submit davranışına düşmez", {
   expect_true(grepl('type = "button"', module_txt, fixed = TRUE))
   expect_false(grepl("decodeURIComponent", module_txt, fixed = TRUE))
 })
+
+test_that("galeri temizliği kullanıcının düz metnini değiştirmez", {
+  skip_if_not_installed("RSQLite")
+  env <- .ig_make_env()
+  conn <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+  on.exit(DBI::dbDisconnect(conn), add = TRUE)
+  env$get_connection <- function(...) list(conn = conn)
+  env$normalize_db_params <- identity
+
+  DBI::dbExecute(conn, paste(
+    "CREATE TABLE MB_Messages (MessageID INTEGER PRIMARY KEY,",
+    "ChatID INTEGER, MessageType TEXT, MessageContent TEXT)"
+  ))
+  DBI::dbExecute(conn, "CREATE TABLE MB_Chats (ChatID INTEGER, UserID INTEGER, IsDeleted INTEGER)")
+  DBI::dbExecute(conn, "INSERT INTO MB_Chats VALUES (5, 7, 0)")
+  for (tekil in c(FALSE, TRUE)) {
+    DBI::dbExecute(conn, "DELETE FROM MB_Messages")
+    image_path <- tempfile(fileext = ".png")
+    kullanici <- paste0("[GÖRSEL:", image_path, "] Bu, istemin kendi metni.")
+    asistan <- paste0("[GÖRSEL:", image_path, "] Oluşturulan görsel.")
+    DBI::dbExecute(conn, "INSERT INTO MB_Messages VALUES (1, 5, 'user', ?)", params = list(kullanici))
+    DBI::dbExecute(conn, "INSERT INTO MB_Messages VALUES (2, 5, 'ai', ?)", params = list(asistan))
+
+    invisible(utils::capture.output(if (tekil) {
+      env$update_message_after_image_deletion(image_path, 5L)
+    } else {
+      expect_true(env$update_messages_after_bulk_deletion(5L, 7L))
+    }))
+
+    rows <- DBI::dbGetQuery(conn, "SELECT MessageContent FROM MB_Messages ORDER BY MessageID")
+    expect_identical(rows$MessageContent[1], kullanici)
+    expect_match(rows$MessageContent[2], "[İlgili görsel kullanıcı tarafından silinmiştir]", fixed = TRUE)
+  }
+})
+
+testthat::test_that("onaysız yeni görsel onarımda ve eski dosyanın onayında korunur", {
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_image_gallery.R"), env)
+  withr::local_dir(withr::local_tempdir())
+  eski <- file.path(getwd(), "eski.png")
+  yeni <- file.path(getwd(), "yeni.png")
+  writeBin(raw(1L), eski)
+  writeBin(raw(1L), yeni)
+  env$scan_user_images <- function(uid) data.frame(file_path = c(eski, yeni), chat_id = c("10", "20"))
+  env$update_messages_after_bulk_deletion <- function(cid, uid) identical(cid, "10") && identical(uid, 7L)
+  onarilan <- env$delete_all_user_images(7L, "10", character())
+  testthat::expect_identical(as.integer(onarilan), 0L)
+  testthat::expect_identical(attr(onarilan, "chat_ids"), "10")
+  testthat::expect_true(all(file.exists(eski, yeni)))
+  silinen <- env$delete_all_user_images(7L, onayli_yollar = eski)
+  testthat::expect_identical(as.integer(silinen), 1L)
+  testthat::expect_false(file.exists(eski))
+  testthat::expect_true(file.exists(yeni))
+})

@@ -21,7 +21,67 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
     uid
   }
 
+  # Yükleniyor görünümü YIKICI değildir: mevcut transkript ve karşılama yalnızca
+  # gizlenir. Söyleşi açılamazsa (bulunamadı/okuma hatası) önceki görünüm geri
+  # gelir; görünüm ile values$messages ayrışmaz. Başarı yolu kabı zaten boşaltır.
+  galeri_yukleme_goster <- function() {
+    shinyjs::runjs("
+      var $w = $('#welcome_fullscreen_container'), $k = $('#chat_content_container');
+      $w.attr('data-mergen-galeri-karsilama', $w.hasClass('hidden') ? 'gizli' : 'gorunur').addClass('hidden');
+      $k.attr('data-mergen-galeri-kap', $k.css('display') === 'none' ? 'gizli' : 'gorunur');
+      $k.children().filter(function() { return this.style.display !== 'none'; })
+        .attr('data-mergen-galeri-gizli', '1').hide();
+      $k.show().css('display','block')
+        .append('<div class=\"chat-loading-state image-gallery-chat-loading\"><i class=\"fas fa-spinner fa-spin\"></i><span>Söyleşi yükleniyor...</span></div>');
+    ")
+  }
+  galeri_yukleme_geri_al <- function() {
+    shinyjs::runjs("
+      var $w = $('#welcome_fullscreen_container'), $k = $('#chat_content_container');
+      $k.children('.image-gallery-chat-loading').remove();
+      $k.children('[data-mergen-galeri-gizli]').removeAttr('data-mergen-galeri-gizli').show();
+      if ($k.attr('data-mergen-galeri-kap') === 'gizli') $k.hide();
+      if ($w.attr('data-mergen-galeri-karsilama') === 'gorunur') $w.removeClass('hidden');
+      $k.removeAttr('data-mergen-galeri-kap');
+      $w.removeAttr('data-mergen-galeri-karsilama');
+    ")
+  }
+
   # Görsele tıklandığında ilgili söyleşiye yönlendir
+  galeri_hedefine_kaydir <- function(info, mesajlar, sona_kaydir = TRUE) {
+    # Tıklanan görselin hangi mesajda olduğunu bul (kaydırma hedefi için)
+    target_message_id <- NULL
+    if (is.character(info$file_path) && length(info$file_path) == 1L && isTRUE(nzchar(info$file_path, keepNA = TRUE))) {
+      target_filename <- basename(info$file_path)
+      for (msg in mesajlar) {
+        if (grepl(target_filename, msg$content %||% "", fixed = TRUE)) {
+          target_message_id <- msg$id
+          break
+        }
+      }
+    }
+
+    # Hedef görsele veya sohbet sonuna kaydır
+    if (!is.null(target_message_id)) {
+      shinyjs::runjs(sprintf("
+        setTimeout(function() {
+          var targetEl = document.getElementById(%s);
+          if (targetEl) {
+            targetEl.scrollIntoView({behavior: 'auto', block: 'center'});
+            // Görseli kısa süreliğine vurgula
+            targetEl.style.transition = 'box-shadow 0.5s ease';
+            targetEl.style.boxShadow = '0 0 0 3px rgba(255, 138, 0, 0.5)';
+            setTimeout(function() { targetEl.style.boxShadow = ''; }, 2500);
+          } else {
+            scrollToBottom(false);
+          }
+        }, 80);
+      ", jsonlite::toJSON(paste0("message_wrapper_", target_message_id), auto_unbox = TRUE)))
+    } else if (sona_kaydir) {
+      shinyjs::runjs("setTimeout(function() { scrollToBottom(false); }, 80);")
+    }
+  }
+
   observeEvent(gallery_data$navigate_to_chat(), {
     info <- gallery_data$navigate_to_chat()
     req(info)
@@ -49,22 +109,13 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
     }
 
     load_chat_in_progress(TRUE)
+    # Kilit her çıkış yolunda (hata dahil) bırakılır; başarıda gecikmeli
+    # geri çağrıya devredilir.
+    kilit_devredildi <- FALSE
+    on.exit({
+      if (!isTRUE(kilit_devredildi)) try(load_chat_in_progress(FALSE), silent = TRUE)
+    }, add = TRUE)
     yukleme_baslangici <- Sys.time()
-
-    # Kullanıcıya anında geri bildirim ver: DB hidrasyonu veya uzun mesaj render'ı
-    # bitmeden sohbet sekmesine geçip hafif bir yükleniyor durumunu göster.
-    if (exists("updateTabItems", mode = "function", inherits = TRUE)) {
-      updateTabItems(session, "tabs", "chat")
-    } else if (requireNamespace("shinydashboard", quietly = TRUE)) {
-      shinydashboard::updateTabItems(session, "tabs", "chat")
-    }
-    shinyjs::runjs("
-      $('#welcome_fullscreen_container').addClass('hidden').empty();
-      $('#chat_content_container')
-        .show()
-        .css('display','block')
-        .html('<div class=\"chat-loading-state image-gallery-chat-loading\"><i class=\"fas fa-spinner fa-spin\"></i><span>Söyleşi yükleniyor...</span></div>');
-    ")
 
     # Önce mevcut önbelleğe bak
     chat_to_load <- values$saved_chats[[chat_id]]
@@ -75,32 +126,112 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
       msgs <- chat_to_load$messages
       stored_len <- if (is.list(msgs)) length(msgs) else 0L
       expected_len <- as.integer(chat_to_load$message_count %||% stored_len)
+      # transkript_yenile: açılış birleştirmesi önbelleğin eksik olabileceğini işaretledi.
       needs_hydrate <- is.null(msgs) || !is.list(msgs) || stored_len == 0 ||
+        isTRUE(chat_to_load$transkript_yenile) ||
         (!is.na(expected_len) && expected_len > stored_len)
     }
+
+    yenileme_istendi <- !is.null(chat_to_load) && isTRUE(chat_to_load$transkript_yenile)
+    yenileme_basarisiz <- FALSE
+    okuma_hatasi <- FALSE
+    etkin_uid <- suppressWarnings(as.integer(resolve_runtime_user_id())[1])
+    # Hidrasyon gerekmeyen önbellek kaydı kimlik çözülmeden de gösterilebilir;
+    # bu durumda kullanıcı açıkça uyarılır.
+    kimlik_cozulmedi <- !isTRUE(needs_hydrate) && (is.na(etkin_uid) || etkin_uid <= 0L)
+
+    # Kimlik henüz çözülmediyse görünüme dokunulmadan çıkılır: sekme/transkript
+    # değişmez, önbellek silinmez, silinmiş uyarısı verilmez.
+    if (isTRUE(needs_hydrate) && (is.na(etkin_uid) || etkin_uid <= 0L)) {
+      showToast(session, "Oturum kimliği henüz hazır değil; lütfen kısa süre sonra tekrar deneyin.", "warning")
+      load_chat_in_progress(FALSE)
+      return()
+    }
+
+    # Etkin yanıt hâlâ bu söyleşiye aitse var olan akışı yeniden çizme.
+    if (isTRUE(etkin_uid > 0L) && mergen_saved_chats_is_active(values$current_chat_id, chat_id) &&
+        (isTRUE(values$is_sending) || isTRUE(values$typing))) {
+      shinydashboard::updateTabItems(session, "tabs", "chat")
+      galeri_hedefine_kaydir(info, values$messages, sona_kaydir = FALSE)
+      return(invisible(NULL))
+    }
+
+    # Kullanıcıya anında geri bildirim: DB hidrasyonu veya uzun mesaj render'ı
+    # bitmeden sohbet sekmesine geçilir ve hafif bir yükleniyor durumu gösterilir.
+    # Söyleşi açılamazsa (ya da işleyici erken çıkarsa) kaynak sekme ve önceki
+    # görünüm geri gelir; yalnızca transkript çizildiğinde Ana Söyleşi'de kalınır.
+    kaynak_sekme <- as.character(tryCatch(shiny::isolate(input$tabs), error = function(e) NULL) %||% "image_gallery")[1]
+    if (is.na(kaynak_sekme) || !nzchar(kaynak_sekme) || identical(kaynak_sekme, "chat")) kaynak_sekme <- "image_gallery"
+    sekme_sec <- function(sekme) {
+      if (exists("updateTabItems", mode = "function", inherits = TRUE)) {
+        updateTabItems(session, "tabs", sekme)
+      } else if (requireNamespace("shinydashboard", quietly = TRUE)) {
+        shinydashboard::updateTabItems(session, "tabs", sekme)
+      }
+    }
+    gorunum_tamam <- FALSE
+    on.exit(if (!isTRUE(gorunum_tamam)) {
+      try(galeri_yukleme_geri_al(), silent = TRUE)
+      try(sekme_sec(kaynak_sekme), silent = TRUE)
+    }, add = TRUE)
+    sekme_sec("chat")
+    galeri_yukleme_goster()
 
     # Önbellekte yoksa veya mesajlar yüklenmemişse veritabanından yükle
     if (isTRUE(needs_hydrate)) {
       detail <- tryCatch(
         load_chat_messages_from_db(
           chat_id_int,
-          user_id = resolve_runtime_user_id()
+          user_id = etkin_uid
         ),
         error = function(e) {
-          warning(sprintf("[IMAGE_GALLERY] Söyleşi yüklenemedi (ChatID: %s): %s", chat_id, e$message))
+          # Sürücü tanısı DSN/sunucu/kullanıcı taşıyabilir: maskelenmiş özet yazılır;
+          # uyarı hataya çevrilse de önbellek kurtarma yolu kesilmez.
+          mergen_saved_chats_warn(sprintf("[IMAGE_GALLERY] Söyleşi yüklenemedi (ChatID: %s)", chat_id), e)
           NULL
         }
       )
-      if (!is.null(detail) && detail$message_count > 0) {
-        chat_to_load <- detail
-        saved_copy <- values$saved_chats
+      if (is.null(detail)) {
+        # Okuma hatası: gösterilecek önbellek transkripti varsa uyarıyla gösterilir;
+        # yoksa önceki görünüm geri yüklenir (boş söyleşi "yüklendi" sayılmaz).
+        onbellek_mesajlari <- if (is.list(chat_to_load$messages)) chat_to_load$messages else list()
+        if (length(onbellek_mesajlari) > 0L) {
+          yenileme_basarisiz <- TRUE
+        } else {
+          chat_to_load <- NULL
+          okuma_hatasi <- TRUE
+        }
+      } else if (isTRUE(detail$kayit_bulunamadi)) {
+        # Söyleşi başka oturumda silinmiş: açık DB kanıtıyla önbellek temizlenir.
+        saved_copy <- values$saved_chats %||% list()
+        saved_copy[[chat_id]] <- NULL
+        values$saved_chats <- saved_copy
+        # Doğrulanmış yokluk silinenler kümesine yazılır: süren tam liste geri getiremez.
+        if (exists("mergen_saved_chats_mark_deleted", mode = "function", inherits = TRUE)) {
+          mergen_saved_chats_mark_deleted(session, chat_id)
+        }
+        # Silinen söyleşi açıksa Ana Söyleşi, Kayıtlı Söyleşiler'deki tek sıfırlama
+        # yoluyla temizlenir; başka bir söyleşi açıksa ona dokunulmaz.
+        sifirla <- session$userData$mergen_etkin_sohbeti_sifirla
+        if (is.function(sifirla) && mergen_saved_chats_is_active(values$current_chat_id, chat_id)) sifirla()
+        chat_to_load <- NULL
+      } else if (isTRUE(detail$message_count > 0) || !is.null(detail$title) || !is.null(detail$timestamp)) {
+        chat_to_load <- if (exists("mergen_chat_reconcile_hydrated_detail", mode = "function", inherits = TRUE)) {
+          mergen_chat_reconcile_hydrated_detail(detail, chat_to_load)
+        } else { detail$hidrate_edildi <- TRUE; detail$transkript_yenile <- NULL; detail }
+        saved_copy <- values$saved_chats %||% list()
         saved_copy[[chat_id]] <- chat_to_load
         values$saved_chats <- saved_copy
       }
     }
 
     if (is.null(chat_to_load)) {
-      showToast(session, "Bu söyleşi artık mevcut değil veya silinmiş.", "error")
+      # Görünüm ve kaynak sekme on.exit içinde geri yüklenir.
+      if (isTRUE(okuma_hatasi)) {
+        showToast(session, "Söyleşi şu anda okunamadı; lütfen kısa süre sonra tekrar deneyin.", "error")
+      } else {
+        showToast(session, "Bu söyleşi artık mevcut değil veya silinmiş.", "error")
+      }
       load_chat_in_progress(FALSE)
       return()
     }
@@ -120,11 +251,14 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
       $('#chat_content_container').show().empty();
     ")
 
-    # Mesajları ve durum bilgisini yükle
+    # Mesajları ve durum bilgisini yükle (görünüm artık bu söyleşiye aittir).
+    gorunum_tamam <- TRUE
     values$messages <- chat_to_load$messages %||% list()
-	all_feedback <- load_feedback_from_db(resolve_runtime_user_id())
-    values$liked_messages <- all_feedback$liked
-    values$disliked_messages <- all_feedback$disliked
+    all_feedback <- mergen_saved_chats_load_feedback(resolve_runtime_user_id(), load_feedback_from_db)
+    if (is.list(all_feedback)) {
+      values$liked_messages <- all_feedback$liked
+      values$disliked_messages <- all_feedback$disliked
+    }
     values$current_chat_id <- chat_id_int
     values$show_welcome <- FALSE
 
@@ -176,18 +310,6 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
       model_selection = image_model
     ))
 
-    # Tıklanan görselin hangi mesajda olduğunu bul (kaydırma hedefi için)
-    target_message_id <- NULL
-    if (!is.null(info$file_path) && nzchar(info$file_path)) {
-      target_filename <- basename(info$file_path)
-      for (msg in values$messages) {
-        if (grepl(target_filename, msg$content %||% "", fixed = TRUE)) {
-          target_message_id <- msg$id
-          break
-        }
-      }
-    }
-
     chat_title <- chat_to_load$title %||% "Söyleşi"
 
     # Sekme geçişi sonrası mesajları tek DOM eklemesiyle yerleştir. Her mesaj için
@@ -238,38 +360,28 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
       shinyjs::runjs("setTimeout(function() { window.renderSavedCharts && window.renderSavedCharts('chat_content_container'); }, 180);")
     }
 
-    # Hedef görsele veya sohbet sonuna kaydır
-    if (!is.null(target_message_id)) {
-      shinyjs::runjs(sprintf("
-        setTimeout(function() {
-          var targetEl = document.getElementById('message_wrapper_%s');
-          if (targetEl) {
-            targetEl.scrollIntoView({behavior: 'auto', block: 'center'});
-            // Görseli kısa süreliğine vurgula
-            targetEl.style.transition = 'box-shadow 0.5s ease';
-            targetEl.style.boxShadow = '0 0 0 3px rgba(255, 138, 0, 0.5)';
-            setTimeout(function() { targetEl.style.boxShadow = ''; }, 2500);
-          } else {
-            scrollToBottom(false);
-          }
-        }, 80);
-      ", target_message_id))
-    } else {
-      shinyjs::runjs("setTimeout(function() { scrollToBottom(false); }, 80);")
-    }
-    # Başarı toast'ı, son mesaj balonu DOM'da GERÇEKTEN görünene dek bekletilir.
+    galeri_hedefine_kaydir(info, values$messages)
+    # Başarı toast'ı, son mesaj balonu DOM'da GERÇEKTEN görünene dek bekletilir;
+    # zorunlu yenileme başarısız olduysa önbellek gösterildiği açıkça bildirilir.
     son_mesaj_id <- if (length(values$messages) > 0) {
       values$messages[[length(values$messages)]]$id
     } else {
       NULL
     }
-    mergen_show_chat_loaded_toast(session, chat_title, son_mesaj_id)
+    if (isTRUE(kimlik_cozulmedi)) {
+      showToast(session, "Oturum kimliği henüz hazır değil; önbellekteki kayıt gösteriliyor.", "warning")
+    } else if (isTRUE(yenileme_basarisiz)) {
+      showToast(session, "Söyleşi güncel içerikle yenilenemedi; önbellekteki kayıt gösteriliyor.", "warning")
+    } else {
+      mergen_show_chat_loaded_toast(session, chat_title, son_mesaj_id)
+    }
     cat(sprintf(
       "[CHAT PERF] Galeriden söyleşi yüklendi - chat_id=%s, mesaj=%d, %.0f ms\n",
       chat_id, length(values$messages),
       as.numeric(difftime(Sys.time(), yukleme_baslangici, units = "secs")) * 1000
     ))
     shinyjs::delay(120, { load_chat_in_progress(FALSE) })
+    kilit_devredildi <- TRUE
   })
 
   # Tekil görsel silindikten sonra ilgili söyleşinin önbelleğini yenile
@@ -336,57 +448,26 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
     }
   }, ignoreInit = TRUE)
 
-  # Tüm görseller silindikten sonra etkilenen söyleşilerin önbelleğini yenile
+  # Toplu silme yalnızca mesajı değişen söyleşileri yeniden okur.
   observeEvent(gallery_data$clear_all_images(), {
-    # Etkilenen söyleşilerin önbelleğini veritabanından yeniden yükle (tümünü silmek yerine)
+    ids <- gallery_data$clear_all_images()$chat_ids
+    uid <- resolve_runtime_user_id()
+    if (!isTRUE(uid > 0L)) return()
     saved_copy <- values$saved_chats
-    needs_update <- FALSE
-
-    for (chat_key in names(saved_copy)) {
-      chat_data <- saved_copy[[chat_key]]
-      if (!is.null(chat_data$messages)) {
-        # Görsel mesajı içeren söyleşileri tespit et
-        has_image <- any(sapply(chat_data$messages, function(msg) {
-          grepl("^\\[GÖRSEL", msg$content %||% "", perl = TRUE)
-        }))
-        if (has_image) {
-          # Sadece bu söyleşiyi veritabanından yeniden yükle
-          chat_id_int <- suppressWarnings(as.integer(chat_key))
-          if (!is.na(chat_id_int)) {
-            refreshed <- tryCatch(
-              load_chat_messages_from_db(
-                chat_id_int,
-                user_id = resolve_runtime_user_id()
-              ),
-              error = function(e) NULL
-            )
-            if (!is.null(refreshed)) {
-              saved_copy[[chat_key]] <- refreshed
-              needs_update <- TRUE
-            }
-          }
-        }
+    etkin <- as.character(values$current_chat_id %||% "")
+    for (id in intersect(ids, union(names(saved_copy), etkin))) {
+      detail <- tryCatch(load_chat_messages_from_db(as.integer(id), user_id = uid), error = function(e) NULL)
+      if (is.null(detail)) next
+      if (identical(id, etkin)) {
+        canli <- list(messages = values$messages,
+                      last_message_timestamp = saved_copy[[id]]$last_message_timestamp)
+        values$messages <- mergen_chat_reconcile_hydrated_detail(detail, canli)$messages
+      }
+      if (!is.null(saved_copy[[id]])) {
+        saved_copy[[id]] <- mergen_chat_reconcile_hydrated_detail(detail, saved_copy[[id]])
       }
     }
-
-    if (needs_update) {
-      values$saved_chats <- saved_copy
-    }
-    cat("[IMAGE_GALLERY] Etkilenen söyleşi önbellekleri yenilendi\n")
-
-    # Aktif söyleşi varsa mesajları veritabanından yeniden yükle
-    if (!is.null(values$current_chat_id)) {
-      detail <- tryCatch(
-        load_chat_messages_from_db(
-          values$current_chat_id,
-          user_id = resolve_runtime_user_id()
-        ),
-        error = function(e) NULL
-      )
-      if (!is.null(detail)) {
-        values$messages <- detail$messages %||% list()
-      }
-    }
+    values$saved_chats <- saved_copy
   }, ignoreInit = TRUE)
 
   invisible(NULL)

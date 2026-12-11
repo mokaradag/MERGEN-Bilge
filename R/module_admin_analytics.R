@@ -178,14 +178,14 @@ adminAnalyticsServer <- function(id, pool = NULL) {
         "),
         slowest_queries = safe_query("
           SELECT TOP 20 u.ModelUsed, u.ResponseDuration,
-            LEFT(m.MessageContent, 100) as query_preview, m.MessageTimestamp as query_time
+            LEFT(m.MessageContent, 100) as query_preview, u.RequestTimestamp as query_time
           FROM MB_Usage_Log u JOIN MB_Messages m ON u.MessageID = m.MessageID
           WHERE u.ResponseSuccess = 1 AND u.ResponseDuration > 0
           ORDER BY u.ResponseDuration DESC
         "),
         fastest_queries = safe_query("
           SELECT TOP 20 u.ModelUsed, u.ResponseDuration,
-            LEFT(m.MessageContent, 100) as query_preview, m.MessageTimestamp as query_time
+            LEFT(m.MessageContent, 100) as query_preview, u.RequestTimestamp as query_time
           FROM MB_Usage_Log u JOIN MB_Messages m ON u.MessageID = m.MessageID
           WHERE u.ResponseSuccess = 1 AND u.ResponseDuration > 0
           ORDER BY u.ResponseDuration ASC
@@ -355,10 +355,10 @@ adminAnalyticsServer <- function(id, pool = NULL) {
           GROUP BY DATEPART(WEEKDAY, CreateTimestamp), DATEPART(HOUR, CreateTimestamp)
         "),
         avg_response_by_hour = safe_query("
-          SELECT DATEPART(HOUR, m.MessageTimestamp) as hour_num, AVG(u.ResponseDuration) as avg_duration
+          SELECT DATEPART(HOUR, u.RequestTimestamp) as hour_num, AVG(u.ResponseDuration) as avg_duration
           FROM MB_Usage_Log u JOIN MB_Messages m ON u.MessageID = m.MessageID
           WHERE u.ResponseSuccess = 1
-          GROUP BY DATEPART(HOUR, m.MessageTimestamp) ORDER BY hour_num
+          GROUP BY DATEPART(HOUR, u.RequestTimestamp) ORDER BY hour_num
         "),
         chat_length_distribution = safe_query("
           SELECT

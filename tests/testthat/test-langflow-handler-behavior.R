@@ -10,7 +10,7 @@
 #           Gerçek Langflow uç noktası / future / DB / tarayıcı GEREKMEZ.
 # ==============================================================================
 
-.source_langflow_handler_for_test <- function(canned_result = NULL) {
+.source_langflow_handler_for_test <- function(canned_result = NULL, canned_error = NULL) {
   repo_root <- resolve_repo_root_for_tests()
   env <- new.env(parent = globalenv())
 
@@ -65,7 +65,10 @@
     if (!is.null(env$.canned_result)) fn(env$.canned_result)
     lhs
   }
-  env$`%...!%` <- function(lhs, fn) lhs
+  env$`%...!%` <- function(lhs, fn) {
+    if (!is.null(canned_error)) fn(canned_error)
+    lhs
+  }
 
   source(file.path(repo_root, "R", "server_handler_langflow.R"),
          encoding = "UTF-8", local = env)
@@ -144,7 +147,7 @@ test_that("yapılandırma eksikse slot serbest bırakılır, future başlatılma
   # Türkçe yapılandırma-eksik mesajı eklendi ve durum sıfırlandı
   expect_equal(length(fix$rec$messages), 1L)
   expect_match(fix$rec$messages[[1]]$content, "Langflow yapılandırması eksik")
-  expect_equal(fix$rec$messages[[1]]$type, "ai")
+  expect_equal(fix$rec$messages[[1]]$type, "ai_diagnostic")
   expect_equal(fix$rec$reset_calls, 1L)
   expect_false(fix$values$typing)
 })
@@ -170,6 +173,40 @@ test_that("başarılı Langflow yanıtında slot serbest bırakılır ve cevap A
   expect_equal(fix$rec$messages[[1]]$content, "Langflow cevabı")
   expect_equal(fix$rec$messages[[1]]$type, "ai")
   expect_equal(fix$rec$reset_calls, 1L)
+})
+
+test_that("başarısız Langflow alternatifi görünür kalır ve bağlamdaki son başarılı yanıtı değiştirmez", {
+  basarisiz <- .source_langflow_handler_for_test(
+    canned_result = list(success = FALSE, error = "Akış yanıt vermedi.")
+  )
+  kesilen <- .source_langflow_handler_for_test(canned_error = simpleError("Bağlantı sonlandı."))
+  gecmis_ortami <- new.env(parent = globalenv())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_chat_message_formatting.R"),
+         encoding = "UTF-8", local = gecmis_ortami)
+  gecmis_ortami$render_safe_markdown_html <- function(metin, ...) htmltools::htmlEscape(metin)
+  satir <- function(id, tur, metin) list(
+    MessageID = id, MessageType = tur, MessageContent = metin,
+    MessageTimestamp = as.POSIXct("2026-01-01", tz = "UTC")
+  )
+
+  for (env in list(basarisiz, kesilen)) {
+    fix <- .make_langflow_ctx()
+    expect_true(env$handle_langflow_chat_mode(fix$ctx))
+    expect_equal(fix$rec$reset_calls, 1L)
+    expect_null(fix$values$backpressure_token)
+    expect_length(fix$rec$messages, 1L)
+    uyari <- fix$rec$messages[[1L]]
+    expect_identical(uyari$type, "ai_diagnostic")
+    expect_true(nzchar(uyari$content))
+
+    gecmis <- lapply(list(satir(1L, "user", "Süreç nasıl işler?"),
+                          satir(2L, "ai", "Onay adımıyla başlar."),
+                          satir(3L, uyari$type, uyari$content)), gecmis_ortami$db_message_format_row)
+    expect_false(gecmis[[3L]]$include_in_context)
+    baglam <- mergen_prepare_context_messages(gecmis)
+    expect_identical(vapply(baglam, `[[`, character(1L), "content"),
+                     c("Süreç nasıl işler?", "Onay adımıyla başlar."))
+  }
 })
 
 test_that("başarılı yanıttaki belge kaynakları mesaj içeriğine Kaynakça işaretleyicisi olarak eklenir", {

@@ -174,6 +174,19 @@ test_that("bozulmalar alt bilgide görünür", {
   expect_true(grepl("UYGULANAMADI", footer, fixed = TRUE))
 })
 
+test_that("reddedilen analiz için alt bilgi tüm kayıtların analiz edildiğini söylemez", {
+  for (status in c("timeout", "error", "malformed")) {
+    footer <- pk_build_provenance_footer(.pk_prov_base(
+      filter_status = status, filters = list(),
+      authorized_rows = 2L, filtered_rows = 0L,
+      degradations = pk_degradations_from_filter_status(status)
+    ))
+    expect_match(footer, "UYGULANAMADI", fixed = TRUE)
+    expect_no_match(footer, "analiz yetkiniz dâhilindeki tüm kayıtlar üzerinden yapıldı",
+                    fixed = TRUE)
+  }
+})
+
 test_that("filtre değerleri markdown yapısını bozamaz", {
   # Filtre değeri LLM/kullanıcı kaynaklıdır; satır sonu ve markdown ayracı
   # etkisizleştirilir (ham HTML kaçışı ayrıca merkezî markdown sınırında yapılır).
@@ -278,4 +291,16 @@ test_that("PK dışı yanıtlarda metin aynen kalır", {
   expect_identical(pk_provenance_decorate("Sıradan yanıt", session), "Sıradan yanıt")
   expect_no_error(pk_provenance_decorate("x", NULL))
   expect_identical(pk_provenance_decorate("x", NULL), "x")
+})
+
+test_that("v1 başarıyla sonuç ürettiyse uygulanamayan filtrenin veri kapsamı açıklanır", {
+  for (durum in c("timeout", "error", "malformed")) {
+    provenance <- .pk_prov_base(filter_status = durum, filters = list(),
+                                 authorized_rows = 2L, filtered_rows = 2L)
+    provenance$engine <- "v1"
+    provenance$outcome <- "Basarili"
+    expect_match(pk_build_provenance_footer(provenance), "tüm satırlar üzerinden", fixed = TRUE)
+    provenance$outcome <- "Reddedildi"
+    expect_no_match(pk_build_provenance_footer(provenance), "tüm satırlar üzerinden", fixed = TRUE)
+  }
 })

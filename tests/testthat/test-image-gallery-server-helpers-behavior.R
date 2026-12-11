@@ -42,7 +42,7 @@ test_that("empty_images_df beklenen sütunlarla sıfır satırlı veri çerçeve
   })
 })
 
-test_that("gallery_images_same anahtar kümesi eşitliğine göre karşılaştırır", {
+test_that("galeri önbelleği yalnız satır sırası ve kart verileri eşitse korunur", {
   skip_if_not_installed("shiny")
   shiny::testServer(.igs_env$imageGalleryServer,
                     args = list(id = "ig", current_user_id = function() 0L), {
@@ -52,8 +52,12 @@ test_that("gallery_images_same anahtar kümesi eşitliğine göre karşılaştı
 
     # İki boş galeri aynıdır.
     expect_true(gallery_images_same(empty_images_df(), empty_images_df()))
-    # Sıra farklı ama aynı dosyalar -> aynı.
-    expect_true(gallery_images_same(a, b_reorder))
+    expect_true(gallery_images_same(a, a))
+    expect_false(gallery_images_same(a, b_reorder))
+    a$description <- c("eski", "b")
+    yeni <- a
+    yeni$description[1L] <- "güncel"
+    expect_false(gallery_images_same(a, yeni))
     # Farklı satır sayısı -> farklı.
     expect_false(gallery_images_same(a, farkli))
     # data.frame olmayan girdi -> FALSE.

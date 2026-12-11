@@ -150,6 +150,11 @@ save_message_to_db <- function(chat_id, msg) {
 
   next_order <- dbGetQuery(conn, next_order_query, params = list(chat_id))$next_order[1]
   next_order <- as.integer(next_order %||% 1L)
+  # Sıra aralığı işlem sonuna kadar kilitli; başka sekme denetim ile yazma arasına giremez.
+  guard <- msg$prompt_guard
+  if (!is.null(guard) && !chat_prompt_is_current(chat_id, guard$user_id, guard$message_id, conn = conn)) {
+    stop(errorCondition("Son istem değişti. Söyleşiyi yeniden açın.", class = "mergen_stale_prompt"))
+  }
 
   query_with_reasoning <- "
     INSERT INTO MB_Messages (ChatID, MessageContent, MessageType, MessageTimestamp, MessageOrder, ReasoningContent)
@@ -225,6 +230,7 @@ save_message_safely <- function(chat_id, message, user_id = NULL) {
   tryCatch({
     save_message_to_db(chat_id, message)
   }, error = function(e) {
+    if (inherits(e, "mergen_stale_prompt")) stop(e)
     # Log failed messages to file for recovery
     log_file <- file.path(tempdir(), paste0("failed_messages_", Sys.Date(), ".log"))
     log_entry <- list(

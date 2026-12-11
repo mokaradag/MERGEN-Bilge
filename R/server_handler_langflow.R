@@ -74,7 +74,7 @@ handle_langflow_chat_mode <- function(ctx) {
         "veya seçili süreç akışı bulunamadı. Lütfen sistem yöneticisiyle iletişime ",
         "geçin (LANGFLOW_BASE_URL ve süreç akışı kimlikleri)."
       ),
-      "ai"
+      "ai_diagnostic"
     )
     ctx$reset_chat_state_fn()
     return(TRUE)
@@ -153,7 +153,7 @@ handle_langflow_chat_mode <- function(ctx) {
       if (exists("redact_sensitive_text", mode = "function", inherits = TRUE)) {
         err_msg <- redact_sensitive_text(err_msg)
       }
-      ctx$add_message_fn(paste0("\U000026A0\U0000FE0F ", err_msg), "ai")
+      ctx$add_message_fn(paste0("\U000026A0\U0000FE0F ", err_msg), "ai_diagnostic")
       showToast(ctx$session, err_msg, "error")
     }
 
@@ -170,8 +170,9 @@ handle_langflow_chat_mode <- function(ctx) {
     release_langflow_backpressure_slot()
     removeUI(selector = "#typing-animation-wrapper", immediate = TRUE)
     ctx$values$typing <- FALSE
-    ctx$add_message_fn(paste0("\U0000274C Langflow hatası: ", err$message), "ai")
-    showToast(ctx$session, paste("Hata:", err$message), "error")
+    hata <- "Langflow yanıtı alınamadı. Lütfen tekrar deneyin."
+    ctx$add_message_fn(paste0("\U0000274C ", hata), "ai_diagnostic")
+    showToast(ctx$session, hata, "error")
     ctx$reset_chat_state_fn()
   })
 
