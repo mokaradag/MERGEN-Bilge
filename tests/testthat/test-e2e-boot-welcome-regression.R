@@ -116,6 +116,9 @@ e2e_boot_register_shiny_tags <- function() {
 }
 
 e2e_boot_source_app <- function() {
+  withr::local_options(list(encoding = getOption("encoding")))
+  kategoriler <- c("LC_CTYPE", "LC_COLLATE", "LC_TIME", "LC_MONETARY")
+  withr::local_locale(vapply(kategoriler, Sys.getlocale, character(1)))
   withCallingHandlers(
     source("app.R", encoding = "UTF-8", local = globalenv()),
     warning = function(w) {

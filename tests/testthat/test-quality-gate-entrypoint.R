@@ -49,7 +49,7 @@ test_that("app.R validate_boot_state UI kontratini korur", {
   expect_true(grepl('inherits\\(ui_obj, c\\("shiny.tag", "shiny.tag.list", "html"\\)\\)', txt))
 })
 
-test_that("tests/testthat.R repo koku guard ve summary reporter ile calisir", {
+test_that("test koşucusu depo kökünü doğrular ve rastgele mesaj içermeyen özet kullanır", {
   txt <- parse_repo_code_text(file.path("tests", "testthat.R"))
 
   expect_true(grepl('normalizePath\\("\\."', txt))
@@ -57,6 +57,7 @@ test_that("tests/testthat.R repo koku guard ve summary reporter ile calisir", {
   expect_true(grepl('dir\\.exists\\(file\\.path\\(repo_root, "tests", "testthat"\\)\\)', txt))
   expect_true(grepl('testthat::test_dir\\(', txt))
   expect_true(grepl('file\\.path\\("tests", "testthat"\\)', txt))
-  expect_true(grepl('reporter = "summary"', txt, fixed = TRUE))
+  expect_true(grepl('reporter = testthat::SummaryReporter$new(show_praise = FALSE)',
+                    txt, fixed = TRUE))
   expect_true(grepl("stop_on_warning = TRUE", txt, fixed = TRUE))
 })

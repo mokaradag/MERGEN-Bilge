@@ -14,6 +14,10 @@ restore_test_log_stubs <- function() {
 }
 
 source_app_safely_for_tests <- function() {
+  withr::local_options(list(encoding = getOption("encoding")))
+  # R, LC_ALL ile yalnızca bu dört kategoriyi değiştirir.
+  kategoriler <- c("LC_CTYPE", "LC_COLLATE", "LC_TIME", "LC_MONETARY")
+  withr::local_locale(vapply(kategoriler, Sys.getlocale, character(1)))
   withCallingHandlers(
     source("app.R", encoding = "UTF-8", local = globalenv()),
     warning = function(w) {
@@ -59,11 +63,16 @@ load_app_entrypoint_for_tests <- local({
 # Bu test dosyadaki İLK yüklemeyi ölçer: app.R kaynak olarak yüklenirken
 # (test/araç süreci) JIT seviyesi değişmemelidir; JIT yalnızca üretim başlatma
 # yolunda (run_mergen_app) kapatılır ve runApp bitince geri yüklenir.
-test_that("app.R kaynak yüklemesi JIT seviyesini değiştirmez; üretim başlatması kapatıp geri yükler", {
+test_that("açılış testi kodlama ayarlarını geri yükler ve JIT yalnız üretim başlatmasında geçici olarak kapanır", {
   withr::local_envvar(R_ENABLE_JIT = NA)
   onceki <- compiler::enableJIT(3)
   withr::defer(compiler::enableJIT(onceki))
+  onceki_kodlama <- getOption("encoding")
+  onceki_yerel <- Sys.getlocale()
   load_app_entrypoint_for_tests()
+  # Açılış kodunun kullandığı ayarlar sonraki testlere taşınmamalı.
+  expect_identical(getOption("encoding"), onceki_kodlama)
+  expect_identical(Sys.getlocale(), onceki_yerel)
   expect_equal(compiler::enableJIT(-1), 3)
 
   calisirken <- NULL

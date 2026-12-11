@@ -45,7 +45,8 @@ results <- local({
 
   testthat::test_dir(
     file.path("tests", "testthat"),
-    reporter = "summary",
+    # Rastgele özet mesajı Türkçe yerelde hata verebilir.
+    reporter = testthat::SummaryReporter$new(show_praise = FALSE),
     stop_on_failure = TRUE,
     stop_on_warning = TRUE
   )

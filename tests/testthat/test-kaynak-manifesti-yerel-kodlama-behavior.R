@@ -28,7 +28,7 @@
   uygun <- if (identical(.Platform$OS.type, "windows")) {
     identical(bilgi[["system.codepage"]], 1254L) && identical(bilgi[["codepage"]], 1254L)
   } else {
-    bilgi[["codeset"]] %in% c("ISO-8859-9", "ISO8859-9")
+    bilgi[["codeset"]] %in% c("CP1254", "WINDOWS-1254", "ISO-8859-9", "ISO8859-9")
   }
   skip_if_not(isFALSE(bilgi[["UTF-8"]]) && uygun,
               "R oturumu CP1254 veya ISO-8859-9 yerel kodlamasıyla başlatılmalı.")
@@ -88,8 +88,9 @@ test_that("depodaki tüm R dosyaları UTF-8 olmayan Türkçe yerelde manifest do
   expect_gt(length(dosyalar), 100L)
 
   ortam <- .km_dogrulayici_ortami()
-  linux_benzetimi <- !identical(.Platform$OS.type, "windows")
-  atla <- if (linux_benzetimi) {
+  # Windows yerel bilgisinde codeset alanı bulunmayabilir.
+  iso_8859_9 <- isTRUE(l10n_info()[["codeset"]] %in% c("ISO-8859-9", "ISO8859-9"))
+  atla <- if (iso_8859_9) {
     vapply(dosyalar, function(yol) .km_cp1254_ozel_karakter_iceriyor(.km_dosya_metni(yol)), logical(1))
   } else {
     rep(FALSE, length(dosyalar))
@@ -116,4 +117,25 @@ test_that("manifest doğrulayıcısı UTF-8 olmayan yerelde metni yerel kodlamay
 
   expect_no_error(ortam$source_manifest_try_parse_file(.km_turkce_ornek_dosya()))
   expect_identical(donusum, 1L)
+})
+
+test_that("onarım desenleri yerel kod sayfasından bağımsız olarak özgün karakterleri üretir", {
+  yol <- file.path(resolve_repo_root_for_tests(), "tests", "scripts", "repair_mb_messages_mojibake.R")
+  ortam <- .km_dogrulayici_ortami()
+  expect_no_error(ortam$source_manifest_try_parse_file(yol))
+
+  # Yalnızca saf dönüşüm işlevlerini yükle, bakım betiğini çalıştırma.
+  govde <- parse_r_file_utf8(yol)[[1L]][[2L]]
+  islevler <- c("repair_mb_messages_strip_non_bmp", "repair_mb_messages_replace_common_mojibake")
+  for (ifade in as.list(govde)[-1L]) {
+    if (is.call(ifade) && identical(ifade[[1L]], quote(`<-`)) &&
+        is.symbol(ifade[[2L]]) && as.character(ifade[[2L]]) %in% islevler) {
+      eval(ifade, envir = ortam)
+    }
+  }
+
+  onar <- ortam$repair_mb_messages_replace_common_mojibake
+  expect_identical(onar("\u00E2\u0080\u0099"), "'")
+  expect_identical(onar("\u00E2\u0080\u00A6"), "...")
+  expect_identical(onar("\u00C3\u0153"), "\u00DC")
 })

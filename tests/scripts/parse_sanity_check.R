@@ -1,13 +1,7 @@
 # ==============================================================================
 # Dosya Yolu: tests/scripts/parse_sanity_check.R
-# Açıklama: Repo içindeki ana R dosyalarının UTF-8 ile parse edilebildiğini
-# doğrulayan basit sözdizim kontrol betiği.
-#
-# NOT:
-# - Bu betik BİLEREK fallback decode / text-reparse yapmaz.
-# - Çünkü VM ortamında asıl bozulan şey parse değil, fallback decode yoluydu.
-# - App ve testthat zaten çalışıyorsa, burada en güvenli kontrol parse(file=...)
-#   ile doğrudan UTF-8 parse etmektir.
+# Depodaki R kaynak metni UTF-8 olarak okunur.
+# R metni yerel kodlamada alarak Windows CP1254 oturumunda da isimleri korur.
 # ==============================================================================
 
 root_files <- c(
@@ -45,12 +39,17 @@ all_files <- unique(c(
 
 all_files <- all_files[file.exists(all_files)]
 
+manifest_ortami <- new.env(parent = baseenv())
+source("R/bootstrap_source_manifest.R", encoding = "UTF-8", local = manifest_ortami)
+
 parse_errors <- character(0)
 
 for (f in all_files) {
   tryCatch(
     {
-      parse(file = f, keep.source = FALSE, encoding = "UTF-8")
+      metin <- manifest_ortami$source_manifest_read_file_with_encoding(f, "UTF-8")
+      if (is.na(metin)) stop("Kaynak dosya ge\u00E7erli UTF-8 de\u011Fil.", call. = FALSE)
+      parse(text = enc2native(metin), keep.source = FALSE)
       invisible(TRUE)
     },
     error = function(e) {
@@ -63,7 +62,7 @@ if (length(parse_errors) > 0) {
   for (f in names(parse_errors)) {
     cat(sprintf("[PARSE ERROR] %s: %s\n", f, parse_errors[[f]]))
   }
-  stop(sprintf("%d dosyada parse hatası var.", length(parse_errors)))
+  stop(sprintf("%d dosyada parse hatas\u0131 var.", length(parse_errors)))
 }
 
 cat(sprintf("OK: %d dosya parse edildi.\n", length(all_files)))

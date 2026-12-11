@@ -17,7 +17,7 @@
   env <- new.env(parent = globalenv())
   root <- resolve_repo_root_for_tests()
   for (name in c("utils_common.R", "helpers_db_validation.R", "helpers_db_chat_revisions.R", "helpers_send_message_request_lifecycle.R", "helpers_saved_chats_merge.R")) {
-    sys.source(file.path(root, "R", name), envir = env, keep.source = FALSE)
+    source(file.path(root, "R", name), encoding = "UTF-8", local = env, keep.source = FALSE)
   }
   env$db_acquire_tx_connection <- env$get_connection <- function(...) list(conn = conn)
   env$db_release_tx_connection <- env$release_connection <- function(...) invisible(NULL)
