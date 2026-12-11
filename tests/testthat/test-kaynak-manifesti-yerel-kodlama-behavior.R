@@ -22,29 +22,16 @@
   ortam
 }
 
-# UTF-8 olmayan bir Türkçe LC_CTYPE adı döndürür; yoksa NA. Linux'ta ISO-8859-9,
-# Türkçe harfler için CP1254 ile aynı baytları kullandığından VM'nin yerine geçer.
-.km_turkce_yerel_sec <- function() {
-  eski <- Sys.getlocale("LC_CTYPE")
-  on.exit(suppressWarnings(Sys.setlocale("LC_CTYPE", eski)), add = TRUE)
-  windows <- identical(.Platform$OS.type, "windows")
-  if (windows && !isTRUE(l10n_info()[["UTF-8"]])) return(eski)
-  adaylar <- if (windows) "Turkish_Turkey.1254" else c("tr_TR.ISO-8859-9", "tr_TR.iso88599", "tr_TR.ISO8859-9")
-  for (aday in adaylar) {
-    if (nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", aday))) && !isTRUE(l10n_info()[["UTF-8"]])) {
-      return(aday)
-    }
+# Bu testler, R oturumunun başlangıçtaki yerel kodlamasını kullanır.
+.km_turkce_yerel_gerekli <- function() {
+  bilgi <- l10n_info()
+  uygun <- if (identical(.Platform$OS.type, "windows")) {
+    identical(bilgi[["system.codepage"]], 1254L) && identical(bilgi[["codepage"]], 1254L)
+  } else {
+    bilgi[["codeset"]] %in% c("ISO-8859-9", "ISO8859-9")
   }
-  NA_character_
-}
-
-.km_turkce_yerele_gec <- function(ortam = parent.frame()) {
-  hedef <- .km_turkce_yerel_sec()
-  skip_if(is.na(hedef), "UTF-8 olmayan Türkçe yerel (CP1254/ISO-8859-9) bu sistemde yok.")
-  eski <- Sys.getlocale("LC_CTYPE")
-  withr::defer(suppressWarnings(Sys.setlocale("LC_CTYPE", eski)), envir = ortam)
-  suppressWarnings(Sys.setlocale("LC_CTYPE", hedef))
-  invisible(hedef)
+  skip_if_not(isFALSE(bilgi[["UTF-8"]]) && uygun,
+              "R oturumu CP1254 veya ISO-8859-9 yerel kodlamasıyla başlatılmalı.")
 }
 
 # ISO-8859-9'da olmayıp CP1254'te olan karakterler (0x80-0x9F: €, œ, ‘ ...).
@@ -74,9 +61,9 @@
 }
 
 test_that("Türkçe argüman adı içeren dosya UTF-8 olmayan Türkçe yerelde manifest doğrulamasından geçer", {
+  .km_turkce_yerel_gerekli()
   ortam <- .km_dogrulayici_ortami()
   yol <- .km_turkce_ornek_dosya()
-  .km_turkce_yerele_gec()
 
   # Hatanın kaynağı: UTF-8 baytlar bu yerelde doğrudan ayrıştırılamaz.
   expect_error(parse(text = .km_dosya_metni(yol), keep.source = FALSE, encoding = "UTF-8"))
@@ -92,6 +79,7 @@ test_that("UTF-8 yerelde manifest doğrulaması Türkçe argüman adlı dosyayı
 })
 
 test_that("depodaki tüm R dosyaları UTF-8 olmayan Türkçe yerelde manifest doğrulayıcısıyla ayrıştırılır", {
+  .km_turkce_yerel_gerekli()
   kok <- resolve_repo_root_for_tests()
   dosyalar <- list.files(kok, pattern = "\\.[Rr]$", recursive = TRUE, full.names = TRUE)
   goreli <- substring(dosyalar, nchar(normalizePath(kok, winslash = "/")) + 2L)
@@ -106,8 +94,6 @@ test_that("depodaki tüm R dosyaları UTF-8 olmayan Türkçe yerelde manifest do
   } else {
     rep(FALSE, length(dosyalar))
   }
-  .km_turkce_yerele_gec()
-
   hatalar <- character()
   for (yol in dosyalar[!atla]) {
     hata <- tryCatch({
@@ -120,8 +106,14 @@ test_that("depodaki tüm R dosyaları UTF-8 olmayan Türkçe yerelde manifest do
 })
 
 test_that("manifest doğrulayıcısı UTF-8 olmayan yerelde metni yerel kodlamaya çevirerek ayrıştırır", {
-  # Türkçe yerel bulunmayan ortamlarda da gerilemeyi yakalayan yapısal güvence.
-  govde <- paste(deparse(body(.km_dogrulayici_ortami()$source_manifest_try_parse_file)), collapse = "\n")
-  expect_true(grepl("l10n_info()", govde, fixed = TRUE))
-  expect_true(grepl("enc2native(txt)", govde, fixed = TRUE))
+  ortam <- .km_dogrulayici_ortami()
+  donusum <- 0L
+  ortam$l10n_info <- function() list(`UTF-8` = FALSE)
+  ortam$enc2native <- function(metin) {
+    donusum <<- donusum + 1L
+    base::enc2native(metin)
+  }
+
+  expect_no_error(ortam$source_manifest_try_parse_file(.km_turkce_ornek_dosya()))
+  expect_identical(donusum, 1L)
 })
