@@ -1,10 +1,7 @@
 # ==============================================================================
 # Dosya Yolu: tests/scripts/parse_sanity_check.R
-# Açıklama: Repo içindeki ana R dosyalarının UTF-8 ile parse edilebildiğini
-# doğrulayan basit sözdizim kontrol betiği.
-#
-# Kaynaklar yalnızca UTF-8 olarak okunur. R ayrıştırıcısına yerel kodlama
-# verilir ki Türkçe argüman adları Windows CP1254 oturumunda da tanınsın.
+# Depodaki R kaynak metni UTF-8 olarak okunur.
+# R metni yerel kodlamada alarak Windows CP1254 oturumunda da isimleri korur.
 # ==============================================================================
 
 root_files <- c(

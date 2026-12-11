@@ -168,9 +168,14 @@ testthat::test_that("tam liste özgün başlığı, kayıtsız mesajı ve son et
   testthat::expect_identical(guncel[["1"]]$message_count, 3L)
   testthat::expect_identical(names(guncel), c("1", "2"))
   testthat::expect_identical(names(env$mergen_saved_chats_merge_newer(db, yerel, yerel)), c("1", "2"))
+  yerel[["1"]]$title <- "Bütçe görüşmesi"
+  isaretsiz <- env$mergen_saved_chats_merge_newer(db, list(), yerel)
+  testthat::expect_identical(isaretsiz[["1"]]$title, "Bütçe görüşmesi")
+
   yerel[["1"]]$title <- "Yerel başlık"
   yerel[["1"]]$baslik_yerel_degisti <- TRUE
   testthat::expect_identical(env$mergen_saved_chats_merge_newer(db, list(), yerel)[["1"]]$title, "Yerel başlık")
+  # Kullanıcı yer tutucuyla aynı metni de başlık olarak seçebilir.
   yerel[["1"]]$title <- "Yeni Söyleşi"
   testthat::expect_identical(env$mergen_saved_chats_merge_newer(db, list(), yerel)[["1"]]$title, "Yeni Söyleşi")
 })
