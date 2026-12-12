@@ -396,7 +396,8 @@ test_that("durdurulan SSE kısmi yanıtı geçerlidir fakat yeni istek bayat son
 .akis_kayit_iscisi <- function(env) {
   source(file.path(resolve_repo_root_for_tests(), "R", "helpers_llm_true_streaming_task.R"),
          encoding = "UTF-8", local = env)
-  env$mergen_stream_write <- function(session, user_id, chat_id, message, ...) {
+  env$mergen_stream_write <- function(session, user_id, chat_id, message, prompt_id, usage, ...) {
+    stopifnot(!is.null(usage), identical(prompt_id, 23L), identical(chat_id, 7L))
     promises::promise_resolve(list(chat_id = chat_id, db_id = env$save_message_to_db(chat_id, message)))
   }
 }
@@ -431,12 +432,12 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
     session$userData$user_id <- 7L
     active <- shiny::reactiveVal("A")
     stopped <- shiny::reactiveVal(FALSE)
-    values <- shiny::reactiveValues(current_chat_id = "chat_A", messages = list(), is_sending = TRUE, typing = TRUE)
+    values <- shiny::reactiveValues(current_chat_id = 7L, messages = list(), is_sending = TRUE, typing = TRUE)
     resets <- 0L
     ctx <- list(session = session, output = output, values = values,
       settings_data = list(), current_settings = list(), active_request_id = active,
       stop_generation = stopped, request_id = "A", model_selected = "m",
-      user_prompt_msg = list(), chat_id_val = "chat_A", current_user_id = 7L,
+      user_prompt_msg = list(id = "istem", db_id = 23L), chat_id_val = 7L, current_user_id = 7L,
       reset_chat_state_fn = function() {resets <<- resets + 1L; values$is_sending <- FALSE; values$typing <- FALSE})
     env$handle_true_streaming_mode(ctx)
     rec$stream$ui_started <- TRUE
@@ -499,12 +500,12 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       session$userData$user_id <- 7L
       active <- shiny::reactiveVal("A")
       stopped <- shiny::reactiveVal(FALSE)
-      values <- shiny::reactiveValues(current_chat_id = "chat_A", messages = list(), is_sending = TRUE, typing = TRUE)
+      values <- shiny::reactiveValues(current_chat_id = 7L, messages = list(), is_sending = TRUE, typing = TRUE)
       ctx <- list(session = session, output = output, values = values,
         settings_data = list(), current_settings = list(), active_request_id = active,
         stop_generation = stopped, request_id = "A", model_selected = "m",
         perf_tracker = list(track_request = function(...) NULL, track_error = function(...) NULL),
-        user_prompt_msg = list(), chat_id_val = "chat_A", current_user_id = 7L,
+        user_prompt_msg = list(id = "istem", db_id = 23L), chat_id_val = 7L, current_user_id = 7L,
         reset_chat_state_fn = function() {values$is_sending <- FALSE; values$typing <- FALSE})
       env$handle_true_streaming_mode(ctx)
       rec$stream$ui_started <- TRUE

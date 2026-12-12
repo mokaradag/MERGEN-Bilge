@@ -698,6 +698,8 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
       }
 
       clear_all_chats_from_db(effective_user_id)
+      # Bekleyen ilk istem, başarılı temizleme sonrasında yeni bir satır açamaz.
+      session$userData$saved_chats_temizleme_nesli <- (session$userData$saved_chats_temizleme_nesli %||% 0L) + 1L
       session$userData$saved_chats_yetkili_surum <- (session$userData$saved_chats_yetkili_surum %||% 0L) + 1L
       values$saved_chats <- list()
       saved_chats_data$refresh()

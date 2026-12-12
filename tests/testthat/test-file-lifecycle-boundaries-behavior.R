@@ -195,3 +195,41 @@ test_that("çakışan sayısal dosya kimliği yeni hedefi silmeye yetmez", {
         birth_time = if (degisti && !ayni_zaman) 2 else 1), .package = "fs")
   }
 })
+
+test_that("aynı fiziksel anahtarlı daha kısa kaynak öneki silinmez", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  root <- withr::local_tempdir()
+  src <- file.path(root, "source")
+  dest <- file.path(root, "target")
+  writeBin(charToRaw("kaynak"), src)
+  env$.mergen_promote_file_key <- function(...) list(device_id = 1, inode = 2^54)
+  env$writeBin <- function(object, con, ...) {
+    base::writeBin(object, con, ...)
+    base::close(con)
+    writeBin(charToRaw("kay"), dest)
+    stop("yazma hatası")
+  }
+  expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+  expect_identical(readBin(dest, "raw", n = 10L), charToRaw("kay"))
+})
+
+test_that("ayırma anında ortak hedefe gelen yabancı dosya silinmez", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  root <- withr::local_tempdir()
+  src <- file.path(root, "source")
+  dest <- file.path(root, "target")
+  writeLines("kaynak", src)
+  env$writeBin <- function(...) stop("yazma hatası")
+  ayrildi <- FALSE
+  tasi <- fs::file_move
+  testthat::with_mocked_bindings({
+    expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+  }, file_move = function(from, to) {
+    tasi(from, to)
+    ayrildi <<- TRUE
+    writeLines("yeni dosya", from)
+  }, .package = "fs")
+  expect_true(ayrildi)
+  expect_identical(readLines(dest), "yeni dosya")
+  expect_setequal(list.files(root, all.files = TRUE, no.. = TRUE), c("source", "target"))
+})

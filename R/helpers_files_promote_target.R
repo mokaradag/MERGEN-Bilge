@@ -16,10 +16,14 @@ MERGEN_PROMOTE_RESERVATION_SUFFIX <- ".mergen-rsv"
   attempted <- 0
   on.exit({
     if (!is.null(input)) try(close(input), silent = TRUE)
-    if (!is.null(output)) try(close(output), silent = TRUE)
-    if (!complete && !is.null(owned) && identical(.mergen_promote_file_key(hedef), owned) &&
-        .mergen_promote_copy_matches(staging, hedef, attempted) && identical(.mergen_promote_file_key(hedef), owned))
-      try(unlink(hedef, force = TRUE), silent = TRUE)
+    if (!is.null(output)) {
+      # Açık akışta gerçek konumu al. Kapanıştan sonra hata geldiyse son
+      # yazının tam uzunluğu dışında bir dosya için silme yetkisi verme.
+      konum <- try(suppressWarnings(seek(output, rw = "write")), silent = TRUE)
+      if (is.numeric(konum) && is.finite(konum)) attempted <- konum
+      try(close(output), silent = TRUE)
+    }
+    if (!complete && !is.null(owned)) .mergen_promote_discard_partial(staging, hedef, owned, attempted)
   }, add = TRUE)
   isTRUE(tryCatch({
     input <- file(staging, "rb")

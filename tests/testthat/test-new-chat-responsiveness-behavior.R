@@ -1,5 +1,7 @@
 .soylesi_ortami <- function() {
-  env <- new.env(parent = globalenv())
+  env <- new.env(parent = baseenv())
+  env$removeUI <- shiny::removeUI
+  env$mergen_db_error_log_summary <- function(e) class(e)[1]
   for (file in c("utils_common.R", "helpers_saved_chats_merge.R", "helpers_chat_runtime.R",
                  "server_welcome_handlers.R", "helpers_async_result_guard.R",
                  "helpers_llm_true_streaming_task.R", "helpers_send_message_request_lifecycle.R")) {
@@ -70,9 +72,13 @@ test_that("Geciken istem ve yanıt birer kez sırayla yazılır ve yeni söyleş
     # Aynı söyleşi yeniden açıldı. Yerel mesaj kimliği dahi aynı olsa nesil değişti.
     values$current_chat_id <- stream$chat_id <- 7L
     values$messages <- list(yanit)
-    bitir[[2]](list(chat_id = 7L, db_id = 11L))
+    env$mergen_chat_activity_seconds <- as.numeric
+    zaman <- Sys.time() + 1
+    bitir[[2]](list(chat_id = 7L, db_id = 11L, message_count = 2L, last_message_timestamp = zaman))
     for (i in 1:20) later::run_now(0)
     expect_identical(values$messages, list(yanit))
+    expect_identical(values$saved_chats[["7"]]$message_count, 2L)
+    expect_identical(values$saved_chats[["7"]]$last_message_timestamp, zaman)
     expect_true(values$saved_chats[["7"]]$transkript_yenile)
     expect_identical(temizlendi, 1L)
     session$userData$saved_chats_silinenler <- "7"
@@ -92,11 +98,14 @@ test_that("Akış kaydı yalnız yazılacak veriyi sınırlı işçiye iletir", 
          local = env, encoding = "UTF-8")
   env$.DEFAULT_DB_CLIENT_ENCODING <- env$.DEFAULT_DB_NAME_ENCODING <- "UTF-8"
   env$safe_source <- function(...) fail("Ana süreçte DB başlatıldı")
+  oturum <- new.env(parent = emptyenv())
   env$tracked_future_promise <- function(task_fn, task_type, globals, dependency_mode, cancel_check,
                                          execution_timeout, queue_timeout, ...) {
     expect_identical(task_type, "chat_persistence")
     expect_identical(dependency_mode, "explicit")
     expect_true(is.function(cancel_check) && isTRUE(cancel_check()))
+    oturum$saved_chats_temizleme_nesli <- 1L
+    expect_false(cancel_check())
     expect_true(is.finite(execution_timeout) && is.finite(queue_timeout))
     expect_identical(globals$record$message, list(content = "Ölçüm", type = "user"))
     expect_identical(globals$record$user_id, 42L)
@@ -104,7 +113,7 @@ test_that("Akış kaydı yalnız yazılacak veriyi sınırlı işçiye iletir", 
     "kuyrukta"
   }
   mesaj <- list(content = "Ölçüm", type = "user", html_content = "görünüm", followups = "öneri")
-  expect_identical(env$mergen_stream_write(list(token = "oturum"), 42L, NULL, mesaj, "Başlık"), "kuyrukta")
+  expect_identical(env$mergen_stream_write(list(token = "oturum", userData = oturum), 42L, NULL, mesaj, "Başlık"), "kuyrukta")
 })
 
 test_that("Eski istem reddedildiğinde yanıt bağlamdan çıkarılır ve kaynaklar bırakılır", {
@@ -129,4 +138,33 @@ test_that("Eski istem reddedildiğinde yanıt bağlamdan çıkarılır ve kaynak
     expect_false(values$messages[[1]]$include_in_context)
     expect_true(values$saved_chats[["7"]]$transkript_yenile)
   })
+})
+
+test_that("ilk istem reddedilirse başlık ve mesaj aynı işlemde geri alınır", {
+  env <- .soylesi_ortami()
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_db_chat_mutations.R"),
+         local = env, encoding = "UTF-8")
+  olaylar <- character()
+  kaydet <- function(ad) olaylar <<- c(olaylar, ad)
+  env$validate_message_content <- env$validate_chat_title <- identity
+  env$normalize_db_visible_value <- env$normalize_db_technical_value <- env$normalize_db_params <- identity
+  env$db_acquire_tx_connection <- function(...) list(conn = "işlem")
+  env$db_release_tx_connection <- function(...) kaydet("iade")
+  env$get_connection <- function() fail("İkinci bağlantı açıldı")
+  env$dbGetQuery <- function(conn, query, params) {
+    expect_identical(conn, "işlem")
+    if (grepl("INSERT INTO MB_Chats", query, fixed = TRUE)) {
+      kaydet("başlık")
+      return(data.frame(ChatID = 9L))
+    }
+    if (grepl("MAX(MessageOrder)", query, fixed = TRUE)) return(data.frame(next_order = 1L, message_count = 1L))
+    kaydet("istem")
+    stop("İstem reddedildi")
+  }
+  testthat::with_mocked_bindings({
+    expect_error(env$save_message_to_db(NULL, list(content = "İçerik", type = "user"),
+      new_chat = list(user_id = 42L, title = "İlk sohbet"), receipt = TRUE), "İstem reddedildi")
+    expect_identical(olaylar, c("başlat", "başlık", "istem", "geri al", "iade"))
+  }, dbBegin = function(...) kaydet("başlat"), dbCommit = function(...) kaydet("onayla"),
+     dbRollback = function(...) kaydet("geri al"), .package = "DBI")
 })
