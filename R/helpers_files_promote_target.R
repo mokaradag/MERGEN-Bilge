@@ -13,10 +13,12 @@ MERGEN_PROMOTE_RESERVATION_SUFFIX <- ".mergen-rsv"
   if (is.null(.mergen_promote_file_key(dirname(hedef)))) return(FALSE)
   input <- output <- owned <- NULL
   complete <- FALSE
+  attempted <- 0
   on.exit({
     if (!is.null(input)) try(close(input), silent = TRUE)
     if (!is.null(output)) try(close(output), silent = TRUE)
-    if (!is.null(owned) && !complete && identical(.mergen_promote_file_key(hedef), owned))
+    if (!complete && !is.null(owned) && identical(.mergen_promote_file_key(hedef), owned) &&
+        .mergen_promote_copy_matches(staging, hedef, attempted) && identical(.mergen_promote_file_key(hedef), owned))
       try(unlink(hedef, force = TRUE), silent = TRUE)
   }, add = TRUE)
   isTRUE(tryCatch({
@@ -26,8 +28,10 @@ MERGEN_PROMOTE_RESERVATION_SUFFIX <- ".mergen-rsv"
     if (is.null(owned)) stop("Kopya dosyasının fiziksel kimliği doğrulanamadı.")
     # file.copy gibi: kip desteklenmeyen paylaşımda kopya yine tamamlanabilir.
     Sys.chmod(hedef, mode = file.info(staging)$mode[1], use_umask = FALSE)
-    while (length(bytes <- readBin(input, "raw", n = 65536L)))
+    while (length(bytes <- readBin(input, "raw", n = 65536L))) {
+      attempted <- attempted + length(bytes)
       writeBin(bytes, output)
+    }
     close(output)
     output <- NULL
     complete <- TRUE

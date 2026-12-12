@@ -128,7 +128,27 @@ mergen_upload_lane_lock <- function(path, wait_sec = getOption("mergen.upload_la
   info <- tryCatch(fs::file_info(path), error = function(e) NULL)
   if (is.null(info) || NROW(info) != 1L || !isTRUE(is.finite(info$device_id)) ||
       !isTRUE(is.finite(info$inode) && info$inode > 0)) return(NULL)
-  as.list(info[c("device_id", "inode")])
+  # Büyük Windows dosya numaraları çift duyarlıkta aynı değere yuvarlanabilir.
+  # Oluşturma zamanı varsa ikinci bir dosyanın aynı anahtarı almasını önle.
+  as.list(info[intersect(c("device_id", "inode", "birth_time"), names(info))])
+}
+
+# Oluşturma zamanı da çakışabilir. Yalnız hata yolunda, kısmi hedefin
+# kaynağın başlangıcıyla tutarlı olduğunu sabit bellekle doğrula.
+.mergen_promote_copy_matches <- function(staging, hedef, attempted) {
+  tryCatch({
+    if (!isTRUE(file.size(hedef) <= attempted)) return(FALSE)
+    kaynak <- base::file(staging, "rb")
+    on.exit(base::close(kaynak))
+    kopya <- base::file(hedef, "rb")
+    on.exit(base::close(kopya), add = TRUE)
+    repeat {
+      parca <- readBin(kopya, "raw", n = 65536L)
+      if (!length(parca)) return(TRUE)
+      attempted <- attempted - length(parca)
+      if (attempted < 0 || !identical(parca, readBin(kaynak, "raw", n = length(parca)))) return(FALSE)
+    }
+  }, error = function(e) FALSE, warning = function(w) FALSE)
 }
 
 # Görünürlük deneme sayısını güvenli bir tam sayıya indirger (NA/Inf/metin ->

@@ -168,3 +168,30 @@ test_that("dosya yöneticisi terminal bildirimleri yakalanan oturumu kullanır",
   expect_identical(removed, list(list(id = "completed", session = session),
                                 list(id = "failed", session = session)))
 })
+
+test_that("çakışan sayısal dosya kimliği yeni hedefi silmeye yetmez", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  for (ayni_zaman in c(FALSE, TRUE)) {
+    root <- withr::local_tempdir()
+    src <- file.path(root, "source")
+    dest <- file.path(root, "target")
+    writeLines("kaynak", src)
+    degisti <- FALSE
+    # Kimlik ve oluşturma zamanı birlikte çakışırsa eşit uzunlukta farklı baytlar kullan.
+    yabanci <- if (ayni_zaman) "hedef!" else "kaynak"
+    env$writeBin <- function(object, con, ...) {
+      base::writeBin(object, con, ...)
+      base::close(con)
+      writeLines(yabanci, dest)
+      degisti <<- TRUE
+      stop("yazma hatası")
+    }
+    testthat::with_mocked_bindings({
+      expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+      expect_true(degisti)
+      expect_identical(readLines(dest), yabanci)
+      expect_identical(readLines(src), "kaynak")
+    }, file_info = function(...) data.frame(device_id = 1, inode = 2^54,
+        birth_time = if (degisti && !ayni_zaman) 2 else 1), .package = "fs")
+  }
+})
