@@ -117,6 +117,8 @@ chat_add_message <- function(session, values, settings_data, output,
       showToast(session, paste("Mesaj kaydedilemedi:", e$message), "error")
     })
     if (isTRUE(new_message$bayat_istem)) return(invisible(NULL))
+    # Belirsiz INSERT sonucunda akış aynı istemi ikinci kez yazamaz.
+    if (identical(type, "user") && is.null(new_message$db_id)) new_message$kayit_belirsiz <- TRUE
   }
 
   values$messages <- append(values$messages, list(new_message))

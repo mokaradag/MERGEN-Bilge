@@ -338,7 +338,13 @@ testthat::test_that("sıfırlamanın gecikmeli karşılama adımları söyleşi 
 testthat::test_that("Tümünü Temizle etkin söyleşiyi tek silmeyle aynı sıfırlama yoluyla bırakır", {
   kayit <- new.env()
   env <- .silme_ortami(kayit)
-  env$clear_all_chats_from_db <- function(user_id) invisible(2L)
+  kayit$bekliyor <- TRUE
+  env$mergen_stream_creation_pending <- function(user_id) kayit$bekliyor
+  env$clear_all_chats_from_db <- function(user_id) {
+    kayit$silme <- (kayit$silme %||% 0L) + 1L
+    if (kayit$silme == 1L) stop("kilitli satır")
+    invisible(2L)
+  }
   testthat::local_mocked_bindings(delay = function(ms, expr) invisible(NULL), .package = "shinyjs")
   temizle <- NULL
   shiny::testServer(function(input, output, session) {
@@ -357,6 +363,15 @@ testthat::test_that("Tümünü Temizle etkin söyleşiyi tek silmeyle aynı sıf
     session$flushReact()
     temizle(1L)
     session$flushReact()
+    testthat::expect_null(kayit$silme)
+    kayit$bekliyor <- FALSE
+    temizle(2L)
+    session$flushReact()
+    testthat::expect_null(session$userData$saved_chats_temizleme_nesli)
+    testthat::expect_identical(session$userData$.values$current_chat_id, "1")
+    temizle(3L)
+    session$flushReact()
+    testthat::expect_identical(session$userData$saved_chats_temizleme_nesli, 1L)
     testthat::expect_identical(kayit$durdur, 1L)
     testthat::expect_null(shiny::isolate(session$userData$.values$current_chat_id))
     testthat::expect_true(shiny::isolate(session$userData$.values$show_welcome))

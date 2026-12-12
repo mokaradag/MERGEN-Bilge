@@ -138,7 +138,14 @@ save_message_to_db <- function(chat_id, msg, new_chat = NULL, receipt = FALSE) {
   on.exit({
     if (!committed) try(DBI::dbRollback(conn), silent = TRUE)
   }, add = TRUE, after = FALSE)
-  if (is.null(chat_id)) chat_id <- create_new_chat_in_db(new_chat$user_id, new_chat$title, conn)
+  if (is.null(chat_id)) {
+    chat_id <- create_new_chat_in_db(new_chat$user_id, new_chat$title, conn)
+  } else if (receipt) {
+    # Silme ile aynı satırı işlem bitene kadar tut; kayıp sahiplikte yazma.
+    sahip <- dbGetQuery(conn, "SELECT ChatID FROM MB_Chats WITH (UPDLOCK, HOLDLOCK)
+      WHERE ChatID = ? AND UserID = ? AND IsDeleted = 0", params = list(chat_id, new_chat$user_id))
+    if (nrow(sahip) != 1L) stop(errorCondition("Söyleşi geçersiz.", class = "mergen_stale_prompt"))
+  }
   order_info <- dbGetQuery(conn, next_order_query, params = list(chat_id))
   next_order <- as.integer(order_info$next_order[1] %||% 1L)
   # Sıra aralığı işlem sonuna kadar kilitli; başka sekme denetim ile yazma arasına giremez.
@@ -341,7 +348,7 @@ clear_all_chats_from_db <- function(user_id) {
   conn <- conn_info$conn
   on.exit(release_connection(conn_info))
 
-  query <- "UPDATE MB_Chats SET IsDeleted = 1 WHERE UserID = ?"
+  query <- "UPDATE MB_Chats WITH (NOWAIT) SET IsDeleted = 1 WHERE UserID = ?"
   affected <- dbExecute(conn, query, params = normalize_db_params(list(user_param)))
 
   if (isTRUE(affected > 0)) .db_chat_remove_image_dir(file.path("user_images", user_param))

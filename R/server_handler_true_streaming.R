@@ -99,14 +99,14 @@ handle_true_streaming_mode <- function(ctx) {
 
   schedule_chat_persist <- function() {
     if (is.null(stream_env$user_prompt_id) || !is.null(stream_env$user_prompt_db_id)) return()
+    # İlk istem hemen kuyruğa girer. Temizleme, gecikme sırasında işi gözden kaçırmaz.
+    if (is.null(stream_env$chat_id)) {
+      if (nzchar(ctx$pending_chat_title %||% "")) mergen_stream_prompt_write(ctx, stream_env)
+      return(invisible(NULL))
+    }
     later::later(function() {
-      if (!is.null(stream_env$prompt_write) || !isTRUE(stream_env$owner_guard())) return(invisible(NULL))
-      # İlk parçadan önce ayrılınsa bile kabul edilmiş yeni istem kaybolmasın.
-      # Tüm sohbetler silindiyse eski sürümden yeni bir kayıt oluşturulmaz.
-      yeni <- is.null(stream_env$chat_id) && nzchar(ctx$pending_chat_title %||% "") &&
-        identical(stream_env$clear_generation, session$userData$saved_chats_temizleme_nesli)
-      if (yeni || (mergen_stream_request_current(ctx, stream_env) &&
-                   mergen_should_run_deferred_stream_persist(active_request_id, req_id, stream_env))) {
+      if (is.null(stream_env$prompt_write) && mergen_stream_request_current(ctx, stream_env) &&
+          mergen_should_run_deferred_stream_persist(active_request_id, req_id, stream_env)) {
         mergen_stream_prompt_write(ctx, stream_env)
       }
       invisible(NULL)

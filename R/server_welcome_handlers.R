@@ -193,37 +193,46 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
   }
   session$userData$refresh_recent_chats <- refresh_recent_chats
 
-  # Sekmeler arası yeni kayıtları ilk çizimden sonra al. Altı satırlık
-  # sonuç tam liste değildir, yerel transkriptleri değiştiremez.
+  # İlk çizim beklemez. İşçi hazır değilse veya sorgu reddedilirse
+  # aynı oturum ve sürüm için yalnız bir kez daha dene.
   onizleme_suruyor <- FALSE
-  eksik_soylesileri_al <- function() {
-    if (onizleme_suruyor || !mergen_startup_async_worker_ready()) return(invisible(NULL))
+  soylesileri_yenile <- function() {
+    if (onizleme_suruyor) return(invisible(NULL))
     uid <- shiny::isolate(resolve_effective_user_id(session, current_user_id))
     if (!isTRUE(uid > 0L)) return(invisible(NULL))
     sahip <- mergen_session_owner_guard(session)
     surum <- session$userData$saved_chats_yetkili_surum
     gecerli <- function() sahip() && identical(surum, session$userData$saved_chats_yetkili_surum)
     onizleme_suruyor <<- TRUE
-    is <- tryCatch(mergen_startup_chat_preview_promise(uid, 6L, session$token, gecerli),
-                   error = promises::promise_reject)
-    promises::catch(promises::then(is, function(sonuc) {
-      onizleme_suruyor <<- FALSE
-      if (!gecerli() || !length(sonuc)) return(NULL)
-      shiny::isolate({
-        yeni <- mergen_saved_chats_drop_deleted(sonuc, session)
-        eksik <- setdiff(names(yeni), names(values$saved_chats))
-        if (length(eksik)) {
-          values$saved_chats <- c(yeni[eksik], values$saved_chats)
-          refresh_recent_chats(values$saved_chats)
+    dene <- function(tekrar = TRUE) {
+      basarisiz <- function(e = NULL) {
+        if (tekrar && gecerli()) {
+          later::later(function() dene(FALSE), delay = 1)
+        } else {
+          onizleme_suruyor <<- FALSE
+          if (!is.null(e) && gecerli()) log_warn("[WELCOME] Son konuşmalar yenilenemedi.")
         }
-      })
-      NULL
-    }), function(e) {
-      onizleme_suruyor <<- FALSE
-      if (gecerli()) log_warn("[WELCOME] Son konuşmalar yenilenemedi.")
-      NULL
-    })
-    invisible(NULL)
+        NULL
+      }
+      if (!gecerli() || !mergen_startup_async_worker_ready()) return(basarisiz())
+      once <- shiny::isolate(values$saved_chats)
+      is <- tryCatch(mergen_startup_chat_preview_promise(uid, 6L, session$token, gecerli),
+                     error = promises::promise_reject)
+      promises::then(is, function(sonuc) {
+        onizleme_suruyor <<- FALSE
+        if (!gecerli() || !length(sonuc)) return(NULL)
+        shiny::isolate({
+          yeni <- mergen_saved_chats_merge_preview(sonuc, once, values$saved_chats, session)
+          if (!identical(yeni, values$saved_chats)) {
+            values$saved_chats <- yeni
+            refresh_recent_chats(yeni)
+          }
+        })
+        NULL
+      }, onRejected = basarisiz)
+      invisible(NULL)
+    }
+    dene()
   }
 
   start_new_chat <- function() {
@@ -236,7 +245,7 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
     # Kayıtlı Söyleşiler aynı reaktif listeyi izliyor. Özet sorgusu ve ikinci
     # bir yenileme hem bu oturumu hem aynı süreçteki diğer oturumları bekletir.
     render_welcome_screen(values$saved_chats, replace_existing = yeniden_kur)
-    if (!onizleme_suruyor) session$onFlushed(eksik_soylesileri_al, once = TRUE)
+    if (!onizleme_suruyor) session$onFlushed(soylesileri_yenile, once = TRUE)
   }
 
   # Fonksiyonları döndür

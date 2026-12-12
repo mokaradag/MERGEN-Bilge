@@ -394,11 +394,28 @@ test_that("durdurulan SSE kısmi yanıtı geçerlidir fakat yeni istek bayat son
 
 # Gerçek yazı sıralamasını çalıştır, yalnız işçi sınırındaki DB çağrısını taklit et.
 .akis_kayit_iscisi <- function(env) {
-  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_llm_true_streaming_task.R"),
-         encoding = "UTF-8", local = env)
-  env$mergen_stream_write <- function(session, user_id, chat_id, message, prompt_id, usage, ...) {
-    stopifnot(!is.null(usage), identical(prompt_id, 23L), identical(chat_id, 7L))
-    promises::promise_resolve(list(chat_id = chat_id, db_id = env$save_message_to_db(chat_id, message)))
+  for (file in c("config_source_manifest.R", "helpers_chat_message_formatting.R",
+                 "helpers_llm_true_streaming_task.R")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", file), encoding = "UTF-8", local = env)
+  }
+  env$.DEFAULT_DB_CLIENT_ENCODING <- env$.DEFAULT_DB_NAME_ENCODING <- "UTF-8"
+  env$safe_source <- function(path, envir) {
+    if (basename(path) == "helpers_db_chat_mutations.R") {
+      envir$mergen_canonical_user_id <- mergen_canonical_user_id
+      envir$log_ai_usage <- function(...) NULL
+      envir$save_message_to_db <- function(chat, message, new_chat, receipt) {
+        expect_true(receipt)
+        expect_identical(chat, 7L)
+        expect_identical(message$prompt_guard, list(user_id = 7L, message_id = 23L))
+        list(chat_id = chat, db_id = env$save_message_to_db(chat, message), message_count = 2L)
+      }
+    }
+  }
+  env$kaydi_calistir <- function(task_fn, globals) {
+    environment(task_fn) <- list2env(globals, parent = baseenv())
+    eski <- options(mergen.db.client_encoding = "UTF-8", mergen.db.name_encoding = "UTF-8")
+    on.exit(options(eski))
+    promises::promise_resolve(task_fn())
   }
 }
 
@@ -423,7 +440,8 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
   rec <- new.env()
   rec$saved <- list()
   env$save_message_to_db <- function(chat, message) {rec$saved <- c(rec$saved, list(message)); 1L}
-  env$tracked_future_promise <- function(task_fn, cancel_check, ...) {
+  env$tracked_future_promise <- function(task_fn, cancel_check, task_type, globals, ...) {
+    if (identical(task_type, "chat_persistence")) return(env$kaydi_calistir(task_fn, globals))
     rec$stream <- environment(task_fn)$stream_env
     rec$current <- cancel_check
     promises::promise(function(resolve, reject) rec$reject <- reject)
@@ -453,9 +471,9 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
     expect_length(rec$saved, 1L)
     expect_identical(rec$saved[[1]]$content, "*Yanıt tamamlanmadı.*\n\nkısmi yanıt")
     expect_identical(rec$saved[[1]]$type, "ai_diagnostic")
-    expect_false(rec$saved[[1]]$include_in_context)
+    expect_null(rec$saved[[1]]$include_in_context)
     expect_false(values$messages[[1]]$include_in_context)
-    expect_false(rec$saved[[1]]$is_streaming)
+    expect_false(values$messages[[1]]$is_streaming)
     expect_null(shiny::isolate(active()))
     expect_false(shiny::isolate(values$is_sending))
     expect_identical(resets, 1L)
@@ -492,7 +510,8 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
     rec$followups <- 0L
     env$mergen_stream_dispatch_followups <- function(...) rec$followups <- rec$followups + 1L
     env$save_message_to_db <- function(chat, message) {rec$saved <- c(rec$saved, list(message)); 1L}
-    env$tracked_future_promise <- function(task_fn, cancel_check, ...) {
+    env$tracked_future_promise <- function(task_fn, cancel_check, task_type, globals, ...) {
+      if (identical(task_type, "chat_persistence")) return(env$kaydi_calistir(task_fn, globals))
       rec$stream <- environment(task_fn)$stream_env
       promises::promise(function(resolve, reject) rec$resolve <- resolve)
     }
@@ -513,7 +532,7 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       values$messages <- list(list(id = rec$stream$msg_id, type = "ai", content = "kısmi yanıt",
                                    is_streaming = TRUE, include_in_context = TRUE))
       # İşçi başarıyla biter; yoklayıcı sonucu henüz tüketmemiştir.
-      rec$resolve(list(success = TRUE, content = "tam yanıt"))
+      rec$resolve(list(success = TRUE, content = "tam yanıt", reasoning = "Türkçe ölçüm"))
       .lifecycle_drain()
       if (change == "stop") { stopped(TRUE); active("cancelled_A") }
       session$flushReact()
@@ -522,11 +541,12 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       if (change == "stop") {
         expect_identical(rec$saved[[1]]$content, "*Yanıt tamamlanmadı.*\n\nkısmi yanıt")
         expect_identical(rec$saved[[1]]$type, "ai_diagnostic")
-        expect_false(rec$saved[[1]]$include_in_context)
+        expect_false(values$messages[[1]]$include_in_context)
       } else {
         expect_identical(rec$saved[[1]]$content, "tam yanıt")
         expect_identical(rec$saved[[1]]$type, "ai")
-        expect_true(rec$saved[[1]]$include_in_context)
+        expect_identical(rec$saved[[1]]$reasoning_content, "Türkçe ölçüm")
+        expect_true(values$messages[[1]]$include_in_context)
       }
       expect_identical(rec$followups, if (change == "stop") 0L else 1L, info = change)
       expect_null(shiny::isolate(active()))

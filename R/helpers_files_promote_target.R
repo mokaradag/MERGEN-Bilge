@@ -7,43 +7,26 @@
 
 MERGEN_PROMOTE_RESERVATION_SUFFIX <- ".mergen-rsv"
 
-# Özel oluşturma, başarısız kopyada silme yetkisini kanıtlar; yabancıya dokunulmaz.
+# Kısmi yazı yalnız bu çağrının oluşturduğu özel dizinde temizlenebilir.
+# Ortak ad, aynı baytları ve dosya numarasını taşısa bile geri alınmaz.
 .mergen_promote_copy_exclusive <- function(staging, hedef) {
-  # Kimliksiz dosya sisteminde temizlenemeyecek kalıcı ad oluşturulmaz.
   if (is.null(.mergen_promote_file_key(dirname(hedef)))) return(FALSE)
-  input <- output <- owned <- NULL
-  complete <- FALSE
-  attempted <- 0
+  dizin <- tempfile(".mb-", tmpdir = dirname(hedef))
+  if (!dir.create(dizin, mode = "0700", showWarnings = FALSE)) return(FALSE)
   on.exit({
-    if (!is.null(input)) try(close(input), silent = TRUE)
-    if (!is.null(output)) {
-      # Açık tanıtıcıdan gerçek baytları, kapalıysa kaynak ve uzunluğu doğrula.
-      if (isTRUE(tryCatch(isOpen(output), error = base::identity))) {
-        attempted <- try(suppressWarnings({
-          flush(output)
-          seek(output, 0, rw = "read")
-          openssl::sha256(output)
-        }), silent = TRUE)
-      }
-      try(close(output), silent = TRUE)
-    }
-    if (!complete && !is.null(owned)) .mergen_promote_discard_partial(staging, hedef, owned, attempted)
-  }, add = TRUE)
+    silindi <- try(unlink(dizin, recursive = TRUE, expand = FALSE), silent = TRUE)
+    if (!isTRUE(silindi == 0L))
+      message("[DOSYA] Özel kopya dizini temizlenemedi.")
+  })
   isTRUE(tryCatch({
-    input <- file(staging, "rb")
-    output <- file(hedef, "w+xb")
-    owned <- .mergen_promote_file_key(hedef)
-    if (is.null(owned)) stop("Kopya dosyasının fiziksel kimliği doğrulanamadı.")
-    # file.copy gibi: kip desteklenmeyen paylaşımda kopya yine tamamlanabilir.
-    Sys.chmod(hedef, mode = file.info(staging)$mode[1], use_umask = FALSE)
-    while (length(bytes <- readBin(input, "raw", n = 65536L))) {
-      attempted <- attempted + length(bytes)
-      writeBin(bytes, output)
-    }
-    close(output)
-    output <- NULL
-    complete <- TRUE
-    TRUE
+    # Ad ve dosya türüne bağlı yazma hataları ortak adı açmadan ortaya çıksın.
+    ozel <- mergen_upload_artifact_path(file.path(dizin, basename(hedef)), "")
+    .mergen_promote_write_exclusive(staging, ozel, ozel = TRUE)
+    if (!isTRUE(file.size(ozel) == file.size(staging))) return(FALSE)
+    if (isTRUE(suppressWarnings(file.link(ozel, hedef)))) return(TRUE)
+    # Sabit bağlantısız paylaşımda yalnız özel oluşturma kullanılabilir.
+    # Kapanış belirsizse ortak adı koru ve terfiyi başarısız bildir.
+    .mergen_promote_write_exclusive(ozel, hedef)
   }, error = base::identity, warning = base::identity))
 }
 

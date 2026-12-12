@@ -697,8 +697,17 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
         return()
       }
 
-      clear_all_chats_from_db(effective_user_id)
-      # Bekleyen ilk istem, başarılı temizleme sonrasında yeni bir satır açamaz.
+      # Aynı süreçte ilk istem bitmeden silme başarısı bildirme. Başka bir
+      # süreçte kilitli satır varsa NOWAIT ile beklemeden geri dön.
+      if (mergen_stream_creation_pending(effective_user_id)) {
+        showToast(session, "İlk istem kaydediliyor. Kayıt bitince tekrar deneyin.", "warning")
+        return()
+      }
+      silindi <- tryCatch(clear_all_chats_from_db(effective_user_id), error = function(e) NA_integer_)
+      if (!isTRUE(silindi >= 0L)) {
+        showToast(session, "Söyleşiler temizlenemedi. Lütfen tekrar deneyin.", "warning")
+        return()
+      }
       session$userData$saved_chats_temizleme_nesli <- (session$userData$saved_chats_temizleme_nesli %||% 0L) + 1L
       session$userData$saved_chats_yetkili_surum <- (session$userData$saved_chats_yetkili_surum %||% 0L) + 1L
       values$saved_chats <- list()

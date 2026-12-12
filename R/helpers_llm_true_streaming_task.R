@@ -60,9 +60,10 @@ mergen_stream_write <- function(session, user_id, chat_id, message, title = NULL
                message = message[intersect(names(message), alanlar)], usage = usage)
   # Gönderim bu yazıyı bekler. Uzun dosya alımıyla aynı yuvaya
   # kilitlenmemesi için sınırlı etkileşimli şeritte çalışır.
-  yeni <- is.null(chat_id)
   oturum <- session$userData
   nesil <- oturum$saved_chats_temizleme_nesli
+  gecerli <- function() identical(nesil, oturum$saved_chats_temizleme_nesli)
+  if (is.null(chat_id)) attr(gecerli, "ilk_istem_sahibi") <- mergen_canonical_user_id(user_id)
   tracked_future_promise(
     task_fn = function() {
       options(mergen.db.client_encoding = encoding, mergen.db.name_encoding = name_encoding)
@@ -89,27 +90,55 @@ mergen_stream_write <- function(session, user_id, chat_id, message, title = NULL
     dependency_mode = "explicit", packages = c("DBI", "logger"),
     globals = list(record = veri, safe_source = safe_source, paths = file.path(getwd(), yollar),
                    encoding = .DEFAULT_DB_CLIENT_ENCODING, name_encoding = .DEFAULT_DB_NAME_ENCODING),
-    cancel_check = function() !yeni || identical(nesil, oturum$saved_chats_temizleme_nesli),
+    cancel_check = gecerli,
     execution_timeout = 90, queue_timeout = 60
   )
 }
 
-# Yalnız kaydın sahibi olan mesajı güncelle; liste konumu kimlik değildir.
-# Başka bir söyleşiye geçildiyse etkin transkripte hiç dokunma.
+# Kuyruk, çalışan süreç ve henüz durduğu doğrulanmamış iş aynı defterdedir.
+# Bu denetim yalnız bu Shiny sürecinin kabul ettiği işleri kapsar.
+mergen_stream_creation_pending <- function(user_id) {
+  uid <- mergen_canonical_user_id(user_id)
+  for (job in .MERGEN_CANCELLABLE_WORKERS$jobs) {
+    if (identical(attr(job$current, "ilk_istem_sahibi"), uid)) return(TRUE)
+  }
+  FALSE
+}
+
+mergen_stream_write_valid <- function(ctx, stream, chat_id) {
+  ud <- ctx$session$userData
+  isTRUE(stream$owner_guard()) &&
+    identical(stream$clear_generation, ud$saved_chats_temizleme_nesli) &&
+    !any(as.character(chat_id) %in% ud$saved_chats_silinenler)
+}
+
+# Başarısız yazıyı yalnız bilinen söyleşide, yeniden INSERT denemeden koru.
+mergen_stream_keep_unsaved <- function(ctx, stream, chat_id, message) {
+  key <- as.character(chat_id)
+  if (mergen_canonical_user_id(chat_id) <= 0L || !mergen_stream_write_valid(ctx, stream, chat_id) ||
+      is.null(ctx$values$saved_chats[[key]])) return(invisible(NULL))
+  message["db_id"] <- list(NULL)
+  message$yalnizca_gorunum <- NULL
+  chat_store_message_in_saved_chats(ctx$values, message, chat_id)
+  ctx$values$saved_chats[[key]]$transkript_yenile <- TRUE
+}
+
+# Yalnız tekil yerel kimliğe DB kimliği ver. Yeniden açılmış veya ayrılmış
+# söyleşide aynı makbuz özeti kullanılır; etkin transkript değiştirilmez.
 mergen_stream_record_write <- function(ctx, stream, message, result, prompt = FALSE) {
-  if (!isTRUE(stream$owner_guard())) return(invisible(NULL))
+  if (mergen_canonical_user_id(result$chat_id) <= 0L || mergen_canonical_user_id(result$db_id) <= 0L ||
+      !mergen_stream_write_valid(ctx, stream, result$chat_id)) return(invisible(NULL))
   session <- ctx$session
   values <- ctx$values
   key <- as.character(result$chat_id)
-  if (key %in% session$userData$saved_chats_silinenler) return(invisible(NULL))
+  if (!is.null(stream$chat_id) && !identical(as.character(stream$chat_id), key)) return(invisible(NULL))
   current <- mergen_stream_request_current(ctx, stream, completed = TRUE)
-  # Başka bir söyleşinin silinmesi, henüz kimliği alınmamış ilk istemi
-  # geçersiz kılmaz. Tekil silmeler yukarıda kimlikle denetlenir.
-  if (!identical(stream$clear_generation, session$userData$saved_chats_temizleme_nesli)) return(invisible(NULL))
-  message$db_id <- result$db_id
   if (current) {
     idx <- which(vapply(values$messages, function(m) identical(m$id, message$id), logical(1)))
-    if (length(idx) != 1L) return(invisible(NULL))
+    current <- length(idx) == 1L
+  }
+  once <- values$saved_chats[[key]]
+  if (current) {
     if (prompt) {
       stream$chat_id <- values$current_chat_id <- result$chat_id
       stream$user_prompt_db_id <- result$db_id
@@ -117,21 +146,21 @@ mergen_stream_record_write <- function(ctx, stream, message, result, prompt = FA
     values$messages[[idx]]$db_id <- result$db_id
     message <- values$messages[[idx]]
   }
-  entry <- values$saved_chats[[key]]
-  if (!current && !is.null(entry)) {
-    # Arada A -> B -> A yapılmış veya tam liste okunmuş olabilir. Eski
-    # transkripti eklemek yerine bir sonraki açılışta DB ile uzlaştır.
-    entry$transkript_yenile <- TRUE
-    entry$message_count <- max(entry$message_count %||% 0L, result$message_count %||% 0L)
-    zaman <- result$last_message_timestamp
-    onceki <- mergen_chat_activity_seconds(entry$last_message_timestamp %||% entry$timestamp)
-    if (!is.null(zaman) && (is.na(onceki) || as.numeric(zaman) > onceki)) {
-      entry$last_message_timestamp <- zaman
-    }
-    values$saved_chats[[key]] <- entry
-  } else {
+  if (current || is.null(once)) {
+    message$db_id <- result$db_id
     chat_store_message_in_saved_chats(values, message, result$chat_id, ctx$pending_chat_title)
   }
+  entry <- values$saved_chats[[key]]
+  kayitsiz <- sum(vapply(entry$messages, mergen_chat_message_unsaved, logical(1)))
+  entry$message_count <- max(once$message_count, length(entry$messages),
+                             result$message_count + kayitsiz, na.rm = TRUE)
+  if (!current || entry$message_count > length(entry$messages)) entry$transkript_yenile <- TRUE
+  zaman <- result$last_message_timestamp
+  onceki <- mergen_chat_activity_seconds(once$last_message_timestamp)
+  if (!is.null(zaman)) {
+    entry$last_message_timestamp <- if (isTRUE(onceki > as.numeric(zaman))) once$last_message_timestamp else zaman
+  }
+  values$saved_chats[[key]] <- entry
   if (!current && isTRUE(values$show_welcome) && is.function(session$userData$refresh_recent_chats)) {
     session$userData$refresh_recent_chats(values$saved_chats)
   }
@@ -146,19 +175,20 @@ mergen_stream_prompt_write <- function(ctx, stream) {
     return(promises::promise_resolve(list(chat_id = stream$chat_id, db_id = stream$user_prompt_db_id)))
   }
   prompt <- ctx$user_prompt_msg
-  nesil <- ctx$session$userData$saved_chats_temizleme_nesli
-  work <- tryCatch(mergen_stream_write(ctx$session, ctx$current_user_id, stream$chat_id,
-                                       prompt, title = ctx$pending_chat_title),
-                   error = function(e) promises::promise_reject(e))
+  if (!mergen_stream_write_valid(ctx, stream, stream$chat_id)) return(promises::promise_resolve(NULL))
+  work <- tryCatch({
+    if (isTRUE(prompt$kayit_belirsiz)) stop("İstem daha önce yazılmaya çalışıldı.")
+    mergen_stream_write(ctx$session, ctx$current_user_id, stream$chat_id, prompt, title = ctx$pending_chat_title)
+  }, error = function(e) promises::promise_reject(e))
   stream$prompt_write <- promises::then(work, function(result) {
     shiny::isolate(mergen_stream_record_write(ctx, stream, prompt, result, prompt = TRUE))
     result
   }, onRejected = function(e) {
-    if (!identical(nesil, ctx$session$userData$saved_chats_temizleme_nesli)) return(NULL)
+    if (!mergen_stream_write_valid(ctx, stream, stream$chat_id)) return(NULL)
+    stream$bayat_istem <- inherits(e, "mergen_stale_prompt")
+    if (!stream$bayat_istem) shiny::isolate(mergen_stream_keep_unsaved(ctx, stream, stream$chat_id, prompt))
     log_warn(sprintf("[CHAT] İstem kaydı doğrulanamadı: %s", mergen_db_error_log_summary(e)))
-    if (isTRUE(stream$owner_guard())) {
-      showToast(ctx$session, "İstem kaydı doğrulanamadı. Yanıt kaydedilmeyecek. Ayrılmadan önce metni kopyalayın.", "error")
-    }
+    showToast(ctx$session, "İstem kaydı doğrulanamadı. Yanıt kaydedilmeyecek. Ayrılmadan önce metni kopyalayın.", "error")
     NULL
   })
   stream$prompt_write
@@ -167,45 +197,47 @@ mergen_stream_prompt_write <- function(ctx, stream) {
 mergen_stream_finish_write <- function(ctx, stream, message, usage, cleanup, followups) {
   force(message)
   force(usage)
+  chat_id <- stream$chat_id
   save_response <- function(prompt) {
     if (is.null(prompt)) return(NULL)
+    chat_id <<- prompt$chat_id
+    if (!mergen_stream_write_valid(ctx, stream, chat_id)) return(NULL)
     kayit <- message
     if (!usage$success) kayit$type <- "ai_diagnostic"
     mergen_stream_write(ctx$session, ctx$current_user_id, prompt$chat_id, kayit,
                         prompt_id = prompt$db_id, usage = usage)
   }
-  finish <- function(result) {
+  finish <- function(result, error = NULL) {
     on.exit(cleanup(), add = TRUE)
-    if (is.null(result)) return(invisible(NULL))
-    if (isFALSE(result$kullanim_yazildi)) log_warn("[CHAT] Yanıt kaydedildi, kullanım kaydı yazılamadı.")
-    shiny::isolate({
-      mergen_stream_record_write(ctx, stream, message, result)
-      if (usage$success && isTRUE(stream$pk_validated) &&
-          mergen_stream_may_publish(ctx, stream)) followups()
-    })
-    invisible(NULL)
-  }
-  failed <- function(e) {
-    on.exit(cleanup(), add = TRUE)
-    log_warn(sprintf("[CHAT] Yanıt kaydı doğrulanamadı: %s", mergen_db_error_log_summary(e)))
-    if (!isTRUE(stream$owner_guard())) return(invisible(NULL))
-    shiny::isolate({
-      if (mergen_stream_request_current(ctx, stream)) {
-        idx <- which(vapply(ctx$values$messages, function(m) identical(m$id, message$id), logical(1)))
-        if (length(idx) == 1L && inherits(e, "mergen_stale_prompt")) {
-          ctx$values$messages[[idx]]$bayat_istem <- TRUE
-          ctx$values$messages[[idx]]$include_in_context <- FALSE
-          mergen_saved_chats_mark_transcript_stale(ctx$values)
-        } else if (length(idx) == 1L) {
-          # Yazı doğrulanamadığında yanıtı oturumda koru, ikinci kez yazma.
-          chat_store_message_in_saved_chats(ctx$values, message)
-        }
-      }
+    if (!mergen_stream_write_valid(ctx, stream, chat_id)) return(invisible(NULL))
+    if (!is.null(error)) {
+      log_warn(sprintf("[CHAT] Yanıt kaydı doğrulanamadı: %s", mergen_db_error_log_summary(error)))
       showToast(ctx$session, "Yanıt kaydı doğrulanamadı. Kayıt durumunu denetleyin.", "error")
+    }
+    shiny::isolate({
+      if (inherits(error, "mergen_stale_prompt") || isTRUE(stream$bayat_istem)) {
+        if (mergen_stream_request_current(ctx, stream)) {
+          idx <- which(vapply(ctx$values$messages, function(m) identical(m$id, message$id), logical(1)))
+          if (length(idx) == 1L) {
+            ctx$values$messages[[idx]]$bayat_istem <- TRUE
+            ctx$values$messages[[idx]]$include_in_context <- FALSE
+          }
+          mergen_saved_chats_mark_transcript_stale(ctx$values)
+        }
+        return(invisible(NULL))
+      }
+      if (is.null(result)) {
+        mergen_stream_keep_unsaved(ctx, stream, chat_id, message)
+      } else {
+        if (isFALSE(result$kullanim_yazildi)) log_warn("[CHAT] Yanıt kaydedildi, kullanım kaydı yazılamadı.")
+        mergen_stream_record_write(ctx, stream, message, result)
+      }
+      if (usage$success && isTRUE(stream$pk_validated) && mergen_stream_may_publish(ctx, stream) &&
+          sum(vapply(ctx$values$messages, function(m) identical(m$id, message$id), logical(1))) == 1L) followups()
     })
     invisible(NULL)
   }
   work <- promises::then(mergen_stream_prompt_write(ctx, stream), save_response)
-  promises::then(work, finish, onRejected = failed)
+  promises::then(work, finish, onRejected = function(e) finish(NULL, e))
   invisible(NULL)
 }

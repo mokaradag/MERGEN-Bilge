@@ -116,6 +116,36 @@ mergen_saved_chats_merge_newer <- function(db_chats, dispatch_snapshot, current,
   mergen_saved_chats_carry_unsaved(sonuc, current, db_chats, length(c(yerel_yeni, etkin)) > 0L)
 }
 
+# Altı satırlık önizleme yalnız dönen anahtarları günceller. Tam liste
+# birleştirmesinin yerel düzenleme ve kayıtsız mesaj kuralları burada da geçerli.
+mergen_saved_chats_merge_preview <- function(preview, snapshot, current, session) {
+  okuma <- attr(preview, "mergen_okuma_zamani")
+  preview <- mergen_saved_chats_drop_deleted(preview, session)
+  if (!length(preview)) return(current)
+  ids <- names(preview)
+  once <- snapshot[intersect(ids, names(snapshot))]
+  simdi <- current[intersect(ids, names(current))]
+  yeni <- mergen_saved_chats_merge_newer(preview, once, simdi, db_okuma_zamani = okuma)
+  for (k in intersect(names(yeni), names(simdi))) {
+    yerel <- simdi[[k]]
+    ozet <- yeni[[k]]
+    # Özet bir transkript değildir. Hidrasyon ve yerel oluşturma kanıtı kalır.
+    if (!identical(yerel$title, once[[k]]$title)) ozet$title <- yerel$title
+    if (isTRUE(ozet$message_count > yerel$message_count)) yerel$transkript_yenile <- TRUE
+    if (isTRUE(ozet$message_count < yerel$message_count) ||
+        isTRUE(mergen_chat_activity_seconds(yerel$last_message_timestamp) >
+               mergen_chat_activity_seconds(ozet$last_message_timestamp))) {
+      ozet$last_message_timestamp <- yerel$last_message_timestamp
+    }
+    if (isTRUE(ozet$message_count < yerel$message_count)) ozet$message_count <- yerel$message_count
+    alanlar <- intersect(names(ozet), c("title", "timestamp", "message_count", "last_message_timestamp", "transkript_yenile"))
+    yerel[alanlar] <- ozet[alanlar]
+    yeni[[k]] <- yerel
+  }
+  current[names(yeni)] <- yeni
+  current
+}
+
 # Sonuçtaki söyleşinin yerel önbelleğinde kayıtsız (DB'ye yazılamamış) mesaj
 # varsa yerel transkript korunur ve açılışta kapsamlı yeniden okuma istenir;
 # hidrasyon uzlaştırması kayıtsız mesajı konumuyla geri ekler.

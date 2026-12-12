@@ -128,52 +128,26 @@ mergen_upload_lane_lock <- function(path, wait_sec = getOption("mergen.upload_la
   info <- tryCatch(fs::file_info(path), error = function(e) NULL)
   if (is.null(info) || NROW(info) != 1L || !isTRUE(is.finite(info$device_id)) ||
       !isTRUE(is.finite(info$inode) && info$inode > 0)) return(NULL)
-  # Büyük Windows dosya numaraları çift duyarlıkta aynı değere yuvarlanabilir.
-  # Oluşturma zamanı varsa ikinci bir dosyanın aynı anahtarı almasını önle.
-  as.list(info[intersect(c("device_id", "inode", "birth_time"), names(info))])
+  as.list(info[c("device_id", "inode")])
 }
 
-# Oluşturma zamanı da çakışabilir. Yalnız hata yolunda, kısmi hedefin
-# kaynağın başlangıcıyla tutarlı olduğunu sabit bellekle doğrula.
-.mergen_promote_copy_matches <- function(staging, hedef, beklenen) {
-  isTRUE(tryCatch({
-    kopya <- base::file(hedef, "rb")
-    on.exit(base::close(kopya))
-    if (is.raw(beklenen)) return(identical(openssl::sha256(kopya), beklenen))
-    if (!is.numeric(beklenen) || !isTRUE(file.size(hedef) == beklenen)) return(FALSE)
-    kaynak <- base::file(staging, "rb")
-    on.exit(base::close(kaynak), add = TRUE)
-    repeat {
-      parca <- readBin(kopya, "raw", n = 65536L)
-      if (!length(parca)) return(beklenen == 0)
-      beklenen <- beklenen - length(parca)
-      if (beklenen < 0 || !identical(parca, readBin(kaynak, "raw", n = length(parca)))) return(FALSE)
-    }
-  }, error = base::identity, warning = base::identity))
-}
-
-# Ortak hedef adını asla silme. Son denetimle taşıma arasında değişen
-# dosyayı yalnız boş bir ada, mevcut dosyayı ezmeyen bağlantıyla geri koy.
-.mergen_promote_discard_partial <- function(staging, hedef, owned, beklenen) {
-  if (!identical(.mergen_promote_file_key(hedef), owned)) return(invisible(FALSE))
-  if (!.mergen_promote_copy_matches(staging, hedef, beklenen)) {
-    message("[DOSYA] Kısmi kopyanın boyutu veya içeriği doğrulanamadı, hedef korundu.")
-    return(invisible(FALSE))
-  }
-  ayrilan <- tempfile(pattern = ".mb-", tmpdir = dirname(hedef))
-  # Aynı dizinde yalnız yeniden adlandır. Windows'ta Türkçe yolları fs
-  # ile işle, taşıma hatasında kopyala-sil yoluna düşme.
-  if (inherits(try(fs::file_move(hedef, ayrilan), silent = TRUE), "try-error")) return(invisible(FALSE))
-  if (identical(.mergen_promote_file_key(ayrilan), owned) &&
-      .mergen_promote_copy_matches(staging, ayrilan, beklenen)) {
-    return(invisible(unlink(ayrilan, force = TRUE) == 0L))
-  }
-  if (isTRUE(suppressWarnings(file.link(ayrilan, hedef)))) {
-    unlink(ayrilan)
+# Her iki akış da ancak boş bir adla açılabilir. Ortak adda kip sonradan değiştirilmez.
+.mergen_promote_write_exclusive <- function(kaynak, yol, ozel = FALSE) {
+  input <- file(kaynak, "rb")
+  on.exit(try(close(input), silent = TRUE))
+  kip <- file.info(kaynak)$mode[1]
+  if (!ozel && .Platform$OS.type != "windows") {
+    maske <- Sys.umask(as.octmode(bitwAnd(bitwNot(as.integer(kip)), 511L)))
+    output <- tryCatch(file(yol, "w+xb"), finally = Sys.umask(maske))
   } else {
-    warning(sprintf("Değişen hedef geri konamadı, ayrı adla korundu: %s", basename(ayrilan)), call. = FALSE)
+    output <- file(yol, "w+xb")
   }
-  invisible(FALSE)
+  on.exit(if (!is.null(output)) try(close(output), silent = TRUE), add = TRUE)
+  if (ozel) Sys.chmod(yol, mode = kip, use_umask = FALSE)
+  while (length(bytes <- readBin(input, "raw", n = 65536L))) writeBin(bytes, output)
+  close(output)
+  output <- NULL
+  TRUE
 }
 
 # Görünürlük deneme sayısını güvenli bir tam sayıya indirger (NA/Inf/metin ->
