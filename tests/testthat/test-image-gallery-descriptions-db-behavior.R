@@ -172,7 +172,10 @@ testthat::test_that("açıklama okuma hatası uyarısında SQL gövdesi maskelen
   )
   testthat::expect_true(isTRUE(attr(out, "okuma_hatasi")))
   testthat::expect_match(uyari, "<SQL gizlendi>", fixed = TRUE)
-  testthat::expect_false(grepl("MB_Messages", uyari, fixed = TRUE))
+  # Deyimin hiçbir parçası (tablo, sütun, koşul, kimlik değeri) uyarıya sızmaz.
+  for (parca in c("SELECT", "MessageContent", "MB_Messages", "WHERE", "UserID", "42")) {
+    testthat::expect_false(grepl(parca, uyari, fixed = TRUE), info = parca)
+  }
 })
 
 testthat::test_that("söyleşi başlığı okuma hatası güvenle yakalanır ve işaretlenir", {
