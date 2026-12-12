@@ -697,13 +697,16 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
         return()
       }
 
-      # Aynı süreçte ilk istem bitmeden silme başarısı bildirme. Başka bir
-      # süreçte kilitli satır varsa NOWAIT ile beklemeden geri dön.
+      # Yerel kuyruk için açıklayıcı uyarı ver. Diğer süreçler aynı
+      # kullanıcı kilidini silme işleminin içinde beklemeden sınar.
       if (mergen_stream_creation_pending(effective_user_id)) {
         showToast(session, "İlk istem kaydediliyor. Kayıt bitince tekrar deneyin.", "warning")
         return()
       }
-      silindi <- tryCatch(clear_all_chats_from_db(effective_user_id), error = function(e) NA_integer_)
+      silindi <- tryCatch(clear_all_chats_from_db(effective_user_id), error = function(e) {
+        log_warn(sprintf("[CHAT] Söyleşiler temizlenemedi: %s", mergen_db_error_log_summary(e)))
+        NA_integer_
+      })
       if (!isTRUE(silindi >= 0L)) {
         showToast(session, "Söyleşiler temizlenemedi. Lütfen tekrar deneyin.", "warning")
         return()

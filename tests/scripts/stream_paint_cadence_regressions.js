@@ -9,6 +9,10 @@ const timers = new Map();
 const icerik = { textContent: '' };
 const mesaj = { dataset: {}, querySelector: () => icerik };
 const handlers = {};
+const dugmeler = ['like-btn', 'dislike-btn', 'copy'].map(ad => ({
+  matches: secici => secici.includes('.' + ad), classList: { remove() {} }, style: {}
+}));
+const kutu = { querySelector: () => null, querySelectorAll: () => dugmeler };
 let kaydirmaSayisi = 0;
 const pencere = {
   isNearBottom: true,
@@ -17,7 +21,7 @@ const pencere = {
 };
 const baglam = vm.createContext({
   window: pencere,
-  document: { getElementById: id => id === 'cevap' ? mesaj : null },
+  document: { getElementById: id => id === 'cevap' ? mesaj : id === 'message_wrapper_cevap' ? kutu : null },
   Shiny: { addCustomMessageHandler: (ad, fn) => { handlers[ad] = fn; } },
   clearTimeout: id => timers.delete(id),
   $: () => ({ ready: fn => fn() })
@@ -49,6 +53,7 @@ for (let ms = 0; ms <= 40; ms += 5) {
   assert.ok(timers.size <= 1, 'en çok bir çizim beklemeli');
 }
 handlers.finalizeStreamingMessage({ id: 'cevap', requestId: 'istek', html: '<p>tamam</p>' });
+assert.deepEqual(dugmeler.map(d => d.disabled), [true, true, false], 'kayıt sürerken yalnız geri bildirim bekler');
 ilerle(100);
 assert.equal(timers.size, 0, 'sonradan gelen zamanlayıcı nihai yanıtı değiştirmemeli');
 assert.equal(mesaj.innerHTML, '<p>tamam</p>');

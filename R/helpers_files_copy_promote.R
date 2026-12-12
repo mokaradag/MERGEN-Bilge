@@ -9,8 +9,7 @@
 # borcu tavanındadır; bu yüzden aşamalama burada tutulur ve ondan ÖNCE yüklenir.
 # ==============================================================================
 
-# Staging dosyası kalıcı hedefle AYNI dizinde durur: aynı birim üzerinde
-# `file.rename()` terfisi mümkün olur, yarım kopya başka bir kökte kalmaz.
+# Staging dosyası kalıcı hedefle aynı dizinde durur; yarım kopya yayımlanmaz.
 MERGEN_UPLOAD_STAGING_SUFFIX <- ".mergen-part"
 
 mergen_upload_staging_path <- function(final_dest) {
@@ -84,7 +83,7 @@ mergen_copy_upload_staged <- function(datapath, final_dest, base_root,
   # TERFİ, OLUŞTURMA anlamlıdır; DEĞİŞTİRME değil. `R/helpers_files.R` var OLMAYAN
   # bir aday seçer, ancak `tempfile()` adı SÜREÇLER ARASINDA rezerve etmez: iki
   # çağrı aynı boş `hedef` adını seçebilir. Terfi bu yüzden sahiplik kanıtlı
-  # yardımcıya devredilir (`file.link()` -> rezervasyon -> `file.rename()`).
+  # yardımcıya devredilir. Rezervasyon da ortak hedefi değiştirme yetkisi vermez.
   if (var_mi(hedef)) {
     temizle(staging)
     stop(sprintf("Kalıcı hedef zaten var; üzerine yazılmadı: %s", basename(hedef)))
@@ -116,10 +115,7 @@ mergen_copy_upload_staged <- function(datapath, final_dest, base_root,
   }
 
   if (!isTRUE(terfi_sonuc$ok)) {
-    # Yarıda kalan hedefi YALNIZCA bu çağrı oluşturmuş olabilir; EŞZAMANLI
-    # beliren hedef `yabanci` olarak işaretlenir ve DOKUNULMAZ.
-    if (!isTRUE(terfi_sonuc$yabanci) && (is.null(transaction) ||
-        file_ingestion_artifact_owned(list(dest = hedef, artifact_id = transaction$id)))) temizle(hedef)
+    # Yayın başarısızsa ortak ad üzerinde hiçbir silme yetkimiz yoktur.
     temizle(staging)
     # Terfi olmadı: "terfi bekliyor" kanıtı geri almayı bekletmesin.
     if (!is.null(transaction)) unlink(paste0(file_ingestion_owner_path(hedef), ".identity"), force = TRUE)

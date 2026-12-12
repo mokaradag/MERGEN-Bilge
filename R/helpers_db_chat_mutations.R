@@ -31,11 +31,7 @@ sanitize_input <- function(text) {
   return(text)
 }
 
-# ------------------------------------------------------------------------------
-# MESAJ REASONINGCONTENT GÜNCELLEME YARDIMCISI
-# ------------------------------------------------------------------------------
-# Not: save_message_to_db() eski şemalarla uyumlu kalabilir. Bu yardımcı,
-# ReasoningContent sütunu varsa kaydı güvenli şekilde sonradan günceller.
+# ReasoningContent sütunu varsa kaydı sonradan günceller.
 update_message_reasoning_content <- function(message_id, reasoning_content) {
   if (is.null(message_id) || is.na(message_id)) {
     return(invisible(FALSE))
@@ -108,7 +104,11 @@ save_message_to_db <- function(chat_id, msg, new_chat = NULL, receipt = FALSE) {
   # İşlem-güvenli bağlantı: havuz aktifse gerçek bağlantı ödünç alınır (havuz
   # nesnesi DEĞİL); havuz katmanı yoksa (izole test) doğrudan bağlantıya düşülür.
   use_pool_tx <- exists("db_acquire_tx_connection", mode = "function", inherits = TRUE)
-  conn_info <- if (use_pool_tx) db_acquire_tx_connection("primary") else get_connection()
+  conn_info <- tryCatch(if (use_pool_tx) db_acquire_tx_connection("primary") else get_connection(),
+    error = function(e) {
+      class(e) <- c("mergen_connection_unavailable", class(e))
+      stop(e)
+    })
   conn <- conn_info$conn
   on.exit(if (use_pool_tx) db_release_tx_connection(conn_info) else release_connection(conn_info))
 
@@ -180,11 +180,10 @@ save_message_to_db <- function(chat_id, msg, new_chat = NULL, receipt = FALSE) {
   }, error = function(e) {
     hata <- conditionMessage(e)
 
-    yalnizca_sema_uyumsuzlugu <- grepl(
-      "ReasoningContent|Invalid column name|unknown column|no such column",
-      hata,
-      ignore.case = TRUE
-    )
+    # Bağlantı hatası sorgu metnini de taşıyabilir. Sütun adı tek başına kanıt değildir.
+    yalnizca_sema_uyumsuzlugu <- grepl("ReasoningContent", hata, ignore.case = TRUE) &&
+      grepl("42S22|Invalid column name|unknown column|no such column|has no column named|geçersiz sütun adı",
+            hata, ignore.case = TRUE)
 
     if (!isTRUE(yalnizca_sema_uyumsuzlugu)) {
       stop(e)
@@ -249,9 +248,10 @@ save_message_safely <- function(chat_id, message, user_id = NULL) {
 
     cat(log_json, "\n", file = log_file, append = TRUE, useBytes = TRUE)
     warning(paste("Message save failed, logged to:", log_file))
+    if (inherits(e, "mergen_connection_unavailable") && identical(message$type, "user")) stop(e)
     return(NULL)
   })
-}                          
+}
 
 # Update an existing message's content in the database
 update_message_content_in_db <- function(message_id, new_content) {
@@ -344,10 +344,11 @@ clear_all_chats_from_db <- function(user_id) {
     return(invisible(0L))
   }
 
+  kilit <- mergen_chat_mutation_lock(user_param, exclusive = TRUE)
+  on.exit(filelock::unlock(kilit$lock))
   conn_info <- get_connection()
   conn <- conn_info$conn
-  on.exit(release_connection(conn_info))
-
+  on.exit(release_connection(conn_info), add = TRUE, after = FALSE)
   query <- "UPDATE MB_Chats WITH (NOWAIT) SET IsDeleted = 1 WHERE UserID = ?"
   affected <- dbExecute(conn, query, params = normalize_db_params(list(user_param)))
 

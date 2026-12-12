@@ -338,6 +338,8 @@ testthat::test_that("sıfırlamanın gecikmeli karşılama adımları söyleşi 
 testthat::test_that("Tümünü Temizle etkin söyleşiyi tek silmeyle aynı sıfırlama yoluyla bırakır", {
   kayit <- new.env()
   env <- .silme_ortami(kayit)
+  env$mergen_db_error_log_summary <- function(e) "güvenli özet"
+  env$log_warn <- function(msg) kayit$uyari <- msg
   kayit$bekliyor <- TRUE
   env$mergen_stream_creation_pending <- function(user_id) kayit$bekliyor
   env$clear_all_chats_from_db <- function(user_id) {
@@ -367,6 +369,7 @@ testthat::test_that("Tümünü Temizle etkin söyleşiyi tek silmeyle aynı sıf
     kayit$bekliyor <- FALSE
     temizle(2L)
     session$flushReact()
+    testthat::expect_identical(kayit$uyari, "[CHAT] Söyleşiler temizlenemedi: güvenli özet")
     testthat::expect_null(session$userData$saved_chats_temizleme_nesli)
     testthat::expect_identical(session$userData$.values$current_chat_id, "1")
     temizle(3L)

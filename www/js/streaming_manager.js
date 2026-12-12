@@ -177,7 +177,12 @@ $(document).ready(function() {
             actionButtons.forEach(btn => {
                 btn.classList.remove('streaming-hidden');
                 btn.style.display = 'inline-flex';
-                btn.disabled = false;
+                // İstek kimlikli gerçek akışta geri bildirimi kayıt makbuzu açar.
+                if (data.requestId && btn.matches('.like-btn, .dislike-btn')) {
+                    btn.disabled = true;
+                } else {
+                    btn.disabled = false;
+                }
             });
         }
 

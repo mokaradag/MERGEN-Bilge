@@ -368,7 +368,7 @@ mergen_startup_chat_preview_format_staged <- function(raw_frame, dilim = 500L, g
 mergen_startup_chat_preview_promise <- function(user_id,
                                                 limit = 6L,
                                                 session_token = NULL,
-                                                gecerli_mi = NULL) {
+                                                gecerli_mi = NULL, ayri_surec = FALSE) {
   preview_globals <- mergen_startup_chat_preview_globals(user_id, limit = limit)
 
   # Yerel kopyalar test stub'larının (env yeniden bağlamayan senkron sarmalayıcı)
@@ -382,7 +382,12 @@ mergen_startup_chat_preview_promise <- function(user_id,
   startup_preview_login_timeout <- preview_globals$startup_preview_login_timeout
   startup_preview_query_timeout <- preview_globals$startup_preview_query_timeout
 
-  raw_promise <- tracked_future_promise(
+  # Sıralı planda ana döngüde sorgu çalıştırma. Aynı dar yükü sınırlı işçiye ver.
+  gonder <- if (ayri_surec) function(..., start_check) {
+    stopifnot(is.function(start_check))
+    tracked_future_promise(..., cancel_check = start_check, execution_timeout = 90, queue_timeout = 30)
+  } else tracked_future_promise
+  raw_promise <- gonder(
     task_fn = function() {
       # Geçersiz kimlikte bağlantı hiç açılmaz.
       if (length(startup_preview_user_id) != 1L || is.na(startup_preview_user_id) ||

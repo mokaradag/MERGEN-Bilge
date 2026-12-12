@@ -110,6 +110,10 @@ chat_add_message <- function(session, values, settings_data, output,
 		  try(update_message_reasoning_content(new_db_id, new_message$reasoning_content), silent = TRUE)
 		}
     }, error = function(e) {
+      if (inherits(e, "mergen_connection_unavailable")) {
+        new_message$baglanti_alinamadi <<- TRUE
+        return(NULL)
+      }
       if (inherits(e, "mergen_stale_prompt")) {
         new_message$bayat_istem <<- TRUE
         mergen_saved_chats_mark_transcript_stale(values)
@@ -118,7 +122,8 @@ chat_add_message <- function(session, values, settings_data, output,
     })
     if (isTRUE(new_message$bayat_istem)) return(invisible(NULL))
     # Belirsiz INSERT sonucunda akış aynı istemi ikinci kez yazamaz.
-    if (identical(type, "user") && is.null(new_message$db_id)) new_message$kayit_belirsiz <- TRUE
+    if (identical(type, "user") && is.null(new_message$db_id) && !isTRUE(new_message$baglanti_alinamadi))
+      new_message$kayit_belirsiz <- TRUE
   }
 
   values$messages <- append(values$messages, list(new_message))

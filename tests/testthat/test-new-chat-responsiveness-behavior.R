@@ -1,8 +1,10 @@
 .soylesi_ortami <- function() {
   env <- new.env(parent = baseenv())
+  env$.MB_PRESENCE_DIRECTORY <- list(chat_path = tempdir())
+  env$.MERGEN_CANCELLABLE_WORKERS <- new.env(parent = emptyenv())
   env$removeUI <- shiny::removeUI
   env$mergen_db_error_log_summary <- function(e) class(e)[1]
-  for (file in c("utils_common.R", "helpers_chat_message_formatting.R", "helpers_saved_chats_merge.R", "helpers_chat_runtime.R",
+  for (file in c("utils_common.R", "helpers_process_ownership.R", "helpers_chat_message_formatting.R", "helpers_saved_chats_merge.R", "helpers_chat_runtime.R",
                  "server_welcome_handlers.R", "helpers_async_result_guard.R",
                  "helpers_llm_true_streaming_task.R", "helpers_send_message_request_lifecycle.R")) {
     source(file.path(resolve_repo_root_for_tests(), "R", file), local = env, encoding = "UTF-8")
@@ -227,6 +229,8 @@ test_that("önizleme yalnız dönen başlıkları uzlaştırır ve eksik transkr
 test_that("aynı isteğe geri dönüldüğünde eksik kimlik ve etkin makbuz sayısı korunur", {
   env <- .soylesi_ortami()
   shiny::testServer(function(input, output, session) NULL, {
+    etkin <- character()
+    testthat::local_mocked_bindings(enable = function(id) etkin <<- c(etkin, id), .package = "shinyjs")
     session$userData$llm_request_owner <- "a"
     eski <- list(list(id = "1"), list(id = "2"))
     values <- shiny::reactiveValues(current_chat_id = 7L, messages = eski,
@@ -237,12 +241,14 @@ test_that("aynı isteğe geri dönüldüğünde eksik kimlik ve etkin makbuz say
     makbuz <- list(chat_id = 7L, db_id = 6L, message_count = 6L, last_message_timestamp = 7)
     env$mergen_stream_record_write(ctx, stream, yanit, makbuz)
     expect_identical(values$messages, eski)
+    expect_length(etkin, 0L)
     expect_true(values$saved_chats[["7"]]$transkript_yenile)
     expect_identical(values$saved_chats[["7"]]$message_count, 6L)
     values$messages <- c(eski, list(yanit))
     makbuz$message_count <- 8L
     env$mergen_stream_record_write(ctx, stream, yanit, makbuz)
     expect_identical(values$messages[[3]]$db_id, 6L)
+    expect_identical(etkin, c("like_y", "dislike_y"))
     expect_identical(values$saved_chats[["7"]]$message_count, 8L)
     expect_identical(values$saved_chats[["7"]]$last_message_timestamp, 9)
   })
@@ -282,7 +288,7 @@ test_that("yazı hatasında kayıtsız mesaj yalnız kendi söyleşisinde kalır
       for (i in 1:30) later::run_now(0)
       expect_identical(temizlik, 1L)
       expect_identical(oneri, as.integer(durum %in% c("etkin", "belirsiz", "kimliksiz")))
-      expect_lte(yazim, as.integer(durum != "belirsiz"))
+      expect_identical(yazim, as.integer(!durum %in% c("belirsiz", "silindi", "temizlendi")), info = durum)
       if (durum %in% c("silindi", "temizlendi", "kimliksiz")) {
         expect_length(values$saved_chats, 0L)
       } else {
@@ -384,4 +390,200 @@ test_that("silinen veya başkasına ait söyleşide işlem sıra almadan geri d�
     expect_identical(adimlar, c("başlat", "sahip", "geri al", "iade"))
   }, dbBegin = function(...) ekle("başlat"), dbCommit = function(...) fail("Onaylandı"),
   dbRollback = function(...) ekle("geri al"), .package = "DBI")
+})
+
+test_that("önizleme okuma anına göre başlık seçer ve eşit sayıda yeni etkinliği fark eder", {
+  env <- .soylesi_ortami()
+  once <- list("7" = list(title = "İlk", message_count = 2L, last_message_timestamp = 3))
+  simdi <- once
+  simdi[["7"]]$title <- "Açılış"
+  simdi[["7"]]$hidrate_edildi <- TRUE
+  simdi[["7"]]$hidrate_zamani <- 5
+  db <- list("7" = list(title = "Diğer sekme", message_count = 2L, last_message_timestamp = 6))
+  oku <- function(an) {
+    attr(db, "mergen_okuma_zamani") <- an
+    env$mergen_saved_chats_merge_preview(db, once, simdi, list(userData = list()))[["7"]]
+  }
+  expect_identical(oku(4)$title, "Açılış")
+  expect_identical(oku(7)$title, "Diğer sekme")
+  expect_true(oku(7)$transkript_yenile)
+  simdi[["7"]]$baslik_yerel_degisti <- TRUE
+  expect_identical(oku(7)$title, "Açılış")
+})
+
+test_that("bekleyen yanıt yalnız kendi söyleşisinin gönderimini durdurur ve ret o önbelleği yeniletir", {
+  env <- .soylesi_ortami()
+  source(file.path(resolve_repo_root_for_tests(), "R/server_send_message.R"), local = env, encoding = "UTF-8")
+  env$SSO_ENABLED <- FALSE
+  env$resolve_effective_user_id <- function(...) 42L
+  env$log_info <- env$log_warn <- env$showToast <- function(...) NULL
+  kabul <- character()
+  env$mergen_resolve_existing_prompt <- function(id, values, ...) {
+    kabul <<- c(kabul, as.character(values$current_chat_id))
+    NULL
+  }
+  reddet <- NULL
+  env$mergen_stream_write <- function(...) promises::promise(function(resolve, reject) reddet <<- reject)
+  shiny::testServer(function(input, output, session) NULL, {
+    session$userData$llm_request_owner <- "ilk"
+    yanit <- list(id = "y", type = "ai")
+    values <- shiny::reactiveValues(is_sending = FALSE, current_chat_id = 7L, messages = list(yanit),
+      saved_chats = list("7" = list(title = "A"), "8" = list(title = "B")))
+    ctx <- list(session = session, values = values, current_user_id = 42L)
+    stream <- list(req_id = "ilk", chat_id = 7L, chat_epoch = 0L, user_prompt_db_id = 3L,
+                   owner_guard = env$mergen_session_owner_guard(session))
+    gonder <- env$sendMessageInit(session = session, values = values, current_user_id = 42L)$send_message
+    env$mergen_stream_finish_write(ctx, stream, yanit, list(success = TRUE), function() NULL, function() NULL)
+    session$userData$pk_unsaved_chat_epoch <- 1L
+    values$current_chat_id <- 8L
+    gonder("", existing_prompt_id = "i")
+    values$current_chat_id <- "007"
+    gonder("", existing_prompt_id = "i")
+    expect_identical(kabul, "8")
+    for (i in 1:10) later::run_now(0)
+    values$current_chat_id <- 8L
+    reddet(errorCondition("Son istem değişti", class = "mergen_stale_prompt"))
+    for (i in 1:20) later::run_now(0)
+    expect_true(values$saved_chats[["7"]]$transkript_yenile)
+    expect_null(values$saved_chats[["8"]]$transkript_yenile)
+    expect_identical(values$messages, list(yanit))
+    values$current_chat_id <- 7L
+    gonder("", existing_prompt_id = "i")
+    expect_identical(kabul, c("8", "7"))
+  })
+})
+
+test_that("sıralı planda önizleme yalnız iptal edilebilir sınırlı işçiye gider", {
+  env <- .soylesi_ortami()
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_startup_chat_preview.R"), local = env, encoding = "UTF-8")
+  env$mergen_startup_chat_preview_sql <- function(...) "SELECT 1"
+  env$tracked_future_promise <- function(task_fn, globals, cancel_check, execution_timeout, queue_timeout, ...) {
+    expect_identical(cancel_check, gecerli)
+    expect_identical(globals$startup_preview_user_id, 42L)
+    expect_identical(globals$startup_preview_limit, 6L)
+    expect_true(is.finite(execution_timeout) && is.finite(queue_timeout))
+    promises::promise_resolve(NULL)
+  }
+  gecerli <- function() FALSE
+  sonuc <- env$mergen_startup_chat_preview_promise(42L, 6L, "oturum", gecerli, ayri_surec = TRUE)
+  expect_true(promises::is.promise(sonuc))
+  for (i in 1:10) later::run_now(0)
+})
+
+test_that("yalnız bağlantı alınmadan kesilen istem bir kez daha yazılır", {
+  env <- .soylesi_ortami()
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_db_chat_mutations.R"), local = env, encoding = "UTF-8")
+  env$validate_message_content <- env$normalize_db_visible_value <- env$normalize_db_technical_value <- identity
+  env$normalize_db_params <- env$normalize_character_id <- env$isolate <- identity
+  env$format_timestamp <- function() "10:30"
+  env$process_message_content <- function(content, ...) list(html = content, has_code = FALSE)
+  env$get_character_record <- env$render_message_bubble_ui <- env$insertUI <- env$showToast <- env$log_warn <- function(...) NULL
+  env$tail <- utils::tail
+  env$db_release_tx_connection <- function(...) NULL
+  testthat::local_mocked_bindings(runjs = function(...) NULL, .package = "shinyjs")
+  testthat::local_mocked_bindings(dbBegin = function(...) NULL, dbRollback = function(...) NULL,
+    dbCommit = function(...) fail("Belirsiz işlem onaylandı"), .package = "DBI")
+  for (baglanti in c(FALSE, TRUE)) {
+    ekleme <- tekrar <- 0L
+    env$db_acquire_tx_connection <- function(...) {
+      if (!baglanti) stop("Bağlantı edinilemedi")
+      list(conn = "işlem")
+    }
+    env$dbGetQuery <- function(conn, query, params) {
+      if (grepl("MAX(MessageOrder)", query, fixed = TRUE)) return(data.frame(next_order = 2L))
+      expect_match(query, "INSERT INTO MB_Messages", fixed = TRUE)
+      ekleme <<- ekleme + 1L
+      stop("Bağlantı koptu. Sorgu metni: INSERT INTO MB_Messages (..., ReasoningContent)")
+    }
+    env$mergen_stream_write <- function(...) {
+      tekrar <<- tekrar + 1L
+      promises::promise_resolve(list(chat_id = 7L, db_id = 11L, message_count = 1L))
+    }
+    values <- list2env(list(current_chat_id = 7L, messages = list(), saved_chats = list()))
+    session <- list(userData = list2env(list(llm_request_owner = "a")))
+    expect_warning(istem <- env$chat_add_message(session, values, list(), NULL, "İstem", current_user_id = 42L),
+                   "Message save failed")
+    ctx <- list(session = session, values = values, current_user_id = 42L, user_prompt_msg = istem)
+    stream <- list2env(list(req_id = "a", user_prompt_id = istem$id, chat_id = 7L, chat_epoch = 0L,
+                            owner_guard = env$mergen_session_owner_guard(session)))
+    for (i in 1:2) env$mergen_stream_prompt_write(ctx, stream)
+    for (i in 1:20) later::run_now(0)
+    expect_identical(ekleme, as.integer(baglanti))
+    expect_identical(tekrar, as.integer(!baglanti))
+    expect_length(values$saved_chats[["7"]]$messages, 1L)
+    expect_identical(values$messages[[1]]$db_id, if (!baglanti) 11L)
+  }
+})
+
+test_that("eski şemada yalnız kesin sütun hatası bir kez yedek yazıya izin verir", {
+  env <- .soylesi_ortami()
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_db_chat_mutations.R"), local = env, encoding = "UTF-8")
+  env$validate_message_content <- env$normalize_db_visible_value <- env$normalize_db_technical_value <- identity
+  env$normalize_db_params <- identity
+  env$db_acquire_tx_connection <- function(...) list(conn = "işlem")
+  env$db_release_tx_connection <- env$log_warn <- function(...) NULL
+  sorgular <- character()
+  env$dbGetQuery <- function(conn, query, params) {
+    if (grepl("MAX(MessageOrder)", query, fixed = TRUE)) return(data.frame(next_order = 2L))
+    sorgular <<- c(sorgular, query)
+    if (grepl("ReasoningContent", query, fixed = TRUE)) stop("42S22 Invalid column name 'ReasoningContent'")
+    expect_identical(params[-4], list(7L, "Ölçüm", "ai", 2L))
+    data.frame(MessageID = 11L)
+  }
+  testthat::local_mocked_bindings(dbBegin = function(...) NULL, dbCommit = function(...) NULL,
+    dbRollback = function(...) fail("Geçerli yazı geri alındı"), .package = "DBI")
+  expect_identical(env$save_message_to_db(7L, list(content = "Ölçüm", type = "ai")), 11L)
+  expect_length(sorgular, 2L)
+})
+
+test_that("başka süreçte kuyruktaki ilk istem bitmeden temizleme SQL çalıştırmaz", {
+  env <- .soylesi_ortami()
+  dizin <- withr::local_tempdir()
+  kok <- resolve_repo_root_for_tests()
+  source(file.path(kok, "R", "helpers_db_chat_mutations.R"), local = env, encoding = "UTF-8")
+  env$.MB_PRESENCE_DIRECTORY <- list(chat_path = dizin)
+  env$get_connection <- function() list(conn = "deneme")
+  env$release_connection <- function(...) NULL
+  env$normalize_db_params <- identity
+  sayi <- 0L
+  env$dbExecute <- function(...) { sayi <<- sayi + 1L; 0L }
+  bekle <- file.path(dizin, "bekle")
+  bitir <- file.path(dizin, "bitir")
+  isci <- callr::r_bg(function(kok, dizin, bekle, bitir) {
+    for (dosya in c("utils_common.R", "config_source_manifest.R", "helpers_process_ownership.R",
+                     "helpers_llm_true_streaming_task.R"))
+      source(file.path(kok, "R", dosya), local = TRUE, encoding = "UTF-8")
+    .MB_PRESENCE_DIRECTORY <- list(chat_path = dizin)
+    .MERGEN_CANCELLABLE_WORKERS <- new.env(parent = emptyenv())
+    .DEFAULT_DB_CLIENT_ENCODING <- .DEFAULT_DB_NAME_ENCODING <- "UTF-8"
+    safe_source <- function(...) stop("Ana süreçte DB açıldı")
+    devam <- NULL
+    tracked_future_promise <- function(...) promises::promise(function(resolve, reject) {
+      stopifnot(file.create(bekle))
+      devam <<- resolve
+    })
+    oturum <- list(token = "a", userData = new.env(parent = emptyenv()))
+    sonuc <- mergen_stream_write(oturum, 42L, NULL, list(type = "user", content = "İstem"), "Başlık")
+    for (i in 1:500) if (file.exists(bitir)) break else Sys.sleep(0.02)
+    stopifnot(file.exists(bitir))
+    devam(TRUE)
+    for (i in 1:20) later::run_now(0)
+    # İşlem sonlandıktan sonra süreç hâlâ canlıyken de kilit alınabilmeli.
+    tek <- mergen_chat_mutation_lock(42L, exclusive = TRUE)
+    filelock::unlock(tek$lock)
+  }, args = list(kok, dizin, bekle, bitir))
+  on.exit(if (isci$is_alive()) isci$kill(), add = TRUE)
+  for (i in 1:500) if (file.exists(bekle) || !isci$is_alive()) break else Sys.sleep(0.02)
+  expect_true(file.exists(bekle))
+  expect_error(env$clear_all_chats_from_db(42L), "Söyleşi kilidi alınamadı")
+  expect_identical(sayi, 0L)
+  expect_identical(env$clear_all_chats_from_db(43L), 0L)
+  expect_true(file.create(bitir))
+  isci$wait(10000)
+  expect_true(isci$get_result())
+  expect_identical(env$clear_all_chats_from_db(42L), 0L)
+  expect_identical(sayi, 2L)
+  env$.MB_PRESENCE_DIRECTORY$chat_path <- ""
+  expect_error(env$clear_all_chats_from_db(42L), "Söyleşi kilit dizini hazır değil")
+  expect_identical(sayi, 2L)
 })

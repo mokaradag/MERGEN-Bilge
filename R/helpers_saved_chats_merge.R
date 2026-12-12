@@ -130,8 +130,9 @@ mergen_saved_chats_merge_preview <- function(preview, snapshot, current, session
     yerel <- simdi[[k]]
     ozet <- yeni[[k]]
     # Özet bir transkript değildir. Hidrasyon ve yerel oluşturma kanıtı kalır.
-    if (!identical(yerel$title, once[[k]]$title)) ozet$title <- yerel$title
-    if (isTRUE(ozet$message_count > yerel$message_count)) yerel$transkript_yenile <- TRUE
+    if (isTRUE(ozet$message_count > yerel$message_count) ||
+        isTRUE(mergen_chat_activity_seconds(ozet$last_message_timestamp) >
+               mergen_chat_activity_seconds(yerel$last_message_timestamp))) ozet$transkript_yenile <- TRUE
     if (isTRUE(ozet$message_count < yerel$message_count) ||
         isTRUE(mergen_chat_activity_seconds(yerel$last_message_timestamp) >
                mergen_chat_activity_seconds(ozet$last_message_timestamp))) {
@@ -262,8 +263,8 @@ mergen_saved_chats_is_active <- function(etkin_id, chat_id) {
 }
 
 # DB istemi reddettiğinde bir sonraki açılış söyleşiyi yeniden okur.
-mergen_saved_chats_mark_transcript_stale <- function(values) {
-  anahtar <- as.character(values$current_chat_id)
+mergen_saved_chats_mark_transcript_stale <- function(values, chat_id = values$current_chat_id) {
+  anahtar <- as.character(chat_id)
   if (length(anahtar) == 1L && !is.null(values$saved_chats[[anahtar]])) {
     values$saved_chats[[anahtar]]$transkript_yenile <- TRUE
   }

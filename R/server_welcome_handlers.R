@@ -210,13 +210,16 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
           later::later(function() dene(FALSE), delay = 1)
         } else {
           onizleme_suruyor <<- FALSE
-          if (!is.null(e) && gecerli()) log_warn("[WELCOME] Son konuşmalar yenilenemedi.")
+          if (gecerli()) log_warn("[WELCOME] Son konuşmalar yenilenemedi.")
         }
         NULL
       }
-      if (!gecerli() || !mergen_startup_async_worker_ready()) return(basarisiz())
+      if (!gecerli()) return(basarisiz())
+      sirali <- !mergen_startup_async_worker_ready()
+      if (sirali && (tekrar || isTRUE(as.logical(Sys.getenv("MERGEN_DISABLE_FUTURES", "false")))))
+        return(basarisiz())
       once <- shiny::isolate(values$saved_chats)
-      is <- tryCatch(mergen_startup_chat_preview_promise(uid, 6L, session$token, gecerli),
+      is <- tryCatch(mergen_startup_chat_preview_promise(uid, 6L, session$token, gecerli, ayri_surec = sirali),
                      error = promises::promise_reject)
       promises::then(is, function(sonuc) {
         onizleme_suruyor <<- FALSE

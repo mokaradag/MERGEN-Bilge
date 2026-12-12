@@ -394,7 +394,8 @@ test_that("durdurulan SSE kısmi yanıtı geçerlidir fakat yeni istek bayat son
 
 # Gerçek yazı sıralamasını çalıştır, yalnız işçi sınırındaki DB çağrısını taklit et.
 .akis_kayit_iscisi <- function(env) {
-  for (file in c("config_source_manifest.R", "helpers_chat_message_formatting.R",
+  env$.MB_PRESENCE_DIRECTORY <- list(chat_path = tempdir())
+  for (file in c("config_source_manifest.R", "helpers_process_ownership.R", "helpers_chat_message_formatting.R",
                  "helpers_llm_true_streaming_task.R")) {
     source(file.path(resolve_repo_root_for_tests(), "R", file), encoding = "UTF-8", local = env)
   }
@@ -858,5 +859,50 @@ test_that("ayrılmış doküman özeti tarayıcı kapanışında kalıcılaşır
     expect_identical(rec$observed, 1L)
     expect_length(run_ref$rv$output_history, if (outcome == "rejected") 0L else 1L)
     expect_false(isTRUE(run_ref$rv$is_running))
+  }
+})
+
+test_that("65 saniyelik model tek veya iki yuvada kendi istemini zaman aşımına uğratmaz", {
+  for (yuva in 1:2) {
+    withr::local_options(list(mergen.cancellable_workers = yuva))
+    env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
+      "helpers_streaming_poll_lifecycle.R", "helpers_worker_cancellation.R", "server_handler_true_streaming.R"))
+    .akis_kayit_iscisi(env)
+    env$normalize_character_id <- identity
+    env$get_characters_data <- function() NULL
+    env$format_timestamp <- function() "zaman"
+    env$mergen_true_streaming_worker_globals <- function(...) list()
+    env$log_info <- env$log_warn <- env$showToast <- env$chat_store_message_in_saved_chats <- function(...) NULL
+    env$mergen_db_error_log_summary <- function(e) class(e)[1]
+    env$mergen_cancellable_worker_schedule <- function(...) NULL
+    baslayan <- character()
+    env$mergen_cancellable_worker_launch <- function(payload) {
+      tur <- as.character(payload)
+      baslayan <<- c(baslayan, tur)
+      list(is_alive = function() tur == "llm_true_streaming",
+           get_result = function() list(chat_id = 7L, db_id = 23L, message_count = 1L))
+    }
+    env$tracked_future_promise <- function(task_type, cancel_check, queue_timeout = 300, ...) {
+      env$mergen_cancellable_worker_promise(task_type, cancel_check, queue_timeout = queue_timeout)
+    }
+    shiny::testServer(function(input, output, session) NULL, {
+      session$userData$user_id <- 7L
+      istem <- list(id = "i", content = "Ölçüm", type = "user")
+      values <- shiny::reactiveValues(messages = list(istem), saved_chats = list())
+      ctx <- list(session = session, output = output, values = values, settings_data = list(),
+        current_settings = list(), active_request_id = shiny::reactiveVal("A"),
+        stop_generation = shiny::reactiveVal(FALSE), request_id = "A", model_selected = "m",
+        user_prompt_msg = istem, current_user_id = 7L, pending_chat_title = "İlk", reset_chat_state_fn = function() NULL)
+      env$handle_true_streaming_mode(ctx)
+      env$mergen_cancellable_worker_tick()
+      expect_length(baslayan, yuva)
+      env$mergen_cancellable_worker_tick()
+      .lifecycle_drain()
+      for (is in env$.MERGEN_CANCELLABLE_WORKERS$jobs) is$created <- is$created - 65
+      env$mergen_cancellable_worker_tick()
+      .lifecycle_drain()
+      expect_identical(baslayan, c("chat_persistence", "llm_true_streaming"))
+      expect_identical(values$messages[[1]]$db_id, 23L)
+    })
   }
 })

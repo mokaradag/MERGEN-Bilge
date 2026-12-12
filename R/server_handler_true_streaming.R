@@ -100,6 +100,7 @@ handle_true_streaming_mode <- function(ctx) {
   schedule_chat_persist <- function() {
     if (is.null(stream_env$user_prompt_id) || !is.null(stream_env$user_prompt_db_id)) return()
     # İlk istem hemen kuyruğa girer. Temizleme, gecikme sırasında işi gözden kaçırmaz.
+    if (isTRUE(ctx$user_prompt_msg$baglanti_alinamadi)) return(mergen_stream_prompt_write(ctx, stream_env))
     if (is.null(stream_env$chat_id)) {
       if (nzchar(ctx$pending_chat_title %||% "")) mergen_stream_prompt_write(ctx, stream_env)
       return(invisible(NULL))
@@ -388,6 +389,8 @@ handle_true_streaming_mode <- function(ctx) {
     as.numeric(difftime(future_submit_time, istek_baslangici, units = "secs"))
   ))
 
+  # Tek yuvada model kendi isteminin kuyruk süresini tüketmemeli.
+  schedule_chat_persist()
   sse_promise <- tryCatch(tracked_future_promise(
     task_fn = mergen_true_streaming_task_fn(
       chat_history_for_sse, settings_for_sse, stream_file_for_sse, stop_file_for_sse
@@ -615,7 +618,6 @@ handle_true_streaming_mode <- function(ctx) {
     invisible(NULL)
   })
 
-  schedule_chat_persist()
   handed_off <- TRUE
   invisible(NULL)
 }

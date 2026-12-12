@@ -15,18 +15,17 @@ MERGEN_PROMOTE_RESERVATION_SUFFIX <- ".mergen-rsv"
   if (!dir.create(dizin, mode = "0700", showWarnings = FALSE)) return(FALSE)
   on.exit({
     silindi <- try(unlink(dizin, recursive = TRUE, expand = FALSE), silent = TRUE)
-    if (!isTRUE(silindi == 0L))
-      message("[DOSYA] Özel kopya dizini temizlenemedi.")
+    if (!isTRUE(silindi == 0L)) {
+      uyar <- get0("log_warn", mode = "function", ifnotfound = message)
+      uyar("[DOSYA] Özel kopya dizini temizlenemedi.")
+    }
   })
   isTRUE(tryCatch({
     # Ad ve dosya türüne bağlı yazma hataları ortak adı açmadan ortaya çıksın.
     ozel <- mergen_upload_artifact_path(file.path(dizin, basename(hedef)), "")
-    .mergen_promote_write_exclusive(staging, ozel, ozel = TRUE)
+    .mergen_promote_write_exclusive(staging, ozel)
     if (!isTRUE(file.size(ozel) == file.size(staging))) return(FALSE)
-    if (isTRUE(suppressWarnings(file.link(ozel, hedef)))) return(TRUE)
-    # Sabit bağlantısız paylaşımda yalnız özel oluşturma kullanılabilir.
-    # Kapanış belirsizse ortak adı koru ve terfiyi başarısız bildir.
-    .mergen_promote_write_exclusive(ozel, hedef)
+    .mergen_promote_publish(ozel, hedef)
   }, error = base::identity, warning = base::identity))
 }
 
@@ -97,11 +96,11 @@ mergen_promote_staged_file <- function(staging, hedef, var_mi,
     if (var_mi_guvenli(hedef) || var_mi_guvenli(hedef)) {
       list(ok = FALSE, yabanci = TRUE, promoted = FALSE)
     } else {
-      tasindi <- isTRUE(tryCatch(file.rename(staging, hedef), error = function(e) FALSE))
-      if (!tasindi && isTRUE(allow_copy) && var_mi_guvenli(staging)) {
-        tasindi <- .mergen_promote_copy_exclusive(staging, hedef)
-        if (tasindi) .mergen_promote_drop_staging(staging, var_mi_guvenli)
-      }
+      # İşlemli alım aynı fiziksel dosyayı gerektirir. Diğer kaynaklar
+      # farklı birimde olabilir; özel kopya hedefin biriminde tamamlanır.
+      tasindi <- if (isTRUE(allow_copy) && var_mi_guvenli(staging))
+        .mergen_promote_copy_exclusive(staging, hedef) else .mergen_promote_publish(staging, hedef)
+      if (tasindi) .mergen_promote_drop_staging(staging, var_mi_guvenli)
       guard <- .mergen_upload_unlock(guard)
       publish <- .mergen_upload_unlock(publish)
       if (tasindi) {

@@ -1117,13 +1117,14 @@ test_that("yedek terfi sırasında yaşa dayalı devralma yeni hedefi ezdiremez"
     path
   }
   testthat::local_mocked_bindings(unlock = function(lock, ...) held <<- setdiff(held, lock), .package = "filelock")
-  env$file.rename <- function(from, to) {
-    if (identical(from, staging)) {
+  yayin <- env$.mergen_promote_publish
+  env$.mergen_promote_publish <- function(from, to) {
+    if (identical(to, dest)) {
       entered <<- env$mergen_reservation_takeover(paste0(dest, env$MERGEN_PROMOTE_RESERVATION_SUFFIX),
         "2147483646-yeni", stale_sec = -1)
       if (entered) writeLines("yeni yazar", dest)
     }
-    base::file.rename(from, to)
+    yayin(from, to)
   }
   result <- env$mergen_promote_staged_file(staging, dest, file.exists)
   expect_true(result$ok)
@@ -1218,7 +1219,7 @@ test_that("işlemli terfi kimliği kaybettiren kopya yedeğine dönmez", {
   writeLines("kopya", src)
   tx <- list(id = "promotion", journal = withr::local_tempfile())
   copy_called <- FALSE
-  env$file.link <- env$file.rename <- function(...) FALSE
+  env$file.link <- env$.mergen_promote_publish <- function(...) FALSE
   env$file.copy <- function(...) { copy_called <<- TRUE; FALSE }
   expect_error(env$mergen_copy_upload_staged(src, dest, root, transaction = tx), "kalıcı ada taşınamadı")
   expect_false(copy_called)
@@ -2506,9 +2507,10 @@ test_that("başarısız terfi görünür yabancı hedefe silme yetkisi vermez", 
   dest <- file.path(root, "target")
   writeLines("yükleme", stage)
   env$file.link <- function(...) FALSE
-  env$file.rename <- function(from, to) {
+  yayin <- env$.mergen_promote_publish
+  env$.mergen_promote_publish <- function(from, to) {
     writeLines("yabancı", to)
-    FALSE
+    yayin(from, to)
   }
   env$file.copy <- function(...) FALSE
   result <- env$mergen_promote_staged_file(stage, dest, file.exists)
@@ -3253,8 +3255,9 @@ test_that("harf takma adlarının hash rezervasyonları fiziksel üst dizinde d�
         writeLines(if (is.null(guard)) "blocked" else "acquired", file.path(root, paste0("waiting-", label)))
       if (is.null(guard)) real_mutex(path, timeout, exclusive) else guard
     }
-    env$file.rename <- function(from, to) {
-      if (identical(from, stage)) {
+    yayin <- env$.mergen_promote_publish
+    env$.mergen_promote_publish <- function(from, to) {
+      if (identical(to, logical_dest)) {
         if (label == "A") {
           writeLines("ready", file.path(root, "ready"))
           deadline <- Sys.time() + barrier_sec
@@ -3263,7 +3266,7 @@ test_that("harf takma adlarının hash rezervasyonları fiziksel üst dizinde d�
         }
         to <- physical_dest
       }
-      base::file.rename(from, to)
+      yayin(from, to)
     }
     visible <- function(path) file.exists(if (identical(path, logical_dest)) physical_dest else path)
     env$mergen_promote_staged_file(stage, logical_dest, visible)

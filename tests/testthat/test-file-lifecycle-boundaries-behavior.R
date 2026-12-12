@@ -219,12 +219,13 @@ test_that("temizlik sırasında hedef korunur ve hata başarı sayılmaz", {
     writeLines("yeni dosya", dest)
     stop("temizlik hatası")
   }
+  env$log_warn <- function(msg) message(msg)
   expect_message(expect_false(env$.mergen_promote_copy_exclusive(src, dest)), "temizlenemedi")
   expect_identical(readLines(dest), "yeni dosya")
   expect_identical(readLines(src), "kaynak")
 })
 
-test_that("sabit bağlantısız paylaşımda özel oluşturma yabancı hedefi ezmez", {
+test_that("ilk bağlantı başarısızsa özel kopya yabancı hedefi ezmez", {
   env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
   root <- withr::local_tempdir()
   src <- file.path(root, "kaynak")
@@ -261,7 +262,7 @@ test_that("aynı anahtar ve aynı içerik boş hedefte de silme yetkisi vermez",
   }
 })
 
-test_that("bağlantısız paylaşımda son yazı kapanırken değişen ortak ad korunur", {
+test_that("özel kopya kapanırken değişen ortak ad korunur", {
   env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
   root <- withr::local_tempdir()
   src <- file.path(root, "kaynak")
@@ -269,9 +270,10 @@ test_that("bağlantısız paylaşımda son yazı kapanırken değişen ortak ad 
   writeBin(charToRaw("kaynak"), src)
   env$file.link <- function(...) FALSE
   env$close <- function(con) {
-    ortak <- identical(summary(con)$description, dest)
+    yazici <- summary(con)$"can write" == "yes"
     base::close(con)
-    if (ortak) {
+    if (yazici) {
+      expect_false(file.exists(dest))
       writeBin(charToRaw("başkası"), dest)
       stop("kapanış doğrulanamadı")
     }
@@ -279,4 +281,23 @@ test_that("bağlantısız paylaşımda son yazı kapanırken değişen ortak ad 
   expect_false(env$.mergen_promote_copy_exclusive(src, dest))
   expect_identical(readBin(dest, "raw", 100L), charToRaw("başkası"))
   expect_setequal(list.files(root, all.files = TRUE, no.. = TRUE), basename(c(src, dest)))
+})
+
+test_that("yayın bağlantısı kurulamadığında ortak ad yazmaya açılmaz", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  root <- withr::local_tempdir()
+  src <- file.path(root, "kaynak")
+  dest <- file.path(root, "Ölçüm")
+  writeBin(charToRaw("tamamı"), src)
+  env$file.link <- function(...) FALSE
+  testthat::local_mocked_bindings(link_create = function(...) stop("Bağlantı desteklenmiyor"), .package = "fs")
+  env$writeBin <- function(object, con, ...) {
+    if (identical(summary(con)$description, dest)) {
+      base::writeBin(object[1], con)
+      stop("Disk dolu")
+    }
+    base::writeBin(object, con, ...)
+  }
+  expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+  expect_setequal(list.files(root, all.files = TRUE, no.. = TRUE), "kaynak")
 })

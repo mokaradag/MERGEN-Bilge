@@ -131,23 +131,29 @@ mergen_upload_lane_lock <- function(path, wait_sec = getOption("mergen.upload_la
   as.list(info[c("device_id", "inode")])
 }
 
-# Her iki akış da ancak boş bir adla açılabilir. Ortak adda kip sonradan değiştirilmez.
-.mergen_promote_write_exclusive <- function(kaynak, yol, ozel = FALSE) {
+# Yalnız özel dizine yaz. Kapanış doğrulanmadan ad yayımlanmaz.
+.mergen_promote_write_exclusive <- function(kaynak, yol) {
   input <- file(kaynak, "rb")
   on.exit(try(close(input), silent = TRUE))
-  kip <- file.info(kaynak)$mode[1]
-  if (!ozel && .Platform$OS.type != "windows") {
-    maske <- Sys.umask(as.octmode(bitwAnd(bitwNot(as.integer(kip)), 511L)))
-    output <- tryCatch(file(yol, "w+xb"), finally = Sys.umask(maske))
-  } else {
-    output <- file(yol, "w+xb")
-  }
+  output <- file(yol, "w+xb")
   on.exit(if (!is.null(output)) try(close(output), silent = TRUE), add = TRUE)
-  if (ozel) Sys.chmod(yol, mode = kip, use_umask = FALSE)
+  Sys.chmod(yol, mode = file.info(kaynak)$mode[1], use_umask = FALSE)
   while (length(bytes <- readBin(input, "raw", n = 65536L))) writeBin(bytes, output)
   close(output)
   output <- NULL
   TRUE
+}
+
+# Rezervasyon yalnız uygulama yazarlarını sıralar. Son ad başka bir süreç
+# tarafından alınmışsa sabit bağlantı üzerine yazmadan başarısız olur.
+.mergen_promote_publish <- function(kaynak, hedef) {
+  isTRUE(tryCatch({
+    yollar <- enc2utf8(c(kaynak, hedef))
+    if (.Platform$OS.type == "windows") yollar <- chartr("\\", "/", yollar)
+    if (!all(fs::path_expand(yollar) == yollar)) return(FALSE)
+    fs::link_create(kaynak, hedef, symbolic = FALSE)
+    TRUE
+  }, error = base::identity, warning = base::identity))
 }
 
 # Görünürlük deneme sayısını güvenli bir tam sayıya indirger (NA/Inf/metin ->
