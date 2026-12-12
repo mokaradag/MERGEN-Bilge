@@ -17,17 +17,21 @@ MERGEN_PROMOTE_RESERVATION_SUFFIX <- ".mergen-rsv"
   on.exit({
     if (!is.null(input)) try(close(input), silent = TRUE)
     if (!is.null(output)) {
-      # Açık akışta gerçek konumu al. Kapanıştan sonra hata geldiyse son
-      # yazının tam uzunluğu dışında bir dosya için silme yetkisi verme.
-      konum <- try(suppressWarnings(seek(output, rw = "write")), silent = TRUE)
-      if (is.numeric(konum) && is.finite(konum)) attempted <- konum
+      # Açık tanıtıcıdan gerçek baytları, kapalıysa kaynak ve uzunluğu doğrula.
+      if (isTRUE(tryCatch(isOpen(output), error = base::identity))) {
+        attempted <- try(suppressWarnings({
+          flush(output)
+          seek(output, 0, rw = "read")
+          openssl::sha256(output)
+        }), silent = TRUE)
+      }
       try(close(output), silent = TRUE)
     }
     if (!complete && !is.null(owned)) .mergen_promote_discard_partial(staging, hedef, owned, attempted)
   }, add = TRUE)
   isTRUE(tryCatch({
     input <- file(staging, "rb")
-    output <- file(hedef, "wxb")
+    output <- file(hedef, "w+xb")
     owned <- .mergen_promote_file_key(hedef)
     if (is.null(owned)) stop("Kopya dosyasının fiziksel kimliği doğrulanamadı.")
     # file.copy gibi: kip desteklenmeyen paylaşımda kopya yine tamamlanabilir.

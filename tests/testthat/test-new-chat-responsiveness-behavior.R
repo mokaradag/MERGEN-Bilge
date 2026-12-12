@@ -15,6 +15,12 @@ test_that("Yeni Söyleşi etkin isteği durdurup yerel listeyi veritabanını be
   olaylar <- character()
   kaydet <- function(ad) olaylar <<- c(olaylar, ad)
   env$resolve_effective_user_id <- function(...) 42L
+  env$mergen_startup_async_worker_ready <- function() TRUE
+  env$mergen_startup_chat_preview_promise <- function(...) {
+    kaydet("işçi")
+    promises::promise_resolve(list("7" = list(title = "Eski"), "8" = list(title = "Diğer sekme"),
+                                   "9" = list(title = "Silindi")))
+  }
   env$load_chats_preview_from_db <- function(...) { kaydet("sorgu"); list() }
   env$session_user_data_reset_lists <- env$showToast <- function(...) NULL
   env$createWelcomeScreen <- function(chats) {
@@ -39,6 +45,13 @@ test_that("Yeni Söyleşi etkin isteği durdurup yerel listeyi veritabanını be
       # Geciken istem kaydında varsayılan Shiny oturumu bulunmayabilir.
       shiny::withReactiveDomain(NULL, session$userData$refresh_recent_chats(values$saved_chats))
       expect_identical(olaylar, c("durdur", "Ölçüm", "alt bölüm", "alt bölüm"))
+      session$userData$saved_chats_silinenler <- "9"
+      session$flushReact()
+      for (i in 1:20) later::run_now(0)
+      expect_equal(sum(olaylar == "işçi"), 1L)
+      expect_identical(values$saved_chats[["7"]]$title, "Ölçüm")
+      expect_identical(values$saved_chats[["8"]]$title, "Diğer sekme")
+      expect_null(values$saved_chats[["9"]])
     })
   }, runjs = function(...) NULL, delay = function(...) NULL, .package = "shinyjs")
 })
@@ -55,7 +68,7 @@ test_that("Geciken istem ve yanıt birer kez sırayla yazılır ve yeni söyleş
     session$userData$user_id <- 42L
     session$userData$llm_request_owner <- "ilk"
     values <- shiny::reactiveValues(saved_chats = list(), show_welcome = TRUE)
-    stream <- list2env(list(req_id = "ilk", user_prompt_id = "i", saved_version = 0L,
+    stream <- list2env(list(req_id = "ilk", user_prompt_id = "i",
                             chat_epoch = 0L, owner_guard = env$mergen_session_owner_guard(session)),
                        parent = emptyenv())
     ctx <- list(session = session, values = values, current_user_id = 42L, pending_chat_title = "Başlık",
@@ -67,6 +80,7 @@ test_that("Geciken istem ve yanıt birer kez sırayla yazılır ve yeni söyleş
       function() temizlendi <<- temizlendi + 1L, function() fail("Eski öneri yayımlandı"))
     expect_length(isler, 1L)
     session$userData$pk_unsaved_chat_epoch <- 1L
+    session$userData$saved_chats_yetkili_surum <- 1L
     bitir[[1]](list(chat_id = 7L, db_id = 10L))
     for (i in 1:20) later::run_now(0)
     expect_null(values$current_chat_id)

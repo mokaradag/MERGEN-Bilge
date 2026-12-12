@@ -51,7 +51,7 @@ handle_true_streaming_mode <- function(ctx) {
   stream_env$first_ui_logged <- FALSE
   stream_env$user_prompt_id <- ctx$user_prompt_msg$id %||% NULL
   stream_env$user_prompt_db_id <- ctx$user_prompt_msg$db_id %||% NULL
-  stream_env$saved_version <- session$userData$saved_chats_yetkili_surum %||% 0L
+  stream_env$clear_generation <- session$userData$saved_chats_temizleme_nesli
   # Köken doğrulaması sonucu: `FALSE` olduğunda takip önerileri ÜRETİLMEZ.
   stream_env$pk_validated <- TRUE
   stream_env$validated_final_text <- NULL
@@ -104,7 +104,7 @@ handle_true_streaming_mode <- function(ctx) {
       # İlk parçadan önce ayrılınsa bile kabul edilmiş yeni istem kaybolmasın.
       # Tüm sohbetler silindiyse eski sürümden yeni bir kayıt oluşturulmaz.
       yeni <- is.null(stream_env$chat_id) && nzchar(ctx$pending_chat_title %||% "") &&
-        identical(stream_env$saved_version, session$userData$saved_chats_yetkili_surum %||% 0L)
+        identical(stream_env$clear_generation, session$userData$saved_chats_temizleme_nesli)
       if (yeni || (mergen_stream_request_current(ctx, stream_env) &&
                    mergen_should_run_deferred_stream_persist(active_request_id, req_id, stream_env))) {
         mergen_stream_prompt_write(ctx, stream_env)
@@ -302,6 +302,7 @@ handle_true_streaming_mode <- function(ctx) {
     # Gönderim sahipliği yazı sonucuna devredilir. Yeni Söyleşi bu
     # sonucu beklemez; geri çağrı yalnız kendi isteğini serbest bırakır.
     usage <- list(model = ctx$model_selected, duration = sure_degeri, success = request_success)
+    session$userData$son_tamamlanan_akis <- req_id
     mergen_stream_finish_write(ctx, stream_env, values$messages[[idx]], usage,
                                cleanup_streaming_state, function() {
       mergen_stream_dispatch_followups(

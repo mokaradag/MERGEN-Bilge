@@ -480,7 +480,7 @@ tracked_future_promise <- function(task_fn,
       # Kalıcı işler kendi şeridinde: tamamlanmış çalıştırmanın çıktısı ve kabul
       # edilmiş yükleme uzun sohbet işlerinin arkasında beklemez; kabul edilmiş
       # iş kuyrukta yürütme bütçesi kadar bekleyebilir.
-      durable <- task_type %in% c("chat_persistence", "file_ingestion", "file_ingestion_index", "claude_code_run_prepare",
+      durable <- task_type %in% c("file_ingestion", "file_ingestion_index", "claude_code_run_prepare",
                                   "claude_code_run_outputs", "claude_code_summary_publish",
                                   "claude_code_document_summary")
       timeout <- execution_timeout %||% if (auxiliary) 30 else 1800

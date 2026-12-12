@@ -137,11 +137,12 @@ mergen_upload_lane_lock <- function(path, wait_sec = getOption("mergen.upload_la
 # kaynağın başlangıcıyla tutarlı olduğunu sabit bellekle doğrula.
 .mergen_promote_copy_matches <- function(staging, hedef, beklenen) {
   isTRUE(tryCatch({
-    if (!isTRUE(file.size(hedef) == beklenen)) return(FALSE)
-    kaynak <- base::file(staging, "rb")
-    on.exit(base::close(kaynak))
     kopya <- base::file(hedef, "rb")
-    on.exit(base::close(kopya), add = TRUE)
+    on.exit(base::close(kopya))
+    if (is.raw(beklenen)) return(identical(openssl::sha256(kopya), beklenen))
+    if (!is.numeric(beklenen) || !isTRUE(file.size(hedef) == beklenen)) return(FALSE)
+    kaynak <- base::file(staging, "rb")
+    on.exit(base::close(kaynak), add = TRUE)
     repeat {
       parca <- readBin(kopya, "raw", n = 65536L)
       if (!length(parca)) return(beklenen == 0)
@@ -154,8 +155,11 @@ mergen_upload_lane_lock <- function(path, wait_sec = getOption("mergen.upload_la
 # Ortak hedef adını asla silme. Son denetimle taşıma arasında değişen
 # dosyayı yalnız boş bir ada, mevcut dosyayı ezmeyen bağlantıyla geri koy.
 .mergen_promote_discard_partial <- function(staging, hedef, owned, beklenen) {
-  if (!identical(.mergen_promote_file_key(hedef), owned) ||
-      !.mergen_promote_copy_matches(staging, hedef, beklenen)) return(invisible(FALSE))
+  if (!identical(.mergen_promote_file_key(hedef), owned)) return(invisible(FALSE))
+  if (!.mergen_promote_copy_matches(staging, hedef, beklenen)) {
+    message("[DOSYA] Kısmi kopyanın boyutu veya içeriği doğrulanamadı, hedef korundu.")
+    return(invisible(FALSE))
+  }
   ayrilan <- tempfile(pattern = ".mb-", tmpdir = dirname(hedef))
   # Aynı dizinde yalnız yeniden adlandır. Windows'ta Türkçe yolları fs
   # ile işle, taşıma hatasında kopyala-sil yoluna düşme.
