@@ -392,10 +392,20 @@ test_that("durdurulan SSE kısmi yanıtı geçerlidir fakat yeni istek bayat son
   }, {})
 })
 
+# Gerçek yazı sıralamasını çalıştır, yalnız işçi sınırındaki DB çağrısını taklit et.
+.akis_kayit_iscisi <- function(env) {
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_llm_true_streaming_task.R"),
+         encoding = "UTF-8", local = env)
+  env$mergen_stream_write <- function(session, user_id, chat_id, message, ...) {
+    promises::promise_resolve(list(chat_id = chat_id, db_id = env$save_message_to_db(chat_id, message)))
+  }
+}
+
 test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını bırakır", {
   env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
     "helpers_streaming_poll_lifecycle.R", "helpers_streaming_abort_lifecycle.R",
     "server_handler_true_streaming.R"))
+  .akis_kayit_iscisi(env)
   env$normalize_character_id <- env$normalize_llm_scalar_content <- identity
   env$get_characters_data <- function() NULL
   env$format_timestamp <- function() "zaman"
@@ -438,6 +448,7 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
     rec$reject(simpleError("iptal"))
     .lifecycle_drain()
     session$flushReact()
+    .lifecycle_drain()
     expect_length(rec$saved, 1L)
     expect_identical(rec$saved[[1]]$content, "*Yanıt tamamlanmadı.*\n\nkısmi yanıt")
     expect_identical(rec$saved[[1]]$type, "ai_diagnostic")
@@ -459,6 +470,7 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
     env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
       "helpers_streaming_poll_lifecycle.R", "helpers_streaming_abort_lifecycle.R",
       "server_handler_true_streaming.R"))
+    .akis_kayit_iscisi(env)
     env$normalize_character_id <- env$normalize_llm_scalar_content <- env$strip_planner_text <- identity
     env$append_clickable_sources <- function(text, ...) text
     env$get_characters_data <- function() NULL

@@ -17,21 +17,6 @@ chatUIObserversInit <- function(input, session, values, start_new_chat,
                                  settings_data = NULL) {
   
   observeEvent(input$new_chat_btn, {
-	shinyjs::runjs("
-      if(window.WelcomeVideoPlayer && window.WelcomeVideoPlayer.destroy) {
-        window.WelcomeVideoPlayer.destroy();
-      }
-      if(window.WelcomeNeuralNetwork && window.WelcomeNeuralNetwork.destroy) {
-        window.WelcomeNeuralNetwork.destroy();
-      }
-      if(window.WelcomeGreeting && window.WelcomeGreeting.destroy) {
-        window.WelcomeGreeting.destroy();
-      }
-      if(window.WelcomePersonalGreeting && window.WelcomePersonalGreeting.destroy) {
-        window.WelcomePersonalGreeting.destroy();
-      }
-    ")
-    
     if (!is.null(settings_data)) {
       analysis_tools <- c(
         "enable_rdata_tools", "enable_mcp_tools", "enable_summarization_tools",
@@ -103,11 +88,6 @@ chatUIObserversInit <- function(input, session, values, start_new_chat,
     }
     
     start_new_chat()
-    # Müzik bağlam geçişi kaldırıldı - yeni mimaride müzik kesintisiz çalar
-
-    # Karşılama ekranına dönüldüğünde "aşağı kaydır" butonunu gizle
-    shinyjs::runjs("$('#scroll_to_bottom_container').removeClass('show');")
-
     # Yeni söyleşide model seçim kilidini de serbest bırak (panelsiz Süreç/
     # Uygulama Uzmanı araçları için sunucu otoriter kilit temizliği).
     tryCatch(
@@ -133,10 +113,6 @@ chatUIObserversInit <- function(input, session, values, start_new_chat,
       error = function(e) invisible(NULL)
     )
 
-    # NOT: Buradaki eski shinyjs::delay(300, render_welcome_screen(...)) çağrısı
-    # kaldırıldı. start_new_chat() karşılamayı zaten replace_existing = TRUE ile
-    # tam render eder; 300 ms sonra aynı ekranı ÜÇÜNCÜ kez yıkıp yeniden kurmak
-    # görünür bir gecikme/titreme yaratıyordu ve hiçbir ek durum taşımıyordu.
     # priority: kullanıcı eylemi, aynı flush'taki boşta konuşma/zamanlayıcı
     # gözlemcilerinin önüne geçer (algılanan tepki süresi).
   }, ignoreInit = TRUE, priority = 10)

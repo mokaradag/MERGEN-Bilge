@@ -174,9 +174,7 @@ mergen_prepare_send_message_chat <- function(session,
   .perf_start <- if (exists("mergen_perf_now", mode = "function", inherits = TRUE)) mergen_perf_now() else NULL
   if (!is.null(.perf_start)) on.exit(mergen_perf_log("send_message.prepare_chat", .perf_start), add = TRUE)
 
-  if (!is.null(values$current_chat_id)) {
-    return(list(ok = TRUE, pending_chat_title = NULL))
-  }
+  if (!is.null(values$current_chat_id)) return(list(ok = TRUE, pending_chat_title = NULL))
 
   title_prompt <- if (nchar(user_message_text) > 0) user_message_text else "Dosya Analizi"
   chat_title <- generate_title_from_prompt(title_prompt, max_len = 60)
@@ -198,11 +196,14 @@ mergen_prepare_send_message_chat <- function(session,
     NULL
   })
 
-  if (is.null(new_chat_id)) {
-    return(list(ok = FALSE, pending_chat_title = NULL))
-  }
+  if (is.null(new_chat_id)) return(list(ok = FALSE, pending_chat_title = NULL))
 
   values$current_chat_id <- new_chat_id
+  # Önizleme, DB'ye verilen başlığı ilk mesajla birlikte hemen gösterebilir.
+  values$saved_chats[[as.character(new_chat_id)]] <- list(
+    title = chat_title, timestamp = Sys.time(), yerel_olusturuldu = as.numeric(Sys.time()),
+    messages = list(), message_count = 0L
+  )
 
   log_info(sprintf(
     "[CHAT PERF] Yeni sohbet kaydı oluşturuldu - gecen=%.3f sn",

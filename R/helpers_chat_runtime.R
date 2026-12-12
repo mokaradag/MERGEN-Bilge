@@ -178,10 +178,10 @@ chat_add_message <- function(session, values, settings_data, output,
   return(new_message)
 }
 
-chat_store_message_in_saved_chats <- function(values, message) {
-  if (is.null(values$current_chat_id)) return(invisible(NULL))
+chat_store_message_in_saved_chats <- function(values, message, chat_id = values$current_chat_id, title = NULL) {
+  if (is.null(chat_id)) return(invisible(NULL))
 
-  chat_key <- as.character(values$current_chat_id)
+  chat_key <- as.character(chat_id)
   saved_chats_copy <- values$saved_chats
   if (is.null(saved_chats_copy) || !is.list(saved_chats_copy)) {
     saved_chats_copy <- list()
@@ -194,7 +194,7 @@ chat_store_message_in_saved_chats <- function(values, message) {
     # sonra da korunur. Süren tam liste okuması bu andan SONRA başladıysa
     # söyleşiyi içermesi gerekirdi; önce başladıysa listede olmaması silme kanıtı değildir.
     entry <- list(
-      title = NULL,
+      title = title,
       timestamp = Sys.time(),
       messages = list(),
       message_count = 0L,
@@ -519,8 +519,13 @@ chat_simulate_streaming <- function(full_response, session, values, settings_dat
 }
 
 chat_start_new_chat <- function(session, values, saved_chats_data, session_files, filePreview, current_user_id, file_manager_data = NULL) {
-  removeUI(selector = "#chat_content_container > *", multiple = TRUE)
-  
+  # İstek kimliğini sohbet kimliğinden önce düşür. Durdurma gözlemcisi
+  # aynı turda gönderim kilidini bırakır, eski akış yeni sohbete yazamaz.
+  if (isTRUE(values$is_sending) || isTRUE(values$typing)) {
+    mergen_saved_chats_stop_active_request(session)
+  }
+  removeUI(selector = "#chat_content_container > *", multiple = TRUE, immediate = TRUE)
+
   if (!is.null(file_manager_data) && is.function(file_manager_data$reset_attachment_state)) {
     file_manager_data$reset_attachment_state()
   }
