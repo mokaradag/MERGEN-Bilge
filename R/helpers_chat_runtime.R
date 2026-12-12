@@ -110,6 +110,10 @@ chat_add_message <- function(session, values, settings_data, output,
 		  try(update_message_reasoning_content(new_db_id, new_message$reasoning_content), silent = TRUE)
 		}
     }, error = function(e) {
+      if (inherits(e, "mergen_connection_unavailable")) {
+        new_message$baglanti_alinamadi <<- TRUE
+        return(NULL)
+      }
       if (inherits(e, "mergen_stale_prompt")) {
         new_message$bayat_istem <<- TRUE
         mergen_saved_chats_mark_transcript_stale(values)
@@ -117,6 +121,9 @@ chat_add_message <- function(session, values, settings_data, output,
       showToast(session, paste("Mesaj kaydedilemedi:", e$message), "error")
     })
     if (isTRUE(new_message$bayat_istem)) return(invisible(NULL))
+    # Belirsiz INSERT sonucunda akış aynı istemi ikinci kez yazamaz.
+    if (identical(type, "user") && is.null(new_message$db_id) && !isTRUE(new_message$baglanti_alinamadi))
+      new_message$kayit_belirsiz <- TRUE
   }
 
   values$messages <- append(values$messages, list(new_message))
@@ -178,10 +185,10 @@ chat_add_message <- function(session, values, settings_data, output,
   return(new_message)
 }
 
-chat_store_message_in_saved_chats <- function(values, message) {
-  if (is.null(values$current_chat_id)) return(invisible(NULL))
+chat_store_message_in_saved_chats <- function(values, message, chat_id = values$current_chat_id, title = NULL) {
+  if (is.null(chat_id)) return(invisible(NULL))
 
-  chat_key <- as.character(values$current_chat_id)
+  chat_key <- as.character(chat_id)
   saved_chats_copy <- values$saved_chats
   if (is.null(saved_chats_copy) || !is.list(saved_chats_copy)) {
     saved_chats_copy <- list()
@@ -194,7 +201,7 @@ chat_store_message_in_saved_chats <- function(values, message) {
     # sonra da korunur. Süren tam liste okuması bu andan SONRA başladıysa
     # söyleşiyi içermesi gerekirdi; önce başladıysa listede olmaması silme kanıtı değildir.
     entry <- list(
-      title = NULL,
+      title = title,
       timestamp = Sys.time(),
       messages = list(),
       message_count = 0L,
@@ -519,8 +526,13 @@ chat_simulate_streaming <- function(full_response, session, values, settings_dat
 }
 
 chat_start_new_chat <- function(session, values, saved_chats_data, session_files, filePreview, current_user_id, file_manager_data = NULL) {
-  removeUI(selector = "#chat_content_container > *", multiple = TRUE)
-  
+  # İstek kimliğini sohbet kimliğinden önce düşür. Durdurma gözlemcisi
+  # aynı turda gönderim kilidini bırakır, eski akış yeni sohbete yazamaz.
+  if (isTRUE(values$is_sending) || isTRUE(values$typing)) {
+    mergen_saved_chats_stop_active_request(session)
+  }
+  removeUI(selector = "#chat_content_container > *", multiple = TRUE, immediate = TRUE)
+
   if (!is.null(file_manager_data) && is.function(file_manager_data$reset_attachment_state)) {
     file_manager_data$reset_attachment_state()
   }

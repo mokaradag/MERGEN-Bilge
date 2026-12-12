@@ -66,21 +66,15 @@ test_that("başarısız özel kopya yalnız kendi fiziksel dosyasını kaldırı
     replaced <- FALSE
     replace <- function() {
       if (replacement) {
-        # Windows'ta açık hedefi değiştirmek yerine kapanış sonrasını uygula.
-        # Yeni yazılan dosyayı tarayan süreç adı geçici kilitleyebilir; uyarı
-        # sınanan kodun tryCatch'ini erken bitirmesin diye yeniden denenir.
-        for (i in seq_len(50L)) {
-          replaced <<- isTRUE(suppressWarnings(file.rename(dest, file.path(root, "old"))))
-          if (replaced) break
-          Sys.sleep(0.1)
-        }
-        if (replaced) writeLines("başkasının dosyası", dest)
+        # Ortak ada rakip yazıcı gelirken özel kopya hâlâ açık olabilir.
+        writeLines("başkasının dosyası", dest)
+        replaced <<- TRUE
       }
     }
     output <- NULL
     env$file <- function(description, open, ...) {
       con <- base::file(description, open, ...)
-      if (identical(description, dest)) output <<- con
+      if (startsWith(open, "w")) output <<- con
       con
     }
     if (phase == "write") env$writeBin <- function(object, con, ...) {
@@ -97,6 +91,7 @@ test_that("başarısız özel kopya yalnız kendi fiziksel dosyasını kaldırı
     }
     expect_false(env$.mergen_promote_copy_exclusive(src, dest))
     expect_identical(replaced, replacement)
+    expect_setequal(list.files(root, all.files = TRUE, no.. = TRUE), c("source", if (replacement) "target"))
     expect_identical(file.exists(dest), replacement)
     if (replacement) expect_identical(readLines(dest), "başkasının dosyası")
     expect_true(file.exists(src))
@@ -167,4 +162,142 @@ test_that("dosya yöneticisi terminal bildirimleri yakalanan oturumu kullanır",
     NULL, ctx, function(...) NULL)
   expect_identical(removed, list(list(id = "completed", session = session),
                                 list(id = "failed", session = session)))
+})
+
+test_that("çakışan sayısal dosya kimliği yeni hedefi silmeye yetmez", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  for (ayni_zaman in c(FALSE, TRUE)) {
+    root <- withr::local_tempdir()
+    src <- file.path(root, "source")
+    dest <- file.path(root, "target")
+    writeLines("kaynak", src)
+    degisti <- FALSE
+    # Kimlik ve oluşturma zamanı birlikte çakışırsa eşit uzunlukta farklı baytlar kullan.
+    yabanci <- if (ayni_zaman) "hedef!" else "kaynak"
+    env$writeBin <- function(object, con, ...) {
+      base::writeBin(object, con, ...)
+      base::close(con)
+      writeLines(yabanci, dest)
+      degisti <<- TRUE
+      stop("yazma hatası")
+    }
+    testthat::with_mocked_bindings({
+      expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+      expect_true(degisti)
+      expect_identical(readLines(dest), yabanci)
+      expect_identical(readLines(src), "kaynak")
+    }, file_info = function(...) data.frame(device_id = 1, inode = 2^54,
+        birth_time = if (degisti && !ayni_zaman) 2 else 1), .package = "fs")
+  }
+})
+
+test_that("aynı fiziksel anahtarlı daha kısa kaynak öneki silinmez", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  root <- withr::local_tempdir()
+  src <- file.path(root, "source")
+  dest <- file.path(root, "target")
+  writeBin(charToRaw("kaynak"), src)
+  env$.mergen_promote_file_key <- function(...) list(device_id = 1, inode = 2^54)
+  env$writeBin <- function(object, con, ...) {
+    base::writeBin(object, con, ...)
+    base::close(con)
+    writeBin(charToRaw("kay"), dest)
+    stop("yazma hatası")
+  }
+  expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+  expect_identical(readBin(dest, "raw", n = 10L), charToRaw("kay"))
+})
+
+test_that("temizlik sırasında hedef korunur ve hata başarı sayılmaz", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  root <- withr::local_tempdir()
+  src <- file.path(root, "source")
+  dest <- file.path(root, "target")
+  writeLines("kaynak", src)
+  env$writeBin <- function(...) stop("yazma hatası")
+  env$unlink <- function(x, ...) {
+    writeLines("yeni dosya", dest)
+    stop("temizlik hatası")
+  }
+  env$log_warn <- function(msg) message(msg)
+  expect_message(expect_false(env$.mergen_promote_copy_exclusive(src, dest)), "temizlenemedi")
+  expect_identical(readLines(dest), "yeni dosya")
+  expect_identical(readLines(src), "kaynak")
+})
+
+test_that("ilk bağlantı başarısızsa özel kopya yabancı hedefi ezmez", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  root <- withr::local_tempdir()
+  src <- file.path(root, "kaynak")
+  dest <- file.path(root, "İş")
+  env$file.link <- function(...) FALSE
+  writeLines("ölçüm", src)
+  Sys.chmod(src, "0600", use_umask = FALSE)
+  expect_true(env$.mergen_promote_copy_exclusive(src, dest))
+  if (.Platform$OS.type != "windows") expect_identical(file.info(dest)$mode, file.info(src)$mode)
+  writeLines("yabancı", dest)
+  expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+  expect_identical(readLines(dest), "yabancı")
+})
+
+test_that("aynı anahtar ve aynı içerik boş hedefte de silme yetkisi vermez", {
+  for (icerik in list(raw(), charToRaw("İçerik"))) {
+    env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+    root <- withr::local_tempdir()
+    src <- file.path(root, "kaynak")
+    dest <- file.path(root, "Ölçüm")
+    writeBin(icerik, src)
+    env$.mergen_promote_file_key <- function(...) list(device_id = 1, inode = 2^54)
+    env$close <- function(con) {
+      yazici <- summary(con)$"can write" == "yes"
+      base::close(con)
+      if (yazici) {
+        writeBin(icerik, dest)
+        stop("kapanış başarısız")
+      }
+    }
+    expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+    expect_true(file.exists(dest))
+    if (file.exists(dest)) expect_identical(readBin(dest, "raw", n = 100), icerik)
+  }
+})
+
+test_that("özel kopya kapanırken değişen ortak ad korunur", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  root <- withr::local_tempdir()
+  src <- file.path(root, "kaynak")
+  dest <- file.path(root, "Ölçüm.png")
+  writeBin(charToRaw("kaynak"), src)
+  env$file.link <- function(...) FALSE
+  env$close <- function(con) {
+    yazici <- summary(con)$"can write" == "yes"
+    base::close(con)
+    if (yazici) {
+      expect_false(file.exists(dest))
+      writeBin(charToRaw("başkası"), dest)
+      stop("kapanış doğrulanamadı")
+    }
+  }
+  expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+  expect_identical(readBin(dest, "raw", 100L), charToRaw("başkası"))
+  expect_setequal(list.files(root, all.files = TRUE, no.. = TRUE), basename(c(src, dest)))
+})
+
+test_that("yayın bağlantısı kurulamadığında ortak ad yazmaya açılmaz", {
+  env <- .file_lifecycle_boundary_env("helpers_files_promote_target.R")
+  root <- withr::local_tempdir()
+  src <- file.path(root, "kaynak")
+  dest <- file.path(root, "Ölçüm")
+  writeBin(charToRaw("tamamı"), src)
+  env$file.link <- function(...) FALSE
+  testthat::local_mocked_bindings(link_create = function(...) stop("Bağlantı desteklenmiyor"), .package = "fs")
+  env$writeBin <- function(object, con, ...) {
+    if (identical(summary(con)$description, dest)) {
+      base::writeBin(object[1], con)
+      stop("Disk dolu")
+    }
+    base::writeBin(object, con, ...)
+  }
+  expect_false(env$.mergen_promote_copy_exclusive(src, dest))
+  expect_setequal(list.files(root, all.files = TRUE, no.. = TRUE), "kaynak")
 })

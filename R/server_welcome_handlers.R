@@ -34,13 +34,6 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
     deger %||% ""
   }
   
-  resolve_current_user_id <- function() {
-    resolve_effective_user_id(
-      session = session,
-      current_user_id = current_user_id
-    )
-  }
- 
   # Hoş geldin ekranını render et
   # Bu fonksiyon welcome ekranını oluşturur ve animasyonları başlatır
 	render_welcome_screen <- function(saved_chats, replace_existing = FALSE) {
@@ -56,18 +49,7 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
 		  $('#chat_content_container').hide();
 		")
 
-		shiny::removeUI(
-		  selector = "#welcome_fullscreen_container .modern-welcome-footer-section",
-		  multiple = TRUE,
-		  immediate = TRUE
-		)
-
-		shiny::insertUI(
-		  selector = "#welcome_fullscreen_container .modern-welcome-left-panel",
-		  where = "beforeEnd",
-		  ui = createModernRecentChatsSection(saved_chats),
-		  immediate = TRUE
-		)
+        refresh_recent_chats(saved_chats)
 
 		# Hafif yeniden gösterme yolunda da modern welcome animasyonlarını yeniden bağla.
 		# Karakter seçimi Kişiselleştirme sayfasında gizli welcome canvas'ını etkilemiş
@@ -86,7 +68,6 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
 
 	  # Mevcut welcome içeriğini ve chat içeriğini tamamen temizle
 	  shiny::removeUI(selector = "#welcome_fullscreen_container > *", multiple = TRUE, immediate = TRUE)
-	  shiny::removeUI(selector = "#chat_content_container > *", multiple = TRUE, immediate = TRUE)
 
 	  # Animasyonları önce temizle
 	  # NOT: DeepSpaceIntro'yu burada yok etme! Giriş ekranı kendi yaşam
@@ -191,88 +172,85 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
 		})
 	}
  
-  # Yeni sohbet başlat
-  # Bu fonksiyon mevcut sohbeti temizler ve hoş geldin ekranını gösterir
-  start_new_chat <- function() {
-    # Önce mevcut animasyonları tamamen temizle
-    # NOT: DeepSpaceIntro burada yok edilmez (kendi yaşam döngüsü var)
-	shinyjs::runjs("
-      if(window.WelcomeVideoPlayer && window.WelcomeVideoPlayer.destroy) {
-        window.WelcomeVideoPlayer.destroy();
-      }
-      if(window.WelcomeNeuralNetwork && window.WelcomeNeuralNetwork.destroy) {
-        window.WelcomeNeuralNetwork.destroy();
-      }
-      if(window.WelcomeGreeting && window.WelcomeGreeting.destroy) {
-        window.WelcomeGreeting.destroy();
-      }
-      if(window.WelcomePersonalGreeting && window.WelcomePersonalGreeting.destroy) {
-        window.WelcomePersonalGreeting.destroy();
-      }
-    ")
- 
-    yeni_soylesi_baslangici <- Sys.time()
+  # Geç tamamlanan kayıt yalnız görünür listenin alt bölümünü günceller.
+  refresh_recent_chats <- function(saved_chats) {
+    if (!isTRUE(shiny::isolate(values$show_welcome)) ||
+        !isTRUE(session$userData$welcome_screen_attached)) return(invisible(NULL))
+    shiny::removeUI(
+      selector = "#welcome_fullscreen_container .modern-welcome-footer-section",
+      session = session,
+      multiple = TRUE,
+      immediate = TRUE
+    )
 
-    # Chat durumunu sıfırla (helpers_chat_runtime.R'dan)
+    shiny::insertUI(
+      selector = "#welcome_fullscreen_container .modern-welcome-left-panel",
+      session = session,
+      where = "beforeEnd",
+      ui = createModernRecentChatsSection(saved_chats),
+      immediate = TRUE
+    )
+  }
+  session$userData$refresh_recent_chats <- refresh_recent_chats
+
+  # İlk çizim beklemez. İşçi hazır değilse veya sorgu reddedilirse
+  # aynı oturum ve sürüm için yalnız bir kez daha dene.
+  onizleme_suruyor <- FALSE
+  soylesileri_yenile <- function() {
+    if (onizleme_suruyor) return(invisible(NULL))
+    uid <- shiny::isolate(resolve_effective_user_id(session, current_user_id))
+    if (!isTRUE(uid > 0L)) return(invisible(NULL))
+    sahip <- mergen_session_owner_guard(session)
+    surum <- session$userData$saved_chats_yetkili_surum
+    gecerli <- function() sahip() && identical(surum, session$userData$saved_chats_yetkili_surum)
+    onizleme_suruyor <<- TRUE
+    dene <- function(tekrar = TRUE) {
+      basarisiz <- function(e = NULL) {
+        if (tekrar && gecerli()) {
+          later::later(function() dene(FALSE), delay = 1)
+        } else {
+          onizleme_suruyor <<- FALSE
+          if (gecerli()) log_warn("[WELCOME] Son konuşmalar yenilenemedi.")
+        }
+        NULL
+      }
+      if (!gecerli()) return(basarisiz())
+      sirali <- !mergen_startup_async_worker_ready()
+      if (sirali && (tekrar || isTRUE(as.logical(Sys.getenv("MERGEN_DISABLE_FUTURES", "false")))))
+        return(basarisiz())
+      once <- shiny::isolate(values$saved_chats)
+      is <- tryCatch(mergen_startup_chat_preview_promise(uid, 6L, session$token, gecerli, ayri_surec = sirali),
+                     error = promises::promise_reject)
+      promises::then(is, function(sonuc) {
+        onizleme_suruyor <<- FALSE
+        if (!gecerli() || !length(sonuc)) return(NULL)
+        shiny::isolate({
+          yeni <- mergen_saved_chats_merge_preview(sonuc, once, values$saved_chats, session)
+          if (!identical(yeni, values$saved_chats)) {
+            values$saved_chats <- yeni
+            refresh_recent_chats(yeni)
+          }
+        })
+        NULL
+      }, onRejected = basarisiz)
+      invisible(NULL)
+    }
+    dene()
+  }
+
+  start_new_chat <- function() {
+    # Mesaj gönderimi ve kayıtlı söyleşi açılışı karşılama DOM'unu kaldırır.
+    # Yalnız zaten görünürken bağlı olan ekranı yerinde güncelleyebiliriz.
+    yeniden_kur <- !isTRUE(values$show_welcome)
     chat_start_new_chat(session, values, saved_chats_data, session_files,
                         filePreview, current_user_id, file_manager_data)
 
-    # Welcome ekranını aktif et
-    values$show_welcome <- TRUE
-    values$messages <- list()
-
-    # Welcome ekranına dönmeden hemen önce kayıtlı sohbet listesinin YALNIZCA
-    # hafif özetini (son 6 kayıt) veritabanından al ve bellek içi listeyle
-    # birleştir. Eski davranış tüm sohbet listesini (load_chats_from_db)
-    # senkron çekiyor ve "Yeni Söyleşi" tıklamasını görünür biçimde
-    # geciktiriyordu. Özet sorgusu, son tamamlanan sohbetin "Son Konuşmalar"
-    # bölümünde eksiksiz ve doğru sırayla görünmesi için yeterlidir
-    # (karşılama ekranı en yeni etkinliğe göre sıralar ve ilk 3'ü gösterir).
-    effective_user_id <- resolve_current_user_id()
-
-    if (!is.na(effective_user_id) && effective_user_id > 0) {
-      onizleme <- tryCatch(
-        load_chats_preview_from_db(effective_user_id, limit = 6L),
-        error = function(e) {
-          log_warn("[WELCOME] Kayıtlı sohbet önizlemesi yenilenemedi: {e$message}")
-          list()
-        }
-      )
-
-      if (is.list(onizleme) && length(onizleme) > 0) {
-        birlesik <- values$saved_chats %||% list()
-        for (cid in names(onizleme)) {
-          yeni_kayit <- onizleme[[cid]]
-          onceki_kayit <- birlesik[[cid]]
-          # Bellekte tam mesajlar varsa korunur; özet alanlar tazelenir.
-          if (!is.null(onceki_kayit) && !is.null(onceki_kayit$messages)) {
-            yeni_kayit$messages <- onceki_kayit$messages
-          }
-          birlesik[[cid]] <- yeni_kayit
-        }
-        values$saved_chats <- birlesik
-      }
-    }
-
-    # Tamamen temizle ve yeniden render et
-    shinyjs::runjs("
-      $('#welcome_fullscreen_container').empty().removeClass('hidden').show();
-      $('#chat_content_container').empty().hide();
-    ")
-
-    # Yeni welcome ekranını güncel sohbet listesi ile render et
-    render_welcome_screen(values$saved_chats, replace_existing = TRUE)
-
-    # Kayıtlı Söyleşiler modülünün kendi görünümünü de taze tut
-    try(saved_chats_data$refresh(), silent = TRUE)
-
-    cat(sprintf(
-      "[CHAT PERF] Yeni Söyleşi hazırlandı - %.0f ms\n",
-      as.numeric(difftime(Sys.time(), yeni_soylesi_baslangici, units = "secs")) * 1000
-    ))
-    # Müzik bağlam geçişi kaldırıldı - yeni mimaride müzik kesintisiz çalar
+    # Kayıtlı Söyleşiler aynı reaktif listeyi izliyor. Özet sorgusu ve ikinci
+    # bir yenileme hem bu oturumu hem aynı süreçteki diğer oturumları bekletir.
+    render_welcome_screen(values$saved_chats, replace_existing = yeniden_kur)
+    if (!onizleme_suruyor) session$onFlushed(soylesileri_yenile, once = TRUE)
   }
- 
+
   # Fonksiyonları döndür
   list(
     render_welcome_screen = render_welcome_screen,

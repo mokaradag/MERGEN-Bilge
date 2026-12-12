@@ -37,8 +37,15 @@ chatInputObserversInit <- function(input, session, values, settings_data,
 
   # Etkin isteği durdurur (Durdur düğmesi ve etkin söyleşi silindiğinde aynı yol):
   # istek kimliği döner, stop_generation gözlemcisi gönderme durumunu bırakır.
-  etkin_istegi_durdur <- function() {
+  etkin_istegi_durdur <- function(dugmeden = FALSE) {
     if (isTRUE(values$is_sending) || isTRUE(values$typing)) {
+      kimlik <- isolate(active_request_id())
+      if (!is.null(kimlik) && identical(kimlik, session$userData$son_tamamlanan_akis)) {
+        # Üretim bitti. Gezinme kilidi bırakır, Durdur ise yazı sırasını bozmaz.
+        if (dugmeden) showToast(session, "Yanıt tamamlandı, kayıt sürüyor.", "info")
+        else mergen_clear_request_state(session, active_request_id, kimlik, reset_chat_state, values)
+        return(invisible(NULL))
+      }
       cat("[STOP_BUTTON] Etkin istek durduruluyor\n")
 
       # Faz 6 (§5.10): İPTAL İŞÇİYE ULAŞMALIDIR. Geri çağrıyı atmak (aşağıdaki
@@ -53,17 +60,16 @@ chatInputObserversInit <- function(input, session, values, settings_data,
       # sızdırırdı.
       if (exists("mergen_pk_signal_cancel", mode = "function", inherits = TRUE) &&
           exists("mergen_pk_request_has_cancel_token", mode = "function", inherits = TRUE)) {
-        aktif_kimlik <- isolate(active_request_id())
         # ARAMA HATASI TÜM DURDURMA AKIŞINI KİLİTLEMEZ. Yüklem sarmalanmamıştı;
         # hata yükseltirse gözlemci `stop_generation(TRUE)` ve istek kimliği
         # döndürmesine ULAŞMADAN düşüyor ve Durdur düğmesi o tıklamada ölü
         # görünüyordu — PK olmayan istekler dâhil.
         sahip_mi <- tryCatch(
-          isTRUE(mergen_pk_request_has_cancel_token(session, aktif_kimlik)),
+          isTRUE(mergen_pk_request_has_cancel_token(session, kimlik)),
           error = function(e) FALSE
         )
         if (isTRUE(sahip_mi)) {
-          try(mergen_pk_signal_cancel(aktif_kimlik, session = session), silent = TRUE)
+          try(mergen_pk_signal_cancel(kimlik, session = session), silent = TRUE)
         }
       }
 
@@ -76,7 +82,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
 
   observeEvent(input$send_stop_btn, {
     session$sendCustomMessage("stopTTSPlayback", list(reason = "stop_button"))
-    etkin_istegi_durdur()
+    etkin_istegi_durdur(dugmeden = TRUE)
   }, ignoreInit = TRUE)
 
   # İstemcinin iyimser (bekleyen) balonu yalnızca sunumdur; kabul/ret kararı

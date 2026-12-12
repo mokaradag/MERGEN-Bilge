@@ -7,31 +7,25 @@
 
 MERGEN_PROMOTE_RESERVATION_SUFFIX <- ".mergen-rsv"
 
-# Özel oluşturma, başarısız kopyada silme yetkisini kanıtlar; yabancıya dokunulmaz.
+# Kısmi yazı yalnız bu çağrının oluşturduğu özel dizinde temizlenebilir.
+# Ortak ad, aynı baytları ve dosya numarasını taşısa bile geri alınmaz.
 .mergen_promote_copy_exclusive <- function(staging, hedef) {
-  # Kimliksiz dosya sisteminde temizlenemeyecek kalıcı ad oluşturulmaz.
   if (is.null(.mergen_promote_file_key(dirname(hedef)))) return(FALSE)
-  input <- output <- owned <- NULL
-  complete <- FALSE
+  dizin <- tempfile(".mb-", tmpdir = dirname(hedef))
+  if (!dir.create(dizin, mode = "0700", showWarnings = FALSE)) return(FALSE)
   on.exit({
-    if (!is.null(input)) try(close(input), silent = TRUE)
-    if (!is.null(output)) try(close(output), silent = TRUE)
-    if (!is.null(owned) && !complete && identical(.mergen_promote_file_key(hedef), owned))
-      try(unlink(hedef, force = TRUE), silent = TRUE)
-  }, add = TRUE)
+    silindi <- try(unlink(dizin, recursive = TRUE, expand = FALSE), silent = TRUE)
+    if (!isTRUE(silindi == 0L)) {
+      uyar <- get0("log_warn", mode = "function", ifnotfound = message)
+      uyar("[DOSYA] Özel kopya dizini temizlenemedi.")
+    }
+  })
   isTRUE(tryCatch({
-    input <- file(staging, "rb")
-    output <- file(hedef, "wxb")
-    owned <- .mergen_promote_file_key(hedef)
-    if (is.null(owned)) stop("Kopya dosyasının fiziksel kimliği doğrulanamadı.")
-    # file.copy gibi: kip desteklenmeyen paylaşımda kopya yine tamamlanabilir.
-    Sys.chmod(hedef, mode = file.info(staging)$mode[1], use_umask = FALSE)
-    while (length(bytes <- readBin(input, "raw", n = 65536L)))
-      writeBin(bytes, output)
-    close(output)
-    output <- NULL
-    complete <- TRUE
-    TRUE
+    # Ad ve dosya türüne bağlı yazma hataları ortak adı açmadan ortaya çıksın.
+    ozel <- mergen_upload_artifact_path(file.path(dizin, basename(hedef)), "")
+    .mergen_promote_write_exclusive(staging, ozel)
+    if (!isTRUE(file.size(ozel) == file.size(staging))) return(FALSE)
+    .mergen_promote_publish(ozel, hedef)
   }, error = base::identity, warning = base::identity))
 }
 
@@ -102,11 +96,11 @@ mergen_promote_staged_file <- function(staging, hedef, var_mi,
     if (var_mi_guvenli(hedef) || var_mi_guvenli(hedef)) {
       list(ok = FALSE, yabanci = TRUE, promoted = FALSE)
     } else {
-      tasindi <- isTRUE(tryCatch(file.rename(staging, hedef), error = function(e) FALSE))
-      if (!tasindi && isTRUE(allow_copy) && var_mi_guvenli(staging)) {
-        tasindi <- .mergen_promote_copy_exclusive(staging, hedef)
-        if (tasindi) .mergen_promote_drop_staging(staging, var_mi_guvenli)
-      }
+      # İşlemli alım aynı fiziksel dosyayı gerektirir. Diğer kaynaklar
+      # farklı birimde olabilir; özel kopya hedefin biriminde tamamlanır.
+      tasindi <- if (isTRUE(allow_copy) && var_mi_guvenli(staging))
+        .mergen_promote_copy_exclusive(staging, hedef) else .mergen_promote_publish(staging, hedef)
+      if (tasindi) .mergen_promote_drop_staging(staging, var_mi_guvenli)
       guard <- .mergen_upload_unlock(guard)
       publish <- .mergen_upload_unlock(publish)
       if (tasindi) {

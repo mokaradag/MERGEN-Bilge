@@ -697,7 +697,21 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
         return()
       }
 
-      clear_all_chats_from_db(effective_user_id)
+      # Yerel kuyruk için açıklayıcı uyarı ver. Diğer süreçler aynı
+      # kullanıcı kilidini silme işleminin içinde beklemeden sınar.
+      if (mergen_stream_creation_pending(effective_user_id)) {
+        showToast(session, "İlk istem kaydediliyor. Kayıt bitince tekrar deneyin.", "warning")
+        return()
+      }
+      silindi <- tryCatch(clear_all_chats_from_db(effective_user_id), error = function(e) {
+        log_warn(sprintf("[CHAT] Söyleşiler temizlenemedi: %s", mergen_db_error_log_summary(e)))
+        NA_integer_
+      })
+      if (!isTRUE(silindi >= 0L)) {
+        showToast(session, "Söyleşiler temizlenemedi. Lütfen tekrar deneyin.", "warning")
+        return()
+      }
+      session$userData$saved_chats_temizleme_nesli <- (session$userData$saved_chats_temizleme_nesli %||% 0L) + 1L
       session$userData$saved_chats_yetkili_surum <- (session$userData$saved_chats_yetkili_surum %||% 0L) + 1L
       values$saved_chats <- list()
       saved_chats_data$refresh()

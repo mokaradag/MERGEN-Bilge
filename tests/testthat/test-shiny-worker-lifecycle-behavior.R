@@ -392,10 +392,39 @@ test_that("durdurulan SSE kısmi yanıtı geçerlidir fakat yeni istek bayat son
   }, {})
 })
 
+# Gerçek yazı sıralamasını çalıştır, yalnız işçi sınırındaki DB çağrısını taklit et.
+.akis_kayit_iscisi <- function(env) {
+  env$.MB_PRESENCE_DIRECTORY <- list(chat_path = tempdir())
+  for (file in c("config_source_manifest.R", "helpers_process_ownership.R", "helpers_chat_message_formatting.R",
+                 "helpers_llm_true_streaming_task.R")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", file), encoding = "UTF-8", local = env)
+  }
+  env$.DEFAULT_DB_CLIENT_ENCODING <- env$.DEFAULT_DB_NAME_ENCODING <- "UTF-8"
+  env$safe_source <- function(path, envir) {
+    if (basename(path) == "helpers_db_chat_mutations.R") {
+      envir$mergen_canonical_user_id <- mergen_canonical_user_id
+      envir$log_ai_usage <- function(...) NULL
+      envir$save_message_to_db <- function(chat, message, new_chat, receipt) {
+        expect_true(receipt)
+        expect_identical(chat, 7L)
+        expect_identical(message$prompt_guard, list(user_id = 7L, message_id = 23L))
+        list(chat_id = chat, db_id = env$save_message_to_db(chat, message), message_count = 2L)
+      }
+    }
+  }
+  env$kaydi_calistir <- function(task_fn, globals) {
+    environment(task_fn) <- list2env(globals, parent = baseenv())
+    eski <- options(mergen.db.client_encoding = "UTF-8", mergen.db.name_encoding = "UTF-8")
+    on.exit(options(eski))
+    promises::promise_resolve(task_fn())
+  }
+}
+
 test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını bırakır", {
   env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
     "helpers_streaming_poll_lifecycle.R", "helpers_streaming_abort_lifecycle.R",
     "server_handler_true_streaming.R"))
+  .akis_kayit_iscisi(env)
   env$normalize_character_id <- env$normalize_llm_scalar_content <- identity
   env$get_characters_data <- function() NULL
   env$format_timestamp <- function() "zaman"
@@ -412,7 +441,8 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
   rec <- new.env()
   rec$saved <- list()
   env$save_message_to_db <- function(chat, message) {rec$saved <- c(rec$saved, list(message)); 1L}
-  env$tracked_future_promise <- function(task_fn, cancel_check, ...) {
+  env$tracked_future_promise <- function(task_fn, cancel_check, task_type, globals, ...) {
+    if (identical(task_type, "chat_persistence")) return(env$kaydi_calistir(task_fn, globals))
     rec$stream <- environment(task_fn)$stream_env
     rec$current <- cancel_check
     promises::promise(function(resolve, reject) rec$reject <- reject)
@@ -421,12 +451,12 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
     session$userData$user_id <- 7L
     active <- shiny::reactiveVal("A")
     stopped <- shiny::reactiveVal(FALSE)
-    values <- shiny::reactiveValues(current_chat_id = "chat_A", messages = list(), is_sending = TRUE, typing = TRUE)
+    values <- shiny::reactiveValues(current_chat_id = 7L, messages = list(), is_sending = TRUE, typing = TRUE)
     resets <- 0L
     ctx <- list(session = session, output = output, values = values,
       settings_data = list(), current_settings = list(), active_request_id = active,
       stop_generation = stopped, request_id = "A", model_selected = "m",
-      user_prompt_msg = list(), chat_id_val = "chat_A", current_user_id = 7L,
+      user_prompt_msg = list(id = "istem", db_id = 23L), chat_id_val = 7L, current_user_id = 7L,
       reset_chat_state_fn = function() {resets <<- resets + 1L; values$is_sending <- FALSE; values$typing <- FALSE})
     env$handle_true_streaming_mode(ctx)
     rec$stream$ui_started <- TRUE
@@ -438,12 +468,13 @@ test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını b�
     rec$reject(simpleError("iptal"))
     .lifecycle_drain()
     session$flushReact()
+    .lifecycle_drain()
     expect_length(rec$saved, 1L)
     expect_identical(rec$saved[[1]]$content, "*Yanıt tamamlanmadı.*\n\nkısmi yanıt")
     expect_identical(rec$saved[[1]]$type, "ai_diagnostic")
-    expect_false(rec$saved[[1]]$include_in_context)
+    expect_null(rec$saved[[1]]$include_in_context)
     expect_false(values$messages[[1]]$include_in_context)
-    expect_false(rec$saved[[1]]$is_streaming)
+    expect_false(values$messages[[1]]$is_streaming)
     expect_null(shiny::isolate(active()))
     expect_false(shiny::isolate(values$is_sending))
     expect_identical(resets, 1L)
@@ -459,6 +490,7 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
     env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
       "helpers_streaming_poll_lifecycle.R", "helpers_streaming_abort_lifecycle.R",
       "server_handler_true_streaming.R"))
+    .akis_kayit_iscisi(env)
     env$normalize_character_id <- env$normalize_llm_scalar_content <- env$strip_planner_text <- identity
     env$append_clickable_sources <- function(text, ...) text
     env$get_characters_data <- function() NULL
@@ -479,7 +511,8 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
     rec$followups <- 0L
     env$mergen_stream_dispatch_followups <- function(...) rec$followups <- rec$followups + 1L
     env$save_message_to_db <- function(chat, message) {rec$saved <- c(rec$saved, list(message)); 1L}
-    env$tracked_future_promise <- function(task_fn, cancel_check, ...) {
+    env$tracked_future_promise <- function(task_fn, cancel_check, task_type, globals, ...) {
+      if (identical(task_type, "chat_persistence")) return(env$kaydi_calistir(task_fn, globals))
       rec$stream <- environment(task_fn)$stream_env
       promises::promise(function(resolve, reject) rec$resolve <- resolve)
     }
@@ -487,12 +520,12 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       session$userData$user_id <- 7L
       active <- shiny::reactiveVal("A")
       stopped <- shiny::reactiveVal(FALSE)
-      values <- shiny::reactiveValues(current_chat_id = "chat_A", messages = list(), is_sending = TRUE, typing = TRUE)
+      values <- shiny::reactiveValues(current_chat_id = 7L, messages = list(), is_sending = TRUE, typing = TRUE)
       ctx <- list(session = session, output = output, values = values,
         settings_data = list(), current_settings = list(), active_request_id = active,
         stop_generation = stopped, request_id = "A", model_selected = "m",
         perf_tracker = list(track_request = function(...) NULL, track_error = function(...) NULL),
-        user_prompt_msg = list(), chat_id_val = "chat_A", current_user_id = 7L,
+        user_prompt_msg = list(id = "istem", db_id = 23L), chat_id_val = 7L, current_user_id = 7L,
         reset_chat_state_fn = function() {values$is_sending <- FALSE; values$typing <- FALSE})
       env$handle_true_streaming_mode(ctx)
       rec$stream$ui_started <- TRUE
@@ -500,7 +533,7 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       values$messages <- list(list(id = rec$stream$msg_id, type = "ai", content = "kısmi yanıt",
                                    is_streaming = TRUE, include_in_context = TRUE))
       # İşçi başarıyla biter; yoklayıcı sonucu henüz tüketmemiştir.
-      rec$resolve(list(success = TRUE, content = "tam yanıt"))
+      rec$resolve(list(success = TRUE, content = "tam yanıt", reasoning = "Türkçe ölçüm"))
       .lifecycle_drain()
       if (change == "stop") { stopped(TRUE); active("cancelled_A") }
       session$flushReact()
@@ -509,11 +542,12 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
       if (change == "stop") {
         expect_identical(rec$saved[[1]]$content, "*Yanıt tamamlanmadı.*\n\nkısmi yanıt")
         expect_identical(rec$saved[[1]]$type, "ai_diagnostic")
-        expect_false(rec$saved[[1]]$include_in_context)
+        expect_false(values$messages[[1]]$include_in_context)
       } else {
         expect_identical(rec$saved[[1]]$content, "tam yanıt")
         expect_identical(rec$saved[[1]]$type, "ai")
-        expect_true(rec$saved[[1]]$include_in_context)
+        expect_identical(rec$saved[[1]]$reasoning_content, "Türkçe ölçüm")
+        expect_true(values$messages[[1]]$include_in_context)
       }
       expect_identical(rec$followups, if (change == "stop") 0L else 1L, info = change)
       expect_null(shiny::isolate(active()))
@@ -825,5 +859,50 @@ test_that("ayrılmış doküman özeti tarayıcı kapanışında kalıcılaşır
     expect_identical(rec$observed, 1L)
     expect_length(run_ref$rv$output_history, if (outcome == "rejected") 0L else 1L)
     expect_false(isTRUE(run_ref$rv$is_running))
+  }
+})
+
+test_that("65 saniyelik model tek veya iki yuvada kendi istemini zaman aşımına uğratmaz", {
+  for (yuva in 1:2) {
+    withr::local_options(list(mergen.cancellable_workers = yuva))
+    env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
+      "helpers_streaming_poll_lifecycle.R", "helpers_worker_cancellation.R", "server_handler_true_streaming.R"))
+    .akis_kayit_iscisi(env)
+    env$normalize_character_id <- identity
+    env$get_characters_data <- function() NULL
+    env$format_timestamp <- function() "zaman"
+    env$mergen_true_streaming_worker_globals <- function(...) list()
+    env$log_info <- env$log_warn <- env$showToast <- env$chat_store_message_in_saved_chats <- function(...) NULL
+    env$mergen_db_error_log_summary <- function(e) class(e)[1]
+    env$mergen_cancellable_worker_schedule <- function(...) NULL
+    baslayan <- character()
+    env$mergen_cancellable_worker_launch <- function(payload) {
+      tur <- as.character(payload)
+      baslayan <<- c(baslayan, tur)
+      list(is_alive = function() tur == "llm_true_streaming",
+           get_result = function() list(chat_id = 7L, db_id = 23L, message_count = 1L))
+    }
+    env$tracked_future_promise <- function(task_type, cancel_check, queue_timeout = 300, ...) {
+      env$mergen_cancellable_worker_promise(task_type, cancel_check, queue_timeout = queue_timeout)
+    }
+    shiny::testServer(function(input, output, session) NULL, {
+      session$userData$user_id <- 7L
+      istem <- list(id = "i", content = "Ölçüm", type = "user")
+      values <- shiny::reactiveValues(messages = list(istem), saved_chats = list())
+      ctx <- list(session = session, output = output, values = values, settings_data = list(),
+        current_settings = list(), active_request_id = shiny::reactiveVal("A"),
+        stop_generation = shiny::reactiveVal(FALSE), request_id = "A", model_selected = "m",
+        user_prompt_msg = istem, current_user_id = 7L, pending_chat_title = "İlk", reset_chat_state_fn = function() NULL)
+      env$handle_true_streaming_mode(ctx)
+      env$mergen_cancellable_worker_tick()
+      expect_length(baslayan, yuva)
+      env$mergen_cancellable_worker_tick()
+      .lifecycle_drain()
+      for (is in env$.MERGEN_CANCELLABLE_WORKERS$jobs) is$created <- is$created - 65
+      env$mergen_cancellable_worker_tick()
+      .lifecycle_drain()
+      expect_identical(baslayan, c("chat_persistence", "llm_true_streaming"))
+      expect_identical(values$messages[[1]]$db_id, 23L)
+    })
   }
 })

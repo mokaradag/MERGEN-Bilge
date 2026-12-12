@@ -51,7 +51,7 @@ handle_true_streaming_mode <- function(ctx) {
   stream_env$first_ui_logged <- FALSE
   stream_env$user_prompt_id <- ctx$user_prompt_msg$id %||% NULL
   stream_env$user_prompt_db_id <- ctx$user_prompt_msg$db_id %||% NULL
-  stream_env$chat_persist_scheduled <- FALSE
+  stream_env$clear_generation <- session$userData$saved_chats_temizleme_nesli
   # Köken doğrulaması sonucu: `FALSE` olduğunda takip önerileri ÜRETİLMEZ.
   stream_env$pk_validated <- TRUE
   stream_env$validated_final_text <- NULL
@@ -97,77 +97,21 @@ handle_true_streaming_mode <- function(ctx) {
     which(vapply(values$messages, function(m) identical(m$id, stream_env$msg_id), logical(1)))
   }
 
-  ensure_chat_ready <- function() {
-    if (!mergen_stream_request_current(ctx, stream_env)) return(invisible(FALSE))
-    if (is.null(values$current_chat_id) && nzchar(ctx$pending_chat_title %||% "")) {
-      new_chat_id <- tryCatch({
-        create_new_chat_in_db(ctx$current_user_id, initial_title = ctx$pending_chat_title)
-      }, error = function(e) {
-        log_warn("[CHAT PERF] Ertelenen sohbet kaydı oluşturulamadı: {e$message}")
-        NULL
-      })
-
-      if (!is.null(new_chat_id)) {
-        values$current_chat_id <- new_chat_id
-        stream_env$chat_id <- new_chat_id
-
-        log_info(sprintf(
-          "[CHAT PERF] Ertelenen sohbet kaydı oluşturuldu - %.3f sn",
-          as.numeric(difftime(Sys.time(), istek_baslangici, units = "secs"))
-        ))
-      }
-    }
-
-    if (!is.null(values$current_chat_id) &&
-        is.null(stream_env$user_prompt_db_id) &&
-        !is.null(stream_env$user_prompt_id)) {
-      user_idx <- which(vapply(values$messages, function(m) identical(m$id, stream_env$user_prompt_id), logical(1)))
-
-      if (length(user_idx) > 0) {
-        new_db_id <- tryCatch({
-          save_message_safely(values$current_chat_id, values$messages[[user_idx]], ctx$current_user_id)
-        }, error = function(e) {
-          if (exists("log_error_with_context", mode = "function")) {
-            log_error_with_context(e, "TRUE_STREAM_SAVE_USER_MSG")
-          }
-          NULL
-        })
-
-        if (!is.null(new_db_id)) {
-          values$messages[[user_idx]]$db_id <- new_db_id
-          stream_env$user_prompt_db_id <- new_db_id
-          chat_store_message_in_saved_chats(values, values$messages[[user_idx]])
-
-          log_info(sprintf(
-            "[CHAT PERF] Kullanıcı mesajı kalıcı kaydedildi - %.3f sn",
-            as.numeric(difftime(Sys.time(), istek_baslangici, units = "secs"))
-          ))
-        }
-      }
-    }
-
-    invisible(!is.null(values$current_chat_id) || !nzchar(ctx$pending_chat_title %||% ""))
-  }
-
   schedule_chat_persist <- function() {
-    if (isTRUE(stream_env$chat_persist_scheduled)) {
+    if (is.null(stream_env$user_prompt_id) || !is.null(stream_env$user_prompt_db_id)) return()
+    # İlk istem hemen kuyruğa girer. Temizleme, gecikme sırasında işi gözden kaçırmaz.
+    if (isTRUE(ctx$user_prompt_msg$baglanti_alinamadi)) return(mergen_stream_prompt_write(ctx, stream_env))
+    if (is.null(stream_env$chat_id)) {
+      if (nzchar(ctx$pending_chat_title %||% "")) mergen_stream_prompt_write(ctx, stream_env)
       return(invisible(NULL))
     }
-
-    stream_env$chat_persist_scheduled <- TRUE
-
-    persist_delay <- mergen_stream_persist_delay(stream_profile$label %||% "")
-
     later::later(function() {
-      stream_env$chat_persist_scheduled <- FALSE
-
-      if (!mergen_stream_request_current(ctx, stream_env) ||
-          !mergen_should_run_deferred_stream_persist(active_request_id, stream_env$req_id, stream_env)) {
-        return(invisible(NULL))
+      if (is.null(stream_env$prompt_write) && mergen_stream_request_current(ctx, stream_env) &&
+          mergen_should_run_deferred_stream_persist(active_request_id, req_id, stream_env)) {
+        mergen_stream_prompt_write(ctx, stream_env)
       }
-
-      try(ensure_chat_ready(), silent = TRUE)
-    }, delay = persist_delay)
+      invisible(NULL)
+    }, delay = mergen_stream_persist_delay(stream_profile$label %||% ""))
   }
 
   ensure_stream_ui_started <- function() {
@@ -340,46 +284,6 @@ handle_true_streaming_mode <- function(ctx) {
 
     sure_degeri <- duration_value %||% as.numeric(difftime(Sys.time(), baslangic_zamani, units = "secs"))
 
-    ensure_chat_ready()
-
-    chat_id_for_log <- values$current_chat_id %||% ctx$chat_id_val
-    user_prompt_db_id_for_log <- stream_env$user_prompt_db_id %||% ctx$user_prompt_msg$db_id
-
-    try(
-      log_ai_usage(
-        chat_id_for_log,
-        user_prompt_db_id_for_log,
-        ctx$current_user_id,
-        ctx$model_selected,
-        sure_degeri,
-        request_success
-      ),
-      silent = TRUE
-    )
-
-    tryCatch({
-      if (!is.null(values$current_chat_id)) {
-        kayit <- values$messages[[idx]]
-        if (!isTRUE(request_success)) kayit$type <- "ai_diagnostic"
-        new_db_id <- save_message_to_db(values$current_chat_id, kayit)
-        values$messages[[idx]]$db_id <- new_db_id
-
-        if (!is.null(reasoning_trace_value) &&
-            exists("update_message_reasoning_content", mode = "function", inherits = TRUE)) {
-          try(update_message_reasoning_content(new_db_id, reasoning_trace_value), silent = TRUE)
-        }
-      }
-      chat_store_message_in_saved_chats(values, values$messages[[idx]])
-      mergen_schedule_saved_chats_refresh(session, ctx$saved_chats_data)
-    }, error = function(e) {
-      if (inherits(e, "mergen_stale_prompt")) {
-        stream_env$bayat_istem <- values$messages[[idx]]$bayat_istem <- TRUE
-        mergen_saved_chats_mark_transcript_stale(values)
-        values$messages[[idx]]$include_in_context <- FALSE
-      }
-      showToast(session, paste("Mesaj kaydedilemedi:", e$message), "error")
-    })
-
     if (isTRUE(request_success)) {
       perf_tracker$track_request(sure_degeri)
     }
@@ -396,7 +300,25 @@ handle_true_streaming_mode <- function(ctx) {
       stream_env$first_reasoning_ms, stream_env$first_answer_ms, stream_env$first_ui_ms,
       as.numeric(difftime(Sys.time(), istek_baslangici, units = "secs")) * 1000)
 
-    cleanup_streaming_state()
+    # Gönderim sahipliği yazı sonucuna devredilir. Yeni Söyleşi bu
+    # sonucu beklemez; geri çağrı yalnız kendi isteğini serbest bırakır.
+    usage <- list(model = ctx$model_selected, duration = sure_degeri, success = request_success)
+    session$userData$son_tamamlanan_akis <- req_id
+    mergen_stream_finish_write(ctx, stream_env, values$messages[[idx]], usage,
+                               cleanup_streaming_state, function() {
+      mergen_stream_dispatch_followups(
+        session = session,
+        msg_id = stream_env$msg_id,
+        user_message_text = ctx$user_message_text,
+        final_text = stream_env$validated_final_text %||% final_text,
+        settings_data = settings_data,
+        api_config = ctx$api_config,
+        followup_tools = ctx$followup_tools,
+        fallback_followup_tool = ctx$fallback_followup_tool,
+        apply_guard = function() mergen_stream_request_current(ctx, stream_env, completed = TRUE)
+      )
+    })
+    on.exit(NULL)
     invisible(NULL)
   }
 
@@ -429,6 +351,7 @@ handle_true_streaming_mode <- function(ctx) {
         duration_value = sure_degeri
       )
 
+      on.exit(NULL)
       if (isTRUE(abort_plan$track_error)) {
         perf_tracker$track_error()
         showToast(session, abort_plan$error, abort_plan$toast_type)
@@ -466,6 +389,8 @@ handle_true_streaming_mode <- function(ctx) {
     as.numeric(difftime(future_submit_time, istek_baslangici, units = "secs"))
   ))
 
+  # Tek yuvada model kendi isteminin kuyruk süresini tüketmemeli.
+  schedule_chat_persist()
   sse_promise <- tryCatch(tracked_future_promise(
     task_fn = mergen_true_streaming_task_fn(
       chat_history_for_sse, settings_for_sse, stream_file_for_sse, stop_file_for_sse
@@ -623,10 +548,6 @@ handle_true_streaming_mode <- function(ctx) {
             requestId = stream_env$req_id
           ))
         }
-
-        if (is.null(stream_env$user_prompt_db_id) || nzchar(ctx$pending_chat_title %||% "")) {
-          schedule_chat_persist()
-        }
       }
     }
 
@@ -693,21 +614,6 @@ handle_true_streaming_mode <- function(ctx) {
       request_success = TRUE,
       duration_value = result$duration
     )
-
-    # Takip önerileri ana yanıtın ardından ayrı bir olay döngüsünde hazırlanır.
-    if (!isTRUE(stream_env$bayat_istem) && isTRUE(stream_env$pk_validated)) {
-      mergen_stream_dispatch_followups(
-        session = session,
-        msg_id = stream_env$msg_id,
-        user_message_text = ctx$user_message_text,
-        final_text = stream_env$validated_final_text %||% base_final_text,
-        settings_data = settings_data,
-        api_config = ctx$api_config,
-        followup_tools = ctx$followup_tools,
-        fallback_followup_tool = ctx$fallback_followup_tool,
-        apply_guard = function() mergen_stream_request_current(ctx, stream_env, completed = TRUE)
-      )
-    }
 
     invisible(NULL)
   })

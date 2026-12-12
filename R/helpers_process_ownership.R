@@ -59,6 +59,18 @@ mergen_reclaim_mutex <- function(path, timeout = 0, exclusive = TRUE) {
   tryCatch(filelock::lock(path, timeout = timeout, exclusive = exclusive), error = function(e) NULL)
 }
 
+# İlk istemler paylaşır, toplu silme tek başına girer. Kilit dosyası yeniden
+# adlandırılmaz veya silinmez; tüm süreçler aynı dosyayı kilitler.
+mergen_chat_mutation_lock <- function(user_id, exclusive) {
+  dizin <- .MB_PRESENCE_DIRECTORY$chat_path
+  uid <- mergen_canonical_user_id(user_id)
+  if (!isTRUE(uid > 0L) || !isTRUE(nzchar(dizin))) stop("Söyleşi kilit dizini hazır değil.")
+  yol <- file.path(dizin, paste0("soylesi-", uid, ".lock"))
+  kilit <- mergen_reclaim_mutex(yol, timeout = 0, exclusive = exclusive)
+  if (is.null(kilit)) stop("Söyleşi kilidi alınamadı.")
+  list(path = yol, lock = kilit)
+}
+
 mergen_cancellable_worker_available <- function(lane = NULL, priority = 0L) {
   hazir <- requireNamespace("callr", quietly = TRUE) && requireNamespace("promises", quietly = TRUE) &&
     requireNamespace("later", quietly = TRUE) &&

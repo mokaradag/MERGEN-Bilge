@@ -15,13 +15,13 @@
 # Çevrimiçi görünümü makine başınadır. Başlatıcıyla açılan her süreç (tek
 # işçili başlatıcı dahil; MERGEN_APP_WORKER_INDEX) yayına katılır.
 .MB_PRESENCE_DIRECTORY <- new.env(parent = emptyenv())
-mb_presence_shared_dir <- function() {
+mb_presence_shared_dir <- function(kilit = FALSE) {
   if (isTRUE(.MB_PRESENCE_DIRECTORY$ready)) return(.MB_PRESENCE_DIRECTORY$path)
 
   acik <- trimws(Sys.getenv("MERGEN_PRESENCE_SHARED_DIR", ""))
   if (nzchar(acik) && .mb_presence_local_dir(acik)) return(acik)
   n <- suppressWarnings(as.integer(Sys.getenv("MERGEN_APP_WORKER_COUNT", "1")))
-  if (!isTRUE(n > 1L) && !nzchar(trimws(Sys.getenv("MERGEN_APP_WORKER_INDEX", "")))) return("")
+  if (!kilit && !isTRUE(n > 1L) && !nzchar(trimws(Sys.getenv("MERGEN_APP_WORKER_INDEX", "")))) return("")
   kok <- normalizePath(getwd(), winslash = "/", mustWork = FALSE)
   # Büyük/küçük harf yalnız Windows'ta eşdeğerdir; POSIX'te farklı kökler ayrı kalır.
   if (.Platform$OS.type == "windows") kok <- tolower(kok)
@@ -133,10 +133,13 @@ mb_presence_initialize <- function() {
   .MB_PRESENCE_DIRECTORY$initializing <- TRUE
   on.exit({ .MB_PRESENCE_DIRECTORY$initializing <- FALSE }, add = TRUE)
   dizin <- tryCatch(mb_presence_shared_dir(), error = function(e) "")
-  guvenli <- nzchar(dizin) && isTRUE(tryCatch(.mb_presence_secure_dir(dizin), error = function(e) FALSE))
+  # Tek başlatıcıda varlık yayını kapalı kalsa da kilit dizini ortak olmalı.
+  ortak <- if (nzchar(dizin)) dizin else tryCatch(mb_presence_shared_dir(kilit = TRUE), error = function(e) "")
+  guvenli <- nzchar(ortak) && isTRUE(tryCatch(.mb_presence_secure_dir(ortak), error = function(e) FALSE))
+  .MB_PRESENCE_DIRECTORY$chat_path <- if (guvenli) normalizePath(ortak, winslash = "/") else ""
   .MB_PRESENCE_DIRECTORY$path <- if (guvenli) dizin else ""
   .MB_PRESENCE_DIRECTORY$ready <- TRUE
-  invisible(guvenli)
+  invisible(guvenli && nzchar(dizin))
 }
 
 .MB_PRESENCE_BOOT_ID <- basename(tempfile("boot-"))

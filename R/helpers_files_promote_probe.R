@@ -94,7 +94,7 @@ mergen_upload_lane_lock <- function(path, wait_sec = getOption("mergen.upload_la
     guard <- mergen_reclaim_mutex(lock, timeout = max(0, min(5000,
       as.numeric(difftime(deadline, Sys.time(), units = "secs")) * 1000)))
     if (!is.null(guard) || Sys.time() >= deadline) return(guard)
-    probe <- tryCatch(filelock::lock(lock, exclusive = FALSE, timeout = 0), error = function(e) e)
+    probe <- tryCatch(filelock::lock(lock, exclusive = FALSE, timeout = 0), error = base::identity)
     if (inherits(probe, "error")) return(NULL)
     free <- if (is.null(probe)) 0L else free + 1L
     if (!is.null(probe)) filelock::unlock(probe)
@@ -129,6 +129,31 @@ mergen_upload_lane_lock <- function(path, wait_sec = getOption("mergen.upload_la
   if (is.null(info) || NROW(info) != 1L || !isTRUE(is.finite(info$device_id)) ||
       !isTRUE(is.finite(info$inode) && info$inode > 0)) return(NULL)
   as.list(info[c("device_id", "inode")])
+}
+
+# Yalnız özel dizine yaz. Kapanış doğrulanmadan ad yayımlanmaz.
+.mergen_promote_write_exclusive <- function(kaynak, yol) {
+  input <- file(kaynak, "rb")
+  on.exit(try(close(input), silent = TRUE))
+  output <- file(yol, "w+xb")
+  on.exit(if (!is.null(output)) try(close(output), silent = TRUE), add = TRUE)
+  Sys.chmod(yol, mode = file.info(kaynak)$mode[1], use_umask = FALSE)
+  while (length(bytes <- readBin(input, "raw", n = 65536L))) writeBin(bytes, output)
+  close(output)
+  output <- NULL
+  TRUE
+}
+
+# Rezervasyon yalnız uygulama yazarlarını sıralar. Son ad başka bir süreç
+# tarafından alınmışsa sabit bağlantı üzerine yazmadan başarısız olur.
+.mergen_promote_publish <- function(kaynak, hedef) {
+  isTRUE(tryCatch({
+    yollar <- enc2utf8(c(kaynak, hedef))
+    if (.Platform$OS.type == "windows") yollar <- chartr("\\", "/", yollar)
+    if (!all(fs::path_expand(yollar) == yollar)) return(FALSE)
+    fs::link_create(kaynak, hedef, symbolic = FALSE)
+    TRUE
+  }, error = base::identity, warning = base::identity))
 }
 
 # Görünürlük deneme sayısını güvenli bir tam sayıya indirger (NA/Inf/metin ->

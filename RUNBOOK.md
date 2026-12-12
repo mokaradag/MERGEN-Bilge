@@ -744,6 +744,8 @@ DB/ağ çağrısı yoktur, bulunamayan kanıt dürüstçe "Bulunamadı" gösteri
 | Yanlış R session/library | `.libPaths()`, Windows VM R sürümü ve launcher'ın kullandığı R yolu. |
 | Türkçe karakter bozulması | Encoding helper sırası, DB client/name encoding, dosya okuma/yazma sınırı, tarayıcı fallback. |
 | DB bağlantı sorunu | DSN/server ayarları, network, driver, `DB_CLIENT_ENCODING`, `DB_NAME_ENCODING`. |
+| Tümünü Temizle veya ilk istem kaydı reddediliyor | Aynı makinedeki tüm başlatıcılar aynı hizmet hesabı ve doğrulanmış yerel dizini kullanmalı (bkz. Çevrimiçi). İlk istem kuyruğa girmeden kullanıcı kilidini paylaşır. Temizleme aynı kilidi tek başına alamazsa SQL çalıştırmaz. Kayıt bitince tekrar deneyin. Kilit dizini hazır değilse izinleri denetleyin. Çalışırken kilit dosyalarını silmeyin. Ayrı makinelerde yalnız SQL Server paylaşmak kuyruktaki işleri sıralamaz. |
+| Dosya kalıcı ada taşınamadı | Hedef paylaşımda sabit bağlantı desteğini ve izinleri doğrulayın. Üzerine yazmadan yayın yapılamıyorsa işlem reddedilir. Mevcut hedefi boyut veya içerik eşliğine dayanarak silmeyin. |
 | API key sorunu | Kişisel anahtar, kurum varsayılan anahtar politikası, feature-specific TTS/STT anahtarları, log sızıntısı. |
 | SSO/JWT sorunu | `SSO_ENABLED`, issuer/realm/client, JWKS erişimi, signature/expiry doğrulama. |
 | Shiny başlangıç hatası | `run_mergen_prod.R`, `run_mergen_prod.bat`, paketler, `.Renviron`, son log. |

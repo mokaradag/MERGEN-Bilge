@@ -10,19 +10,16 @@
 #   içinde kalır.
 # ==============================================================================
 
-# Create new chat, return ChatID integer (UPDATED with validation)
-create_new_chat_in_db <- function(user_id, initial_title = "Yeni Söyleşi") {
+# İlk istemle birlikte çağrıldığında aynı işlemin bağlantısını kullan.
+create_new_chat_in_db <- function(user_id, initial_title = "Yeni Söyleşi", conn = NULL) {
   stopifnot(!is.null(user_id))
-  
-  # ADDED: Input validation
   validate_chat_title(initial_title)
-
   initial_title <- normalize_db_visible_value(initial_title)
-  
-  conn_info <- get_connection()
-  conn <- conn_info$conn
-  on.exit(release_connection(conn_info))
-
+  if (is.null(conn)) {
+    conn_info <- get_connection()
+    conn <- conn_info$conn
+    on.exit(release_connection(conn_info))
+  }
   query <- "INSERT INTO MB_Chats (UserID, ChatTitle) OUTPUT INSERTED.ChatID AS ChatID VALUES (?, ?)"
   res <- dbGetQuery(conn, query, params = normalize_db_params(list(user_id, initial_title)))
   if (nrow(res) == 0) stop("Failed to create new chat session in DB.")
@@ -34,11 +31,7 @@ sanitize_input <- function(text) {
   return(text)
 }
 
-# ------------------------------------------------------------------------------
-# MESAJ REASONINGCONTENT GÜNCELLEME YARDIMCISI
-# ------------------------------------------------------------------------------
-# Not: save_message_to_db() eski şemalarla uyumlu kalabilir. Bu yardımcı,
-# ReasoningContent sütunu varsa kaydı güvenli şekilde sonradan günceller.
+# ReasoningContent sütunu varsa kaydı sonradan günceller.
 update_message_reasoning_content <- function(message_id, reasoning_content) {
   if (is.null(message_id) || is.na(message_id)) {
     return(invisible(FALSE))
@@ -100,22 +93,22 @@ update_message_reasoning_content <- function(message_id, reasoning_content) {
   })
 }
 
-# Save message (synchronous/main process or worker-safe if get_connection created a worker conn)
-# msg is a list: list(content=..., type="user"/"assistant", timestamp=POSIXct or formatted string)
-save_message_to_db <- function(chat_id, msg) {
-  stopifnot(!is.null(chat_id))
-  stopifnot(is.list(msg) && !is.null(msg$content) && !is.null(msg$type))
-
-  # Validate message content
+# Yeni söyleşi ve ilk istem aynı işlemde kalıcılaşır.
+save_message_to_db <- function(chat_id, msg, new_chat = NULL, receipt = FALSE) {
+  stopifnot(is.list(msg), !is.null(msg$content), !is.null(msg$type))
+  if (is.null(chat_id)) stopifnot(identical(msg$type, "user"), !is.null(new_chat$user_id))
   validate_message_content(msg$content)
-
   msg$content <- normalize_db_visible_value(msg$content)
   msg$type <- normalize_db_technical_value(msg$type)
 
   # İşlem-güvenli bağlantı: havuz aktifse gerçek bağlantı ödünç alınır (havuz
   # nesnesi DEĞİL); havuz katmanı yoksa (izole test) doğrudan bağlantıya düşülür.
   use_pool_tx <- exists("db_acquire_tx_connection", mode = "function", inherits = TRUE)
-  conn_info <- if (use_pool_tx) db_acquire_tx_connection("primary") else get_connection()
+  conn_info <- tryCatch(if (use_pool_tx) db_acquire_tx_connection("primary") else get_connection(),
+    error = function(e) {
+      class(e) <- c("mergen_connection_unavailable", class(e))
+      stop(e)
+    })
   conn <- conn_info$conn
   on.exit(if (use_pool_tx) db_release_tx_connection(conn_info) else release_connection(conn_info))
 
@@ -132,24 +125,29 @@ save_message_to_db <- function(chat_id, msg) {
 
   ts <- format(Sys.time(), "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul")
 
-  next_order_query <- "
-    SELECT ISNULL(MAX(MessageOrder), 0) + 1 AS next_order
-    FROM MB_Messages WITH (UPDLOCK, HOLDLOCK)
-    WHERE ChatID = ?
-  "
+  next_order_query <- paste0(
+    "SELECT ISNULL(MAX(MessageOrder), 0) + 1 AS next_order",
+    if (receipt) ", COUNT(*) + 1 AS message_count" else "",
+    " FROM MB_Messages WITH (UPDLOCK, HOLDLOCK) WHERE ChatID = ?"
+  )
 
   DBI::dbBegin(conn)
   committed <- FALSE
   # after = FALSE: rollback, bağlantı iadesinden (yukarıdaki on.exit) ÖNCE
   # çalışır; havuzlu bağlantı açık işlemle iade edilmez.
   on.exit({
-    if (!committed) {
-      try(DBI::dbRollback(conn), silent = TRUE)
-    }
+    if (!committed) try(DBI::dbRollback(conn), silent = TRUE)
   }, add = TRUE, after = FALSE)
-
-  next_order <- dbGetQuery(conn, next_order_query, params = list(chat_id))$next_order[1]
-  next_order <- as.integer(next_order %||% 1L)
+  if (is.null(chat_id)) {
+    chat_id <- create_new_chat_in_db(new_chat$user_id, new_chat$title, conn)
+  } else if (receipt) {
+    # Silme ile aynı satırı işlem bitene kadar tut; kayıp sahiplikte yazma.
+    sahip <- dbGetQuery(conn, "SELECT ChatID FROM MB_Chats WITH (UPDLOCK, HOLDLOCK)
+      WHERE ChatID = ? AND UserID = ? AND IsDeleted = 0", params = list(chat_id, new_chat$user_id))
+    if (nrow(sahip) != 1L) stop(errorCondition("Söyleşi geçersiz.", class = "mergen_stale_prompt"))
+  }
+  order_info <- dbGetQuery(conn, next_order_query, params = list(chat_id))
+  next_order <- as.integer(order_info$next_order[1] %||% 1L)
   # Sıra aralığı işlem sonuna kadar kilitli; başka sekme denetim ile yazma arasına giremez.
   guard <- msg$prompt_guard
   if (!is.null(guard) && !chat_prompt_is_current(chat_id, guard$user_id, guard$message_id, conn = conn)) {
@@ -182,11 +180,10 @@ save_message_to_db <- function(chat_id, msg) {
   }, error = function(e) {
     hata <- conditionMessage(e)
 
-    yalnizca_sema_uyumsuzlugu <- grepl(
-      "ReasoningContent|Invalid column name|unknown column|no such column",
-      hata,
-      ignore.case = TRUE
-    )
+    # Bağlantı hatası sorgu metnini de taşıyabilir. Sütun adı tek başına kanıt değildir.
+    yalnizca_sema_uyumsuzlugu <- grepl("ReasoningContent", hata, ignore.case = TRUE) &&
+      grepl("42S22|Invalid column name|unknown column|no such column|has no column named|geçersiz sütun adı",
+            hata, ignore.case = TRUE)
 
     if (!isTRUE(yalnizca_sema_uyumsuzlugu)) {
       stop(e)
@@ -221,8 +218,9 @@ save_message_to_db <- function(chat_id, msg) {
 
 	DBI::dbCommit(conn)
 	committed <- TRUE
-
-	return(message_id)
+  if (receipt) return(list(chat_id = chat_id, db_id = message_id, message_count = as.integer(order_info$message_count[1]),
+                           last_message_timestamp = as.POSIXct(ts, tz = "Europe/Istanbul")))
+  message_id
 }
 
 # Safe message saving with fallback logging
@@ -250,9 +248,10 @@ save_message_safely <- function(chat_id, message, user_id = NULL) {
 
     cat(log_json, "\n", file = log_file, append = TRUE, useBytes = TRUE)
     warning(paste("Message save failed, logged to:", log_file))
+    if (inherits(e, "mergen_connection_unavailable") && identical(message$type, "user")) stop(e)
     return(NULL)
   })
-}                          
+}
 
 # Update an existing message's content in the database
 update_message_content_in_db <- function(message_id, new_content) {
@@ -345,11 +344,12 @@ clear_all_chats_from_db <- function(user_id) {
     return(invisible(0L))
   }
 
+  kilit <- mergen_chat_mutation_lock(user_param, exclusive = TRUE)
+  on.exit(filelock::unlock(kilit$lock))
   conn_info <- get_connection()
   conn <- conn_info$conn
-  on.exit(release_connection(conn_info))
-
-  query <- "UPDATE MB_Chats SET IsDeleted = 1 WHERE UserID = ?"
+  on.exit(release_connection(conn_info), add = TRUE, after = FALSE)
+  query <- "UPDATE MB_Chats WITH (NOWAIT) SET IsDeleted = 1 WHERE UserID = ?"
   affected <- dbExecute(conn, query, params = normalize_db_params(list(user_param)))
 
   if (isTRUE(affected > 0)) .db_chat_remove_image_dir(file.path("user_images", user_param))

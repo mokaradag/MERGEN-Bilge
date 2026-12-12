@@ -78,8 +78,8 @@ sendMessageInit <- function(
 
     request_start_time <- Sys.time()
     log_info(sprintf("[CHAT PERF] send_message giriş yaptı - %.3f sn", 0))
-
-    if (values$is_sending) {
+    sohbet <- as.character(mergen_canonical_user_id(values$current_chat_id))
+    if (values$is_sending || !is.null(session$userData$bekleyen_yanitlar[[sohbet]])) {
       showToast(session, "Lütfen önceki isteğin tamamlanmasını bekleyin.", "warning")
       return()
     }
