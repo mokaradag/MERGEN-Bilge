@@ -178,12 +178,14 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
         !isTRUE(session$userData$welcome_screen_attached)) return(invisible(NULL))
     shiny::removeUI(
       selector = "#welcome_fullscreen_container .modern-welcome-footer-section",
+      session = session,
       multiple = TRUE,
       immediate = TRUE
     )
 
     shiny::insertUI(
       selector = "#welcome_fullscreen_container .modern-welcome-left-panel",
+      session = session,
       where = "beforeEnd",
       ui = createModernRecentChatsSection(saved_chats),
       immediate = TRUE

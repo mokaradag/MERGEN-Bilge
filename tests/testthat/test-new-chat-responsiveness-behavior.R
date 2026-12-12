@@ -36,6 +36,9 @@ test_that("Yeni Söyleşi etkin isteği durdurup yerel listeyi veritabanını be
       values$is_sending <- FALSE
       handlers$start_new_chat()
       expect_identical(olaylar, c("durdur", "Ölçüm", "alt bölüm"))
+      # Geciken istem kaydında varsayılan Shiny oturumu bulunmayabilir.
+      shiny::withReactiveDomain(NULL, session$userData$refresh_recent_chats(values$saved_chats))
+      expect_identical(olaylar, c("durdur", "Ölçüm", "alt bölüm", "alt bölüm"))
     })
   }, runjs = function(...) NULL, delay = function(...) NULL, .package = "shinyjs")
 })
