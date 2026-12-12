@@ -136,7 +136,7 @@ mergen_upload_lane_lock <- function(path, wait_sec = getOption("mergen.upload_la
 # Oluşturma zamanı da çakışabilir. Yalnız hata yolunda, kısmi hedefin
 # kaynağın başlangıcıyla tutarlı olduğunu sabit bellekle doğrula.
 .mergen_promote_copy_matches <- function(staging, hedef, attempted) {
-  tryCatch({
+  isTRUE(tryCatch({
     if (!isTRUE(file.size(hedef) <= attempted)) return(FALSE)
     kaynak <- base::file(staging, "rb")
     on.exit(base::close(kaynak))
@@ -148,7 +148,7 @@ mergen_upload_lane_lock <- function(path, wait_sec = getOption("mergen.upload_la
       attempted <- attempted - length(parca)
       if (attempted < 0 || !identical(parca, readBin(kaynak, "raw", n = length(parca)))) return(FALSE)
     }
-  }, error = function(e) FALSE, warning = function(w) FALSE)
+  }, error = base::identity, warning = base::identity))
 }
 
 # Görünürlük deneme sayısını güvenli bir tam sayıya indirger (NA/Inf/metin ->
