@@ -25,8 +25,10 @@ testthat::local_edition(3)
   env$get_connection <- function() list(conn = "FAKE_CONN")
   env$release_connection <- function(...) invisible(NULL)
   env$normalize_db_params <- function(x) x
-  # Manifest sırası: maskelenmiş DB uyarısı (mergen_db_error_warn) galeri
-  # yardımcısından önce yüklenir; hata yolu bu yardımcıya dayanır.
+  # Manifest sırası: metin normalizasyonu (normalize_text_frame_utf8) ve
+  # maskelenmiş DB uyarısı (mergen_db_error_warn) galeri yardımcısından önce
+  # yüklenir; okuma ve hata yolları bu yardımcılara dayanır.
+  source(file.path(kok, "R", "utils_text_encoding.R"), encoding = "UTF-8", local = env)
   source(file.path(kok, "R", "utils_log_redact.R"), encoding = "UTF-8", local = env)
   source(file.path(kok, "R", "helpers_image_gallery.R"), encoding = "UTF-8", local = env)
   env
@@ -102,6 +104,25 @@ testthat::test_that("çok görselde de tek sorgu ile açıklamalar eşlenir", {
   testthat::expect_identical(out[["istanbul.png"]], "İstanbul görseli")
   testthat::expect_identical(out[["ankara.png"]], "Ankara için oluşturulan görsel")
   testthat::expect_identical(sorgu_sayaci, 1L)
+})
+
+testthat::test_that("DB'den bozuk kodlamayla gelen açıklama Türkçe karakterlerle onarılır", {
+  env <- .source_image_gallery()
+  testthat::expect_true(exists("normalize_text_frame_utf8", envir = env, inherits = FALSE))
+  main_rows <- data.frame(
+    MessageContent = "[GÖRSEL:/veri/user_images/kedi.png]",
+    ChatID = 1L,
+    MessageOrder = 2L,
+    SonrakiYanit = "Bu bir kedi fotoÄŸrafÄ±",
+    stringsAsFactors = FALSE
+  )
+  testthat::local_mocked_bindings(
+    dbGetQuery = function(conn, statement, ...) main_rows,
+    .package = "DBI"
+  )
+
+  out <- env$load_image_descriptions_for_user(1L)
+  testthat::expect_identical(out[["kedi.png"]], "Bu bir kedi fotoğrafı")
 })
 
 testthat::test_that("görsel mesajı yoksa boş liste döner", {
