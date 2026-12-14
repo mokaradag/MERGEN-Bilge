@@ -186,13 +186,13 @@ MERGEN_REQUIRE_BROWSER_UX_SMOKE=true bash tools/ai_validate.sh full --boot-smoke
 
 `MERGEN_BROWSER_BIN` açıkça ayarlanmışsa require modu OTOMATİK etkinleşir: sessiz SKIP devre dışıdır ve kullanılamayan binary yolu erken ve açık hata verir. Tarayıcı bildirilen bir ortamda browser smoke artık sessizce atlanamaz.
 
-### 7.6 VM evidence gate (güncel release kanıtı)
+### 7.6 VM evidence gate (operasyonel kanıt ve commit atfı)
 
-4 Kasım 2026 tarihli son VM evidence gate koşumu başarılıdır: `Toplam: 13 passed, 0 failed, 0 skipped`. Son kanıt `artifacts/vm-evidence/20261104-152408/evidence.json` altında kaydedilmiştir; genel düzen `artifacts/vm-evidence/<timestamp>/evidence.json` olarak kalır. Ayrıntılı son koşum kaydı için [`docs/vm-evidence-status.md`](docs/vm-evidence-status.md) izlenir.
+12 Aralık 2026 tarihinde MERGEN Bilge'yi çalıştıran Windows VM'deki son tam koşum (`--full`, `vm/vm`) `Toplam: 13 passed, 0 failed, 0 skipped` sonucunu verdi. Konsol `artifacts/vm-evidence/20261212-125639/evidence.json` yolunu bildirdi. Genel artifact düzeni `artifacts/vm-evidence/<timestamp>/evidence.json` biçimindedir. Operatör ekran görüntüsüne dayanan koşum ayrıntıları ve atıf sınırları [kanonik durum belgesinde](docs/vm-evidence-status.md) kayıtlıdır.
 
 Windows VM browser UX smoke güncel akışı için [VM browser UX smoke](docs/vm-browser-ux-smoke.md) belgesini izleyin. Normal uygulama `0.0.0.0:8009` topolojisinde kalır. `run_vm_browser_ux_smoke.R --start-app` geçici opt-in ve rastgele test yolunu üretir; ikinci pencerede aynı betik argümansız yalnız browser smoke çalıştırır. `MERGEN_BROWSER_UX_BASE_URL` onaylı SSO URL'si olarak yalnız çalışma anında `Read-Host` ile alınır. Aynı ortamda tam gate mevcut `browser_ux_smoke` adımı üzerinden VM koşucusunu çağırır. Önceki tarihli kanıt yeni değişikliklerin Windows/SSO doğrulaması değildir.
 
-Geçerli release kanıtı sayılması için özet satırında `Toplam: 13 passed, 0 failed, 0 skipped` görülmeli ve hiçbir adım `FAILED` veya `SKIPPED` olmamalıdır. 4 Kasım 2026 koşumunda `full_testthat`, `maintainability_report`, `frontend_ratchet`, `seam_doctor`, `source_manifest_contracts`, `ui_asset_manifest_contracts`, `browser_ux_smoke`, `vm_preflight_real`, `db_encoding_preflight` ve diğer gate adımlarının tümü `PASSED` olmuştur.
+Tam koşumun geçerli operasyonel kanıt sayılması için özet satırında `Toplam: 13 passed, 0 failed, 0 skipped` görülmeli ve hiçbir adım `FAILED` veya `SKIPPED` olmamalıdır. Belirli bir release commit'ine atıf için ayrıca koşum öncesinde ve sonrasında aynı tam SHA ile temiz checkout doğrulanmalı ve artifact bu atfı doğrulamalıdır. 12 Aralık kaydının kapsamı VM'deki operasyonel koşumla sınırlıdır.
 
 ### 7.7 Operasyonel soak / yük kapısı (dayanıklılık kanıtı)
 
@@ -875,24 +875,24 @@ operasyonu için normal tam koşum repo kökünden doğrudan Rscript ile çalı�
 
 #### Milestone: tam Windows VM evidence gate geçti
 
-2026-06-12 tarihinde Windows VM üzerinde tam evidence gate milestone'u kaydedildi; sonraki başarılı yeniden doğrulamalar 2026-06-15, 2026-07-21, 2026-07-26, 2026-07-28 ve 2026-10-17 tarihlerinde, en son başarılı yeniden doğrulama ise 2026-11-04 tarihinde uygulamayı çalıştıran Windows VM üzerinde alındı:
+İlk tam Windows VM evidence gate başarısı 2026-06-12 tarihinde kaydedildi. 2026-06-15, 2026-07-21, 2026-07-26, 2026-07-28, 2026-10-17, 2026-10-31 ve 2026-11-04 tarihlerinde yeniden doğrulandı. [7.6 bölümünde](#76-vm-evidence-gate-operasyonel-kanıt-ve-commit-atfı) özetlenen 12 Aralık 2026 koşumunda da aşağıdaki sonuçlar alındı.
 
 - `Toplam: 13 passed, 0 failed, 0 skipped`
 - `full_testthat PASSED` — tam izole testthat suite geçti.
-- `browser_ux_smoke PASSED` — mandatory browser proof gerçek tarayıcıda `UX_SMOKE_DONE:PASS` üretti.
+- `browser_ux_smoke PASSED` — normal `0.0.0.0:8009` topolojisi, onaylı reverse-proxy/SSO ve ayrı Edge profiliyle 45.2 sn. Bu adım gerçek tarayıcıda `UX_SMOKE_DONE:PASS` sonucu gerektirir.
 - `vm_preflight_real PASSED` — VM/SSO/DB/LLM üretim-benzeri preflight geçti.
 - `db_encoding_preflight PASSED` — transactional Türkçe DB encoding preflight geçti.
 - Önceki başarılı koşum örneği: `artifacts/vm-evidence/20260615-130127/evidence.json`.
 - Önceki 17 Ekim koşumu (tarihsel kanıt): `artifacts/vm-evidence/20261017-061049/evidence.json`.
 - Önceki 31 Ekim koşumu (tarihsel kanıt): `artifacts/vm-evidence/20261031-121259/evidence.json` (`browser_ux_smoke PASSED`, 35.0 sn).
-- En son başarılı koşum: `artifacts/vm-evidence/20261104-152408/evidence.json` (`vm/vm`; normal `0.0.0.0:8009` + onaylı reverse-proxy/SSO + ayrı Edge profili; `browser_ux_smoke PASSED`, 53.9 sn).
+- Önceki 4 Kasım koşumu (tarihsel kanıt): `artifacts/vm-evidence/20261104-152408/evidence.json` (`browser_ux_smoke PASSED`, 53.9 sn).
 
-Bu, MERGEN Bilge'nin on-prem Windows VM readiness/release doğrulaması için önemli bir
-kilometre taşıdır. Kanıt kapısı yalnızca `evidence.json` içinde `passed` görünen adımlar
-için kanıt sağlar; uzun süreli saha yükü, manuel kırılgan-akış QA'sı veya eski legacy DB
-satırlarının temizliği gibi kapsamları otomatik olarak kanıtlamaz.
+Bu, MERGEN Bilge'nin on-prem Windows VM hazırlığı için bir kilometre taşıdır.
+Kanıt kapısının kapsamı `evidence.json` içinde `passed` olarak raporlanan adımlarla
+sınırlıdır. Uzun süreli saha yükü, kırılgan akışların manuel QA'sı ve eski DB
+satırlarının temizliği ayrı doğrulama gerektirir.
 
-4 Kasım kaydı operatörün VM konsol çıktısı ve ekran görüntüsüne dayanır; görüntü çalıştırılan Git commit SHA'sını içermez. Bu tarihli VM kanıtı sonraki commit'lerin veya GitHub Actions koşumlarının geçtiği anlamına gelmez. Ayrıntılar için [kanonik durum belgesine](docs/vm-evidence-status.md) bakın.
+12 Aralık kaydı ekranda görünen VM konsol çıktısına dayanır. JSON içeriği incelenmedi. Belirli bir Git commit'i ve GitHub Actions koşumları için ayrı kanıt gerekir. Ayrıntılar için [kanonik durum belgesine](docs/vm-evidence-status.md) bakın.
 
 #### Standart tam evidence gate komutu
 
