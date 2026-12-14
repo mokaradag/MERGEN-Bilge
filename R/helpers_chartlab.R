@@ -79,6 +79,52 @@ build_chartlab_message <- function(raw_text, message_id, session) {
   list(found = (chart_counter > 0), html = paste(html_chunks, collapse = ""), renderers = renderers)
 }
 
+# Grafik girdisinde işaretsiz metin yereldir. İşaretli metnin kodlamasını
+# iconv dikkate alır. İkili veya dönüştürülemeyen veriyi sessizce değiştirme.
+.mergen_hc_text_utf8 <- function(x) {
+  if (any(base::Encoding(x) == "bytes")) stop("Grafik metni ikili veri içeriyor.")
+  out <- iconv(x, from = "", to = "UTF-8", sub = NA_character_)
+  if (any(is.na(out) & !is.na(x)) || !all(validUTF8(out))) {
+    stop("Grafik metni UTF-8'e dönüştürülemedi.")
+  }
+  out
+}
+
+# Yalnız serileştirilecek alanları dönüştür. JS_EVAL, AsIs, veri çerçevesi,
+# boyutlar ve NULL liste elemanları özgün yapısını korur.
+.mergen_hc_payload_utf8 <- function(x) {
+  attrs <- attributes(x)
+  if (is.character(x)) {
+    x <- .mergen_hc_text_utf8(x)
+  } else if (is.list(x)) {
+    x <- lapply(unclass(x), .mergen_hc_payload_utf8)
+  }
+  if (!is.null(attrs$names)) attrs$names <- .mergen_hc_text_utf8(attrs$names)
+  if (!is.null(attrs$levels)) attrs$levels <- .mergen_hc_text_utf8(attrs$levels)
+  if (!is.null(attrs)) attributes(x) <- attrs
+  x
+}
+
+# highcharter'ın kendi JSON kurallarını ve seçeneklerini koru. yyjsonr
+# çıktısı zaten UTF-8 baytlarıdır; yerel metin gibi yeniden dönüştürülmez.
+mergen_hc_utf8 <- function(hc) {
+  serialize_widget <- attr(hc$x, "TOJSON_FUNC", exact = TRUE)
+  if (!is.function(serialize_widget)) return(hc)
+  attr(hc$x, "TOJSON_FUNC") <- function(x, ...) {
+    json <- serialize_widget(.mergen_hc_payload_utf8(x), ...)
+    if (!all(validUTF8(json))) stop("Grafik JSON çıktısı geçerli UTF-8 değil.")
+    mark_text_utf8(json)
+  }
+  hc
+}
+
+# İfadeyi her reaktif çizimde kendi ortamında değerlendir; erken dönüşler
+# de aynı serileştirme sınırından geçer.
+mergen_renderHighchart <- function(expr) {
+  build <- shiny::exprToFunction(substitute(expr), env = parent.frame(), quoted = TRUE)
+  highcharter::renderHighchart(mergen_hc_utf8(build()))
+}
+
 # highcharter 12.6 ile çoklu eksen desteği hc_yAxis işlevine taşındı.
 mergen_hc_dual_y_axis <- function(hc, primary, secondary) {
   if ("hc_yAxis_multiples" %in% getNamespaceExports("highcharter")) {
@@ -120,7 +166,7 @@ wire_chart_output <- function(output, out_id, spec) {
 
   # ---------- Grafik motorları ----------
   if (requireNamespace("highcharter", quietly = TRUE)) {
-    output[[out_id]] <- highcharter::renderHighchart({
+    output[[out_id]] <- mergen_renderHighchart({
       tryCatch({
         library(highcharter)
         categorical_colors <- c("#60a5fa", "#a78bfa", "#34d399", "#f472b6", "#fbbf24", "#22d3ee", "#c084fc", "#f97316", "#10b981", "#6366f1")

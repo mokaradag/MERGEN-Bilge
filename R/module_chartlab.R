@@ -218,10 +218,10 @@ chartLabServer <- function(id) {
 
       # choose engine
       if (have_hc()) {
-		output[[out_id]] <- highcharter::renderHighchart({
+		output[[out_id]] <- mergen_renderHighchart({
           library(highcharter)
           hc <- highchart() %>% hc_exporting(enabled = TRUE) %>%
-            hc_title(text = paste0(toupper(type), " \U2014 ", file_label)) %>%
+            hc_title(text = paste0(stringi::stri_trans_toupper(type, locale = "en"), " \U2014 ", file_label)) %>%
             hc_add_theme(mergen_dark_theme())
 
           # Flip chart to horizontal if requested (safer than switching to 'bar' in complex combos)
@@ -410,7 +410,7 @@ chartLabServer <- function(id) {
         file_label <- sp$file %||% ""
         tagList(
           div(class="chart-card",
-              div(class="chart-title", paste0(toupper(sp$type), " \U2014 ", file_label)),
+              div(class="chart-title", paste0(stringi::stri_trans_toupper(sp$type, locale = "en"), " \U2014 ", file_label)),
               div(class="chart-meta",
                   paste0("x=", sp$mapping$x %||% "-", "  y=", sp$mapping$y %||% "-", "  group=", sp$mapping$group %||% "-")),
               if (requireNamespace("highcharter", quietly = TRUE))

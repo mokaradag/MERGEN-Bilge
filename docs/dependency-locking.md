@@ -123,11 +123,32 @@ ve oturum hiçbir koşulda çökmez.
 
 ## 5. Paketleri Yükselttikten Sonra Kilidi Güncelleme
 
-1. Windows VM'de paketleri normal şekilde güncelle
-   (`update.packages()` veya `install.packages(...)`).
-2. `Rscript tools/renv_snapshot.R` ile `renv.lock`'u yeniden üret.
-3. `Rscript -e "renv::restore(prompt = FALSE)"` ve `Rscript tests/testthat.R` ile doğrula.
-4. `renv.lock` farkını gözden geçir ve commit et.
+14 Aralık 2026 bakımında Windows CP1254 üzerinde highcharter 12.6.0,
+yerel Türkçe metni yyjsonr 0.1.22 ile yazarken hata verdi. Geçerli UTF-8
+JSON da işaretsiz döndüğünde etiketler yanlış okunabiliyordu.
+`R/helpers_chartlab.R` içindeki `mergen_hc_utf8()` grafik verisini yazmadan
+önce UTF-8'e dönüştürür, bileşenin kendi yazıcısını çağırır ve doğrulanmış
+JSON baytlarını UTF-8 olarak işaretler. Özel yazıcısı olmayan 0.9.5 mevcut
+htmlwidgets yolunu kullanır. Windows yerel ayarı, dosya yolları ve çift
+eksen sözleşmesi değişmez.
+
+1. Önce çalışan kilidi ve paket kitaplığını geri dönüş için saklayın. DLL
+   değişiminden önce diğer RStudio ve R oturumlarını kapatın. Yalnız gerekli
+   paketleri onaylı kaynaktan güncelleyin. Yeni oturumda sürümleri ve
+   `requireNamespace()` sonuçlarını doğrulayın. Paket listesinde görünmek
+   yüklenebilirlik kanıtı değildir.
+2. Temiz RStudio oturumunda `find("Encoding")` ile olası maskelemeyi inceleyin.
+   Testler işaretleri ve eski dosya adı örneklerini `base::Encoding` ile okur.
+   R 4.6.0 üzerinde 4.6.1/4.6.2 derleme uyarılarını gizlemeyin. Uyumlu paket
+   derlemeleri veya ayrı bir test ortamında R 4.6.2 ile doğrulama gerekir.
+3. VM'de mevcut kilidi koruyarak `source("tests/testthat.R", encoding = "UTF-8")`
+   çalıştırın. Genel Bakış, ChartLab, mesaj içi Pareto, dosya yükleme, kurtarma
+   ve dışa aktarmayı denetleyin. Temiz, mevcut kilidi izleyen çalışma kopyasında
+   `MERGEN_EVIDENCE_PROFILE=vm` ile `tests/scripts/run_vm_evidence_gate.R --full`
+   adımlarını tamamlayın. Linux denemesi VM kabulü sağlamaz.
+4. Yalnız başarılı doğrulama sonrasında VM'de `source("tools/renv_snapshot.R")`
+   çalıştırın. Kilit farkını inceleyin, temiz bir kopyada geri yüklemeyi sınayın
+   ve yeni kilidi kaydettikten sonra tam kanıtı yeniden alın.
 
 `R/config_packages.R`'ye **yeni bir paket** eklediğinizde: önce paketi VM'de kurun,
 sonra kilidi yeniden üretin. `tests/testthat/test-renv-lock-contract.R` testi,

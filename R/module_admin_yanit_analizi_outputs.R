@@ -25,7 +25,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # ============================================================
 
     # Günlük trend (beğeni / beğenmeme yığılmış alan)
-    output$ya_gunluk_trend_chart <- highcharter::renderHighchart({
+    output$ya_gunluk_trend_chart <- mergen_renderHighchart({
       data <- ya_data()$gunluk_trend
 
       tum_gunler <- data.frame(
@@ -98,7 +98,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     })
 
     # Beğeni / beğenmeme dağılım pastası
-    output$ya_tip_pie_chart <- highcharter::renderHighchart({
+    output$ya_tip_pie_chart <- mergen_renderHighchart({
       data <- ya_data()$tip_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -137,7 +137,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     })
 
     # Yanıt uzunluğuna göre beğeni (yığılmış yatay çubuk)
-    output$ya_uzunluk_chart <- highcharter::renderHighchart({
+    output$ya_uzunluk_chart <- mergen_renderHighchart({
       data <- ya_data()$uzunluk_analiz
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -177,7 +177,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     })
 
     # Yanıt süresine göre beğeni (yığılmış yatay çubuk)
-    output$ya_sure_chart <- highcharter::renderHighchart({
+    output$ya_sure_chart <- mergen_renderHighchart({
       data <- ya_data()$sure_analiz
       sira <- c("0-5 sn", "5-10 sn", "10-20 sn", "20+ sn")
 
@@ -231,7 +231,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # ============================================================
 
     # Model bazlı beğeni performansı (diverging bar chart)
-    output$ya_model_bar_chart <- highcharter::renderHighchart({
+    output$ya_model_bar_chart <- mergen_renderHighchart({
       data <- ya_data()$model_performans
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -276,7 +276,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     })
 
     # Haftalık beğeni oranı trendi (areaspline)
-    output$ya_haftalik_oran_chart <- highcharter::renderHighchart({
+    output$ya_haftalik_oran_chart <- mergen_renderHighchart({
       data <- ya_data()$model_haftalik_trend
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -395,7 +395,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # ============================================================
 
     # Etiket treemap
-    output$ya_etiket_treemap_chart <- highcharter::renderHighchart({
+    output$ya_etiket_treemap_chart <- mergen_renderHighchart({
       data <- etiket_sayilari()
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -431,7 +431,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     })
 
     # Etiket bazlı beğeni / beğenmeme (diverging bar chart)
-    output$ya_etiket_diverging_chart <- highcharter::renderHighchart({
+    output$ya_etiket_diverging_chart <- mergen_renderHighchart({
       data <- etiket_sayilari()
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -533,7 +533,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # ============================================================
 
     # Saat \U00D7 Gün ısı haritası
-    output$ya_saat_gun_heatmap <- highcharter::renderHighchart({
+    output$ya_saat_gun_heatmap <- mergen_renderHighchart({
       # Yenile butonuna açık bağımlılık
       refresh$trigger()
 
@@ -617,7 +617,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     })
 
     # Saatlik dağılım (çubuk grafik)
-    output$ya_saatlik_chart <- highcharter::renderHighchart({
+    output$ya_saatlik_chart <- mergen_renderHighchart({
       refresh$trigger()
       data <- ya_data()$saatlik_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())

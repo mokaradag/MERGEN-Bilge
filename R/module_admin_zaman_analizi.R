@@ -95,7 +95,7 @@ admin_time_analysis_ui <- function(data, ns, create_metric_card, create_info_but
 admin_time_analysis_outputs <- function(output, analytics_data_fn, turkish_dt_language, turkish_months) {
 
   # Haftalık söyleşi trendi (areaspline grafik)
-  output$weekly_trend_chart <- highcharter::renderHighchart({
+  output$weekly_trend_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$weekly_trend
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -180,7 +180,7 @@ admin_time_analysis_outputs <- function(output, analytics_data_fn, turkish_dt_la
   })
 
   # Aylık büyüme grafiği (çift eksenli: sütun + çizgi)
-  output$monthly_growth_chart <- highcharter::renderHighchart({
+  output$monthly_growth_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$monthly_growth
     if (nrow(data) == 0) return(highcharter::highchart())
 

@@ -4,6 +4,10 @@
 # fonksiyonları ve testlerde kullanılan R yardımcı dosyalarını yükler.
 # ==============================================================================
 
+# RStudio oturumunda aynı adlı bir işlev olsa da testler ve eski dosya
+# adı benzetimleri gerçek R kodlama işaretini okumalıdır.
+Encoding <- base::Encoding
+
 # Test ortamı değişkenlerini yalnızca test koşumu süresince uygular.
 .testthat_teardown_env <- testthat::teardown_env()
 
@@ -125,6 +129,7 @@ repo_root_for_tests <- resolve_repo_root_for_tests()
 # Testlerde kullanılan yardımcı fonksiyon ve dosyaları global ortama yükler.
 source(file.path(repo_root_for_tests, "R", "utils_safe_source.R"), encoding = "UTF-8", local = .test_global)
 source(file.path(repo_root_for_tests, "R", "utils_text_encoding.R"), encoding = "UTF-8", local = .test_global)
+source(file.path(repo_root_for_tests, "R", "helpers_chartlab.R"), encoding = "UTF-8", local = .test_global)
 # Ortak temel yardımcılar (mergen_env_flag, safe_trimws vb.): üretim manifesti
 # bu dosyayı temel katmanda yükler; izole testler de aynı tanımları görsün.
 source(file.path(repo_root_for_tests, "R", "utils_common.R"), encoding = "UTF-8", local = .test_global)

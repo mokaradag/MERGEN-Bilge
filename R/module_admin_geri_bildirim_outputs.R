@@ -22,7 +22,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # ============================================================
 
     # Günlük trend (çift eksenli: sayı + ortalama memnuniyet)
-	output$gb_gunluk_trend_chart <- highcharter::renderHighchart({
+	output$gb_gunluk_trend_chart <- mergen_renderHighchart({
 	  data <- gb_data()$gunluk_trend
 	  if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -88,7 +88,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
 	})
 
     # Memnuniyet polar/radar grafik
-    output$gb_memnuniyet_polar_chart <- highcharter::renderHighchart({
+    output$gb_memnuniyet_polar_chart <- mergen_renderHighchart({
       data <- gb_data()$memnuniyet_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -134,7 +134,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # ============================================================
 
     # Memnuniyet puanı dağılımı (gradyan sütun grafik)
-    output$gb_memnuniyet_column_chart <- highcharter::renderHighchart({
+    output$gb_memnuniyet_column_chart <- mergen_renderHighchart({
       data <- gb_data()$memnuniyet_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -181,7 +181,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     })
 
     # Haftalık memnuniyet trendi (areaspline)
-    output$gb_memnuniyet_trend_chart <- highcharter::renderHighchart({
+    output$gb_memnuniyet_trend_chart <- mergen_renderHighchart({
       data <- gb_data()$memnuniyet_trend
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -244,7 +244,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     })
 
     # Memnuniyet \U2014 NPS korelasyonu (bubble grafik)
-	output$gb_korelasyon_chart <- highcharter::renderHighchart({
+	output$gb_korelasyon_chart <- mergen_renderHighchart({
 	  data <- gb_data()$memnuniyet_nps_korelasyon
 	  if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -334,7 +334,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # ============================================================
 
     # NPS Solid Gauge (gösterge)
-    output$gb_nps_gauge_chart <- highcharter::renderHighchart({
+    output$gb_nps_gauge_chart <- mergen_renderHighchart({
       data <- gb_data()$nps_dagilim
       if (nrow(data) == 0 || is.na(data$toplam[1]) || data$toplam[1] == 0)
         return(highcharter::highchart())
@@ -396,7 +396,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     })
 
     # NPS puan dağılımı (0-10, renkli sütun)
-    output$gb_nps_dagilim_chart <- highcharter::renderHighchart({
+    output$gb_nps_dagilim_chart <- mergen_renderHighchart({
       data <- gb_data()$nps_puan_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -444,7 +444,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     })
 
     # NPS trend (yığılmış alan - haftalık)
-    output$gb_nps_trend_chart <- highcharter::renderHighchart({
+    output$gb_nps_trend_chart <- mergen_renderHighchart({
       data <- gb_data()$nps_trend
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -508,7 +508,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     })
 
     # NPS segment dağılımı (halka grafik)
-    output$gb_nps_pie_chart <- highcharter::renderHighchart({
+    output$gb_nps_pie_chart <- mergen_renderHighchart({
       data <- gb_data()$nps_dagilim
       if (nrow(data) == 0 || is.na(data$toplam[1]) || data$toplam[1] == 0)
         return(highcharter::highchart())
@@ -547,7 +547,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # ============================================================
 
     # Etiket treemap
-    output$gb_etiket_treemap_chart <- highcharter::renderHighchart({
+    output$gb_etiket_treemap_chart <- mergen_renderHighchart({
       data <- etiket_sayilari()
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -584,7 +584,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     })
 
     # Etiket sıklığı (yatay çubuk)
-    output$gb_etiket_bar_chart <- highcharter::renderHighchart({
+    output$gb_etiket_bar_chart <- mergen_renderHighchart({
       data <- etiket_sayilari()
       if (nrow(data) == 0) return(highcharter::highchart())
 

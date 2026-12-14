@@ -84,7 +84,7 @@ admin_users_ui <- function(ns, create_info_button) {
 admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, turkish_days) {
 
   # En aktif kullanıcılar (yatay çubuk grafik)
-  output$top_users_chart <- highcharter::renderHighchart({
+  output$top_users_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$top_users
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -154,7 +154,7 @@ admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, 
   })
 
   # Günlere göre kullanım (sütun grafik)
-  output$usage_by_day_chart <- highcharter::renderHighchart({
+  output$usage_by_day_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$usage_by_day
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -182,7 +182,7 @@ admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, 
   })
 
   # Saatlere göre kullanım (alan grafik)
-  output$usage_by_hour_chart <- highcharter::renderHighchart({
+  output$usage_by_hour_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$usage_by_hour
     if (nrow(data) == 0) return(highcharter::highchart())
 
