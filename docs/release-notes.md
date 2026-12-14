@@ -14,6 +14,19 @@ MERGEN Bilge değişiklik notları; yapay zekâ söyleşi deneyimi, dosya yönet
 
 ## Son Değişiklikler
 
+### (Yayınlanmadı) 2026-12-12 Windows VM evidence gate yeniden doğrulaması
+
+- MERGEN Bilge'yi çalıştıran gerçek Windows VM'de
+  `tests/scripts/run_vm_evidence_gate.R` tam koşumu (`--full`, `vm/vm`)
+  `Toplam: 13 passed, 0 failed, 0 skipped` sonucunu verdi. Konsol
+  `artifacts/vm-evidence/20261212-125639/evidence.json` yolunu bildirdi.
+- `browser_ux_smoke PASSED` sonucu normal `0.0.0.0:8009` topolojisinde,
+  onaylı reverse-proxy/SSO ve ayrı Edge profiliyle 45.2 sn'de alındı.
+- Kayıt operatör ekran görüntüsündeki konsol çıktısına dayanır. JSON içeriği
+  incelenmedi. Belirli bir Git SHA'sı, sonraki değişiklikler, uzun süreli yük
+  ve ayrı soak veya post-deploy smoke için bağımsız kanıt gerekir.
+  [Kanonik VM kanıt kaydı](vm-evidence-status.md).
+
 ### (Yayınlanmadı) Söyleşide istem düzenleme ve alternatif yanıt
 
 - Düzenlenen istem önceki mesajlarla yeni bir kayıtlı söyleşide açılır. Özgün
