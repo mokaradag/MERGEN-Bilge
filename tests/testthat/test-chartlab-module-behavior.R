@@ -203,6 +203,8 @@ test_that("büyük harfli grafik türleri ChartLab ve mesajda aynı seri türün
   expect_identical(.cl_env$chartlab_normalize_chart_type("HIST"), "hist")
   expect_identical(.cl_env$chartlab_normalize_chart_type("DAĞILIM"), "hist")
   expect_identical(.cl_env$chartlab_normalize_chart_type("ÇİZGİ"), "line")
+  # jsonlite sonradan yüklendiğinde validate adını gölgeler.
+  rlang::local_bindings(validate = jsonlite::validate, .env = .cl_env)
   spec <- list(type = "PIE", mapping = list(x = "ad", y = "n"),
                data = data.frame(ad = c("A", "B"), n = c(2, 6)))
   shiny::testServer(.cl_env$chartLabServer, args = list(id = "cl"), {

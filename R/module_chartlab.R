@@ -240,7 +240,7 @@ chartLabServer <- function(id) {
               # [MODIFIED] Fallback: If no categorical, use the first column as X (force string)
               if (is.null(x) && ncol(df) > 0) x <- names(df)[1]
 
-			  validate(need(!is.null(x) && nzchar(x), "Pie/Donut için veri sütunu eksik."))
+			  shiny::validate(shiny::need(!is.null(x) && nzchar(x), "Pie/Donut için veri sütunu eksik."))
 
 			  # y varsa x'e göre özet; yoksa x sayımları
 			  if (!is.null(y)) {
