@@ -4,9 +4,11 @@
 # fonksiyonları ve testlerde kullanılan R yardımcı dosyalarını yükler.
 # ==============================================================================
 
-# RStudio oturumunda aynı adlı bir işlev olsa da testler ve eski dosya
-# adı benzetimleri gerçek R kodlama işaretini okumalıdır.
-Encoding <- base::Encoding
+# Testler ve eski dosya adı benzetimleri gerçek kodlama işaretini okumalıdır.
+# Yardımcı doğrudan genel ortama da yüklenebilir. Oturumun bağını değiştirme.
+if (!identical(environment(), globalenv())) {
+  Encoding <- base::Encoding
+}
 
 # Test ortamı değişkenlerini yalnızca test koşumu süresince uygular.
 .testthat_teardown_env <- testthat::teardown_env()
