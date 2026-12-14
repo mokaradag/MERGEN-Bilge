@@ -3,17 +3,20 @@
 # Açıklama: R/module_chartlab.R ChartLab modülünün davranışsal testleri.
 #           mergen_dark_theme() saf tema yardımcısı ve push_spec() üzerinden
 #           auto_guess_chart_spec otomatik tür/eksen tahmini ile renderUI
-#           yer tutucu (placeholder) yapısı doğrulanır. Gerçek çizim yapılmaz.
+#           yer tutucu yapısı ve Pareto grafiğinin çift eksenli çıktısı doğrulanır.
 # ==============================================================================
 
 testthat::local_edition(3)
 
 .cl_env <- new.env(parent = globalenv())
-source(
-  file.path(resolve_repo_root_for_tests(), "R", "module_chartlab.R"),
-  encoding = "UTF-8",
-  local = .cl_env
-)
+for (file in c("helpers_chartlab_spec.R", "helpers_chartlab.R", "module_chartlab.R")) {
+  source(
+    file.path(resolve_repo_root_for_tests(), "R", file),
+    encoding = "UTF-8",
+    local = .cl_env
+  )
+}
+.cl_env[["%>%"]] <- magrittr::`%>%`
 
 # charts_container renderUI çıktısını tek karakter dizisine indirger.
 .cl_html <- function(output_value) {
@@ -162,5 +165,35 @@ test_that("auto_guess_chart_spec: desteklenmeyen box türü histograma çevrilir
     expect_true(grepl("HIST", html, fixed = TRUE))
     expect_false(grepl("BOX", html, fixed = TRUE))
     expect_true(grepl("x=olcum", html, fixed = TRUE))
+  })
+})
+
+test_that("ChartLab ve mesaj içi Pareto grafikleri yüzde serisini sağ eksene bağlar", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("highcharter")
+
+  if (!"package:highcharter" %in% search()) {
+    withr::local_package("highcharter")
+  }
+
+  spec <- list(
+    type = "pareto",
+    mapping = list(x = "kategori", y = "deger"),
+    data = data.frame(kategori = c("A", "B"), deger = c(2, 6))
+  )
+  shiny::testServer(.cl_env$chartLabServer, args = list(id = "cl"), {
+    id <- session$returned$push_spec(spec)
+    force(output$charts_container)
+    .cl_env$wire_chart_output(output, "mesaj", spec)
+    for (key in c(paste0("hc_", id), "mesaj")) {
+      opts <- jsonlite::fromJSON(as.character(output[[key]]), simplifyVector = FALSE)$x$hc_opts
+      expect_length(opts$yAxis, 2L)
+      expect_identical(opts$yAxis[[1]]$title$text, "Değer")
+      expect_identical(opts$yAxis[[2]]$title$text, "Kümülatif %")
+      expect_true(opts$yAxis[[2]]$opposite)
+      expect_equal(opts$yAxis[[2]]$max, 100)
+      expect_equal(vapply(opts$series, function(s) s$yAxis, numeric(1)), c(0, 1))
+      expect_equal(unlist(opts$series[[2]]$data), c(75, 100))
+    }
   })
 })

@@ -15,6 +15,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 
 .za_env <- new.env(parent = globalenv())
 source(
+  file.path(resolve_repo_root_for_tests(), "R", "helpers_chartlab.R"),
+  encoding = "UTF-8",
+  local = .za_env
+)
+source(
   file.path(resolve_repo_root_for_tests(), "R", "module_admin_zaman_analizi.R"),
   encoding = "UTF-8",
   local = .za_env
@@ -81,6 +86,11 @@ test_that("aylık büyüme grafiği iki seri (Söyleşi + Benzersiz Kullanıcı)
   shiny::testServer(.za_server(.za_full), args = list(id = "za"), {
     opts <- .za_opts(output$monthly_growth_chart)
     seri <- opts$series
+    expect_length(opts$yAxis, 2L)
+    expect_identical(opts$yAxis[[1]]$title$text, "Söyleşi Sayısı")
+    expect_identical(opts$yAxis[[2]]$title$text, "Benzersiz Kullanıcı")
+    expect_true(opts$yAxis[[2]]$opposite)
+    expect_equal(vapply(seri, function(s) s$yAxis, numeric(1)), c(0, 1))
     isimler <- vapply(seri, function(s) s$name, character(1))
     renkler <- vapply(seri, function(s) s$color, character(1))
 

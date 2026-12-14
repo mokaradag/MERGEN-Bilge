@@ -44,7 +44,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
 		  categories = as.list(data$tarih_label),
 		  labels = list(style = list(color = "#999"))
 		) %>%
-		highcharter::hc_yAxis_multiples(
+		mergen_hc_dual_y_axis(
 		  list(
 			title = list(text = "Bildirim Sayısı", style = list(color = "#06b6d4")),
 			labels = list(style = list(color = "#999")),

@@ -363,7 +363,7 @@ chartLabServer <- function(id) {
             # keep 'column' type and rely on inverted chart when horizontal
             hc <- hc %>%
               hc_xAxis(categories = dd[[x]]) %>%
-              hc_yAxis_multiples(
+              mergen_hc_dual_y_axis(
                 list(title = list(text = "Değer")),
                 list(title = list(text = "Kümülatif %"), opposite = TRUE, max = 100,
                      labels = list(format = "{value}%"))
