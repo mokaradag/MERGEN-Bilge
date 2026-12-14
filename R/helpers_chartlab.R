@@ -79,6 +79,14 @@ build_chartlab_message <- function(raw_text, message_id, session) {
   list(found = (chart_counter > 0), html = paste(html_chunks, collapse = ""), renderers = renderers)
 }
 
+# highcharter 12.6 ile çoklu eksen desteği hc_yAxis işlevine taşındı.
+mergen_hc_dual_y_axis <- function(hc, primary, secondary) {
+  if ("hc_yAxis_multiples" %in% getNamespaceExports("highcharter")) {
+    return(highcharter::hc_yAxis_multiples(hc, primary, secondary))
+  }
+  highcharter::hc_yAxis(hc, primary, secondary)
+}
+
 # Tek bir grafik çıktı kimliğini verilen grafik tanımına göre üretir.
 wire_chart_output <- function(output, out_id, spec) {
   # ---------- Grafik tanımını standartlaştır ----------
@@ -196,7 +204,7 @@ wire_chart_output <- function(output, out_id, spec) {
           dd$cum <- cumsum(dd$val); tot <- sum(dd$val, na.rm = TRUE)
           dd$cum_pct <- if (tot > 0) 100 * dd$cum / tot else 0
           highchart() %>% hc_add_theme(custom_theme) %>% hc_exporting(enabled = TRUE) %>% hc_xAxis(categories = dd[[x]]) %>%
-            hc_yAxis_multiples(
+            mergen_hc_dual_y_axis(
               list(title = list(text = "Değer")),
               list(title = list(text = "Kümülatif %"), opposite = TRUE, max = 100,
                    labels = list(format = "{value}%"))

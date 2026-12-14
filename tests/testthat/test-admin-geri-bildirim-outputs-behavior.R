@@ -17,6 +17,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 
 .gbo_env <- new.env(parent = globalenv())
 source(
+  file.path(resolve_repo_root_for_tests(), "R", "helpers_chartlab.R"),
+  encoding = "UTF-8",
+  local = .gbo_env
+)
+source(
   file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_geri_bildirim_output_tables.R"),
   encoding = "UTF-8",
   local = .gbo_env
@@ -95,7 +100,16 @@ test_that("günlük trend çift eksenli: 'Bildirim Sayısı' sütun + 'Ort. Memn
   skip_if_not_installed("highcharter")
 
   shiny::testServer(.gbo_server(.gbo_full, .gbo_etiket), args = list(id = "gb"), {
-    seri <- .gbo_series(output$gb_gunluk_trend_chart)
+    opts <- .gbo_opts(output$gb_gunluk_trend_chart)
+    seri <- opts$series
+    expect_length(opts$yAxis, 2L)
+    expect_identical(opts$yAxis[[1]]$title$text, "Bildirim Sayısı")
+    expect_identical(opts$yAxis[[2]]$title$text, "Ort. Memnuniyet")
+    expect_true(opts$yAxis[[2]]$opposite)
+    expect_equal(opts$yAxis[[2]]$min, 1)
+    expect_equal(opts$yAxis[[2]]$max, 5)
+    expect_equal(vapply(seri, function(s) s$yAxis, numeric(1)), c(0, 1))
+
     expect_identical(seri[[1]]$name, "Bildirim Sayısı")
     expect_identical(seri[[1]]$type, "column")
     expect_identical(seri[[1]]$color, "#06b6d4")

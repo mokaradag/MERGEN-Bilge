@@ -191,7 +191,7 @@ admin_time_analysis_outputs <- function(output, analytics_data_fn, turkish_dt_la
       highcharter::hc_chart(type = "column", backgroundColor = "transparent") %>%
       highcharter::hc_title(text = NULL) %>%
       highcharter::hc_xAxis(categories = data$month_label, labels = list(style = list(color = "#999"))) %>%
-      highcharter::hc_yAxis_multiples(
+      mergen_hc_dual_y_axis(
         list(
           title = list(text = "Söyleşi Sayısı", style = list(color = "#3b82f6")),
           labels = list(style = list(color = "#999")), gridLineColor = "#444", min = 0
