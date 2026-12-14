@@ -354,6 +354,40 @@ normalize_text_tree_utf8 <- function(x,
   x
 }
 
+# İşaretsiz metnin yerel olduğu katı serileştirme sınırları içindir.
+# ASCII zaten geçerlidir. İkili veya geçersiz verinin yerine karakter koyma.
+.strict_text_utf8 <- function(x) {
+  if (all(stringi::stri_enc_isascii(x), na.rm = TRUE)) return(x)
+  if (any(base::Encoding(x) == "bytes")) {
+    stop(errorCondition("Metin ikili veri içeriyor.", class = "mergen_encoding_error"))
+  }
+  out <- iconv(x, from = "", to = "UTF-8", sub = NA_character_)
+  if (any(is.na(out) & !is.na(x)) || !all(validUTF8(out))) {
+    stop(errorCondition("Metin UTF-8'e dönüştürülemedi.", class = "mergen_encoding_error"))
+  }
+  out
+}
+
+# Sınıflı metin, veri çerçevesi, boyutlar ve NULL alanları koru.
+# Özniteliksiz sayılara ve yalın listelere gereksiz işlem uygulama.
+strict_text_tree_utf8 <- function(x) {
+  attrs <- attributes(x)
+  if (is.null(attrs)) {
+    if (is.list(x)) return(lapply(x, strict_text_tree_utf8))
+    if (is.character(x)) return(.strict_text_utf8(x))
+    return(x)
+  }
+  if (is.character(x)) {
+    x <- .strict_text_utf8(x)
+  } else if (is.list(x)) {
+    x <- lapply(unclass(x), strict_text_tree_utf8)
+  }
+  if (!is.null(attrs[["names"]])) attrs$names <- .strict_text_utf8(attrs$names)
+  if (!is.null(attrs[["levels"]])) attrs$levels <- .strict_text_utf8(attrs$levels)
+  attributes(x) <- attrs
+  x
+}
+
 mark_text_tree_utf8 <- function(x) {
   if (is.character(x)) {
     return(mark_text_utf8(x))

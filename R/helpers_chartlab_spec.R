@@ -21,7 +21,10 @@ chartlab_first_or_null <- function(x) {
 }
 
 chartlab_normalize_chart_type <- function(chart_type) {
-  chart_type <- tolower(trimws(as.character(chart_type %||% "")))
+  chart_type <- trimws(as.character(chart_type %||% ""))
+  # LINE ve PIE için küçük i, DAĞILIM için noktasız ı kullan.
+  dil <- if (isTRUE(stringi::stri_enc_isascii(chart_type))) "en" else "tr"
+  chart_type <- stringi::stri_trans_tolower(chart_type, locale = dil)
 
   aliases <- list(
     line = c("line", "line graph", "line chart", "çizgi", "çizgi grafiği", "trend", "trend graph", "trend chart", "zaman serisi", "time series"),

@@ -108,9 +108,7 @@ chartLabServer <- function(id) {
       is_date <- function(v) inherits(v, c("Date","POSIXct","POSIXt"))
       first_or_null <- function(x) if (length(x)) x[[1]] else NULL
 
-      sp$type    <- tolower(sp$type %||% "")
-      # box/boxplot is no longer supported - hard-fallback to histogram
-      if (sp$type %in% c("box","boxplot","box_plot","bx")) sp$type <- "hist"
+      sp$type <- chartlab_normalize_chart_type(sp$type)
       sp$mapping <- sp$mapping %||% list()
       
       df <- tryCatch(as.data.frame(sp$data, stringsAsFactors = FALSE), error = function(e) NULL)

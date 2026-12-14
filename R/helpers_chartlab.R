@@ -79,39 +79,21 @@ build_chartlab_message <- function(raw_text, message_id, session) {
   list(found = (chart_counter > 0), html = paste(html_chunks, collapse = ""), renderers = renderers)
 }
 
-# Grafik girdisinde işaretsiz metin yereldir. İşaretli metnin kodlamasını
-# iconv dikkate alır. İkili veya dönüştürülemeyen veriyi sessizce değiştirme.
-.mergen_hc_text_utf8 <- function(x) {
-  if (any(base::Encoding(x) == "bytes")) stop("Grafik metni ikili veri içeriyor.")
-  out <- iconv(x, from = "", to = "UTF-8", sub = NA_character_)
-  if (any(is.na(out) & !is.na(x)) || !all(validUTF8(out))) {
-    stop("Grafik metni UTF-8'e dönüştürülemedi.")
-  }
-  out
-}
-
-# Yalnız serileştirilecek alanları dönüştür. JS_EVAL, AsIs, veri çerçevesi,
-# boyutlar ve NULL liste elemanları özgün yapısını korur.
-.mergen_hc_payload_utf8 <- function(x) {
-  attrs <- attributes(x)
-  if (is.character(x)) {
-    x <- .mergen_hc_text_utf8(x)
-  } else if (is.list(x)) {
-    x <- lapply(unclass(x), .mergen_hc_payload_utf8)
-  }
-  if (!is.null(attrs$names)) attrs$names <- .mergen_hc_text_utf8(attrs$names)
-  if (!is.null(attrs$levels)) attrs$levels <- .mergen_hc_text_utf8(attrs$levels)
-  if (!is.null(attrs)) attributes(x) <- attrs
-  x
-}
-
 # highcharter'ın kendi JSON kurallarını ve seçeneklerini koru. yyjsonr
 # çıktısı zaten UTF-8 baytlarıdır; yerel metin gibi yeniden dönüştürülmez.
 mergen_hc_utf8 <- function(hc) {
   serialize_widget <- attr(hc$x, "TOJSON_FUNC", exact = TRUE)
   if (!is.function(serialize_widget)) return(hc)
   attr(hc$x, "TOJSON_FUNC") <- function(x, ...) {
-    json <- serialize_widget(.mergen_hc_payload_utf8(x), ...)
+    # Yazıcı, çizim ifadesinin hata işleyicisi tamamlandıktan sonra çağrılır.
+    # Bozuk veriyi ve ona bağlı JS kancalarını hata kartına taşıma.
+    payload <- tryCatch(strict_text_tree_utf8(x), mergen_encoding_error = function(e) {
+      card <- highcharter::highchart() |>
+        highcharter::hc_title(text = "Grafik oluşturulamadı") |>
+        highcharter::hc_subtitle(text = "Grafik metninin kodlaması geçersiz.")
+      strict_text_tree_utf8(list(x = card$x, evals = list(), jsHooks = list(), deps = x$deps))
+    })
+    json <- serialize_widget(payload, ...)
     if (!all(validUTF8(json))) stop("Grafik JSON çıktısı geçerli UTF-8 değil.")
     mark_text_utf8(json)
   }
@@ -138,7 +120,7 @@ wire_chart_output <- function(output, out_id, spec) {
   # ---------- Grafik tanımını standartlaştır ----------
   if (!is.list(spec)) spec <- list()
   spec <- chartlab_auto_guess_spec(spec)
-  type   <- tolower(spec$type %||% "bar")
+  type   <- spec$type %||% "bar"
   map    <- spec$mapping %||% list()
   params <- spec$params  %||% list()
   df     <- tryCatch(as.data.frame(spec$data, stringsAsFactors = FALSE), error = function(e) NULL)
@@ -157,12 +139,6 @@ wire_chart_output <- function(output, out_id, spec) {
   bins  <- params$bins  %||% NA_integer_
   agg   <- params$agg   %||% NULL
   topn  <- params$top_n %||% NA_integer_
-
-  # Kutu grafik devre dışıysa güvenli görselleştirmeye düşülür.
-  if (identical(type, "box")) {
-    # x ekseni için sayısal kolon, yoksa kategorik kolon kullanılır.
-    type <- "hist"
-  }
 
   # ---------- Grafik motorları ----------
   if (requireNamespace("highcharter", quietly = TRUE)) {

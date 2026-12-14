@@ -87,10 +87,11 @@ Rscript tests/testthat.R
 run_mergen_prod.bat
 ```
 
-Önerilen tam VM iş akışı:
+Aşağıdaki akış yalnızca ilk kilit üretimi içindir. Mevcut kilitle paket
+yükseltirken doğrudan [§5](#5-paketleri-yükselttikten-sonra-kilidi-güncelleme) adımlarını izleyin.
 
 1. Çalışan R 4.6.0 kütüphanesinden başla.
-2. `Rscript tools/renv_snapshot.R` → `renv.lock` üret/güncelle.
+2. `Rscript tools/renv_snapshot.R` → ilk `renv.lock` dosyasını üret.
 3. **R oturumunu yeniden başlat** (`.Rprofile` artık kilidi görür ve renv'i etkinleştirir).
 4. Mümkünse temiz bir kütüphanede `renv::restore()` ile doğrula.
 5. `Rscript tests/testthat.R`.
@@ -141,8 +142,11 @@ eksen sözleşmesi değişmez.
    Testler işaretleri ve eski dosya adı örneklerini `base::Encoding` ile okur.
    R 4.6.0 üzerinde 4.6.1/4.6.2 derleme uyarılarını gizlemeyin. Uyumlu paket
    derlemeleri veya ayrı bir test ortamında R 4.6.2 ile doğrulama gerekir.
-3. VM'de mevcut kilidi koruyarak `source("tests/testthat.R", encoding = "UTF-8")`
-   çalıştırın. Genel Bakış, ChartLab, mesaj içi Pareto, dosya yükleme, kurtarma
+3. VM'de mevcut kilidi koruyarak testleri ayrı süreçte çalıştırın. RStudio'da
+   `stopifnot(system2(file.path(R.home("bin"), "Rscript.exe"), "tests/testthat.R") == 0L)`
+   kullanın. Testleri `source()` ile çalıştırdıysanız saat dilimi ve işçi ayarları
+   oturumda kalır. Uygulamayı açmadan önce R oturumunu yeniden başlatın.
+   Temiz oturumda Genel Bakış, ChartLab, mesaj içi Pareto, dosya yükleme, kurtarma
    ve dışa aktarmayı denetleyin. Temiz, mevcut kilidi izleyen çalışma kopyasında
    `MERGEN_EVIDENCE_PROFILE=vm` ile `tests/scripts/run_vm_evidence_gate.R --full`
    adımlarını tamamlayın. Linux denemesi VM kabulü sağlamaz.
@@ -196,7 +200,7 @@ olduğundan `tests.yml` bugünkü davranışıyla çalışmaya devam eder.
 
 ## 7. Kabul Kontrol Listesi
 
-- [ ] `renv.lock` Windows VM R 4.6.0 ortamında üretildi.
+- [ ] `renv.lock` Windows VM üzerinde doğrulanmış R sürümüyle üretildi.
 - [ ] `.Rprofile`, `renv/activate.R`, `renv/.gitignore` repoda mevcut.
 - [ ] `renv/library` commit EDİLMEDİ.
 - [ ] Temiz ortamda `renv::restore(prompt = FALSE)` çalışıyor.
