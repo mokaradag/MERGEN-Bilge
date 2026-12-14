@@ -176,6 +176,10 @@ decode_latin1_mojibake_once <- function(text) {
   .decode_mojibake_sequences_once(text, unicode_to_latin1_byte)
 }
 
+.enc2utf8_or_original <- function(value) {
+  tryCatch(enc2utf8(value), error = function(e) value)
+}
+
 text_has_mojibake <- function(x) {
   if (is.null(x) || !is.character(x) || !length(x)) {
     return(rep(FALSE, length(x)))
@@ -186,7 +190,7 @@ text_has_mojibake <- function(x) {
       return(FALSE)
     }
 
-    utf8_value <- tryCatch(enc2utf8(value), error = function(e) value)
+    utf8_value <- .enc2utf8_or_original(value)
     !identical(decode_win1252_mojibake_once(utf8_value), utf8_value) ||
       !identical(decode_latin1_mojibake_once(utf8_value), utf8_value)
   }, logical(1), USE.NAMES = FALSE)
@@ -204,7 +208,7 @@ repair_text_mojibake <- function(x, max_passes = 2L) {
   vapply(x, function(value) {
     if (is.na(value)) return(NA_character_)
 
-    current <- tryCatch(enc2utf8(value), error = function(e) value)
+    current <- .enc2utf8_or_original(value)
 
     for (i in seq_len(max_passes)) {
       next_value <- decode_win1252_mojibake_once(current)
@@ -255,7 +259,7 @@ normalize_text_utf8 <- function(x,
         enc2utf8(value)
       }
     }, error = function(e) {
-      tryCatch(enc2utf8(value), error = function(e2) value)
+      .enc2utf8_or_original(value)
     })
 
     converted <- enc2utf8(converted)
@@ -355,35 +359,27 @@ normalize_text_tree_utf8 <- function(x,
 }
 
 # İşaretsiz metnin yerel olduğu katı serileştirme sınırları içindir.
-# ASCII zaten geçerlidir. İkili veya geçersiz verinin yerine karakter koyma.
-.strict_text_utf8 <- function(x) {
-  if (all(stringi::stri_enc_isascii(x), na.rm = TRUE)) return(x)
-  if (any(base::Encoding(x) == "bytes")) {
-    stop(errorCondition("Metin ikili veri içeriyor.", class = "mergen_encoding_error"))
-  }
-  out <- iconv(x, from = "", to = "UTF-8", sub = NA_character_)
-  if (any(is.na(out) & !is.na(x)) || !all(validUTF8(out))) {
-    stop(errorCondition("Metin UTF-8'e dönüştürülemedi.", class = "mergen_encoding_error"))
-  }
-  out
-}
-
 # Sınıflı metin, veri çerçevesi, boyutlar ve NULL alanları koru.
-# Özniteliksiz sayılara ve yalın listelere gereksiz işlem uygulama.
 strict_text_tree_utf8 <- function(x) {
   attrs <- attributes(x)
-  if (is.null(attrs)) {
-    if (is.list(x)) return(lapply(x, strict_text_tree_utf8))
-    if (is.character(x)) return(.strict_text_utf8(x))
-    return(x)
-  }
   if (is.character(x)) {
-    x <- .strict_text_utf8(x)
+    # ASCII zaten geçerlidir. İkili veya geçersiz verinin yerine karakter koyma.
+    if (!all(stringi::stri_enc_isascii(x), na.rm = TRUE)) {
+      if (any(base::Encoding(x) == "bytes")) {
+        stop(errorCondition("Metin ikili veri içeriyor.", class = "mergen_encoding_error"))
+      }
+      out <- iconv(x, from = "", to = "UTF-8", sub = NA_character_)
+      if (any(is.na(out) & !is.na(x)) || !all(validUTF8(out))) {
+        stop(errorCondition("Metin UTF-8'e dönüştürülemedi.", class = "mergen_encoding_error"))
+      }
+      x <- out
+    }
   } else if (is.list(x)) {
     x <- lapply(unclass(x), strict_text_tree_utf8)
   }
-  if (!is.null(attrs[["names"]])) attrs$names <- .strict_text_utf8(attrs$names)
-  if (!is.null(attrs[["levels"]])) attrs$levels <- .strict_text_utf8(attrs$levels)
+  if (is.null(attrs)) return(x)
+  if (!is.null(attrs[["names"]])) attrs$names <- strict_text_tree_utf8(attrs$names)
+  if (!is.null(attrs[["levels"]])) attrs$levels <- strict_text_tree_utf8(attrs$levels)
   attributes(x) <- attrs
   x
 }
