@@ -20,9 +20,21 @@ Commit'e atfedilebilir yeni kanıt için aşağıdaki koşullarla VM koşumu tek
 
 **Kaynak ZIP koşumu:** `.git` içermeyen GitHub kaynak ZIP'i desteklenen VM test girdisidir. Bu durumda Git çalıştırılmaz; `--full` dahil tüm adımlar normal biçimde koşar ve sonuç yalnız adımların kendi PASS/FAIL durumuna bağlıdır. `vm` profilinin `renv_status` adımı açılmış ağaçta VM'de üretilip onaylanmış `renv.lock` dosyasını yine ister. Artifact `git.metadata_available = false`, `git.commit_attributed = false`, boş `git.sha` taşır; SHA uydurulmaz. Böyle bir PASS, çalışan runtime/browser adımlarının kanıtıdır ama tam Git commit'ine atfedilemez. `.git` varsa yukarıdaki temiz/eşleşen checkout koşulları aynen geçerlidir.
 
+## Yeni bağımlılık tabanının doğrulama durumu
+
+Operatör ekran görüntüleri, gerçek Windows VM'de mevcut kütüphaneden yeni
+`renv.lock` dosyasının yazıldığını gösteriyor. [Kilit durum belgesi](../RENV_LOCK_STATUS.md)
+sürüm farkını, paket sayılarını ve Git durumunu kaydeder.
+
+Temiz ortamda geri yükleme, geri yüklenen ortamda otomatik testler, bu kilitle
+Windows VM'de uygulama çalıştırma ve tarayıcı UX smoke doğrulaması ile gerçek
+kilidin Git'e işlenip yayımlanması bekliyor. 12 Aralık koşumu, o gün çalıştırılan
+ortama ilişkin tarihsel bir kayıttır. Yeni kilitle tam VM doğrulaması için
+aşağıdaki kaynak ve kilit koşulları geçerlidir.
+
 ## Kaynak SHA ve üretim kilidi sınırı
 
-GitHub kaynak ağacında `renv.lock` yoktur. `RENV_LOCK_STATUS.md`, kilidin ayrı Windows VM üretim deposunda commit edildiğini bildirir. 12 Aralık koşumunda `renv_status` adımının geçmesi, kilidin GitHub kaynak ağacında commit edildiğini göstermez. `vm` profilinin `renv_status` adımı gerçek kilidi ister. Kilidi bu checkout'a kopyalamak izlenmeyen/değişmiş dosya üretir ve temiz-checkout kapısını düşürür. Gate ayrıca kullanılan `renv.lock` dosyasının `HEAD` içinde izlendiğini doğrular; yerel exclude/global ignore ile gizlenip `git status` çıktısını temiz gösteren kilit atıf almaz ve Git checkout'undaki `--full` koşumunu `checkout_identity` ile düşürür. Mevcut akış, dışarıdan sağlanan kilidi kaynak SHA korunurken ayrıca tasdik eden bir mekanizma sunmaz. Dolayısıyla kilit içermeyen bir PR SHA'sı için **tam, commit'e atfedilebilir VM PASS elde edilemez**; yalnız koşumu tekrarlamak bu eksikliği gidermez.
+GitHub `main` kaynak ağacında `renv.lock` bulunmuyor. 12 Aralık'ta geçen `renv_status` adımı, yalnızca o koşumun kaynak ağacındaki kilit denetimini kaydeder. `vm` profilinin `renv_status` adımı gerçek kilidi ister. Kilidi bu checkout'a kopyalamak izlenmeyen/değişmiş dosya üretir ve temiz-checkout kapısını düşürür. Gate ayrıca kullanılan `renv.lock` dosyasının `HEAD` içinde izlendiğini doğrular; yerel exclude/global ignore ile gizlenip `git status` çıktısını temiz gösteren kilit atıf almaz ve Git checkout'undaki `--full` koşumunu `checkout_identity` ile düşürür. Mevcut akış, dışarıdan sağlanan kilidi kaynak SHA korunurken ayrıca tasdik eden bir mekanizma sunmaz. Dolayısıyla kilit içermeyen bir PR SHA'sı için **tam, commit'e atfedilebilir VM PASS elde edilemez**; yalnız koşumu tekrarlamak bu eksikliği gidermez.
 
 Commit'e atfedilebilir tam VM doğrulaması için onaylı Windows VM üretim checkout'unda hem incelenen düzeltmeler hem de VM'de üretilip gözden geçirilmiş, commit edilmiş `renv.lock` bulunmalıdır. Window 1'i başlatmadan önce `git cat-file -e HEAD:renv.lock`, `git rev-parse HEAD` ve `git status --porcelain` ile kilidin commit'te olduğunu, tam SHA'yı ve temizliği doğrulayın. Sonra iki-pencere prosedürünü ve aşağıdaki tam gate komutunu **aynı checkout'ta** uygulayın. `evidence.json` o üretim commit'inin SHA'sını taşımalıdır; kilit eklenmesi farklı commit oluşturursa bu sonuç PR'ın kilitsiz SHA'sına atfedilemez. İncelenen kaynak SHA ile üretim SHA'sının ilişkisini ve kilidin VM kökenini ayrıca kaydedin. Bu bilgilerden geçmiş koşumlara SHA çıkarsamayın.
 

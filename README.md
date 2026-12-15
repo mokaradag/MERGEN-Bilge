@@ -97,7 +97,7 @@ bash tools/ai_validate.sh cloud-quick
 
 **12 Aralık 2026** tarihinde MERGEN Bilge'yi çalıştıran Windows VM'deki tam koşum (`--full`, `vm/vm`) `Toplam: 13 passed, 0 failed, 0 skipped` sonucunu verdi. `browser_ux_smoke PASSED` sonucu normal **0.0.0.0:8009** topolojisinde, onaylı reverse-proxy/SSO ve ayrı Edge profiliyle 45.2 sn'de alındı. Konsol `artifacts/vm-evidence/20261212-125639/evidence.json` yolunu bildirdi.
 
-Operatör ekran görüntüsüne dayanan bu kayıt yalnız o gün çalıştırılan kodu kapsar. Sonraki commit'ler ve güncel HEAD için geçerli kanıt elde etmek üzere, ilgili Git SHA'sı doğrulanarak VM koşumu tekrarlanmalıdır. 4 Kasım 2026, 31 Ekim ve 17 Ekim koşumlarının tarihsel kayıtları ile kanıt sınırları [kanonik durum belgesinde](docs/vm-evidence-status.md) yer alır. Çalıştırma prosedürü [RUNBOOK.md](RUNBOOK.md) belgesindedir.
+Operatör ekran görüntüsüne dayanan bu kayıt o gün çalıştırılan kod ve ortamı kapsar. Son Windows VM snapshot'ının üretim ve doğrulama durumu [kilit durum belgesinde](RENV_LOCK_STATUS.md) kayıtlıdır. Sonraki commit'ler ve güncel HEAD için geçerli kanıt elde etmek üzere, ilgili Git SHA'sı doğrulanarak VM koşumu tekrarlanmalıdır. 4 Kasım 2026, 31 Ekim ve 17 Ekim koşumlarının tarihsel kayıtları ile kanıt sınırları [kanonik durum belgesinde](docs/vm-evidence-status.md) yer alır. Çalıştırma prosedürü [RUNBOOK.md](RUNBOOK.md) belgesindedir.
 
 ### DB bağlantı havuzu ve etkileşimli soak seridi (2026-06-22)
 

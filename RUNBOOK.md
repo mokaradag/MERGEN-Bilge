@@ -32,7 +32,7 @@ Bu belge uygulama davranışını değiştirmez; yalnızca güvenli çalıştır
 
 - Üretim hedefi Windows VM / on-prem ortamıdır.
 - SSO profili kullanılabilir; yerel geliştirme modu `SSO_ENABLED=FALSE` ile ayrı değerlendirilir.
-- `renv.lock` üretimi, çalışan Windows VM R 4.6.0 ortamında yapılır; Linux/cloud/Codex ortamında kilit üretilmez.
+- `renv.lock` üretimi MERGEN Bilge'yi çalıştıran Windows VM'de yapılır.
 - Ağ kısıtlı veya offline çalışma olasılığı vardır; `.Rprofile` bu yüzden koşullu/offline-güvenli tasarlanmıştır.
 - Gerçek `.Renviron` dosyası repoya commit edilmez.
 - DB, SSO, UNC path, Türkçe karakterli path ve encoding davranışı ancak uygun VM ortamında tam kanıtlanabilir.
@@ -68,7 +68,7 @@ Bu belge uygulama davranışını değiştirmez; yalnızca güvenli çalıştır
 
 ## 5. Bağımlılık Restore ve `renv` İş Akışı
 
-`R/config_packages.R` insan-okunur paket manifestidir. Kesin sürüm kilidi `renv.lock` ile yönetilir; ancak bu kilit şirket içi Windows VM/on-prem üretim deposunda bulunabilir ve çevrimiçi GitHub/Codex kopyasında bilinçli olarak görünmeyebilir.
+`R/config_packages.R` insan-okunur paket manifestidir. Son Windows VM snapshot'ı `renv.lock` dosyasını yazdı. GitHub `main` dalında izlenen bir kilit bulunmuyor. Yeni kilidin Git'e işlenmesi, temiz ortamda geri yükleme ve geri yüklenen ortamda testler bekliyor. Kanıt ve sürüm farkı [kilit durum belgesinde](RENV_LOCK_STATUS.md) kayıtlıdır.
 
 Temiz veya yeni VM ortamında:
 
@@ -80,7 +80,7 @@ install.packages("renv")
 renv::restore(prompt = FALSE)
 ```
 
-Kilit üretme/güncelleme yalnızca Windows VM R 4.6.0 ortamında:
+Kilit üretme ve güncelleme komutunu MERGEN Bilge'yi çalıştıran Windows VM'de repo kökünden çalıştırın.
 
 ```sh
 Rscript tools/renv_snapshot.R
@@ -190,7 +190,7 @@ MERGEN_REQUIRE_BROWSER_UX_SMOKE=true bash tools/ai_validate.sh full --boot-smoke
 
 12 Aralık 2026 tarihinde MERGEN Bilge'yi çalıştıran Windows VM'deki son tam koşum (`--full`, `vm/vm`) `Toplam: 13 passed, 0 failed, 0 skipped` sonucunu verdi. Konsol `artifacts/vm-evidence/20261212-125639/evidence.json` yolunu bildirdi. Genel artifact düzeni `artifacts/vm-evidence/<timestamp>/evidence.json` biçimindedir. Operatör ekran görüntüsüne dayanan koşum ayrıntıları ve atıf sınırları [kanonik durum belgesinde](docs/vm-evidence-status.md) kayıtlıdır.
 
-Windows VM browser UX smoke güncel akışı için [VM browser UX smoke](docs/vm-browser-ux-smoke.md) belgesini izleyin. Normal uygulama `0.0.0.0:8009` topolojisinde kalır. `run_vm_browser_ux_smoke.R --start-app` geçici opt-in ve rastgele test yolunu üretir; ikinci pencerede aynı betik argümansız yalnız browser smoke çalıştırır. `MERGEN_BROWSER_UX_BASE_URL` onaylı SSO URL'si olarak yalnız çalışma anında `Read-Host` ile alınır. Aynı ortamda tam gate mevcut `browser_ux_smoke` adımı üzerinden VM koşucusunu çağırır. Önceki tarihli kanıt yeni değişikliklerin Windows/SSO doğrulaması değildir.
+Windows VM browser UX smoke güncel akışı için [VM browser UX smoke](docs/vm-browser-ux-smoke.md) belgesini izleyin. Normal uygulama `0.0.0.0:8009` topolojisinde kalır. `run_vm_browser_ux_smoke.R --start-app` geçici opt-in ve rastgele test yolunu üretir; ikinci pencerede aynı betik argümansız yalnız browser smoke çalıştırır. `MERGEN_BROWSER_UX_BASE_URL` onaylı SSO URL'si olarak yalnız çalışma anında `Read-Host` ile alınır. Aynı ortamda tam gate mevcut `browser_ux_smoke` adımı üzerinden VM koşucusunu çağırır. 12 Aralık koşumu tarihsel kanıttır. [Yeni kilitle](RENV_LOCK_STATUS.md) Windows VM çalıştırma ve tarayıcı UX smoke doğrulaması bekliyor.
 
 Tam koşumun geçerli operasyonel kanıt sayılması için özet satırında `Toplam: 13 passed, 0 failed, 0 skipped` görülmeli ve hiçbir adım `FAILED` veya `SKIPPED` olmamalıdır. Belirli bir release commit'ine atıf için ayrıca koşum öncesinde ve sonrasında aynı tam SHA ile temiz checkout doğrulanmalı ve artifact bu atfı doğrulamalıdır. 12 Aralık kaydının kapsamı VM'deki operasyonel koşumla sınırlıdır.
 
@@ -1195,16 +1195,16 @@ kapsamını kanıtlar; runtime/VM/SSO/DB ve SQL Server Türkçe kodlama hâlâ b
 
 ## 10. Bağımlılık Kilitleme (renv)
 
-MERGEN Bilge, kesin paket sürümlerini `renv.lock` ile sabitler. **`renv.lock`
-ÇALIŞAN Windows VM'inizden (R 4.6.0 + güncel kütüphane) üretilmelidir;**
-Linux/bulut ortamında ÜRETMEYİN.
+MERGEN Bilge, kesin paket sürümlerini `renv.lock` ile sabitler. Kilit,
+MERGEN Bilge'yi çalıştıran Windows VM'nin mevcut paket kütüphanesinden
+üretilir.
 
 - İnsan-okunur manifest: `R/config_packages.R` (açılış doğrulaması korunur).
 - Kesin sürüm kaynağı: `renv.lock`.
-- Otomatik yükleyici: kök `.Rprofile` → `renv/activate.R` (yalnızca kilit + renv
-  varsa etkinleşir; offline/üretim güvenli).
+- Otomatik yükleyici: kök `.Rprofile` → `renv/activate.R` (kilit, kurulu renv
+  ve dolu proje kütüphanesi gerekir).
 
-**Windows VM'de ilk kilit (repo kökünde, R 4.6.0):**
+**Windows VM'de ilk kilit üretimi için repo kökünden çalıştırılacak komutlar**
 
 ```r
 install.packages("renv")          # bir kez
