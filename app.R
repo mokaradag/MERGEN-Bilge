@@ -275,6 +275,9 @@ create_mergen_app <- function() {
           cat("[STARTUP] UYARI: SSE bağımlılık ısıtması tamamlanmadı; ilk istem taramayı kendisi yapacak.\n")
         }
       }
+      if (exists("mergen_ai_warm_dependencies", mode = "function", inherits = TRUE)) {
+        mergen_ai_warm_dependencies()
+      }
     }
   )
 }
@@ -299,6 +302,12 @@ run_mergen_app <- function(
   jit_seviyesi <- if (jit_metni %in% c("0", "1", "2", "3")) as.integer(jit_metni) else 0L
   onceki_jit <- compiler::enableJIT(jit_seviyesi)
   on.exit(compiler::enableJIT(onceki_jit), add = TRUE)
+  # Her söz geri çağrısında tüm çağrı yığınını biçimleyip özetlemek gönderimi
+  # geciktiriyor. Açık hata ayıklama tercihini koru, çıkışta varsayılanı geri al.
+  if (is.null(getOption("shiny.deepstacktrace"))) {
+    onceki_iz <- options(shiny.deepstacktrace = FALSE)
+    on.exit(options(onceki_iz), add = TRUE)
+  }
   # Smoke kararı gerçek dinleme adresiyle yeniden verilir; runApp bitince kapanır.
   register_smoke <- mergen_register_ux_smoke_resource
   smoke_owner <- new.env(parent = emptyenv())

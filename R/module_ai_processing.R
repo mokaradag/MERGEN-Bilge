@@ -2,6 +2,96 @@
 # AI Processing Module - API calls only (Conservative approach)
 # This module handles ONLY the LLM API calls, not UI updates
 
+# Açılış taraması ile gerçek istek aynı görev gövdesini ve bağımlılıkları kullanır.
+mergen_non_streaming_task <- function(history_copy, settings_copy, api_endpoint, api_key_val) {
+  worker_task <- function() {
+    start_time_worker <- Sys.time()
+    library(httr)
+    library(jsonlite)
+    ai_text <- call_llm_worker(history_copy, settings_copy, api_endpoint, api_key_val)
+    duration <- as.numeric(difftime(Sys.time(), start_time_worker, units = "secs"))
+    list(ai_text = ai_text, duration = duration)
+  }
+  globals <- list(
+    call_llm_worker = call_llm_worker,
+    call_local_llm_sse_worker = call_local_llm_sse_worker,
+    llm_worker_run_mcp_second_pass = llm_worker_run_mcp_second_pass,
+    llm_worker_second_pass_messages = llm_worker_second_pass_messages,
+    llm_worker_second_pass_body = llm_worker_second_pass_body,
+    llm_worker_second_pass_headers = llm_worker_second_pass_headers,
+    llm_worker_second_pass_fallback_response = llm_worker_second_pass_fallback_response,
+    llm_worker_call_second_pass_non_streaming = llm_worker_call_second_pass_non_streaming,
+    llm_worker_stream_content_looks_like_reasoning = llm_worker_stream_content_looks_like_reasoning,
+    format_answer_from_tool_results = format_answer_from_tool_results,
+    history_copy = history_copy,
+    settings_copy = settings_copy,
+    api_endpoint = api_endpoint,
+    api_key_val = api_key_val,
+    get_local_model_capabilities = get_local_model_capabilities,
+    should_omit_temperature = should_omit_temperature,
+    should_allow_reasoning_fallback = should_allow_reasoning_fallback,
+    apply_model_request_overrides = apply_model_request_overrides,
+    normalize_llm_text_node = normalize_llm_text_node,
+    extract_first_nonempty_llm_text = extract_first_nonempty_llm_text,
+    extract_llm_text_bundle = extract_llm_text_bundle,
+    extract_llm_delta_bundle = extract_llm_delta_bundle,
+    `%||%` = `%||%`,
+    resolve_local_llm_endpoint = resolve_local_llm_endpoint,
+    resolve_local_llm_credentials = resolve_local_llm_credentials,
+    extract_llm_content_and_sources = extract_llm_content_and_sources,
+    normalize_llm_scalar_content = normalize_llm_scalar_content,
+    strip_planner_text = strip_planner_text,
+    decode_utf8_raw_chunk = decode_utf8_raw_chunk,
+    create_utf8_stream_decoder = create_utf8_stream_decoder,
+    find_last_utf8_boundary = find_last_utf8_boundary,
+    parse_llm_sse_event = parse_llm_sse_event,
+    extract_llm_delta_text = extract_llm_delta_text,
+    extract_llm_event_sources = extract_llm_event_sources,
+    append_stream_delta_line = append_stream_delta_line,
+    append_stream_reasoning_line = append_stream_reasoning_line,
+    streaming_should_stop = streaming_should_stop,
+    log_info = log_info,
+    log_warn = log_warn,
+    api_config = api_config
+  )
+  environment(worker_task) <- list2env(globals[c(
+    "history_copy", "settings_copy", "api_endpoint", "api_key_val", "call_llm_worker"
+  )], parent = globalenv())
+  list(task_fn = worker_task, globals = globals)
+}
+
+mergen_tts_llm_task <- function(history_copy, settings_for_llm, start_time) {
+  force(history_copy)
+  force(settings_for_llm)
+  force(start_time)
+  function() {
+    tryCatch({
+      ai_text <- call_llm_with_retry(history_copy, settings_for_llm)
+      duration <- as.numeric(difftime(Sys.time(), start_time, units = "secs"))
+      list(ai_text = ai_text, duration = duration, error = FALSE)
+    }, error = function(e) {
+      list(error = TRUE, message = e$message)
+    })
+  }
+}
+
+# Yalnız bağımlılık adları ısıtılır. İstem, oturum veya model çağrısı gerekmez.
+mergen_ai_warm_dependencies <- function() {
+  for (tur in c("llm_non_streaming", "llm_streaming")) {
+    hazir <- tryCatch({
+      is <- if (tur == "llm_non_streaming") {
+        mergen_non_streaming_task(list(), list(), "", "")
+      } else {
+        list(task_fn = mergen_tts_llm_task(list(), list(), Sys.time()), globals = list())
+      }
+      sonuc <- worker_monitor_auto_globals(tur, is$task_fn, is$globals)
+      isTRUE(sonuc$ok) && !is.null(worker_monitor_dep_cache_get(tur, is$task_fn, is$globals))
+    }, error = function(e) FALSE)
+    if (!hazir) cat("[STARTUP] UYARI:", tur, "bağımlılık taraması ilk istekte yapılacak.\n")
+  }
+  invisible(NULL)
+}
+
 #' AI Processing Server Module
 #' @param id Module namespace ID
 #' @return List of functions for AI API operations
@@ -80,75 +170,16 @@ aiProcessingServer <- function(id) {
 	  settings_copy$model_selection <- model_selected
       settings_copy <- mergen_sanitize_llm_settings_for_worker(settings_copy)
       
-      worker_task <- function() {
-			start_time_worker <- Sys.time()
-
-			library(httr)
-			library(jsonlite)
-
-			# Future işçisine gerekli nesneleri açıkça taşı
-			ai_text <- call_llm_worker(history_copy, settings_copy, api_endpoint, api_key_val)
-			duration <- as.numeric(difftime(Sys.time(), start_time_worker, units = "secs"))
-
-			list(ai_text = ai_text, duration = duration)
-		  }
-      environment(worker_task) <- list2env(list(
-        history_copy = history_copy, settings_copy = settings_copy,
-        api_endpoint = api_endpoint, api_key_val = api_key_val,
-        call_llm_worker = call_llm_worker
-      ), parent = globalenv())
+      gorev <- mergen_non_streaming_task(history_copy, settings_copy, api_endpoint, api_key_val)
       p <- tracked_future_promise(
-        task_fn = worker_task,
-		  task_type = "llm_non_streaming",
-          cancel_check = session$userData$llm_worker_guard %||% mergen_request_owner_guard(session),
-		  session_token = session$token,
-		  meta = list(
-			model = model_selected
-		  ),
-          globals = list(
-            call_llm_worker = call_llm_worker,
-            call_local_llm_sse_worker = call_local_llm_sse_worker,
-            llm_worker_run_mcp_second_pass = llm_worker_run_mcp_second_pass,
-            llm_worker_second_pass_messages = llm_worker_second_pass_messages,
-            llm_worker_second_pass_body = llm_worker_second_pass_body,
-            llm_worker_second_pass_headers = llm_worker_second_pass_headers,
-            llm_worker_second_pass_fallback_response = llm_worker_second_pass_fallback_response,
-            llm_worker_call_second_pass_non_streaming = llm_worker_call_second_pass_non_streaming,
-            llm_worker_stream_content_looks_like_reasoning = llm_worker_stream_content_looks_like_reasoning,
-            format_answer_from_tool_results = format_answer_from_tool_results,
-            history_copy = history_copy,
-            settings_copy = settings_copy,
-            api_endpoint = api_endpoint,
-            api_key_val = api_key_val,
-            get_local_model_capabilities = get_local_model_capabilities,
-            should_omit_temperature = should_omit_temperature,
-            should_allow_reasoning_fallback = should_allow_reasoning_fallback,
-            apply_model_request_overrides = apply_model_request_overrides,
-            normalize_llm_text_node = normalize_llm_text_node,
-            extract_first_nonempty_llm_text = extract_first_nonempty_llm_text,
-            extract_llm_text_bundle = extract_llm_text_bundle,
-            extract_llm_delta_bundle = extract_llm_delta_bundle,
-            `%||%` = `%||%`,
-            resolve_local_llm_endpoint = resolve_local_llm_endpoint,
-            resolve_local_llm_credentials = resolve_local_llm_credentials,
-            extract_llm_content_and_sources = extract_llm_content_and_sources,
-            normalize_llm_scalar_content = normalize_llm_scalar_content,
-            strip_planner_text = strip_planner_text,
-            decode_utf8_raw_chunk = decode_utf8_raw_chunk,
-            create_utf8_stream_decoder = create_utf8_stream_decoder,
-            find_last_utf8_boundary = find_last_utf8_boundary,
-            parse_llm_sse_event = parse_llm_sse_event,
-            extract_llm_delta_text = extract_llm_delta_text,
-            extract_llm_event_sources = extract_llm_event_sources,
-            append_stream_delta_line = append_stream_delta_line,
-            append_stream_reasoning_line = append_stream_reasoning_line,
-            streaming_should_stop = streaming_should_stop,
-            log_info = log_info,
-            log_warn = log_warn,
-            api_config = api_config
-          )
-		)
-      
+        task_fn = gorev$task_fn,
+        task_type = "llm_non_streaming",
+        cancel_check = session$userData$llm_worker_guard %||% mergen_request_owner_guard(session),
+        session_token = session$token,
+        meta = list(model = model_selected),
+        globals = gorev$globals
+      )
+
       # Transform promise to standardized format
       promises::then(p,
 		onFulfilled = function(result) {
@@ -299,16 +330,8 @@ aiProcessingServer <- function(id) {
 
       # Create future promise
 		p <- tracked_future_promise(
-		  task_fn = function() {
-			tryCatch({
-			  ai_text <- call_llm_with_retry(history_copy, settings_for_llm)
-			  duration <- as.numeric(difftime(Sys.time(), start_time, units = "secs"))
-			  list(ai_text = ai_text, duration = duration, error = FALSE)
-			}, error = function(e) {
-			  list(error = TRUE, message = e$message)
-			})
-		  },
-		  task_type = "llm_streaming",
+		  task_fn = mergen_tts_llm_task(history_copy, settings_for_llm, start_time),
+          task_type = "llm_streaming",
           cancel_check = session$userData$llm_worker_guard %||% mergen_request_owner_guard(session),
 		  session_token = session$token,
 		  meta = list(

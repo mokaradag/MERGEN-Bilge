@@ -242,3 +242,50 @@ test_that("SSE bağımlılık ısıtması başarısız ya da eksikse açılış 
   tamam <- paste(capture.output(app$onStart()), collapse = "\n")
   expect_false(grepl("SSE bağımlılık", tamam, fixed = TRUE))
 })
+
+test_that("derin çağrı izi yalnız uygulama çalışırken varsayılan olarak kapanır ve açık tercih korunur", {
+  load_app_entrypoint_for_tests()
+  withr::local_options(list(shiny.deepstacktrace = NULL))
+  iz <- NULL
+  testthat::local_mocked_bindings(
+    runApp = function(...) {
+      iz <<- getOption("shiny.deepstacktrace", TRUE)
+      stop("deneme sonu")
+    },
+    .package = "shiny"
+  )
+  expect_error(run_mergen_app(launch.browser = FALSE), "deneme sonu")
+  expect_false(iz)
+  expect_null(getOption("shiny.deepstacktrace"))
+
+  options(shiny.deepstacktrace = TRUE)
+  expect_error(run_mergen_app(launch.browser = FALSE), "deneme sonu")
+  expect_true(iz)
+  expect_true(getOption("shiny.deepstacktrace"))
+})
+
+test_that("ilk akışsız ve sesli istemler taramayı yinelemeden kendi verilerini taşır", {
+  load_app_entrypoint_for_tests()
+  turler <- c("llm_non_streaming", "llm_streaming")
+  onceki <- .WORKER_MONITOR_DEP_CACHE
+  withr::defer(assign(".WORKER_MONITOR_DEP_CACHE", onceki, envir = globalenv()))
+  assign(".WORKER_MONITOR_DEP_CACHE", new.env(parent = emptyenv()), envir = globalenv())
+  mergen_ai_warm_dependencies()
+  for (metin in c("İlk görüşme", "Başka oturum")) {
+    gecmis <- list(list(type = "user", content = metin))
+    ayar <- list(model_selection = "deneme")
+    is <- mergen_non_streaming_task(gecmis, ayar, "http://localhost", metin)
+    kayit <- worker_monitor_dep_cache_get(turler[1], is$task_fn, is$globals)
+    expect_false(is.null(kayit))
+    expect_identical(is$globals$history_copy, gecmis)
+    expect_identical(is$globals$api_key_val, metin)
+
+    sesli <- mergen_tts_llm_task(gecmis, ayar, Sys.time())
+    kayit <- worker_monitor_dep_cache_get(turler[2], sesli)
+    expect_false(is.null(kayit))
+    degerler <- worker_monitor_dep_cache_values(kayit, sesli)
+    expect_identical(degerler$detected$history_copy, gecmis)
+    expect_identical(degerler$detected$settings_for_llm, ayar)
+    expect_setequal(ls(environment(sesli)), c("history_copy", "settings_for_llm", "start_time"))
+  }
+})

@@ -303,7 +303,7 @@ worker_monitor_collect_nested_globals <- function(fn_obj, seen = character()) {
 
   available_names <- intersect(
     fn_global_names,
-    ls(envir = .GlobalEnv, all.names = TRUE)
+    ls(envir = .GlobalEnv, all.names = TRUE, sorted = FALSE)
   )
   available_names <- setdiff(available_names, seen)
 
