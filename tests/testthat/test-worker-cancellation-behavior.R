@@ -687,3 +687,92 @@ test_that("alım kuyruğundaki yükleme sonraki boş yuvayı sohbetten önce al�
     for (i in 1:10) later::run_now(0)
   }
 })
+
+test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve çıkar", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  state$warming <- TRUE
+  env$mergen_stream_worker_prepare()
+  worker <- state$standby
+  on.exit(if (!is.null(worker)) env$mergen_process_stop(worker), add = TRUE)
+  state$warming <- FALSE
+  expect_s3_class(worker, "r_session")
+  expect_identical(worker$poll_process(10000L), "ready")
+  pid <- worker$get_pid()
+  task <- function() list(Sys.getpid(), "Çağrı", all(c("curl", "jsonlite", "logger") %in% loadedNamespaces()))
+  environment(task) <- new.env(parent = globalenv())
+  payload <- structure(serialize(task, NULL), mergen_sse = TRUE)
+  # Birinci yuvadaki yazı, model işçisinin çıkışına kadar tamamlanamaz.
+  writing <- TRUE
+  env$mergen_cancellable_worker_launch <- function(payload) {
+    list(is_alive = function() writing, get_result = function() TRUE)
+  }
+  env$mergen_cancellable_worker_promise(raw(), function() TRUE)
+  env$mergen_cancellable_worker_tick()
+  response <- NULL
+  promises::then(env$mergen_cancellable_worker_promise(payload, function() TRUE),
+                 function(value) response <<- value)
+  expect_null(state$standby)
+  expect_identical(state$jobs[[2L]]$process, worker)
+  worker$wait(10000L)
+  expect_false(worker$is_alive())
+  env$mergen_cancellable_worker_tick()
+  for (i in 1:10) later::run_now(0)
+  expect_identical(response, list(pid, "Çağrı", TRUE))
+  expect_length(state$jobs, 1L)
+  writing <- FALSE
+  env$mergen_cancellable_worker_tick()
+  expect_length(state$jobs, 0L)
+})
+
+test_that("hazır akış işçisi sıradaki kayıt işinin tek yuvasını alamaz", {
+  withr::local_options(mergen.cancellable_workers = 1L)
+  env <- .cancellation_env()
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  alive <- TRUE
+  state$standby <- list(is_alive = function() alive, get_state = function() "idle",
+                        kill_tree = function() NULL, kill = function(...) NULL)
+  started <- character()
+  env$mergen_cancellable_worker_launch <- function(payload) {
+    started <<- c(started, rawToChar(payload))
+    list(is_alive = function() TRUE)
+  }
+  env$mergen_cancellable_worker_promise(charToRaw("kayıt"), function() TRUE)
+  env$mergen_cancellable_worker_promise(structure(raw(), mergen_sse = TRUE), function() TRUE)
+  env$mergen_cancellable_worker_tick()
+  expect_length(started, 0L)
+  expect_false(is.null(state$standby))
+  alive <- FALSE
+  env$mergen_cancellable_worker_tick()
+  expect_identical(started, "kayıt")
+  expect_null(state$standby)
+  expect_null(state$jobs[[2L]]$process)
+})
+
+test_that("bayat istem hazır sürece iletilmez ve belirsiz teslim tekrarlanmaz", {
+  env <- .cancellation_env()
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  calls <- failures <- 0L
+  alive <- TRUE
+  state$standby <- list(is_alive = function() alive, get_state = function() "idle",
+                        kill_tree = function() alive <<- FALSE,
+                        call = function(...) { calls <<- calls + 1L; stop("bağlantı kesildi") })
+  send <- function(valid) promises::catch(env$mergen_cancellable_worker_promise(
+    structure(raw(), mergen_sse = TRUE), function() valid), function(e) failures <<- failures + 1L)
+  send(FALSE)
+  env$mergen_cancellable_worker_tick()
+  expect_identical(calls, 0L)
+  send(TRUE)
+  expect_identical(calls, 1L)
+  expect_null(state$standby)
+  env$mergen_cancellable_worker_tick()
+  for (i in 1:10) later::run_now(0)
+  expect_false(alive)
+  expect_identical(calls, 1L)
+  expect_identical(failures, 2L)
+  expect_length(state$jobs, 0L)
+})

@@ -275,6 +275,16 @@ create_mergen_app <- function() {
           cat("[STARTUP] UYARI: SSE bağımlılık ısıtması tamamlanmadı; ilk istem taramayı kendisi yapacak.\n")
         }
       }
+      if (exists("mergen_stream_worker_prepare", mode = "function") &&
+          !isTRUE(as.logical(Sys.getenv("MERGEN_DISABLE_FUTURES", "false"))) &&
+          mergen_cancellable_worker_capacity() > 1L) {
+        .MERGEN_CANCELLABLE_WORKERS$warming <- TRUE
+        shiny::onStop(function() {
+          .MERGEN_CANCELLABLE_WORKERS$warming <- FALSE
+          mergen_stream_worker_release()
+        })
+        mergen_stream_worker_prepare()
+      }
       if (exists("mergen_ai_warm_dependencies", mode = "function", inherits = TRUE)) {
         mergen_ai_warm_dependencies()
       }

@@ -74,15 +74,17 @@ mergen_cancellable_worker_capacity <- function(lane = NULL) {
     (is.null(lane) || identical(job$lane %||% "interactive", lane)), logical(1)))
 }
 
-.mergen_cancellable_has_room <- function(jobs, lane) {
-  total <- mergen_cancellable_worker_capacity()
-  limit <- mergen_cancellable_worker_capacity(lane)
+.mergen_cancellable_has_room <- function(jobs, lane, reserve_waiting = FALSE,
+                                           total = mergen_cancellable_worker_capacity()) {
+  limit <- if (identical(lane, "durable")) mergen_cancellable_worker_capacity(lane) else total
   # Alım pompasına henüz geçemeyen yüklemeler de sonraki boş yuvayı ister.
   ingestion_pending <- exists(".file_ingestion_queue_env", inherits = TRUE) &&
     length(.file_ingestion_queue_env$pending) > 0L
   durable_demand <- any(vapply(jobs, function(job)
     identical(job$lane, "durable") && !isTRUE(job$finished), logical(1)))
   if (identical(lane, "interactive") && total >= 2L && (ingestion_pending || durable_demand)) limit <- total - 1L
+  # Hemen teslimde önceki her iş için bir yuva ayır, bekleyenleri de say.
+  if (reserve_waiting) return(length(jobs) < limit)
   .mergen_cancellable_running(jobs, lane) < limit && .mergen_cancellable_running(jobs) < total
 }
 
@@ -116,8 +118,31 @@ mergen_cancellable_worker_settle <- function(job, error = NULL) {
     e
   }
   if (!is.null(error)) try(job$reject(unwrap(error)), silent = TRUE) else
-    tryCatch(job$resolve(job$process$get_result()), error = function(e) try(job$reject(unwrap(e)), silent = TRUE))
+    tryCatch(job$resolve(mergen_cancellable_worker_result(job$process)), error = function(e) try(job$reject(unwrap(e)), silent = TRUE))
   invisible(NULL)
+}
+
+mergen_cancellable_worker_start <- function(job, ready) {
+  state <- .MERGEN_CANCELLABLE_WORKERS
+  tryCatch({
+    attr(job$payload, "mergen_deadline") <- Sys.time() + job$timeout
+    if (ready) {
+      job$process <- state$standby
+      state$standby <- NULL
+      job$process$call(mergen_cancellable_worker_run, args = list(payload = job$payload))
+      # Girdi kapanınca işin ardından süreç çıkar. Normal iptal ve ölüm denetimi sürer.
+      processx::processx_conn_close(job$process$get_input_connection())
+    } else {
+      job$process <- mergen_cancellable_worker_launch(job$payload)
+    }
+    job$started <- Sys.time()
+    job$payload <- NULL
+  }, error = function(e) {
+    if (is.null(job$process)) return(mergen_cancellable_worker_settle(job, e))
+    # Gönderim başlamış olabilir. İş tekrarlanmaz, süreç iptal yolunda izlenir.
+    job$cancelled <- TRUE
+    job$end_reason <- "unknown"
+  })
 }
 
 mergen_cancellable_worker_tick <- function() {
@@ -183,17 +208,17 @@ mergen_cancellable_worker_tick <- function() {
   for (job in keep) {
     if (!is.null(job$process) || isTRUE(job$finished) ||
         !.mergen_cancellable_has_room(keep, job$lane %||% "interactive")) next
-    tryCatch({
-      attr(job$payload, "mergen_deadline") <- Sys.time() + job$timeout
-      job$process <- mergen_cancellable_worker_launch(job$payload)
-      job$started <- Sys.time()
-      job$payload <- NULL
-    }, error = function(e) mergen_cancellable_worker_settle(job, e))
+    ready <- isTRUE(attr(job$payload, "mergen_sse")) && mergen_stream_worker_ready(state$standby)
+    # Başka bir iş son yuvayı istiyorsa boş sürecin çıkışını doğrula.
+    if (!ready && !is.null(state$standby) && .mergen_cancellable_running(keep) >= mergen_cancellable_worker_capacity() - 1L &&
+        !mergen_stream_worker_release()) break
+    mergen_cancellable_worker_start(job, ready)
   }
   state$jobs <- Filter(function(job) !isTRUE(job$finished) || isTRUE(job$quarantined), state$jobs)
   # Geri çağrı yeni iş gönderebilir; havuz önce yayımlanır, sonra bildirilir.
   for (job in uncertain_jobs) try(job$on_uncertain(
     simpleError(.MERGEN_CANCELLABLE_END_MESSAGES[["uncertain"]])), silent = TRUE)
+  if (!length(state$jobs)) mergen_stream_worker_prepare()
   if (length(state$jobs) && !isTRUE(state$scheduled)) {
     state$scheduled <- TRUE
     mergen_cancellable_worker_schedule(mergen_cancellable_worker_tick, delay = 0.1)
@@ -201,23 +226,64 @@ mergen_cancellable_worker_tick <- function() {
   invisible(NULL)
 }
 
+mergen_cancellable_worker_env <- function() {
+  jit <- trimws(Sys.getenv("R_ENABLE_JIT"))
+  c(callr::rcmd_safe_env(), R_ENABLE_JIT = if (jit %in% as.character(0:3)) jit else "0")
+}
+
+mergen_cancellable_worker_run <- function(payload) {
+  for (pkg in attr(payload, "mergen_packages")) library(pkg, character.only = TRUE)
+  fn <- unserialize(payload)
+  list2env(as.list(environment(fn), all.names = TRUE), envir = globalenv())
+  assign(".MERGEN_WORKER_DEADLINE", attr(payload, "mergen_deadline"), envir = globalenv())
+  fn()
+}
+
 mergen_cancellable_worker_launch <- function(payload) {
-  callr::r_bg(function(payload) {
-    for (pkg in attr(payload, "mergen_packages")) library(pkg, character.only = TRUE)
-    fn <- unserialize(payload)
-    list2env(as.list(environment(fn), all.names = TRUE), envir = globalenv())
-    assign(".MERGEN_WORKER_DEADLINE", attr(payload, "mergen_deadline"), envir = globalenv())
-    fn()
-  }, args = list(payload = payload), supervise = TRUE,
-  stdout = NULL, stderr = NULL, user_profile = FALSE, system_profile = FALSE,
-  # Her iş taze bir süreçte TEK KEZ çalışır; JIT derlemesi saf ek yüktür ve
-  # ilk akış parçasını her istemde ~0,3 sn geciktiriyordu. Operatör
-  # R_ENABLE_JIT verdiyse (ana süreçte olduğu gibi) ona uyulur.
-  env = c(callr::rcmd_safe_env(),
-          R_ENABLE_JIT = {
-            jit_m <- trimws(Sys.getenv("R_ENABLE_JIT", ""))
-            if (jit_m %in% c("0", "1", "2", "3")) jit_m else "0"
-          }))
+  callr::r_bg(mergen_cancellable_worker_run, args = list(payload = payload), supervise = TRUE,
+              stdout = NULL, stderr = NULL, user_profile = FALSE, system_profile = FALSE,
+              env = mergen_cancellable_worker_env())
+}
+
+# Boş bir fiziksel yuvada yalnız paketleri yükle. Kullanıcı verisi alan süreç
+# bir daha hazır duruma dönmez. Başlatma sorununda normal işçi yolu açıktır.
+mergen_stream_worker_prepare <- function() {
+  state <- .MERGEN_CANCELLABLE_WORKERS
+  if (!isTRUE(state$warming) || length(state$jobs)) return(invisible(NULL))
+  if (!is.null(state$standby) && !identical(mergen_process_status(state$standby), FALSE)) return(invisible(NULL))
+  state$standby <- tryCatch(callr::r_session$new(wait = FALSE, options = callr::r_session_options(
+    user_profile = FALSE, system_profile = FALSE, extra = list(supervise = TRUE),
+    env = mergen_cancellable_worker_env(), load_hook = quote({
+      loadNamespace("curl")
+      loadNamespace("jsonlite")
+      loadNamespace("logger")
+    }))), error = function(e) NULL)
+  invisible(NULL)
+}
+
+mergen_stream_worker_ready <- function(process) {
+  if (is.null(process)) return(FALSE)
+  tryCatch({
+    if (identical(process$get_state(), "starting") &&
+        identical(process$poll_process(0), "ready")) process$read()
+    identical(process$get_state(), "idle") && mergen_process_alive(process)
+  }, error = function(e) FALSE)
+}
+
+mergen_stream_worker_release <- function() {
+  state <- .MERGEN_CANCELLABLE_WORKERS
+  if (is.null(state$standby)) return(TRUE)
+  if (!mergen_process_stop(state$standby)) return(FALSE)
+  state$standby <- NULL
+  TRUE
+}
+
+mergen_cancellable_worker_result <- function(process) {
+  if (!inherits(process, "r_session")) return(process$get_result())
+  msg <- process$read()
+  if (inherits(msg$error, "condition")) stop(msg$error)
+  if (!isTRUE(msg$code == 200L) || !is.null(msg$error)) stop("Akış işçisi sonuç döndürmedi.")
+  msg$result
 }
 
 mergen_cancellable_worker_promise <- function(payload, current, timeout = 1800, priority = 0L,
@@ -227,7 +293,8 @@ mergen_cancellable_worker_promise <- function(payload, current, timeout = 1800, 
     stop("İşçi son tarihleri sonlu ve pozitif olmalıdır.")
   state <- .MERGEN_CANCELLABLE_WORKERS
   if (is.null(state$jobs)) state$jobs <- list()
-  if (mergen_cancellable_worker_capacity(lane) == 0L)
+  capacity <- mergen_cancellable_worker_capacity(lane)
+  if (capacity == 0L)
     return(promises::promise_reject(simpleError("Kalıcı işler için ayrılmış işçi kapasitesi yok.")))
   if (length(.mergen_cancellable_live_jobs(lane)) >= .mergen_cancellable_queue_limit(priority)) {
     return(promises::promise_reject(simpleError("Arka plan iş kuyruğu dolu.")))
@@ -249,6 +316,13 @@ mergen_cancellable_worker_promise <- function(payload, current, timeout = 1800, 
     job$on_uncertain <- on_uncertain
     job$resolve <- resolve
     job$reject <- reject
+    # Yalnız hazır sürece teslim et. Gözlemcide süreç başlatma veya bekleme yok.
+    if (isTRUE(attr(payload, "mergen_sse")) && identical(lane, "interactive") &&
+        .mergen_cancellable_has_room(state$jobs, lane, reserve_waiting = TRUE, total = capacity) &&
+        mergen_stream_worker_ready(state$standby) &&
+        isTRUE(tryCatch(current(), error = function(e) FALSE))) {
+      mergen_cancellable_worker_start(job, TRUE)
+    }
     state$jobs[[length(state$jobs) + 1L]] <- job
     if (!isTRUE(state$scheduled)) {
       state$scheduled <- TRUE

@@ -587,3 +587,35 @@ test_that("başka süreçte kuyruktaki ilk istem bitmeden temizleme SQL çalış
   expect_error(env$clear_all_chats_from_db(42L), "Söyleşi kilit dizini hazır değil")
   expect_identical(sayi, 2L)
 })
+
+test_that("Durdur sonrası ilk kayıt beklerken aynı görünüm ikinci söyleşiyi açamaz", {
+  env <- .soylesi_ortami()
+  source(file.path(resolve_repo_root_for_tests(), "R/server_send_message.R"), local = env, encoding = "UTF-8")
+  env$SSO_ENABLED <- FALSE
+  env$resolve_effective_user_id <- function(...) 42L
+  env$log_info <- env$log_warn <- env$showToast <- function(...) NULL
+  kabul <- 0L
+  env$mergen_resolve_existing_prompt <- function(...) {
+    kabul <<- kabul + 1L
+    NULL
+  }
+  reddet <- NULL
+  env$mergen_stream_write <- function(...) promises::promise(function(resolve, reject) reddet <<- reject)
+  shiny::testServer(function(input, output, session) NULL, {
+    values <- shiny::reactiveValues(is_sending = FALSE, current_chat_id = NULL)
+    ctx <- list(session = session, values = values, current_user_id = 42L,
+                user_prompt_msg = list(id = "i", content = "Soru", type = "user"))
+    stream <- list2env(list(req_id = "ilk", user_prompt_id = "i", chat_epoch = 0L,
+                            owner_guard = env$mergen_session_owner_guard(session)), parent = emptyenv())
+    gonder <- env$sendMessageInit(session = session, values = values, current_user_id = 42L)$send_message
+    env$mergen_stream_prompt_write(ctx, stream)
+    gonder("", existing_prompt_id = "i")
+    expect_identical(kabul, 0L)
+    session$userData$pk_unsaved_chat_epoch <- 1L
+    gonder("", existing_prompt_id = "i")
+    expect_identical(kabul, 1L)
+    reddet(simpleError("Kayıt başarısız"))
+    for (i in 1:20) later::run_now(0)
+    expect_length(session$userData$bekleyen_yanitlar, 0L)
+  })
+})

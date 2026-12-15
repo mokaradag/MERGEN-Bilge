@@ -476,6 +476,7 @@ tracked_future_promise <- function(task_fn,
         worker_monitor_serialize_explicit_task(task_fn,
           promise_globals[setdiff(names(promise_globals), "task_fn")], future_packages)
       attr(payload, "mergen_packages") <- future_packages
+      if (identical(task_type, "llm_true_streaming")) attr(payload, "mergen_sse") <- TRUE
       auxiliary <- task_type %in% c("file_preview_docx", "claude_code_dir_listing")
       # Kalıcı işler kendi şeridinde: tamamlanmış çalıştırmanın çıktısı ve kabul
       # edilmiş yükleme uzun sohbet işlerinin arkasında beklemez; kabul edilmiş

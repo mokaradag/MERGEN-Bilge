@@ -220,6 +220,17 @@ mergen_stream_prompt_write <- function(ctx, stream) {
     showToast(ctx$session, "İstem kaydı doğrulanamadı. Yanıt kaydedilmeyecek. Ayrılmadan önce metni kopyalayın.", "error")
     NULL
   })
+  # Durdur, ilk yazının makbuzundan önce gönderim kilidini bırakabilir.
+  # Aynı görünüm ikinci bir söyleşi açmasın. Yeni Söyleşi kendi neslini kullanır.
+  if (is.null(stream$chat_id)) {
+    ud <- ctx$session$userData
+    key <- paste0("yeni_", stream$chat_epoch %||% 0L)
+    ud$bekleyen_yanitlar[[key]] <- stream$req_id
+    stream$prompt_write <- promises::finally(stream$prompt_write, function() {
+      if (identical(ud$bekleyen_yanitlar[[key]], stream$req_id))
+        ud$bekleyen_yanitlar[[key]] <- NULL
+    })
+  }
   stream$prompt_write
 }
 
