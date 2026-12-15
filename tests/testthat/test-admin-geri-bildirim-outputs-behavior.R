@@ -108,6 +108,7 @@ test_that("günlük trend çift eksenli: 'Bildirim Sayısı' sütun + 'Ort. Memn
     expect_true(opts$yAxis[[2]]$opposite)
     expect_equal(opts$yAxis[[2]]$min, 1)
     expect_equal(opts$yAxis[[2]]$max, 5)
+    expect_equal(unlist(opts$yAxis[[2]]$tickPositions), 1:5)
     expect_equal(vapply(seri, function(s) s$yAxis, numeric(1)), c(0, 1))
 
     expect_identical(seri[[1]]$name, "Bildirim Sayısı")

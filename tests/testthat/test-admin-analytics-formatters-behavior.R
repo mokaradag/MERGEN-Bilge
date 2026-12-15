@@ -186,6 +186,8 @@ testthat::test_that("admin_create_info_button ipucu metnini ve tooltip tetiğini
 
   testthat::expect_true(grepl("info-btn", html, fixed = TRUE))
   testthat::expect_identical(btn$attribs$tabindex, "0")
+  testthat::expect_identical(btn$attribs$role, "img")
+  testthat::expect_identical(btn$attribs[["aria-label"]], btn$attribs[["data-admin-tooltip"]])
   testthat::expect_true(grepl("data-admin-tooltip", html, fixed = TRUE))
   testthat::expect_true(grepl("Bu metrik neyi", html, fixed = TRUE))
 })

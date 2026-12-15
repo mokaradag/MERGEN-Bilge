@@ -89,7 +89,15 @@ fm_register_file_manager_table_runtime <- function(session,
                 });
 
               if ($.fn && $.fn.tooltip) {
+                // DT satırları değişmeden veya Shiny tüm çıktıyı boşaltmadan önce
+                // yalnızca bu tablonun Bootstrap 3 ipuçlarını imha et.
+                $tbl.closest('.datatables').off('.fmTooltip')
+                  .on('preDraw.dt.fmTooltip shiny:value.fmTooltip shiny:unbound.fmTooltip', function(e) {
+                    if (e.type !== 'preDraw' && e.target !== this) return;
+                    $(this).find('input.attach-checkbox').tooltip('destroy');
+                  });
                 $tbl.find('input.attach-checkbox').tooltip({
+                  animation: false,
                   container: 'body',
                   placement: 'top',
                   trigger: 'hover'

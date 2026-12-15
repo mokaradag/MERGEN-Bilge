@@ -139,7 +139,7 @@ admin_create_metric_card <- function(title, value, icon_name, color_class = "pri
 #' @param info_text Araç ipucu metni
 admin_create_info_button <- function(info_text) {
   tags$span(
-    class = "info-btn",
+    class = "info-btn", role = "img",
     tabindex = "0",
     `data-admin-tooltip` = info_text,
     `aria-label` = info_text,
