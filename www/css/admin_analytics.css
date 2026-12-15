@@ -29,17 +29,22 @@ section.content,
   background: var(--background-dark);
 }
 
+.admin-tabs-container .tab-content {
+  display: none !important;
+}
+
 .admin-header-fixed {
-  position: sticky;
-  top: 0;
-  z-index: 110;
-  background: var(--background-light);
+  position: relative;
+  z-index: 1000;
+  background: var(--background-light, #2a2a2a);
   flex-shrink: 0;
-  border-bottom: 1px solid var(--border-color);
-  border-radius: 0;
-  height: auto;
+  border-radius: 0 16px 16px 0;
   min-height: 50px;
-  box-shadow: var(--shadow-md);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.admin-header-fixed > .chat-header {
+  margin-bottom: 0;
 }
 
 .admin-badge {
@@ -114,7 +119,7 @@ section.content,
   flex: 1;
   overflow-y: auto;
   padding: 20px 25px 40px 25px;
-  height: calc(100vh - 130px);
+  min-height: 0;
 }
 
 .admin-scrollable-content::-webkit-scrollbar {
@@ -274,6 +279,15 @@ section.content,
   overflow: hidden;
 }
 
+.admin-scrollable-content .dataTables_wrapper {
+  overflow-x: auto;
+}
+
+/* DT'nin ayrı başlık ve gövdesi aynı kutuda yatay kayar. */
+.admin-scrollable-content .dataTables_scroll {
+  min-width: min-content;
+}
+
 .scrollable-table {
   max-height: 300px;
   overflow-y: auto;
@@ -281,9 +295,9 @@ section.content,
 
 
 .scrollable-table-equal {
-  height: 320px;
-  overflow-y: auto;
   flex: 1;
+  max-height: 320px;
+  overflow-y: auto;
 }
 
 
@@ -469,21 +483,43 @@ section.content,
   .metrics-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .metrics-grid-3 {
+  .metrics-grid-3, .metrics-grid-5 {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Başlık ve yenileme satırları sekmelerin üstüne taşmadan sarılabilir. */
+  html[data-theme] .admin-analytics-container .admin-header-fixed,
+  html[data-theme] .admin-header-fixed > .chat-header {
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  .admin-header-fixed > .chat-header {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px;
+    padding-bottom: 6px;
   }
 }
 
 @media (max-width: 768px) {
-  .metrics-grid {
-    grid-template-columns: 1fr;
+  .admin-analytics-container {
+    padding-top: 50px;
   }
-  .metrics-grid-small {
-    grid-template-columns: repeat(2, 1fr);
+
+  .admin-header-fixed .chat-header-left,
+  .admin-header-fixed .chat-header-right {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .metrics-grid, .metrics-grid-small, .metrics-grid-3, .metrics-grid-5 {
+    grid-template-columns: 1fr;
   }
   
   .admin-tabs-container .nav-pills {
-    flex-direction: column;
+    max-height: 30vh;
+    overflow-y: auto;
   }
   
   .admin-tabs-container .nav-pills > li > a {
@@ -517,11 +553,18 @@ section.content,
 }
 
 .equal-height-row > [class*='col-'] {
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
 .equal-height-row .analytics-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.equal-height-row .analytics-card .table-container {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -539,30 +582,20 @@ section.content,
   height: 340px !important;
 }
 
-/* =============================================================================
-   Araç ipuçları: CSS-only (Bootstrap tooltip yerine). Bootstrap tooltip'leri
-   yönetici panelinde renderUI yeniden çizimi + container:'body' + kart hover
-   transform'u ile titreyip anında kayboluyordu (issue #9). CSS ::after tooltip'i
-   tetikleyici elemanın pseudo-öğesidir: hover'da kararlıdır, JS/init gerektirmez
-   ve kart transform'uyla birlikte hareket ettiği için titremez.
-   ============================================================================= */
-[data-admin-tooltip] {
-  position: relative;
+/* Kartların dönüşümleri ve kaydırma sınırları dışında tek açıklama katmanı. */
+.admin-scrollable-content :is([data-admin-tooltip], [data-health-tooltip]):focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 3px;
 }
 
-[data-admin-tooltip]::after {
-  content: attr(data-admin-tooltip);
-  position: absolute;
-  left: 50%;
-  top: calc(100% + 8px);
-  transform: translateX(-50%) translateY(-4px);
-  max-width: 320px;
+.admin-tooltip {
+  position: fixed;
+  z-index: 1040;
   width: max-content;
-  white-space: normal;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  z-index: 9999;
   padding: 8px 11px;
   border-radius: 10px;
   color: #f8fafc;
@@ -575,14 +608,6 @@ section.content,
   text-transform: none;
   letter-spacing: normal;
   text-align: left;
-  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0.12s;
-}
-
-[data-admin-tooltip]:hover::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0s;
 }
 
 /* Bayat Bootstrap tooltip DOM'u için güvenlik (artık üretilmez). */

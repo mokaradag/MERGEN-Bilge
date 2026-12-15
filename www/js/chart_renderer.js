@@ -92,9 +92,9 @@ window.renderSavedCharts = function(wrapperId, retryCount) {
         chart: {
           type: chartType === 'donut' ? 'pie' : chartType,
           backgroundColor: 'transparent',
-          style: { fontFamily: 'Inter, sans-serif' }
+          style: { fontFamily: 'Inter, sans-serif', fontSize: '16px' }
         },
-        title: { text: spec.title || null, style: { color: '#fff' } },
+        title: { text: spec.title || null, style: { color: '#fff', fontSize: '18px' } },
         xAxis: (chartType !== 'pie' && chartType !== 'donut') ? {
           categories: categories,
           labels: { style: { color: '#999' } },

@@ -12,68 +12,6 @@
   background: var(--background-dark, #111827);
 }
 
-/* Yatay kaymayı engelle: kartların aşırı genişlemesini ve tooltip taşmasını önle */
-.health-dashboard-container .admin-scrollable-content {
-  overflow-x: hidden;
-  max-width: 100%;
-}
-
-.health-dashboard-container .admin-tabs-sticky-wrapper { top: 50px; }
-
-/* Sekme sarmalayıcı kendi yığınlama bağlamı kuruyor (sticky + z-index);
-   tooltip üst katmana çıkabilmesi için bu bağlam içinde kalmalı veya
-   tooltip stacking context'in dışına itilmeli. İçerik bağlamına sahip
-   yapıyı koruyarak tooltip z-index'lerini sekmeden daha yükseğe ayarlıyoruz. */
-.health-dashboard-container .admin-tabs-sticky-wrapper {
-  z-index: 50;
-}
-
-.health-dashboard-container [data-health-tooltip] {
-  position: relative;
-}
-
-/* Tooltip kapsayıcısı: hover durumunda mutlak konumlu kart kendi yığınlama
-   bağlamını oluşturur ve tooltip sekme katmanının üstüne çıkar.
-   Sekme bar z-index'i 50, hover olan kart 200, tooltip 9999. */
-.health-dashboard-container [data-health-tooltip]:hover {
-  z-index: 200;
-}
-
-.health-dashboard-container [data-health-tooltip]::after {
-  content: attr(data-health-tooltip);
-  position: absolute;
-  left: 50%;
-  /* Tooltip kartın ALTINDA gösterilir. Önceki "bottom: 100%+10px" üst sticky
-     sekme çubuğunun bölgesine taşıp kırpıldığı/altında kaldığı için tooltip
-     sekme seçicinin arkasında görünüyordu. Aşağı konumlandırma sekme çubuğuyla
-     çakışmaz ve tooltip üstte kalır. */
-  top: calc(100% + 10px);
-  transform: translateX(-50%) translateY(-4px);
-  max-width: 320px;
-  width: max-content;
-  white-space: normal;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  z-index: 9999;
-  padding: 8px 11px;
-  border-radius: 10px;
-  color: #f8fafc;
-  background: rgba(15, 23, 42, 0.97);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
-  font-size: 12px;
-  line-height: 1.35;
-  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0.12s;
-}
-
-.health-dashboard-container [data-health-tooltip]:hover::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0s;
-}
-
 .health-hero {
   display: grid;
   grid-template-columns: 120px 1fr auto;

@@ -55,7 +55,7 @@ $(document).ready(function() {
     canliBolge.setAttribute('role', 'status');
     canliBolge.setAttribute('aria-live', 'polite');
     canliBolge.className = 'mergen-istem-canli-bolge';
-    canliBolge.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;';
+    canliBolge.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;';
     document.body.appendChild(canliBolge);
   }
   function canliBildir(metin) {

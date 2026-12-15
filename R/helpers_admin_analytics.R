@@ -123,8 +123,7 @@ admin_create_metric_card <- function(title, value, icon_name, color_class = "pri
                                      subtitle = NULL, tooltip = NULL) {
   div(
     class = paste("metric-card", color_class),
-    # Araç ipucu CSS-only (data-admin-tooltip). Bootstrap tooltip yerine; kart
-    # hover transform'u + renderUI yeniden çizimi ile titremeyi önler (issue #9).
+    tabindex = if (!is.null(tooltip) && nzchar(tooltip)) "0",
     `data-admin-tooltip` = tooltip,
     div(class = "metric-icon", icon(icon_name)),
     div(
@@ -140,8 +139,8 @@ admin_create_metric_card <- function(title, value, icon_name, color_class = "pri
 #' @param info_text Araç ipucu metni
 admin_create_info_button <- function(info_text) {
   tags$span(
-    class = "info-btn",
-    # CSS-only araç ipucu (data-admin-tooltip); aria-label erişilebilirlik için.
+    class = "info-btn", role = "img",
+    tabindex = "0",
     `data-admin-tooltip` = info_text,
     `aria-label` = info_text,
     icon("info-circle")
@@ -176,79 +175,7 @@ admin_page_layout <- function(ns, page_title, page_icon = "chart-bar",
   tagList(
     tags$head(
       tags$link(rel = "stylesheet", type = "text/css", href = "css/admin_analytics.css"),
-      tags$link(rel = "stylesheet", type = "text/css", href = "css/admin_destek_analytics.css"),
-      tags$style(HTML("
-        .admin-analytics-container {
-          height: 100vh;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          position: relative;
-        }
-        .admin-tabs-container .tab-content {
-          display: none !important;
-        }
-        .admin-header-fixed {
-          position: relative;
-          z-index: 1000;
-          background: var(--background-light, #2a2a2a);
-          flex-shrink: 0;
-          border-radius: 0 16px 16px 0;
-          height: 50px;
-          min-height: 50px;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-        }
-        .admin-scrollable-content {
-          flex: 1;
-          overflow-y: auto;
-          padding: 20px 25px 40px 25px;
-        }
-        .equal-height-row {
-          display: flex;
-          flex-wrap: wrap;
-        }
-        .equal-height-row > [class*='col-'] {
-          display: flex;
-          flex-direction: column;
-        }
-        .equal-height-row .analytics-card {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-        }
-        .equal-height-row .analytics-card .table-container {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-        }
-        .scrollable-table-equal {
-          flex: 1;
-          overflow-y: auto;
-          max-height: 320px;
-        }
-        .metrics-grid-3 {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 20px;
-          margin-bottom: 20px;
-        }
-        .metrics-grid-5 {
-          display: grid;
-          grid-template-columns: repeat(5, 1fr);
-          gap: 20px;
-          margin-bottom: 20px;
-        }
-        @media (max-width: 1200px) {
-          .metrics-grid-5 { grid-template-columns: repeat(3, 1fr); }
-        }
-        @media (max-width: 992px) {
-          .metrics-grid-3 { grid-template-columns: repeat(2, 1fr); }
-          .metrics-grid-5 { grid-template-columns: repeat(2, 1fr); }
-        }
-        @media (max-width: 576px) {
-          .metrics-grid-3, .metrics-grid-5 { grid-template-columns: 1fr; }
-        }
-      "))
+      tags$link(rel = "stylesheet", type = "text/css", href = "css/admin_destek_analytics.css")
     ),
     div(
       class = "admin-analytics-container",
@@ -351,17 +278,4 @@ admin_refresh_setup <- function(input, session, refresh_btn_id = "refresh_analyt
     trigger = refresh_trigger,
     last_update = last_update
   )
-}
-
-#' Araç ipuçlarını hazırla (sekme değişikliğinden sonra)
-#' @param session Shiny session
-#' @details Araç ipuçları artık CSS-only (data-admin-tooltip); Bootstrap tooltip
-#'   init KALDIRILDI. Bootstrap tooltip'leri renderUI yeniden çizimi, kart hover
-#'   transform'u ve container:'body' konumlamasıyla titreyip anında kayboluyordu
-#'   (issue #9). CSS ::after tooltip'i tetikleyici elemanın pseudo-öğesidir;
-#'   hover'da kararlıdır ve JS/init gerektirmez. Bu fonksiyon geriye dönük
-#'   uyumluluk için korunur ve olası bayat Bootstrap tooltip DOM'unu temizler.
-admin_init_tooltips <- function(session) {
-  shinyjs::runjs("if (window.jQuery) { window.jQuery('.tooltip').remove(); }")
-  invisible(NULL)
 }

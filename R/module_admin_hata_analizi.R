@@ -91,8 +91,6 @@ adminHataAnaliziServer <- function(id) {
       tab <- input$admin_tabs
       if (is.null(tab)) tab <- "ha_overview"
 
-      admin_init_tooltips(session)
-
       admin_ha_tab_ui(
         tab = tab,
         ns = ns,

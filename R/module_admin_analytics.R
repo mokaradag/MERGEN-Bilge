@@ -425,9 +425,6 @@ adminAnalyticsServer <- function(id, pool = NULL) {
       tab <- input$admin_tabs
       if (is.null(tab)) tab <- "overview"
 
-      # Bootstrap tooltip'lerini yeniden başlat
-      admin_init_tooltips(session)
-
       switch(tab,
         "overview"           = admin_overview_ui(analytics_data(), ns, create_metric_card, create_info_button, format_number),
         "users"              = admin_users_ui(ns, create_info_button),

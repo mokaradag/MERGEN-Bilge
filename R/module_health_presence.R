@@ -12,7 +12,7 @@ health_presence_pill <- function(status) {
     list("not_configured", "Ayrıldı", "Oturum kapandı"))
   tags$span(
     class = paste("health-pill health-presence-pill", health_status_class(secim[[1]])),
-    `data-health-tooltip` = secim[[3]],
+    tabindex = "-1", `data-health-tooltip` = secim[[3]],
     tags$span(class = "health-presence-dot", `aria-hidden` = "true"),
     secim[[2]]
   )
@@ -109,6 +109,7 @@ health_presence_ui <- function(snapshot) {
         class = "health-presence-note",
         icon("circle-info"),
         " Çevrimiçi: uygulamaya bağlı oturumundan son 3 dakikada nabız görülen kullanıcı.",
+        " Sessiz kullanıcıların oturumu açıktır ancak son nabız 3 dakikadan eskidir. Ayrıldı etiketi kapalı oturumu gösterir.",
         " Liste son 24 saati kapsar ve 30 saniyede bir yenilenir; çok-süreçli dağıtımda",
         " diğer uygulama süreçlerinin oturumları paylaşılan dizinden en fazla 30 sn gecikmeyle eklenir."
       ),

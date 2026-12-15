@@ -56,8 +56,8 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
 			labels = list(style = list(color = "#999")),
 			opposite = TRUE,
 			gridLineWidth = 0,
-			min = 1,
-			max = 5
+			min = 1, max = 5,
+			tickPositions = 1:5
 		  )
 		) %>%
 		highcharter::hc_add_series(

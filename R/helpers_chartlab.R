@@ -79,9 +79,25 @@ build_chartlab_message <- function(raw_text, message_id, session) {
   list(found = (chart_counter > 0), html = paste(html_chunks, collapse = ""), renderers = renderers)
 }
 
+mergen_hc_typography <- function(hc) {
+  # Bootstrap 3 kökü 10 px. Highcharts'ın göreli ölçüleri grafik içinde ölçeklensin.
+  if (!inherits(hc, "highchart")) return(hc)
+  opts <- hc$x$hc_opts
+  tema <- hc$x$theme
+  if (is.null(opts$chart$style$fontSize) && is.null(tema$chart$style$fontSize)) {
+    hc$x$hc_opts$chart$style$fontSize <- "16px"
+  }
+  if (!is.null(opts$title$text) && is.null(opts$title$style$fontSize) &&
+      is.null(tema$title$style$fontSize)) {
+    hc$x$hc_opts$title$style$fontSize <- "18px"
+  }
+  hc
+}
+
 # highcharter'ın kendi JSON kurallarını ve seçeneklerini koru. yyjsonr
 # çıktısı zaten UTF-8 baytlarıdır; yerel metin gibi yeniden dönüştürülmez.
 mergen_hc_utf8 <- function(hc) {
+  hc <- mergen_hc_typography(hc)
   serialize_widget <- attr(hc$x, "TOJSON_FUNC", exact = TRUE)
   if (!is.function(serialize_widget)) return(hc)
   attr(hc$x, "TOJSON_FUNC") <- function(x, ...) {
@@ -91,7 +107,7 @@ mergen_hc_utf8 <- function(hc) {
       card <- highcharter::highchart() |>
         highcharter::hc_title(text = "Grafik oluşturulamadı") |>
         highcharter::hc_subtitle(text = "Grafik metninin kodlaması geçersiz.")
-      strict_text_tree_utf8(list(x = card$x, evals = list(), jsHooks = list(), deps = x$deps))
+      strict_text_tree_utf8(list(x = mergen_hc_typography(card)$x, evals = list(), jsHooks = list(), deps = x$deps))
     })
     json <- serialize_widget(payload, ...)
     if (!all(validUTF8(json))) stop("Grafik JSON çıktısı geçerli UTF-8 değil.")
