@@ -84,8 +84,6 @@ adminYanitAnaliziServer <- function(id) {
       tab <- input$admin_tabs
       if (is.null(tab)) tab <- "ya_overview"
 
-      admin_init_tooltips(session)
-
       switch(tab,
         "ya_overview" = admin_yanit_overview_ui(ya_data(), ns),
         "ya_model"    = admin_yanit_model_ui(ns),

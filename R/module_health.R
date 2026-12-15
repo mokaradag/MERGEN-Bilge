@@ -318,7 +318,6 @@ healthServer <- function(id, perf_tracker) {
     observeEvent(input$refresh_health, {
       if (!health_session_is_admin(session)) return(invisible(NULL))
       session$sendCustomMessage("removeHealthTooltips", list())
-      shinyjs::runjs("$('.tooltip').remove();")
       health_refresh_trigger(health_refresh_trigger() + 1)
       session$sendCustomMessage("initHealthTooltips", list())
       showToast(session, "Sistem durumu güncellendi", "success")
