@@ -1,5 +1,11 @@
 # Oturum sahibi ve istek sınırlarını koruyan asenkron sonuç yardımcıları.
 
+# İlk makbuzdan önce görünüm nesli, sonrasında kalıcı söyleşi kimliği kullanılır.
+mergen_pending_chat_key <- function(chat_id, epoch) {
+  if (is.null(chat_id)) return(paste0("yeni_", epoch %||% 0L))
+  as.character(mergen_canonical_user_id(chat_id))
+}
+
 # Sahip geri dönse bile önceki kimlik neslinin işi uygulanmaz.
 mergen_session_owner_guard <- function(session) {
   ud <- session$userData

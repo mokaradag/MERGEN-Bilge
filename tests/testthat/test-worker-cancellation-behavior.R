@@ -1,5 +1,7 @@
 .cancellation_env <- function() {
   env <- new.env(parent = globalenv())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_worker_future_dispatch.R"),
+         encoding = "UTF-8", local = env)
   source(file.path(resolve_repo_root_for_tests(), "R", "helpers_worker_cancellation.R"),
          encoding = "UTF-8", local = env)
   env

@@ -224,7 +224,7 @@ mergen_stream_prompt_write <- function(ctx, stream) {
   # Aynı görünüm ikinci bir söyleşi açmasın. Yeni Söyleşi kendi neslini kullanır.
   if (is.null(stream$chat_id)) {
     ud <- ctx$session$userData
-    key <- paste0("yeni_", stream$chat_epoch %||% 0L)
+    key <- mergen_pending_chat_key(stream$chat_id, stream$chat_epoch)
     ud$bekleyen_yanitlar[[key]] <- stream$req_id
     stream$prompt_write <- promises::finally(stream$prompt_write, function() {
       if (identical(ud$bekleyen_yanitlar[[key]], stream$req_id))
