@@ -23,8 +23,9 @@ MERGEN Bilge değişiklik notları; yapay zekâ söyleşi deneyimi, dosya yönet
 - `browser_ux_smoke PASSED` sonucu normal `0.0.0.0:8009` topolojisinde,
   onaylı reverse-proxy/SSO ve ayrı Edge profiliyle 45.2 sn'de alındı.
 - Kayıt operatör ekran görüntüsündeki konsol çıktısına dayanır. JSON içeriği
-  incelenmedi. Belirli bir Git SHA'sı, sonraki değişiklikler, uzun süreli yük
-  ve ayrı soak veya post-deploy smoke için bağımsız kanıt gerekir.
+  incelenmedi. Belirli bir Git SHA'sı, sonraki değişiklikler, yeni bağımlılık
+  tabanı, uzun süreli yük ve ayrı soak veya post-deploy smoke için bağımsız
+  kanıt gerekir.
   [Kanonik VM kanıt kaydı](vm-evidence-status.md).
 
 ### (Yayınlanmadı) Söyleşide istem düzenleme ve alternatif yanıt
@@ -1233,7 +1234,7 @@ Bu milestone, release/readiness açısından güçlü bir VM kanıtıdır; ancak
 
 Grafik render yolu highcharter'a indirildikten sonra plotly'nin tek kalan kullanımı, artık hiçbir grafik tarafından kullanılmayan bağımlılık-önyükleyiciydi. Bu önyükleyici de kaldırıldı: `R/server_outputs_downloads.R` içindeki `widgetDependencyOutputsInit()` artık yalnızca highcharter `deps_hc` yükleyicisini tanımlar (`deps_pl` ve kullanılmayan `plotly_html` çıktıları silindi) ve `ui.R` içindeki gizli `plotly::plotlyOutput("deps_pl")` yükleyicisi kaldırıldı. Sonuç olarak çalışma zamanı kodunda (`R/*.R`, `ui.R`, `server.R`) hiçbir plotly referansı kalmadı.
 
-Davranış korunur: highcharter bağımlılık yükleyicisi (`deps_hc`) ve grafik render yolu değişmedi. Plotly zaten `required_packages` içinde değildi (opsiyonel yumuşak bağımlılıktı); on-prem `renv.lock`, plotly'yi düşürmek için VM tarafında yeniden snapshot edilmelidir (bulut oturumundan `renv.lock` üretilmez).
+Davranış korunur: highcharter bağımlılık yükleyicisi (`deps_hc`) ve grafik render yolu değişmedi. Plotly zaten `required_packages` içinde değildi (opsiyonel yumuşak bağımlılıktı). Bu değişiklik sırasında kilit için VM'de yeniden snapshot alınması kaydedilmişti. Daha sonra [Windows VM snapshot'ı üretildi](../RENV_LOCK_STATUS.md). Yeni kilidin tam içeriği incelenemediğinden Plotly'nin kilitteki durumu doğrulanamadı.
 
 Koruma: `tests/testthat/test-downloads-outputs-behavior.R`, `widgetDependencyOutputsInit()`'in highcharter yokken hatasız çalıştığını ve hiçbir plotly çıktısı tanımlamadığını doğrular; `tests/testthat/test-chart-engine-highcharter-only-contract.R`'ye eklenen yeni tarama, tüm çalışma zamanı R + `ui.R` + `server.R` dosyalarında plotly kod referansı (`plotly::`, `plotlyOutput`, `renderPlotly`, `"plotly"`, `deps_pl`, `plotly_html`) bulunmadığını dondurur. Doğrulama: parse sanity + odaklı sözleşme/davranış testleri (`bash tools/ai_validate.sh cloud-quick`) yeşil; tam runtime/app boot, tarayıcı UX ve Windows VM/SSO/DB doğrulaması bu bulut oturumunda yapılmadı.
 

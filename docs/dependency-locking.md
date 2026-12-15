@@ -1,14 +1,12 @@
 # Bağımlılık Kilitleme (renv) — MERGEN Bilge
 
 Bu belge, MERGEN Bilge için `renv` tabanlı bağımlılık kilit mekanizmasını
-açıklar. Amaç: üretim/geliştirme Windows VM'indeki **çalışan R 4.6.0 paket
-kütüphanesinin** kesin sürümlerini `renv.lock` içinde sabitlemek ve temiz bir
-ortamda bu sürümleri geri yükleyebilmek.
+açıklar. Üretim/geliştirme Windows VM'indeki çalışan paket kütüphanesinin kesin
+sürümleri `renv.lock` dosyasında sabitlenir ve temiz bir ortama geri yüklenebilir.
 
-> **En önemli kural:** `renv.lock` **ÇALIŞAN Windows VM'inizden** üretilmelidir
-> (R 4.6.0 + güncel kütüphane). Linux/bulut/Codex ortamında `renv.lock`
-> ÜRETMEYİN; aksi halde kilit, üretim temel hattınız olmayan sürümleri/sistem
-> varsayımlarını kodlar.
+> **Üretim kuralı:** `renv.lock`, MERGEN Bilge'yi çalıştıran Windows VM'de
+> mevcut paket kütüphanesinden üretilir. Son snapshot ve Git durumu
+> [kilit durum belgesinde](../RENV_LOCK_STATUS.md) kayıtlıdır.
 
 ---
 
@@ -18,7 +16,7 @@ ortamda bu sürümleri geri yükleyebilmek.
   Uygulama açılışındaki eksik-paket doğrulaması (`requireNamespace`) KORUNUR.
 - **Kesin sürüm kaynağı:** `renv.lock` (Windows VM'de üretilir).
 - **Otomatik yükleyici:** kök `.Rprofile`, `renv/activate.R`'yi YALNIZCA kilit
-  gerçekten varsa ve renv kuruluysa çağırır (offline/üretim güvenli; ayrıntı §4).
+  mevcutsa, renv kuruluysa ve proje kütüphanesi doluysa çağırır (ayrıntı §4).
 - **CI/önyükleme:** `tests/scripts/ci_install_packages.R`, `renv.lock` varsa
   `renv::restore()` tercih eder; yoksa mevcut RSPM/CRAN akışına geri düşer.
 
@@ -38,9 +36,9 @@ Kök `.gitignore` ve `renv/.gitignore` bu politikayı zaten uygular.
 
 ---
 
-## 2. Windows VM'de İlk Kilit Üretimi (R 4.6.0)
+## 2. Windows VM'de İlk Kilit Üretimi
 
-Repo kökünde (örn. `...\MERGEN Bilge`), çalışan R 4.6.0 oturumunda:
+MERGEN Bilge'yi çalıştıran Windows VM'de R oturumunu repo kökünde açın.
 
 ```r
 # 1) renv'i kur (yalnızca bir kez yeterli)
@@ -90,9 +88,9 @@ run_mergen_prod.bat
 Aşağıdaki akış yalnızca ilk kilit üretimi içindir. Mevcut kilitle paket
 yükseltirken doğrudan [§5](#5-paketleri-yükselttikten-sonra-kilidi-güncelleme) adımlarını izleyin.
 
-1. Çalışan R 4.6.0 kütüphanesinden başla.
+1. Windows VM'deki çalışan R kütüphanesinden başla.
 2. `Rscript tools/renv_snapshot.R` → ilk `renv.lock` dosyasını üret.
-3. **R oturumunu yeniden başlat** (`.Rprofile` artık kilidi görür ve renv'i etkinleştirir).
+3. **R oturumunu yeniden başlat** (`.Rprofile` etkinleştirme koşulları için §4'e bak).
 4. Mümkünse temiz bir kütüphanede `renv::restore()` ile doğrula.
 5. `Rscript tests/testthat.R`.
 6. Shiny uygulamasını başlat.
@@ -110,15 +108,15 @@ ve renv'i internetten indirmeyi dener. Bu davranış:
 - çevrimdışı VM'de gereksiz indirme denemesi yapar,
 - "kilit henüz üretilmedi" durumunda uygulamayı kullanılamaz hale getirir.
 
-Bu yüzden kök `.Rprofile` renv'i **yalnızca** şu üç koşul birlikte sağlandığında
-etkinleştirir:
+Bu yüzden kök `.Rprofile` renv'i şu koşullar birlikte sağlandığında
+etkinleştirir.
 
-1. `renv/activate.R` mevcut,
-2. `renv.lock` mevcut,
-3. `renv` paketi zaten kurulu (asla indirme tetiklenmez).
+1. `renv/activate.R` mevcut.
+2. `renv.lock` mevcut.
+3. `renv` paketi kurulu.
+4. `renv/library` en az bir kurulu paket içeriyor.
 
-Aksi halde sessizce atlanır; uygulama global/sistem kütüphanesiyle normal çalışır
-ve oturum hiçbir koşulda çökmez.
+Bu koşullardan biri eksikse global/sistem kütüphanesi kullanılır.
 
 ---
 
@@ -193,14 +191,15 @@ ile açık bir `packages:` listesinden kurar. `renv.lock` COMMIT EDİLDİKTEN SO
 iş akışını bir kez doğrulayın: `setup-r-dependencies` çoğunlukla `renv.lock`'u
 otomatik algılar; sorun çıkarsa ya bu adımdan önce
 `MERGEN_DISABLE_RENV_AUTOLOAD=true` set edin ya da adımı `renv::restore()` kullanacak
-şekilde güncelleyin. `renv.lock` henüz yokken (mevcut durum) `.Rprofile` no-op
-olduğundan `tests.yml` bugünkü davranışıyla çalışmaya devam eder.
+şekilde güncelleyin. GitHub çalışma ağacında `renv.lock` bulunmadığı sürece
+`.Rprofile` renv'i etkinleştirmez ve `tests.yml` mevcut kurulum akışını kullanır.
 
 ---
 
 ## 7. Kabul Kontrol Listesi
 
-- [ ] `renv.lock` Windows VM üzerinde doğrulanmış R sürümüyle üretildi.
+- [x] `renv.lock` Windows VM'de üretildi. Çıktıda kilide kaydedilen R sürümü
+  4.6.2 olarak görüldü ([snapshot kanıtı](../RENV_LOCK_STATUS.md)).
 - [ ] `.Rprofile`, `renv/activate.R`, `renv/.gitignore` repoda mevcut.
 - [ ] `renv/library` commit EDİLMEDİ.
 - [ ] Temiz ortamda `renv::restore(prompt = FALSE)` çalışıyor.

@@ -1,57 +1,67 @@
 # renv.lock Durumu (On-Prem / Windows VM)
 
-> Bu dosya bir **durum işaretçisidir** (marker). Gerçek `renv.lock` DEĞİLDİR
-> ve onun yerine geçmez. `renv.lock`, Windows VM production repository içinde
-> commit edilmiştir. Bu dosya yalnızca kilidin ne zaman/nerede üretildiğini,
-> nasıl restore edileceğini ve hangi dosyaların commit edilmemesi gerektiğini
-> belgeleyen operasyonel bir provenance/status notudur.
+Bu belge Windows VM'deki kilit üretiminin kanıtını ve doğrulama durumunu
+kaydeder. Tam paket envanteri için kaynak, VM'de üretilen `renv.lock` dosyasıdır.
 
-## Özet
+## Son Windows VM snapshot'ı
 
-- **Durum:** ✅ Gerçek `renv.lock`, çalışan Windows VM production repository içinde commit edilmiştir.
-- **Üreten ortam:** Windows VM, **R 4.6.0**, uygulamanın çalıştığı güncel paket kütüphanesi.
-- **Üretim tarihi:** 2026-06-09.
-- **Üretim komutu:** `source("tools/renv_snapshot.R")` (repo kökünde).
-- **On-prem yol:** `//rehisds/uygulamalar/Primavera/PYB/04 - Geliştirme/MERGEN Bilge/renv.lock`
-- **Kilitlenen paket sayısı (recursive bağımlılıklar dahil):** 117.
-- **Satır sayısı:** ~4354.
+- **Durum:** Operatörün sağladığı iki ekran görüntüsü, MERGEN Bilge'yi
+  çalıştıran Windows VM'de `source("tools/renv_snapshot.R")` komutunun mevcut
+  paket kütüphanesindeki sürümlerle `renv.lock` dosyasını yazdığını gösteriyor.
+- **Kilit kapsamı:** Betik, özyinelemeli bağımlılıklar hariç 54 paket seçti.
+  Yazılan kilitte özyinelemeli bağımlılıklar dahil 123 paket kaydı bildirildi.
+- **Sürüm:** Kilide kaydedilen R sürümü 4.6.0'dan **4.6.2**'ye,
+  `renv` sürümü 1.2.3'ten **1.3.1**'e geçti.
 
-## Operasyonel kapsam ve commit sınırı
+## Paket farkı
 
-`renv.lock` is committed in the Windows VM production repository. This file remains
-only as an operational note documenting when and where the lock was produced, how
-it should be restored, and which files must not be committed.
+Aşağıdaki sürümler ekran görüntülerindeki kilit farkından alınmıştır.
 
-`renv/library/` ASLA commit edilmez (kök `.gitignore` zaten yok sayar); yalnızca
-`renv.lock` dependency kilidi olarak izlenir.
+| Paket | Önceki sürüm | VM snapshot sürümü |
+|---|---|---|
+| `renv` | 1.2.3 | 1.3.1 |
+| `shiny` | 1.13.0 | 1.16.0 |
+| `arrow` | 24.0.0 | 26.0.1.1 |
+| `duckdb` | 1.5.2 | 2.0.1 |
+| `bslib` | 0.11.0 | 0.12.0 |
+| `DBI` | 1.3.0 | 1.4.0 |
+| `data.table` | 1.18.4 | 1.18.6.1 |
+| `highcharter` | 0.9.5 | 12.6.0 |
+| `future` | 1.70.0 | 1.83.0 |
+| `curl` | 7.1.0 | 8.3.0 |
+| `openssl` | 2.4.1 | 3.0.0 |
+| `readxl` | 1.5.0 | 1.6.0 |
+| `writexl` | 1.5.4 | 2.0.1 |
+| `rlang` | 1.2.0 | 1.3.0 |
+| `sass` | 0.4.10 | 0.5.0 |
+| `xml2` | 1.5.2 | 1.6.0 |
 
-## Davranış notu (önemli)
+`* → sürüm` biçimi kilide eklenen kayıtları gösterir. Bu biçimde `watcher`
+(0.2.3) ve `yyjsonr` (0.1.22) eklendi. `sürüm → *` biçimi kilitten çıkarılan
+kayıtları gösterir. Bu biçimde `backports`, `broom`, `igraph`, `Matrix`,
+`quantmod`, `rjson`, `rlist`, `TTR`, `XML` ve `xts` yer aldı. Bu çıktı,
+paketlerin VM kütüphanesinden kaldırıldığını veya kilitten çıkarılmalarının
+uygulama açısından güvenli olduğunu doğrulamaz.
 
-- `tools/renv_snapshot.R` yalnızca `renv.lock`'u **kaydeder**; `renv/library`'yi
-  **doldurmaz**. Bu yüzden VM'de kilit üretildikten sonra bile, `renv::restore()`
-  çalıştırılmadıysa proje kütüphanesi boştur.
-- Kök `.Rprofile` bunu bilir: renv yalnızca `renv.lock` + renv + **DOLU** bir
-  `renv/library` birlikte mevcutsa etkinleşir. VM'de kütüphane boş olduğundan
-  uygulama **global/sistem kütüphanesiyle** normal çalışmaya devam eder; üretim
-  bozulmaz.
-- Temiz bir ortamda kilitten kurulum için: `Rscript -e "renv::restore(prompt = FALSE)"`.
+## Git durumu ve doğrulama
 
-## Doğrulanan paket sürümleri (VM çıktısından özet)
+- **GitHub `main`:** İzlenen bir `renv.lock` bulunmuyor. VM'nin ürettiği dosyanın
+  kendisi inceleme için erişilebilir değildi. Tam içerik karşılaştırması ve
+  yeni dosyanın Git'e işlenip yayımlanması bekliyor.
+- **Tarihsel kayıt:** Önceki durum belgesi, 9 Haziran 2026'da R 4.6.0 ile
+  üretilen 117 paketlik kilidin şirket içi üretim deposunda commit edildiğini
+  bildiriyordu. Son çıktıda iki ekleme ve on çıkarma görüldüğü için 117 paket,
+  bu farkın başlangıç sayısı olarak kullanılamaz. Karşılaştırılan önceki
+  kilit dosyasının kimliği ve içeriği bağımsız olarak doğrulanamadı.
+- **Geri yükleme ve test:** Temiz ortamda `Rscript -e 'renv::restore(prompt = FALSE)'`
+  ve geri yüklenen ortamda `Rscript tests/testthat.R` bekliyor. Yeni kilitle
+  Windows VM uygulama çalışması, VM kanıt kapısı ve tarayıcı UX smoke durumu
+  [VM kanıt kaydında](docs/vm-evidence-status.md) izlenir.
+- **Commit kapsamı:** Uygun aşamada VM'nin ürettiği gerçek `renv.lock` commit
+  edilir. Yerel `renv/library/` hiçbir zaman commit edilmez.
 
-R 4.6.0 ile kilitlenen başlıca runtime paketleri (tam liste gerçek `renv.lock`'ta):
-
-```
-arrow 24.0.0, av 0.9.6, base64enc 0.1-6, callr 3.7.6, cellranger 1.1.0,
-cli 3.6.6, commonmark 2.0.0, curl 7.1.0, data.table 1.18.4, DBI 1.3.0,
-dplyr 1.2.1, DT 0.34.0, duckdb 1.5.2, fastmatch 1.1-8, future 1.70.0,
-glue 1.8.1, htmltools 0.5.9, httr 1.4.8, jsonlite 2.0.0, later 1.4.8,
-logger 0.4.2, lubridate 1.9.5, markdown 2.0, odbc 1.7.0, openssl 2.4.1,
-pdftools 3.9.0, pool 1.0.5, processx 3.9.0, promises 1.5.0, purrr 1.2.2,
-readr 2.2.0, readxl 1.5.0, renv 1.2.3, rlang 1.2.0, shiny 1.13.0,
-shinyBS 0.65.0, shinycssloaders 1.1.0, shinydashboard 0.7.3, shinyjs 2.1.1,
-shinyWidgets 0.9.1, stringdist 0.9.17, stringi 1.8.7, stringr 1.6.0,
-testthat 3.3.2, tibble 3.3.1, tidyr 1.3.2, urltools 1.7.3.1, withr 3.0.2,
-writexl 1.5.4, xml2 1.5.2
-```
-
-Ayrıntılı rehber: `docs/dependency-locking.md`.
+Snapshot yalnızca kilit dosyasını yazar. Proje kütüphanesinin doldurulması
+geri yüklemenin işidir. Kök `.Rprofile`, kilit ve kurulu `renv` ile birlikte
+dolu bir proje kütüphanesi arar. Kütüphane boşsa global/sistem kütüphanesi
+kullanılır. İş akışı için [bağımlılık kilitleme rehberine](docs/dependency-locking.md)
+bakın.
