@@ -83,7 +83,7 @@ admin_overview_ui <- function(data, ns, create_metric_card, create_info_button, 
 admin_overview_outputs <- function(output, analytics_data_fn, format_turkish_date) {
 
   # Günlük söyleşi trendi (areaspline grafik)
-  output$daily_trend_chart <- highcharter::renderHighchart({
+  output$daily_trend_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$daily_trend
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -117,7 +117,7 @@ admin_overview_outputs <- function(output, analytics_data_fn, format_turkish_dat
   })
 
   # Geri bildirim dağılımı (halka grafik)
-  output$feedback_donut_chart <- highcharter::renderHighchart({
+  output$feedback_donut_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$feedback_summary
     if (nrow(data) == 0) return(highcharter::highchart())
 

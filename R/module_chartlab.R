@@ -108,9 +108,7 @@ chartLabServer <- function(id) {
       is_date <- function(v) inherits(v, c("Date","POSIXct","POSIXt"))
       first_or_null <- function(x) if (length(x)) x[[1]] else NULL
 
-      sp$type    <- tolower(sp$type %||% "")
-      # box/boxplot is no longer supported - hard-fallback to histogram
-      if (sp$type %in% c("box","boxplot","box_plot","bx")) sp$type <- "hist"
+      sp$type <- chartlab_normalize_chart_type(sp$type)
       sp$mapping <- sp$mapping %||% list()
       
       df <- tryCatch(as.data.frame(sp$data, stringsAsFactors = FALSE), error = function(e) NULL)
@@ -218,10 +216,10 @@ chartLabServer <- function(id) {
 
       # choose engine
       if (have_hc()) {
-		output[[out_id]] <- highcharter::renderHighchart({
+		output[[out_id]] <- mergen_renderHighchart({
           library(highcharter)
           hc <- highchart() %>% hc_exporting(enabled = TRUE) %>%
-            hc_title(text = paste0(toupper(type), " \U2014 ", file_label)) %>%
+            hc_title(text = paste0(stringi::stri_trans_toupper(type, locale = "en"), " \U2014 ", file_label)) %>%
             hc_add_theme(mergen_dark_theme())
 
           # Flip chart to horizontal if requested (safer than switching to 'bar' in complex combos)
@@ -242,7 +240,7 @@ chartLabServer <- function(id) {
               # [MODIFIED] Fallback: If no categorical, use the first column as X (force string)
               if (is.null(x) && ncol(df) > 0) x <- names(df)[1]
 
-			  validate(need(!is.null(x) && nzchar(x), "Pie/Donut için veri sütunu eksik."))
+			  shiny::validate(shiny::need(!is.null(x) && nzchar(x), "Pie/Donut için veri sütunu eksik."))
 
 			  # y varsa x'e göre özet; yoksa x sayımları
 			  if (!is.null(y)) {
@@ -410,7 +408,7 @@ chartLabServer <- function(id) {
         file_label <- sp$file %||% ""
         tagList(
           div(class="chart-card",
-              div(class="chart-title", paste0(toupper(sp$type), " \U2014 ", file_label)),
+              div(class="chart-title", paste0(stringi::stri_trans_toupper(sp$type, locale = "en"), " \U2014 ", file_label)),
               div(class="chart-meta",
                   paste0("x=", sp$mapping$x %||% "-", "  y=", sp$mapping$y %||% "-", "  group=", sp$mapping$group %||% "-")),
               if (requireNamespace("highcharter", quietly = TRUE))

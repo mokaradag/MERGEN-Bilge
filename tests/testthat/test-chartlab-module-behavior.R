@@ -197,3 +197,23 @@ test_that("ChartLab ve mesaj içi Pareto grafikleri yüzde serisini sağ eksene 
     }
   })
 })
+
+test_that("büyük harfli grafik türleri ChartLab ve mesajda aynı seri türünü seçer", {
+  expect_identical(.cl_env$chartlab_normalize_chart_type("LINE"), "line")
+  expect_identical(.cl_env$chartlab_normalize_chart_type("HIST"), "hist")
+  expect_identical(.cl_env$chartlab_normalize_chart_type("DAĞILIM"), "hist")
+  expect_identical(.cl_env$chartlab_normalize_chart_type("ÇİZGİ"), "line")
+  # jsonlite sonradan yüklendiğinde validate adını gölgeler.
+  rlang::local_bindings(validate = jsonlite::validate, .env = .cl_env)
+  spec <- list(type = "PIE", mapping = list(x = "ad", y = "n"),
+               data = data.frame(ad = c("A", "B"), n = c(2, 6)))
+  shiny::testServer(.cl_env$chartLabServer, args = list(id = "cl"), {
+    id <- session$returned$push_spec(spec)
+    force(output$charts_container)
+    .cl_env$wire_chart_output(output, "mesaj", spec)
+    for (key in c(paste0("hc_", id), "mesaj")) {
+      opts <- jsonlite::fromJSON(as.character(output[[key]]), simplifyVector = FALSE)$x$hc_opts
+      expect_identical(opts$series[[1]]$type, "pie")
+    }
+  })
+})

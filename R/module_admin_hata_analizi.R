@@ -107,7 +107,7 @@ adminHataAnaliziServer <- function(id) {
     # ============================================================
 
     # Günlük trend
-    output$ha_gunluk_trend_chart <- highcharter::renderHighchart({
+    output$ha_gunluk_trend_chart <- mergen_renderHighchart({
       data <- ha_data()$gunluk_trend
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -145,7 +145,7 @@ adminHataAnaliziServer <- function(id) {
     })
 
     # Durum pasta grafik
-    output$ha_durum_pie_chart <- highcharter::renderHighchart({
+    output$ha_durum_pie_chart <- mergen_renderHighchart({
       data <- ha_data()$durum_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -191,7 +191,7 @@ adminHataAnaliziServer <- function(id) {
     # ============================================================
 
     # Öncelik dağılımı (polar alan grafik)
-    output$ha_oncelik_chart <- highcharter::renderHighchart({
+    output$ha_oncelik_chart <- mergen_renderHighchart({
       data <- ha_data()$oncelik_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -233,7 +233,7 @@ adminHataAnaliziServer <- function(id) {
     })
 
     # Kategori treemap
-    output$ha_kategori_treemap_chart <- highcharter::renderHighchart({
+    output$ha_kategori_treemap_chart <- mergen_renderHighchart({
       data <- kategori_sayilari()
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -269,7 +269,7 @@ adminHataAnaliziServer <- function(id) {
     })
 
     # Isı haritası (Öncelik \U00D7 Kategori)
-    output$ha_heatmap_chart <- highcharter::renderHighchart({
+    output$ha_heatmap_chart <- mergen_renderHighchart({
       data <- ha_data()$oncelik_kategori
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -331,7 +331,7 @@ adminHataAnaliziServer <- function(id) {
     })
 
     # Öncelik bazlı trend (yığılmış alan)
-    output$ha_oncelik_trend_chart <- highcharter::renderHighchart({
+    output$ha_oncelik_trend_chart <- mergen_renderHighchart({
       data <- ha_data()$oncelik_trend
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -387,7 +387,7 @@ adminHataAnaliziServer <- function(id) {
     # ============================================================
 
     # Haftalık trend
-    output$ha_haftalik_trend_chart <- highcharter::renderHighchart({
+    output$ha_haftalik_trend_chart <- mergen_renderHighchart({
       data <- ha_data()$haftalik_trend
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -442,7 +442,7 @@ adminHataAnaliziServer <- function(id) {
     })
 
     # Saatlik dağılım
-    output$ha_saatlik_chart <- highcharter::renderHighchart({
+    output$ha_saatlik_chart <- mergen_renderHighchart({
       # Yenile butonuna açık bağımlılık (grafik yeniden çizilsin)
       refresh$trigger()
       data <- ha_data()$saatlik_dagilim

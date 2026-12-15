@@ -220,21 +220,21 @@ admin_feedback_outputs <- function(output, analytics_data_fn, turkish_dt_languag
   }
 
   # Yanıt süresi ve geri bildirim ilişkisi
-  output$response_time_feedback_chart <- highcharter::renderHighchart({
+  output$response_time_feedback_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$response_time_feedback
     if (nrow(data) == 0) return(highcharter::highchart())
     gruplu_sutun_grafik(data, "duration_bucket", c("0-5 sn", "5-10 sn", "10-20 sn", "20+ sn"))
   })
 
   # Yanıt uzunluğu ve geri bildirim
-  output$response_length_feedback_chart <- highcharter::renderHighchart({
+  output$response_length_feedback_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$response_length_feedback
     if (nrow(data) == 0) return(highcharter::highchart())
     gruplu_sutun_grafik(data, "length_bucket", c("Kısa (< 500)", "Orta (500-1500)", "Uzun (1500-3000)", "Çok Uzun (> 3000)"))
   })
 
   # Geri bildirim eğilimi (30 gün, alan grafik)
-  output$feedback_trend_chart <- highcharter::renderHighchart({
+  output$feedback_trend_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$feedback_trend
     if (nrow(data) == 0) return(highcharter::highchart())
 

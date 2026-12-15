@@ -97,7 +97,7 @@ admin_advanced_analytics_ui <- function(data, ns, create_metric_card, create_inf
 admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_turkish_date) {
 
   # Model kullanım trendi (çizgi grafik, çoklu seri)
-  output$model_usage_trend_chart <- highcharter::renderHighchart({
+  output$model_usage_trend_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$model_usage_trend
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -145,7 +145,7 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
   })
 
   # Saatlere göre ortalama yanıt süresi (alan grafik)
-  output$avg_response_by_hour_chart <- highcharter::renderHighchart({
+  output$avg_response_by_hour_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$avg_response_by_hour
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -182,7 +182,7 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
   })
 
   # Söyleşi uzunluğu dağılımı (halka grafik)
-  output$chat_length_dist_chart <- highcharter::renderHighchart({
+  output$chat_length_dist_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$chat_length_distribution
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -220,7 +220,7 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
   })
 
   # Model dağılımı (halka grafik)
-  output$model_distribution_chart <- highcharter::renderHighchart({
+  output$model_distribution_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$model_performance
     if (nrow(data) == 0) return(highcharter::highchart())
 

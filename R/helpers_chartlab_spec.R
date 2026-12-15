@@ -21,7 +21,10 @@ chartlab_first_or_null <- function(x) {
 }
 
 chartlab_normalize_chart_type <- function(chart_type) {
-  chart_type <- tolower(trimws(as.character(chart_type %||% "")))
+  chart_type <- trimws(as.character(chart_type %||% ""))
+  # LINE ve PIE için küçük i, DAĞILIM için noktasız ı kullan.
+  dil <- if (isTRUE(stringi::stri_enc_isascii(chart_type))) "en" else "tr"
+  chart_type <- stringi::stri_trans_tolower(chart_type, locale = dil)
 
   aliases <- list(
     line = c("line", "line graph", "line chart", "çizgi", "çizgi grafiği", "trend", "trend graph", "trend chart", "zaman serisi", "time series"),
@@ -31,14 +34,12 @@ chartlab_normalize_chart_type <- function(chart_type) {
     bar = c("bar", "bar graph", "bar chart", "column", "column chart", "çubuk", "çubuk grafiği", "sütun", "sütun grafiği"),
     pie = c("pie", "pie chart", "pie graph", "pasta", "pasta grafiği"),
     donut = c("donut", "doughnut", "donut chart", "doughnut chart", "halka", "halka grafiği"),
-    hist = c("hist", "histogram", "histogram chart", "dağılım")
+    hist = c("hist", "histogram", "histogram chart", "dağılım", "box", "boxplot", "box_plot", "bx")
   )
 
   for (nm in names(aliases)) {
     if (chart_type %in% aliases[[nm]]) return(nm)
   }
-
-  if (chart_type %in% c("box", "boxplot", "box_plot", "bx")) return("hist")
 
   chart_type
 }

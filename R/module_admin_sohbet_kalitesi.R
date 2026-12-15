@@ -91,7 +91,7 @@ admin_chat_quality_ui <- function(data, ns, create_metric_card, create_info_butt
 admin_chat_quality_outputs <- function(output, analytics_data_fn, turkish_dt_language) {
 
   # Kodlu/kodsuz yanıt dağılımı (halka grafik)
-  output$code_ratio_chart <- highcharter::renderHighchart({
+  output$code_ratio_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$code_ratio
     if (nrow(data) == 0) return(highcharter::highchart())
 

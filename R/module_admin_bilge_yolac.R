@@ -168,7 +168,7 @@ admin_bilge_yolac_ui <- function(data, ns, create_metric_card, create_info_butto
 #' Bilge Yolaç sekmesi grafik ve tablolarını (output) kaydeder.
 admin_bilge_yolac_outputs <- function(output, bilge_yolac_data_fn, turkish_dt_language) {
 
-  output$by_daily_trend_chart <- highcharter::renderHighchart({
+  output$by_daily_trend_chart <- mergen_renderHighchart({
     data <- bilge_yolac_data_fn()$daily_trend
     if (!is.data.frame(data) || nrow(data) == 0) return(highcharter::highchart())
 
@@ -208,7 +208,7 @@ admin_bilge_yolac_outputs <- function(output, bilge_yolac_data_fn, turkish_dt_la
       highcharter::hc_credits(enabled = FALSE)
   })
 
-  output$by_status_chart <- highcharter::renderHighchart({
+  output$by_status_chart <- mergen_renderHighchart({
     data <- bilge_yolac_data_fn()$status_dist
     if (!is.data.frame(data) || nrow(data) == 0) return(highcharter::highchart())
 

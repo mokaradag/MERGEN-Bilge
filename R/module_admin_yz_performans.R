@@ -69,7 +69,7 @@ admin_ai_perf_ui <- function(ns, create_info_button) {
 admin_ai_perf_outputs <- function(output, analytics_data_fn, turkish_dt_language) {
 
   # Model performansı karşılaştırması (yatay çubuk)
-  output$model_performance_chart <- highcharter::renderHighchart({
+  output$model_performance_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$model_performance
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -102,7 +102,7 @@ admin_ai_perf_outputs <- function(output, analytics_data_fn, turkish_dt_language
   })
 
   # Model hata oranları (yatay çubuk)
-  output$model_errors_chart <- highcharter::renderHighchart({
+  output$model_errors_chart <- mergen_renderHighchart({
     data <- analytics_data_fn()$model_errors
     if (nrow(data) == 0) return(highcharter::highchart())
 
