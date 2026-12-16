@@ -64,7 +64,7 @@ sendMessageInit <- function(
 	}
 
   send_message <- function(prompt_text, is_summarization_request = FALSE,
-                           existing_prompt_id = NULL) {
+                           existing_prompt_id = NULL, sesli_istem = FALSE) {
     if (isTRUE(SSO_ENABLED) && !isTRUE(session$userData$auth_initialized)) {
       showToast(session, "Kimlik doğrulama tamamlanmadan mesaj gönderilemez.", "warning")
       return(invisible(NULL))
@@ -81,7 +81,7 @@ sendMessageInit <- function(
     sohbet <- mergen_pending_chat_key(values$current_chat_id, mergen_chat_epoch(session))
     if (values$is_sending || !is.null(session$userData$bekleyen_yanitlar[[sohbet]])) {
       showToast(session, "Lütfen önceki isteğin tamamlanmasını bekleyin.", "warning")
-      return(invisible("bekleyen_yanit"))
+      return(invisible(if (isTRUE(sesli_istem)) "bekleyen_yanit" else NULL))
     }
 
     existing <- mergen_resolve_existing_prompt(existing_prompt_id, values, effective_user_id)

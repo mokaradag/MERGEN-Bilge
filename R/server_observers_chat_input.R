@@ -276,7 +276,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
   observeEvent(stt_data$final_text(), {
     txt <- stt_data$final_text()
     if (nzchar(txt)) {
-      if (identical(send_message(txt), "bekleyen_yanit"))
+      if (identical(send_message(txt, sesli_istem = TRUE), "bekleyen_yanit"))
         session$sendCustomMessage("mergenIstemSonucu", list(durum = "ret", sesli_metin = txt))
     }
   })

@@ -43,7 +43,8 @@ if (requireNamespace("shiny", quietly = TRUE)) {
       input = input, session = yakalayan, values = values, settings_data = list(),
       stop_generation = shiny::reactiveVal(FALSE), active_request_id = shiny::reactiveVal(NULL),
       reset_chat_state = function() kayit$sifirlama <- (kayit$sifirlama %||% 0L) + 1L,
-      send_message = function(text) {
+      send_message = function(text, sesli_istem = FALSE) {
+        if (isTRUE(sesli_istem)) kayit$sesli <- c(kayit$sesli, text)
         kayit$gonderilen <- c(kayit$gonderilen, text)
         if (is.function(gonder)) return(gonder(text, values))
         if (isTRUE(mesaj_ekle)) {
@@ -491,6 +492,7 @@ testthat::test_that("yalnız bekleyen yanıt nedeniyle reddedilen sesli istem ta
     session$flushReact()
   })
   expect_identical(kayit$gonderilen, c("İlk ses", "İkinci ses"))
+  expect_identical(kayit$sesli, kayit$gonderilen)
   expect_length(.istem_sonuclari(kayit), 1L)
   expect_identical(.istem_sonuclari(kayit)[[1]]$message, list(durum = "ret", sesli_metin = "İlk ses"))
 })
