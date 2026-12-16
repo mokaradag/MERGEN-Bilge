@@ -276,12 +276,11 @@ create_mergen_app <- function() {
         }
       }
       if (exists("mergen_stream_worker_prepare", mode = "function") &&
-          !isTRUE(as.logical(Sys.getenv("MERGEN_DISABLE_FUTURES", "false"))) &&
-          mergen_cancellable_worker_capacity() > 1L) {
+          !mergen_env_flag("MERGEN_DISABLE_FUTURES")) {
         .MERGEN_CANCELLABLE_WORKERS$warming <- TRUE
         shiny::onStop(function() {
           .MERGEN_CANCELLABLE_WORKERS$warming <- FALSE
-          mergen_stream_worker_release()
+          mergen_stream_worker_release(shutdown = TRUE)
         })
         mergen_stream_worker_prepare()
       }

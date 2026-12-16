@@ -31,7 +31,7 @@ handle_true_streaming_mode <- function(ctx) {
   stream_env$req_id <- req_id
   stream_env$owner_guard <- mergen_session_owner_guard(session)
   stream_env$chat_id <- shiny::isolate(values$current_chat_id)
-  stream_env$chat_epoch <- session$userData$pk_unsaved_chat_epoch %||% 0L
+  stream_env$chat_epoch <- mergen_chat_epoch(session)
   stream_env$settled <- FALSE
   session$userData$llm_request_owner <- req_id
   stream_env$msg_id <- paste0("msg_", floor(as.numeric(Sys.time()) * 1000), "_", sample(1000:9999, 1))
@@ -390,7 +390,9 @@ handle_true_streaming_mode <- function(ctx) {
   ))
 
   # Tek yuvada model kendi isteminin kuyruk süresini tüketmemeli.
-  schedule_chat_persist()
+  birlikte <- is.null(stream_env$chat_id) && exists("mergen_stream_pair_ready", mode = "function") &&
+    mergen_stream_pair_ready()
+  if (!birlikte) schedule_chat_persist()
   sse_promise <- tryCatch(tracked_future_promise(
     task_fn = mergen_true_streaming_task_fn(
       chat_history_for_sse, settings_for_sse, stream_file_for_sse, stop_file_for_sse
@@ -410,7 +412,8 @@ handle_true_streaming_mode <- function(ctx) {
       stream_file_for_sse = stream_file_for_sse,
       stop_file_for_sse = stop_file_for_sse
     )
-  ), error = mergen_stream_dispatch_error(ctx, stream_env, cleanup_streaming_state))
+  ), error = mergen_stream_dispatch_error(ctx, stream_env, cleanup_streaming_state),
+  finally = if (birlikte) schedule_chat_persist())
 
   sse_promise <- promises::then(
     sse_promise,

@@ -619,3 +619,74 @@ test_that("Durdur sonrası ilk kayıt beklerken aynı görünüm ikinci söyleş
     expect_length(session$userData$bekleyen_yanitlar, 0L)
   })
 })
+
+test_that("ilk makbuz görünür olduğunda kısmi yanıt sırası kalıcı kimlikte korunur", {
+  env <- .soylesi_ortami()
+  tamamla <- NULL
+  env$mergen_stream_write <- function(...) promises::promise(function(resolve, reject) tamamla <<- resolve)
+  env$log_warn <- env$showToast <- function(...) NULL
+  shiny::testServer(function(input, output, session) NULL, {
+    session$userData$llm_request_owner <- "ilk"
+    istem <- list(id = "i", type = "user", content = "İstem")
+    yanit <- list(id = "y", type = "ai", content = "Kısmi")
+    values <- shiny::reactiveValues(messages = list(istem, yanit), saved_chats = list())
+    ctx <- list(session = session, values = values, current_user_id = 42L, user_prompt_msg = istem,
+                pending_chat_title = "Başlık")
+    stream <- list2env(list(req_id = "ilk", user_prompt_id = "i", chat_epoch = 0L,
+                            owner_guard = env$mergen_session_owner_guard(session)), parent = emptyenv())
+    kaydet <- env$mergen_stream_record_write
+    env$mergen_stream_record_write <- function(...) {
+      kaydet(...)
+      if (is.null(stream$user_prompt_db_id)) return()
+      expect_identical(values$current_chat_id, 7L)
+      expect_identical(session$userData$bekleyen_yanitlar[["7"]], "ilk")
+    }
+    env$mergen_stream_prompt_write(ctx, stream)
+    env$mergen_stream_finish_write(ctx, stream, yanit, list(success = FALSE), function() NULL, function() NULL)
+    expect_identical(session$userData$bekleyen_yanitlar$yeni_0, "ilk")
+    tamamla(list(chat_id = 7L, db_id = 10L, message_count = 1L))
+    for (i in 1:20) later::run_now(0)
+    expect_identical(values$current_chat_id, 7L)
+    expect_null(session$userData$bekleyen_yanitlar$yeni_0)
+    expect_identical(session$userData$bekleyen_yanitlar[["7"]], "ilk")
+    env$mergen_stream_record_write <- kaydet
+    tamamla(list(chat_id = 7L, db_id = 11L, message_count = 2L))
+    for (i in 1:20) later::run_now(0)
+    expect_length(session$userData$bekleyen_yanitlar, 0L)
+    expect_identical(values$messages[[2]]$db_id, 11L)
+  })
+})
+
+test_that("kilitli nesil bağlamasında yeni söyleşi ilk istemin anahtarını paylaşmaz", {
+  env <- .soylesi_ortami()
+  for (dosya in c("helpers_pk_async_marker_store.R", "helpers_pk_async_request_markers.R", "helpers_pk_async_session_registry.R"))
+    source(file.path(resolve_repo_root_for_tests(), "R", dosya), local = env, encoding = "UTF-8")
+  oturum <- list(userData = new.env(), token = "oturum")
+  oturum$userData$pk_unsaved_chat_epoch <- 0L
+  lockBinding("pk_unsaved_chat_epoch", oturum$userData)
+  ilk <- env$mergen_chat_epoch(oturum)
+  env$mergen_pk_bump_chat_epoch(oturum)
+  expect_identical(env$mergen_pending_chat_key(NULL, ilk), "yeni_0")
+  expect_identical(env$mergen_pending_chat_key(NULL, env$mergen_chat_epoch(oturum)), "yeni_1")
+  expect_identical(env$mergen_pk_chat_identity(oturum, list()), "<new-chat>:1")
+})
+
+test_that("ilk makbuz son yoklamadan önce gelirse yanıt yazılmayan bitiş de sırayı bırakır", {
+  env <- .soylesi_ortami()
+  env$mergen_stream_write <- function(...) promises::promise_resolve(list(chat_id = 7L, db_id = 10L))
+  env$mergen_stream_record_write <- env$mergen_clear_request_state <- function(...) NULL
+  ud <- new.env(parent = emptyenv())
+  ctx <- list(session = list(userData = ud), user_prompt_msg = list(type = "user"))
+  stream <- list2env(list(req_id = "ilk", user_prompt_id = "i", chat_epoch = 0L,
+                          settled = TRUE, finalized = FALSE, owner_guard = function() TRUE,
+                          stream_file = tempfile(), stop_file = tempfile()), parent = emptyenv())
+  temizle <- env$mergen_stream_bind_cleanup(ctx, stream)
+  env$mergen_stream_prompt_write(ctx, stream)
+  for (i in 1:20) later::run_now(0)
+  expect_identical(ud$bekleyen_yanitlar, list("7" = "ilk"))
+  temizle()
+  expect_length(ud$bekleyen_yanitlar, 0L)
+  ud$bekleyen_yanitlar[["7"]] <- "sonraki"
+  temizle()
+  expect_identical(ud$bekleyen_yanitlar[["7"]], "sonraki")
+})

@@ -207,21 +207,7 @@ mergen_pk_abandon_active_requests <- function(session, release = FALSE) {
 mergen_pk_bump_chat_epoch <- function(session) {
   ud <- tryCatch(session$userData, error = function(e) NULL)
   if (is.null(ud)) return(invisible(NA_integer_))
-  mevcut <- suppressWarnings(as.integer(tryCatch(ud[["pk_unsaved_chat_epoch"]],
-                                                 error = function(e) NA_integer_))[1])
-  if (length(mevcut) != 1L || is.na(mevcut)) mevcut <- 0L
-  # AYNA OKUMA YOLUNDA DEĞİL, ARTIŞ YOLUNDA DA KAYNAKTIR (PR #705 inceleme, P2):
-  # yazım yutulduğunda `userData` her çağrıda `NA` döner, `mevcut` 0'a düşer ve
-  # `yeni` HER ZAMAN 1 olur. Ayna da 1'de kalınca `mergen_pk_chat_identity()`
-  # ikinci ve üçüncü kaydedilmemiş söyleşi için AYNI `:1` kimliğini üretiyor ve
-  # geç biten bir işçi sonucu YENİ söyleşiye uygulanabiliyordu -- aynanın
-  # engellemek için var olduğu çakışmanın ta kendisi.
-  ayna_mevcut <- suppressWarnings(as.integer(
-    .pk_chat_epoch_mirror[[.pk_marker_key(session, "epoch")]] %||% NA_integer_
-  )[1])
-  if (length(ayna_mevcut) == 1L && !is.na(ayna_mevcut) && ayna_mevcut > mevcut) {
-    mevcut <- ayna_mevcut
-  }
+  mevcut <- mergen_pk_chat_epoch(session)
   yeni <- mevcut + 1L
   # YAZ-SONRA-OKU DOĞRULAMASI.
   #
@@ -256,11 +242,16 @@ mergen_pk_chat_identity <- function(session, values) {
     }
   }
 
+  paste0("<new-chat>:", mergen_pk_chat_epoch(session))
+}
+
+# Okuma ve artış aynı doğrulanmış nesli kullanır.
+mergen_pk_chat_epoch <- function(session) {
   nesil <- suppressWarnings(as.integer(tryCatch(
     session$userData[["pk_unsaved_chat_epoch"]], error = function(e) NA_integer_
   ))[1])
   ayna <- suppressWarnings(as.integer(.pk_chat_epoch_mirror[[.pk_marker_key(session, "epoch")]] %||% NA_integer_)[1])  # AYNA DAHA YENIYSE O KULLANILIR: yutulan bir yazim iki AYRI kaydedilmemis sohbeti AYNI kimlige dusuruyordu.
   if (length(nesil) != 1L || is.na(nesil)) nesil <- 0L
   if (length(ayna) == 1L && !is.na(ayna) && ayna > nesil) nesil <- ayna
-  paste0("<new-chat>:", nesil)
+  nesil
 }

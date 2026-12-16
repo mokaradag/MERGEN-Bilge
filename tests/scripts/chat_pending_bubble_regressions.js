@@ -1467,5 +1467,11 @@ for (const olay of sent.slice(gonderimSayisi)) {
   assert.equal(olay.value.sahip_nesli, 17);
   assert.equal(olay.secenekler.priority, 'event');
 }
+// Sesli istem reddedilirse yazılı taslak ve döküm birlikte kalır.
+input.value = 'taslak';
+const sesOnce = sent.length;
+shinyHandlers.mergenIstemSonucu({ durum: 'ret', sesli_metin: 'Sesli çağrı' });
+assert.equal(input.value, 'Sesli çağrı\ntaslak');
+assert.equal(sent.length, sesOnce);
 console.log('chat_pending_bubble_regressions: OK');
 })().catch(e => { console.error(e); process.exit(1); });

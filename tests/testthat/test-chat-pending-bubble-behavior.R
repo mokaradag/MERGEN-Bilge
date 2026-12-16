@@ -56,7 +56,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
       },
       current_user_id = 7L, file_manager_data = NULL, session_files = shiny::reactiveVal(list()),
       file_to_add = shiny::reactiveVal(NULL),
-      stt_data = list(start_session = function() NULL, final_text = shiny::reactiveVal(""))
+      stt_data = list(start_session = function() NULL, final_text = kayit$ses %||% shiny::reactiveVal(""))
     )
   }
 }
@@ -477,4 +477,20 @@ testthat::test_that("kabul, kullanıcı mesajı eklenince eşzamanlı analiz bit
   beklenen <- list(client_id = "istem_uzun_1", durum = "kabul", mesaj_id = "msg_77")
   testthat::expect_identical(sonuc[[1]]$message, beklenen)
   testthat::expect_identical(sonuc[[2]]$message, beklenen)
+})
+
+testthat::test_that("yalnız bekleyen yanıt nedeniyle reddedilen sesli istem taslağa döner", {
+  kayit <- new.env()
+  kayit$ses <- shiny::reactiveVal("")
+  env <- .istem_ortami(kayit)
+  gonder <- function(text, values) if (text == "İlk ses") "bekleyen_yanit"
+  shiny::testServer(.istem_sunucusu(env, kayit, TRUE, gonder), {
+    kayit$ses("İlk ses")
+    session$flushReact()
+    kayit$ses("İkinci ses")
+    session$flushReact()
+  })
+  expect_identical(kayit$gonderilen, c("İlk ses", "İkinci ses"))
+  expect_length(.istem_sonuclari(kayit), 1L)
+  expect_identical(.istem_sonuclari(kayit)[[1]]$message, list(durum = "ret", sesli_metin = "İlk ses"))
 })

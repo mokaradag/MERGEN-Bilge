@@ -196,6 +196,19 @@ mergen_stream_record_write <- function(ctx, stream, message, result, prompt = FA
   invisible(NULL)
 }
 
+# Makbuz ve kısmi yanıt farklı sıralarda gelebilir. Tek sahip, tek kalıcı anahtar.
+mergen_stream_reserve_response <- function(ctx, stream, chat_id) {
+  if (is.null(chat_id) || !is.null(stream$response_key)) return(invisible(NULL))
+  stream$response_key <- mergen_pending_chat_key(chat_id, NULL)
+  ctx$session$userData$bekleyen_yanitlar[[stream$response_key]] <- stream$req_id
+}
+
+mergen_stream_release_response <- function(ctx, stream, key = stream$response_key) {
+  if (!is.null(key) && identical(ctx$session$userData$bekleyen_yanitlar[[key]], stream$req_id))
+    ctx$session$userData$bekleyen_yanitlar[[key]] <- NULL
+  stream$response_key <- NULL
+}
+
 # Hızlı akışta ertelenen istem tek kez yazılır. Sonlandırma aynı sözü
 # bekler; ikinci bir sohbet veya ikinci bir istem oluşturmaz.
 mergen_stream_prompt_write <- function(ctx, stream) {
@@ -210,6 +223,10 @@ mergen_stream_prompt_write <- function(ctx, stream) {
     mergen_stream_write(ctx$session, ctx$current_user_id, stream$chat_id, prompt, title = ctx$pending_chat_title)
   }, error = function(e) promises::promise_reject(e))
   stream$prompt_write <- promises::then(work, function(result) {
+    # İlk makbuz Durdur ile son yoklama arasında da gelebilir.
+    if (is.null(stream$chat_id) && (!isTRUE(stream$finalized) || isTRUE(stream$response_pending)) &&
+        mergen_stream_write_valid(ctx, stream, result$chat_id))
+      mergen_stream_reserve_response(ctx, stream, result$chat_id)
     shiny::isolate(mergen_stream_record_write(ctx, stream, prompt, result, prompt = TRUE))
     result
   }, onRejected = function(e) {
@@ -238,16 +255,14 @@ mergen_stream_finish_write <- function(ctx, stream, message, usage, cleanup, fol
   force(message)
   force(usage)
   chat_id <- stream$chat_id
-  ud <- ctx$session$userData
   # Gezinme etkin isteği bıraksa da aynı söyleşinin yazı sırası korunur.
-  key <- as.character(mergen_canonical_user_id(chat_id))
-  if (!is.null(chat_id)) ud$bekleyen_yanitlar[[key]] <- stream$req_id
+  stream$response_pending <- TRUE
+  mergen_stream_reserve_response(ctx, stream, chat_id)
   save_response <- function(prompt) {
     if (is.null(prompt)) return(NULL)
     chat_id <<- prompt$chat_id
     if (!mergen_stream_write_valid(ctx, stream, chat_id)) return(NULL)
-    key <<- as.character(mergen_canonical_user_id(chat_id))
-    ud$bekleyen_yanitlar[[key]] <- stream$req_id
+    mergen_stream_reserve_response(ctx, stream, chat_id)
     kayit <- message
     if (!usage$success) kayit$type <- "ai_diagnostic"
     mergen_stream_write(ctx$session, ctx$current_user_id, prompt$chat_id, kayit,
@@ -255,8 +270,7 @@ mergen_stream_finish_write <- function(ctx, stream, message, usage, cleanup, fol
   }
   finish <- function(result, error = NULL) {
     on.exit(cleanup(), add = TRUE)
-    if (identical(ud$bekleyen_yanitlar[[key]], stream$req_id))
-      ud$bekleyen_yanitlar[[key]] <- NULL
+    if (!is.null(chat_id)) mergen_stream_release_response(ctx, stream, mergen_pending_chat_key(chat_id, NULL))
     if (!mergen_stream_write_valid(ctx, stream, chat_id)) return(invisible(NULL))
     if (!is.null(error)) {
       log_warn(sprintf("[CHAT] Yanıt kaydı doğrulanamadı: %s", mergen_db_error_log_summary(error)))

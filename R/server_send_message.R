@@ -78,10 +78,10 @@ sendMessageInit <- function(
 
     request_start_time <- Sys.time()
     log_info(sprintf("[CHAT PERF] send_message giriş yaptı - %.3f sn", 0))
-    sohbet <- mergen_pending_chat_key(values$current_chat_id, session$userData$pk_unsaved_chat_epoch)
+    sohbet <- mergen_pending_chat_key(values$current_chat_id, mergen_chat_epoch(session))
     if (values$is_sending || !is.null(session$userData$bekleyen_yanitlar[[sohbet]])) {
       showToast(session, "Lütfen önceki isteğin tamamlanmasını bekleyin.", "warning")
-      return()
+      return(invisible("bekleyen_yanit"))
     }
 
     existing <- mergen_resolve_existing_prompt(existing_prompt_id, values, effective_user_id)

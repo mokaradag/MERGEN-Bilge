@@ -78,6 +78,8 @@ mergen_cancellable_worker_env <- function() {
 }
 
 mergen_cancellable_worker_run <- function(payload) {
+  ayarlar <- attr(payload, "mergen_sse_env")
+  if (length(ayarlar)) do.call(Sys.setenv, as.list(ayarlar))
   for (pkg in attr(payload, "mergen_packages")) library(pkg, character.only = TRUE)
   fn <- unserialize(payload)
   list2env(as.list(environment(fn), all.names = TRUE), envir = globalenv())
@@ -96,7 +98,12 @@ mergen_cancellable_worker_launch <- function(payload) {
 mergen_stream_worker_prepare <- function() {
   state <- .MERGEN_CANCELLABLE_WORKERS
   if (!isTRUE(state$warming) || length(state$jobs)) return(invisible(NULL))
-  if (!is.null(state$standby) && !identical(mergen_process_status(state$standby), FALSE)) return(invisible(NULL))
+  if (!tryCatch(mergen_cancellable_worker_capacity() > 1L, error = function(e) FALSE))
+    return(invisible(mergen_stream_worker_release()))
+  if (!is.null(state$standby)) {
+    mergen_stream_worker_ready(state$standby)
+    if (!is.null(state$standby)) return(invisible(NULL))
+  }
   state$standby <- tryCatch(callr::r_session$new(wait = FALSE, options = callr::r_session_options(
     user_profile = FALSE, system_profile = FALSE, extra = list(supervise = TRUE),
     env = mergen_cancellable_worker_env(), load_hook = quote({
@@ -104,30 +111,82 @@ mergen_stream_worker_prepare <- function() {
       loadNamespace("jsonlite")
       loadNamespace("logger")
     }))), error = function(e) NULL)
+  aday <- state$standby
+  # Kuyruk boş kalsa da takılı başlangıcı bir kez denetle. Hata döngüsünde yeni süreç açma.
+  if (!is.null(aday)) mergen_cancellable_worker_schedule(function() {
+    if (identical(aday, state$standby) && !mergen_stream_worker_ready(aday))
+      mergen_stream_worker_release()
+  }, delay = 30)
   invisible(NULL)
 }
 
-mergen_stream_worker_ready <- function(process) {
-  if (is.null(process)) return(FALSE)
-  tryCatch({
-    if (identical(process$get_state(), "starting") &&
-        identical(process$poll_process(0), "ready")) process$read()
-    identical(process$get_state(), "idle") && mergen_process_alive(process)
-  }, error = function(e) FALSE)
+# Yalnız boş kuyrukta ve aynı istemin iki işi de hemen sığıyorsa hazır teslim öne alınır.
+mergen_stream_pair_ready <- function() {
+  state <- .MERGEN_CANCELLABLE_WORKERS
+  if (length(state$jobs) || is.null(state$standby)) return(FALSE)
+  model <- list(lane = "interactive", process = state$standby)
+  .mergen_cancellable_has_room(list(model), "interactive") && mergen_stream_worker_ready(state$standby)
 }
 
-mergen_stream_worker_release <- function() {
+mergen_stream_worker_ready <- function(process) {
+  state <- .MERGEN_CANCELLABLE_WORKERS
+  if (is.null(process)) return(FALSE)
+  if (isTRUE(state$retiring)) {
+    mergen_stream_worker_release()
+    return(FALSE)
+  }
+  durum <- tryCatch({
+    if (identical(process$get_state(), "starting") &&
+        identical(process$poll_process(0), "ready")) {
+      olay <- process$read()
+      if (!is.null(olay$error) || !isTRUE(olay$code == 201L)) stop("İşçi hazırlanamadı.")
+    }
+    process$get_state()
+  }, error = function(e) "error")
+  if (durum %in% c("starting", "idle") && mergen_process_alive(process))
+    return(identical(durum, "idle"))
+  mergen_stream_worker_release()
+  FALSE
+}
+
+mergen_stream_worker_release <- function(shutdown = FALSE) {
   state <- .MERGEN_CANCELLABLE_WORKERS
   if (is.null(state$standby)) return(TRUE)
-  if (!mergen_process_stop(state$standby)) return(FALSE)
-  state$standby <- NULL
-  TRUE
+  process <- state$standby
+  if (shutdown) {
+    state$retiring <- TRUE
+    for (i in seq_len(3L)) {
+      if (mergen_process_stop(process)) break
+      try(process$wait(50L), silent = TRUE)
+    }
+    if (!identical(mergen_process_status(process), FALSE))
+      cat("[SHUTDOWN] UYARI: Hazır işçinin çıkışı doğrulanamadı.\n")
+  }
+  if (isTRUE(state$retiring)) {
+    if (!identical(mergen_process_status(process), FALSE)) return(FALSE)
+    state$standby <- NULL
+    state$retiring <- FALSE
+  } else {
+    state$retiring <- TRUE
+    mergen_retire_process(process, function() {
+      if (identical(process, state$standby)) {
+        state$standby <- NULL
+        state$retiring <- FALSE
+      }
+    })
+  }
+  is.null(state$standby)
 }
 
 mergen_cancellable_worker_result <- function(process) {
   if (!inherits(process, "r_session")) return(process$get_result())
-  msg <- process$read()
-  if (inherits(msg$error, "condition")) stop(msg$error)
-  if (!isTRUE(msg$code == 200L) || !is.null(msg$error)) stop("Akış işçisi sonuç döndürmedi.")
-  msg$result
+  # Süreç çıkmış durumda. Yalnız ara bildirimleri atla, hata ve son olayı koru.
+  for (i in seq_len(256L)) {
+    msg <- process$read()
+    if (inherits(msg$error, "condition")) stop(msg$error)
+    if (!is.null(msg$error)) break
+    if (isTRUE(msg$code == 200L)) return(msg$result)
+    if (!isTRUE(msg$code == 301L)) break
+  }
+  stop("Akış işçisi sonuç döndürmedi.")
 }

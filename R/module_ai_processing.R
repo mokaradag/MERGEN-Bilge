@@ -4,6 +4,8 @@
 
 # Açılış taraması ile gerçek istek aynı görev gövdesini ve bağımlılıkları kullanır.
 mergen_non_streaming_task <- function(history_copy, settings_copy, api_endpoint, api_key_val) {
+  # Anahtarsız çağrıda da ısıtılan karakter imzasını kullan. Boş anahtar başlık üretmez.
+  if (is.null(api_key_val)) api_key_val <- ""
   worker_task <- function() {
     start_time_worker <- Sys.time()
     library(httr)

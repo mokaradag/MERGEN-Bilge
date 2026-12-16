@@ -280,6 +280,10 @@ test_that("ilk akışsız ve sesli istemler taramayı yinelemeden kendi verileri
     expect_identical(is$globals$history_copy, gecmis)
     expect_identical(is$globals$api_key_val, metin)
 
+    yerel <- mergen_non_streaming_task(gecmis, ayar, "http://localhost", NULL)
+    expect_false(is.null(worker_monitor_dep_cache_get(turler[1], yerel$task_fn, yerel$globals)))
+    expect_identical(yerel$globals$api_key_val, "")
+    expect_identical(yerel$globals$history_copy, gecmis)
     sesli <- mergen_tts_llm_task(gecmis, ayar, Sys.time())
     kayit <- worker_monitor_dep_cache_get(turler[2], sesli)
     expect_false(is.null(kayit))
@@ -288,4 +292,31 @@ test_that("ilk akışsız ve sesli istemler taramayı yinelemeden kendi verileri
     expect_identical(degerler$detected$settings_for_llm, ayar)
     expect_setequal(ls(environment(sesli)), c("history_copy", "settings_for_llm", "start_time"))
   }
+})
+
+test_that("açılışta kapalı işçi ayarı ve kapasite hatası diğer ısıtmaları engellemez", {
+  load_app_entrypoint_for_tests()
+  baslat <- create_mergen_app()$onStart
+  env <- new.env(parent = environment(baslat))
+  environment(baslat) <- env
+  env$.MERGEN_CANCELLABLE_WORKERS <- new.env(parent = emptyenv())
+  env$mb_presence_initialize <- env$init_db_pool_once <- function(...) NULL
+  env$file_summary_warm_dependencies <- env$mergen_true_streaming_warm_dependencies <- function() TRUE
+  env$mergen_cancellable_worker_capacity <- function(...) stop("Kapasite okunamadı")
+  env$mergen_stream_worker_prepare <- mergen_stream_worker_prepare
+  environment(env$mergen_stream_worker_prepare) <- env
+  env$mergen_stream_worker_release <- function(...) TRUE
+  sayi <- 0L
+  env$mergen_ai_warm_dependencies <- function() sayi <<- sayi + 1L
+  testthat::local_mocked_bindings(onStop = function(...) NULL, .package = "shiny")
+  withr::local_envvar(c(MERGEN_DISABLE_FUTURES = "1"))
+  baslat()
+  Sys.setenv(MERGEN_DISABLE_FUTURES = "yes")
+  baslat()
+  expect_null(env$.MERGEN_CANCELLABLE_WORKERS$warming)
+  Sys.setenv(MERGEN_DISABLE_FUTURES = "false")
+  expect_no_error(baslat())
+  expect_true(env$.MERGEN_CANCELLABLE_WORKERS$warming)
+  expect_null(env$.MERGEN_CANCELLABLE_WORKERS$standby)
+  expect_identical(sayi, 3L)
 })

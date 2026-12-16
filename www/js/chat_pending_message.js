@@ -664,6 +664,12 @@ $(document).ready(function() {
 
   if (window.Shiny && typeof Shiny.addCustomMessageHandler === 'function') {
     Shiny.addCustomMessageHandler('mergenIstemSonucu', function(veri) {
+      // Ses penceresi kapandı. Yazılı taslağı ezmeden dökümü geri koy.
+      if (veri && veri.durum === 'ret' && typeof veri.sesli_metin === 'string') {
+        metniGeriYukle({ id: 'ses_' + (++istemSirasi), hamMetin: veri.sesli_metin });
+        dugmeDurumunuGuncelle();
+        return;
+      }
       const kayit = bekleyenIstemler[alanlaBul(bekleyenIstemler, 'id', veri && veri.client_id)];
       if (!kayit) { gecSonucuIsle(veri); return; }
       listedenCikar(bekleyenIstemler, kayit);
