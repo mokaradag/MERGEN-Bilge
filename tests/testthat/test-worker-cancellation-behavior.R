@@ -743,9 +743,10 @@ test_that("hazır akış işçisi sıradaki kayıt işinin tek yuvasını alamaz
   alive <- TRUE
   state$standby <- list(is_alive = function() alive, get_state = function() "idle",
                         kill_tree = function() NULL, kill = function(...) NULL)
-  started <- character()
+  # Ham yükü yerel kod sayfasında yeniden yorumlamadan, çağrı başına ayrı karşılaştır.
+  started <- list()
   env$mergen_cancellable_worker_launch <- function(payload) {
-    started <<- c(started, rawToChar(payload))
+    started <<- c(started, list(as.raw(payload)))
     list(is_alive = function() TRUE)
   }
   env$mergen_cancellable_worker_promise(charToRaw("kayıt"), function() TRUE)
@@ -755,7 +756,7 @@ test_that("hazır akış işçisi sıradaki kayıt işinin tek yuvasını alamaz
   expect_false(is.null(state$standby))
   alive <- FALSE
   env$mergen_cancellable_worker_tick()
-  expect_identical(started, "kayıt")
+  expect_identical(started, list(charToRaw("kayıt")))
   expect_null(state$standby)
   expect_null(state$jobs[[2L]]$process)
 })
