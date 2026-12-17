@@ -170,6 +170,19 @@ testthat::test_that("yanıt yazma işlemi başka sekmenin yeni isteminden sonra 
   testthat::expect_error(env$save_message_to_db(1L, msg), class = "mergen_stale_prompt")
   n <- DBI::dbGetQuery(f$conn, "SELECT COUNT(*) AS n FROM MB_Messages WHERE MessageContent = 'alternatif'")$n
   testthat::expect_equal(n, 1L)
+  devam <- DBI::dbGetQuery(f$conn, "SELECT MAX(MessageID) AS id FROM MB_Messages")$id
+  msg$prompt_guard <- list(user_id = 7L, message_id = devam, first_response = TRUE)
+  DBI::dbExecute(f$conn, "INSERT INTO MB_Messages (ChatID, MessageType, MessageOrder) VALUES (1, 'ai_diagnostic', 10)")
+  testthat::expect_gt(env$save_message_to_db(1L, msg), 0L)
+  testthat::expect_error(env$save_message_to_db(1L, msg), class = "mergen_stale_prompt")
+  msg$prompt_guard$first_response <- FALSE
+  testthat::expect_gt(env$save_message_to_db(1L, msg), 0L)
+  sys.source(file.path(resolve_repo_root_for_tests(), "R/helpers_db_feedback.R"), env)
+  DBI::dbExecute(f$conn, "CREATE TABLE MB_Usage_Log (ChatID,MessageID,UserID,ModelUsed,ResponseDuration,ResponseSuccess)")
+  for (id in list(c(1, devam, 7), c(1, devam, 8), c(1, 2, 7), c(2, 5, 7))) {
+    env$log_ai_usage(id[1], id[2], id[3], "yerel", 1, TRUE, prompt = TRUE)
+  }
+  testthat::expect_equal(DBI::dbGetQuery(f$conn, "SELECT MessageID FROM MB_Usage_Log")$MessageID, devam)
 })
 
 testthat::test_that("düzenleme işlemi ham istem uzunluğu aşılırsa yeni söyleşi yazmaz", {

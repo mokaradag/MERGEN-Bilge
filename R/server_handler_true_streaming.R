@@ -393,6 +393,7 @@ handle_true_streaming_mode <- function(ctx) {
   model_gecerli <- mergen_stream_worker_guard(ctx, stream_env)
   if (is.null(stream_env$chat_id) && exists("mergen_stream_pair_ready", mode = "function") &&
       mergen_stream_pair_ready()) attr(model_gecerli, "ilk_yazi_ile") <- TRUE
+  mergen_stream_reserve_response(ctx, stream_env, stream_env$chat_id)
   schedule_chat_persist()
   sse_promise <- tryCatch(tracked_future_promise(
     task_fn = mergen_true_streaming_task_fn(

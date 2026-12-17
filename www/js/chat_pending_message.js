@@ -236,6 +236,9 @@ $(document).ready(function() {
     for (let i = 0; i < duzenlemeYigini.length; i++) {
       for (let k = 0; k < duzenlemeYigini[i].bolumler.length; k++) canli[duzenlemeYigini[i].bolumler[k].id] = true;
     }
+    for (const id of Object.keys(kabulEdilenler)) {
+      if (!canli[id]) delete kabulEdilenler[id];
+    }
     const sahipsizZa = [];
     for (let i = 0; i < zamanAsimlari.length; i++) {
       if (!canli[zamanAsimlari[i].id]) sahipsizZa.push(zamanAsimlari[i]);
@@ -397,13 +400,14 @@ $(document).ready(function() {
     const secilen = geriYuklemeler.filter(secici);
     if (!secilen.length) return;
     const deger = sonDeger;
+    const yon = giris.selectionDirection;
     const secBas = typeof giris.selectionStart === 'number' ? giris.selectionStart : null;
     const secSon = typeof giris.selectionEnd === 'number' ? giris.selectionEnd : null;
     const kalanlar = geriYuklemeler.filter(function(b) { return secilen.indexOf(b) < 0; });
     const araliklar = secilen.map(function(b) {
       let bas = b.bas;
       let son = b.son;
-      if (b.ayirici || deger[son - 1] !== '\n') {
+      if (b.ayirici || (son === deger.length && b.oncekiAyirici != null) || deger[son - 1] !== '\n') {
         const sonrakiBolum = kalanlar.some(function(k) { return k.bas <= son && son < k.son; });
         // Önceki satır sonu yalnızca kalan hiçbir bölüme ait değilse kesilir.
         let oncekiSahipli = false;
@@ -446,7 +450,7 @@ $(document).ready(function() {
     sonDeger = yeni;
     duzenlemeYigini.length = 0;
     if (secBas !== null && secSon !== null && typeof giris.setSelectionRange === 'function') {
-      try { giris.setSelectionRange(esle(secBas), esle(secSon)); } catch (e) {}
+      try { giris.setSelectionRange(esle(secBas), esle(secSon), yon); } catch (e) {}
     }
     sahipsizleriBudala();
     girisiYenile(giris);
@@ -461,7 +465,9 @@ $(document).ready(function() {
     const ham = String(kayit.hamMetin || '');
     if (!giris || !ham.trim()) return false;
     bolumleriEsitle();
+    if (alanlaBul(geriYuklemeler, 'id', kayit.id) >= 0) return true;
     const mevcut = sonDeger;
+    const yon = giris.selectionDirection;
     const secBas = typeof giris.selectionStart === 'number' ? giris.selectionStart : null;
     const secSon = typeof giris.selectionEnd === 'number' ? giris.selectionEnd : null;
     if (!mevcut) {
@@ -485,7 +491,7 @@ $(document).ready(function() {
       }
       geriYuklemeler.unshift({ id: kayit.id, bas: 0, son: ham.length, duzenlendi: false, ayirici: true });
       if (secBas !== null && secSon !== null && typeof giris.setSelectionRange === 'function') {
-        try { giris.setSelectionRange(secBas + ek.length, secSon + ek.length); } catch (e) {}
+        try { giris.setSelectionRange(secBas + ek.length, secSon + ek.length, yon); } catch (e) {}
       }
     }
     sonDeger = String(giris.value || '');
@@ -497,6 +503,7 @@ $(document).ready(function() {
   // Geç kabul (asıl balon DOM'dayken): yalnızca bu isteğin DÜZENLENMEMİŞ bölümü
   // kalkar; kullanıcının düzenlediği ya da başka istekle çakışan bölüm kalır.
   function geriYuklemeyiUzlastir(kayit) {
+    kabulEdilenler[kayit.id] = true;
     bolumleriKaldir(function(b) { return b.id === kayit.id && !b.duzenlendi && !b.cakisti; });
   }
 
@@ -651,8 +658,14 @@ $(document).ready(function() {
   }).observe(sohbetKabi, { childList: true, subtree: true });
 
   function sonucuIsle(veri) {
+    if (veri?.ses_id && veri.durum === 'kabul') {
+      geriYuklemeyiUzlastir({ id: 'ses_' + veri.ses_id });
+      sahipsizleriBudala();
+      return;
+    }
     if (veri && veri.durum === 'ret' && typeof veri.sesli_metin === 'string') {
-      const eklendi = metniGeriYukle({ id: 'ses_' + (++istemSirasi), hamMetin: veri.sesli_metin });
+      const id = veri.ses_id ? 'ses_' + veri.ses_id : 'ses_eski_' + (++istemSirasi);
+      const eklendi = metniGeriYukle({ id, hamMetin: veri.sesli_metin });
       dugmeDurumunuGuncelle();
       return eklendi;
     }
@@ -712,7 +725,6 @@ $(document).ready(function() {
     if (!kilitliMi()) canliBildir('Gecikmeli istem iletildi.');
     // Kabul edilen istek hatırlanır: silinmiş bölümü Geri Al ile özgün hâliyle
     // dönerse hemen kaldırılır, yeniden gönderilmez.
-    kabulEdilenler[kayit.id] = true;
     geriYuklemeyiUzlastir(kayit);
     const mesajId = String(veri.mesaj_id || '');
     const dugum = mesajId && typeof document.getElementById === 'function'

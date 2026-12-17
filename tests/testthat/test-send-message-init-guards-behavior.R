@@ -30,6 +30,8 @@ testthat::local_edition(3)
 .smi_env$log_info <- function(...) invisible(NULL)
 .smi_env$`%||%` <- function(a, b) if (is.null(a)) b else a
 
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_llm_true_streaming_task.R"),
+       encoding = "UTF-8", local = .smi_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "server_send_message.R"),
   encoding = "UTF-8",

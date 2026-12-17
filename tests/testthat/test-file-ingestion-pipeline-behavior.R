@@ -3402,14 +3402,15 @@ test_that("benzersiz yüklemelerin kalıcı yayın kilitleri sınırlı kalır",
 
 test_that("çıkışı belirsiz hazır işçi son yuvayı tutarken dosya alımı kendi kuyruğunda zaman aşımına uğrar", {
   env <- .ingestionEnv()
-  for (dosya in c("helpers_worker_cancellation.R", "helpers_process_ownership.R"))
+  for (dosya in c("helpers_worker_future_dispatch.R", "helpers_worker_cancellation.R", "helpers_process_ownership.R"))
     source(file.path(resolve_repo_root_for_tests(), "R", dosya), local = env, encoding = "UTF-8")
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
   withr::local_options(mergen.cancellable_workers = 2L)
   withr::local_envvar(c(MERGEN_FILE_INGESTION_QUEUE_TIMEOUT = "5"))
   durum <- env$.MERGEN_CANCELLABLE_WORKERS
   durum$jobs <- list(list(lane = "interactive", process = TRUE))
   durum$standby <- list(is_alive = function() NA)
-  durum$retiring <- TRUE
+  durum$retiring <- FALSE
   hata <- NULL
   dosya <- .ingestionUpload("bekleyen.txt")
   withr::defer(unlink(dosya$datapath))
@@ -3422,4 +3423,11 @@ test_that("çıkışı belirsiz hazır işçi son yuvayı tutarken dosya alımı
   env$file_ingestion_pump()
   expect_length(kuyruk$pending, 0L)
   expect_match(hata, "zaman aşımına")
+  expect_true(durum$retiring)
+  basladi <- FALSE
+  env$file_ingestion_enqueue(list(queued_at = Sys.time(), run = function(job) basladi <<- TRUE))
+  durum$standby$is_alive <- function() FALSE
+  env$file_ingestion_pump()
+  expect_true(basladi)
+  expect_null(durum$standby)
 })

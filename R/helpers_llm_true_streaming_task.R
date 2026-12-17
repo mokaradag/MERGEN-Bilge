@@ -63,7 +63,14 @@ mergen_stream_write <- function(session, user_id, chat_id, message, title = NULL
   oturum <- session$userData
   nesil <- oturum$saved_chats_temizleme_nesli
   gecerli <- function() identical(nesil, oturum$saved_chats_temizleme_nesli)
+  belirsiz <- NULL
   if (is.null(chat_id)) {
+    sahibi <- mergen_request_owner_guard(session)
+    gorunum <- mergen_chat_epoch(session)
+    belirsiz <- function(e) {
+      if (sahibi() && gecerli() && identical(gorunum, mergen_chat_epoch(session))) showToast(session,
+        "İlk istemin kaydı henüz doğrulanamadı. Ayrılmadan önce metni kopyalayın. Yeniden göndermeyin.", "warning")
+    }
     attr(gecerli, "ilk_istem_sahibi") <- mergen_canonical_user_id(user_id)
     kilit <- mergen_chat_mutation_lock(user_id, exclusive = FALSE)
     # Karantinadaki işin kapanışı kilidi süreç ölümüne kadar taşır.
@@ -97,9 +104,9 @@ mergen_stream_write <- function(session, user_id, chat_id, message, title = NULL
         # Yanıt yazısı reddedilse de tamamlanmış model çağrısını say.
         kullanim_yazildi <- tryCatch({
           db$log_ai_usage(record$chat_id, record$prompt_id, record$user_id, record$usage$model,
-                          record$usage$duration, record$usage$success)
-          TRUE
+                          record$usage$duration, record$usage$success, prompt = TRUE) == 1L
         }, error = function(e) FALSE)
+        if (is.null(record$message)) return(list(kullanim_yazildi = kullanim_yazildi))
       }
       sonuc <- db$save_message_to_db(record$chat_id, msg, new_chat = record[c("user_id", "title")],
                                       receipt = TRUE)
@@ -110,7 +117,7 @@ mergen_stream_write <- function(session, user_id, chat_id, message, title = NULL
     dependency_mode = "explicit", packages = c("DBI", "logger"),
     globals = list(record = veri, safe_source = safe_source, paths = file.path(getwd(), yollar),
                    encoding = .DEFAULT_DB_CLIENT_ENCODING, name_encoding = .DEFAULT_DB_NAME_ENCODING),
-    cancel_check = gecerli,
+    cancel_check = gecerli, on_uncertain = belirsiz,
     execution_timeout = 90, queue_timeout = 60
   )
   if (is.null(chat_id) && promises::is.promise(sonuc)) {
@@ -192,9 +199,20 @@ mergen_stream_record_write <- function(ctx, stream, message, result, prompt = FA
     shinyjs::enable(paste0("dislike_", message$id))
   })
   if (!current && isTRUE(values$show_welcome) && is.function(session$userData$refresh_recent_chats)) {
-    session$userData$refresh_recent_chats(values$saved_chats)
+    tryCatch(session$userData$refresh_recent_chats(values$saved_chats),
+             error = function(e) log_warn("[CHAT] Söyleşi önizlemesi yenilenemedi."))
   }
   invisible(NULL)
+}
+
+# Bayat yanıt görünümde kaldığı sürece eksik bağlamla yeni istem gönderme.
+mergen_chat_submission_warning <- function(session, values) {
+  key <- mergen_pending_chat_key(values$current_chat_id, mergen_chat_epoch(session))
+  if (values$is_sending || !is.null(session$userData$bekleyen_yanitlar[[key]]))
+    return("Lütfen önceki isteğin tamamlanmasını bekleyin.")
+  if (any(vapply(values$messages, function(m) isTRUE(m$bayat_istem), logical(1))))
+    return("Yanıt başka bir sekmede değişti. Göndermeden önce söyleşiyi yeniden açın.")
+  NULL
 }
 
 # Makbuz ve kısmi yanıt farklı sıralarda gelebilir. Tek sahip, tek kalıcı anahtar.
@@ -273,13 +291,13 @@ mergen_stream_finish_write <- function(ctx, stream, message, usage, cleanup, fol
     if (is.null(prompt)) return(NULL)
     chat_id <<- prompt$chat_id
     if (!mergen_stream_write_valid(ctx, stream, chat_id)) return(NULL)
-    if (!isTRUE(mergen_stream_reserve_response(ctx, stream, chat_id)))
-      stop(errorCondition("Yanıt sırası değişti.", class = "mergen_stale_prompt"))
-    kayit <- message
-    # Yeni istemin makbuzundan sonra başka yanıt yazıldıysa eski yanıt eklenmez.
-    # Kayıtlı istemi yeniden deneme yolunda yeni bir yazı makbuzu yoktur.
-    if (!is.null(prompt$message_count)) kayit$prompt_guard <- list(message_count = prompt$message_count)
-    if (!usage$success) kayit$type <- "ai_diagnostic"
+    # Kilit çakışmasında aynı işçiye yalnız kullanım bilgisini gönder.
+    kayit <- NULL
+    if (isTRUE(mergen_stream_reserve_response(ctx, stream, chat_id))) {
+      kayit <- message
+      kayit$prompt_guard <- list(first_response = is.null(ctx$user_prompt_msg$prompt_guard))
+      if (!usage$success) kayit$type <- "ai_diagnostic"
+    }
     mergen_stream_write(ctx$session, ctx$current_user_id, prompt$chat_id, kayit,
                         prompt_id = prompt$db_id, usage = usage)
   }
@@ -294,7 +312,7 @@ mergen_stream_finish_write <- function(ctx, stream, message, usage, cleanup, fol
     }
     shiny::isolate({
       if (inherits(error, "mergen_stale_prompt") || isTRUE(stream$bayat_istem)) {
-        if (mergen_stream_request_current(ctx, stream)) {
+        if (mergen_stream_request_current(ctx, stream, completed = TRUE)) {
           idx <- which(vapply(ctx$values$messages, function(m) identical(m$id, message$id), logical(1)))
           if (length(idx) == 1L) {
             ctx$values$messages[[idx]]$bayat_istem <- TRUE

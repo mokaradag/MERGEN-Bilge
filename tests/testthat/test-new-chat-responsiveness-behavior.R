@@ -155,6 +155,10 @@ test_that("Eski istem reddedildiğinde yanıt bağlamdan çıkarılır ve kaynak
     expect_identical(temizlendi, 1L)
     expect_true(values$messages[[1]]$bayat_istem)
     expect_false(values$messages[[1]]$include_in_context)
+    values$is_sending <- FALSE
+    expect_match(env$mergen_chat_submission_warning(session, values), "yeniden açın")
+    values$messages <- list(list(type = "ai", content = "Kayıtlı yanıt"))
+    expect_null(env$mergen_chat_submission_warning(session, values))
     expect_true(values$saved_chats[["7"]]$transkript_yenile)
   })
 })
@@ -347,13 +351,24 @@ test_that("aynı süreçte ilk istem kuyruğu ve çalışan iş kullanıcıya g�
   env$.DEFAULT_DB_CLIENT_ENCODING <- env$.DEFAULT_DB_NAME_ENCODING <- "UTF-8"
   env$safe_source <- function(...) fail("Ana süreçte DB açıldı")
   env$.MERGEN_CANCELLABLE_WORKERS <- new.env(parent = emptyenv())
-  env$tracked_future_promise <- function(cancel_check, ...) {
-    env$.MERGEN_CANCELLABLE_WORKERS$jobs <- list(list(current = cancel_check))
+  bildirim <- 0L
+  env$showToast <- function(...) bildirim <<- bildirim + 1L
+  env$tracked_future_promise <- function(cancel_check, on_uncertain, ...) {
+    env$.MERGEN_CANCELLABLE_WORKERS$jobs <- list(list(current = cancel_check, uyar = on_uncertain))
   }
   a <- list(token = "a", userData = new.env(parent = emptyenv()))
   b <- list(token = "b", userData = new.env(parent = emptyenv()))
   istem <- list(type = "user", content = "Ölçüm")
   env$mergen_stream_write(a, 42L, NULL, istem, "Başlık")
+  uyar <- env$.MERGEN_CANCELLABLE_WORKERS$jobs[[1]]$uyar
+  uyar(NULL)
+  expect_identical(bildirim, 1L)
+  a$userData$pk_unsaved_chat_epoch <- 1L
+  uyar(NULL)
+  a$userData$pk_unsaved_chat_epoch <- 0L
+  a$userData$kimlik_nesli <- 1L
+  uyar(NULL)
+  expect_identical(bildirim, 1L)
   expect_true(env$mergen_stream_creation_pending("42"))
   expect_false(env$mergen_stream_creation_pending(43L))
   env$.MERGEN_CANCELLABLE_WORKERS$jobs[[1]]$process <- "çalışıyor"
@@ -550,7 +565,7 @@ test_that("başka süreçte kuyruktaki ilk istem bitmeden temizleme SQL çalış
   bekle <- file.path(dizin, "bekle")
   bitir <- file.path(dizin, "bitir")
   isci <- callr::r_bg(function(kok, dizin, bekle, bitir) {
-    for (dosya in c("utils_common.R", "config_source_manifest.R", "helpers_process_ownership.R",
+    for (dosya in c("utils_common.R", "config_source_manifest.R", "helpers_process_ownership.R", "helpers_async_result_guard.R",
                      "helpers_llm_true_streaming_task.R"))
       source(file.path(kok, "R", dosya), local = TRUE, encoding = "UTF-8")
     .MB_PRESENCE_DIRECTORY <- list(chat_path = dizin)
@@ -698,9 +713,10 @@ test_that("geç makbuzda önizleme hatası kilit bırakmaz ve başka isteğin ya
     env <- .soylesi_ortami()
     env$log_warn <- env$showToast <- function(...) NULL
     tamamla <- NULL
-    yazilar <- 0L
-    env$mergen_stream_write <- function(...) {
-      yazilar <<- yazilar + 1L
+    yazilar <- list()
+    env$mergen_stream_write <- function(session, user_id, chat_id, message, ..., prompt_id = NULL, usage = NULL) {
+      yazilar[[length(yazilar) + 1L]] <<- list(message = message, prompt = prompt_id, usage = usage)
+      if (!is.null(usage)) return(promises::promise_resolve(list(chat_id = 7L, db_id = 12L, message_count = 2L)))
       promises::promise(function(resolve, reject) tamamla <<- resolve)
     }
     shiny::testServer(function(input, output, session) NULL, {
@@ -714,12 +730,16 @@ test_that("geç makbuzda önizleme hatası kilit bırakmaz ve başka isteğin ya
       temizlik <- 0L
       env$mergen_stream_finish_write(ctx, stream, list(id = "y", type = "ai"), list(success = TRUE),
         function() temizlik <<- temizlik + 1L, function() fail("Eski öneri üretildi"))
-      if (baska) ud$bekleyen_yanitlar[["7"]] <- "yeni"
+      if (baska) expect_true(env$mergen_stream_reserve_response(ctx, list2env(list(req_id = "yeni")), 7L))
       else ud$refresh_recent_chats <- function(...) stop("Önizleme hatası")
       tamamla(list(chat_id = 7L, db_id = 11L, message_count = 1L))
       for (i in 1:25) later::run_now(0)
       expect_identical(temizlik, 1L)
-      expect_identical(yazilar, 1L)
+      expect_length(yazilar, 2L)
+      expect_identical(yazilar[[2]]$prompt, 11L)
+      expect_true(yazilar[[2]]$usage$success)
+      if (baska) expect_null(yazilar[[2]]$message)
+      else expect_true(yazilar[[2]]$message$prompt_guard$first_response)
       expect_null(ud$bekleyen_yanitlar$yeni_0)
       expect_identical(ud$bekleyen_yanitlar[["7"]], if (baska) "yeni" else NULL)
       expect_identical(isTRUE(stream$bayat_istem), baska)

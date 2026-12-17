@@ -275,6 +275,9 @@ create_mergen_app <- function() {
           cat("[STARTUP] UYARI: SSE bağımlılık ısıtması tamamlanmadı; ilk istem taramayı kendisi yapacak.\n")
         }
       }
+      # Önceki kapanışın takibi yeni ısıtma tercihinden bağımsızdır.
+      if (exists(".MERGEN_CANCELLABLE_WORKERS") && isTRUE(.MERGEN_CANCELLABLE_WORKERS$retiring))
+        mergen_stream_worker_release()
       if (exists("mergen_stream_worker_prepare", mode = "function") &&
           !mergen_env_flag("MERGEN_DISABLE_FUTURES")) {
         .MERGEN_CANCELLABLE_WORKERS$warming <- TRUE

@@ -74,24 +74,28 @@ load_feedback_from_db <- function(user_id) {
   )
 }
 
-log_ai_usage <- function(chat_id, message_id, user_id, model_used, duration, success) {
+log_ai_usage <- function(chat_id, message_id, user_id, model_used, duration, success, prompt = FALSE) {
   conn_info <- get_connection()
   conn <- conn_info$conn
   on.exit(release_connection(conn_info))
 
   model_used <- normalize_db_technical_value(model_used)
 
-  dbExecute(
-    conn,
-    paste(
-      "INSERT INTO MB_Usage_Log",
-      "(ChatID, MessageID, UserID, ModelUsed, ResponseDuration, ResponseSuccess)",
-      "VALUES (?, ?, ?, ?, ?, ?)"
-    ),
-    params = normalize_db_params(
-      list(chat_id, message_id, user_id, model_used, duration, success)
+  params <- list(chat_id, message_id, user_id, model_used, duration, success)
+  kaynak <- "VALUES (?, ?, ?, ?, ?, ?)"
+  if (prompt) {
+    # Geciken yazıda silinmiş veya el değiştirmiş söyleşiyi tek deyimde ele.
+    kaynak <- paste(
+      "SELECT c.ChatID, m.MessageID, c.UserID, ?, ?, ? FROM MB_Chats c",
+      "JOIN MB_Messages m ON m.ChatID = c.ChatID",
+      "WHERE c.ChatID = ? AND m.MessageID = ? AND c.UserID = ?",
+      "AND c.IsDeleted = 0 AND m.MessageType = 'user'"
     )
-  )
+    params <- params[c(4:6, 1:3)]
+  }
+  dbExecute(conn, paste("INSERT INTO MB_Usage_Log",
+    "(ChatID, MessageID, UserID, ModelUsed, ResponseDuration, ResponseSuccess)", kaynak),
+    params = normalize_db_params(params))
 }
 
 save_feedback_to_db_extended <- function(user_id,

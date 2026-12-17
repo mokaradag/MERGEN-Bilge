@@ -690,7 +690,8 @@ sttServer <- function(id, parent_session, settings) {
 
     return(list(
       start_session = start_session,
-      final_text = final_text
+      final_text = final_text,
+      oturum_jetonu = function() stt_acilis_jetonu
     ))
   })
 }

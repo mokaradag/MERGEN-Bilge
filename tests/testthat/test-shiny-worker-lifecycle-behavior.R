@@ -14,7 +14,8 @@ suppressMessages(library(promises))
 test_that("geç SSE sonucu yeni isteği, sohbeti veya sahibi değiştirmez", {
   for (change in c("request", "chat", "owner")) {
     env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
-                            "helpers_streaming_poll_lifecycle.R", "server_handler_true_streaming.R"))
+                            "helpers_streaming_poll_lifecycle.R", "helpers_llm_true_streaming_task.R",
+                            "server_handler_true_streaming.R"))
     env$normalize_character_id <- identity
     env$get_characters_data <- function() NULL
     env$format_timestamp <- function() "zaman"
@@ -403,11 +404,11 @@ test_that("durdurulan SSE kısmi yanıtı geçerlidir fakat yeni istek bayat son
   env$safe_source <- function(path, envir) {
     if (basename(path) == "helpers_db_chat_mutations.R") {
       envir$mergen_canonical_user_id <- mergen_canonical_user_id
-      envir$log_ai_usage <- function(...) NULL
+      envir$log_ai_usage <- function(...) 1L
       envir$save_message_to_db <- function(chat, message, new_chat, receipt) {
         expect_true(receipt)
         expect_identical(chat, 7L)
-        expect_identical(message$prompt_guard, list(user_id = 7L, message_id = 23L))
+        expect_identical(message$prompt_guard, list(first_response = TRUE, user_id = 7L, message_id = 23L))
         list(chat_id = chat, db_id = env$save_message_to_db(chat, message), message_count = 2L)
       }
     }

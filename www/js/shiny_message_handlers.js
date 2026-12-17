@@ -16,34 +16,60 @@ $(document).ready(function() {
     document.body.appendChild(canliBolge);
   }
 
+  // Balonsuz görünümde yalnız hiç düzenlenmemiş son sesli ek çıkarılabilir.
+  let sesEki = null;
+  document.addEventListener?.('input', e => {
+    if (sesEki && e.target === sesEki.alan) sesEki = null;
+  });
+  function taslagiGuncelle(alan, deger, fark) {
+    const { selectionStart: bas, selectionEnd: son, selectionDirection: yon } = alan;
+    alan.value = deger;
+    if (Number.isInteger(bas) && Number.isInteger(son) && typeof alan.setSelectionRange === 'function') {
+      try { alan.setSelectionRange(Math.max(0, bas + fark), Math.max(0, son + fark), yon); } catch (e) {}
+    }
+    window.adjustTextareaHeight?.(alan);
+    window.updateCharCounter?.();
+  }
+
   // Tek sonuç kanalı, balon modülü yokken de sesli retleri karşılar.
   Shiny.addCustomMessageHandler('mergenIstemSonucu', function(veri) {
     const balon = window.MergenBekleyenIstem;
     const sesli = typeof veri?.sesli_metin === 'string';
     const ham = sesli ? veri.sesli_metin : veri?.text;
+    if (veri?.ses_id || typeof ham === 'string') {
+      if (veri.sahip_nesli !== (window.mergenIstemSahipNesli || 0)) return;
+    }
     if (veri?.durum !== 'ret' || typeof ham !== 'string') {
       if (balon) balon.sonucuIsle(veri);
+      else if (veri?.durum === 'kabul' && sesEki && veri.ses_id === sesEki.id) {
+        const { alan, deger, uzunluk } = sesEki;
+        sesEki = null;
+        if (alan.value === deger) taslagiGuncelle(alan, deger.slice(uzunluk), -uzunluk);
+      }
       return;
     }
-    if (veri.sahip_nesli !== (window.mergenIstemSahipNesli || 0)) return;
     const metin = ham.replace(/\r\n?/g, '\n');
-    if (!metin.trim()) return;
+    const ekVar = !!document.querySelector('#file_prompt_indicator_ui')?.children?.length;
+    const uyari = ekVar ? ' Göndermeden önce dosya seçimini kontrol edin.' : '';
+    if (!metin.trim()) {
+      if (!sesli && canliBolge) canliBolge.textContent = 'Dosya istemi gönderilmedi.' +
+        (uyari || ' Lütfen dosyayı yeniden ekleyin.');
+      return;
+    }
     if (balon) {
       if (!balon.sonucuIsle({ ...veri, sesli_metin: metin })) return;
     } else {
       const alan = window.getMergenChatInputElement?.();
       if (!alan) return;
-      if (alan.value !== metin) {
+      const tekrar = sesEki && veri.ses_id === sesEki.id && alan.value === sesEki.deger;
+      if (!tekrar && alan.value !== metin) {
         const ek = metin + (alan.value ? '\n' : '');
-        const { selectionStart, selectionEnd, selectionDirection } = alan;
-        alan.value = ek + alan.value;
-        alan.setSelectionRange(selectionStart + ek.length, selectionEnd + ek.length, selectionDirection);
-        window.adjustTextareaHeight?.(alan);
-        window.updateCharCounter?.();
+        taslagiGuncelle(alan, ek + alan.value, ek.length);
+        sesEki = veri.ses_id ? { id: veri.ses_id, alan, deger: alan.value, uzunluk: ek.length } : null;
       }
     }
     if (canliBolge) canliBolge.textContent = (sesli ? 'Sesli istem' : 'İstem') +
-      ' gönderilmedi. Metin giriş alanında.' +
+      ' gönderilmedi. Metin giriş alanında.' + uyari +
       (balon?.varMi() ? ' Diğer istem gönderiliyor…' : '');
   });
 
@@ -54,6 +80,7 @@ $(document).ready(function() {
   }
 
   Shiny.addCustomMessageHandler('mergenBekleyenIstemSifirla', function(veri) {
+    sesEki = null;
     const nesil = veri && veri.nesil;
     if (Number.isSafeInteger(nesil)) {
       window.mergenIstemSahipNesli = Math.max(window.mergenIstemSahipNesli || 0, nesil);

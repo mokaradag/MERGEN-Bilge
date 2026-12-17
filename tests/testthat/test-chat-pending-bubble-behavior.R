@@ -57,7 +57,8 @@ if (requireNamespace("shiny", quietly = TRUE)) {
       },
       current_user_id = 7L, file_manager_data = NULL, session_files = shiny::reactiveVal(list()),
       file_to_add = shiny::reactiveVal(NULL),
-      stt_data = list(start_session = function() NULL, final_text = kayit$ses %||% shiny::reactiveVal(""))
+      stt_data = list(start_session = function() NULL, oturum_jetonu = function() kayit$jeton,
+                      final_text = kayit$ses %||% shiny::reactiveVal(""))
     )
   }
 }
@@ -497,7 +498,7 @@ testthat::test_that("yalnız bekleyen yanıt nedeniyle reddedilen sesli istem ta
   expect_identical(kayit$gonderilen, c("İlk ses", "İlk ses", "İkinci ses"))
   expect_identical(kayit$sesli, kayit$gonderilen)
   expect_length(.istem_sonuclari(kayit), 1L)
-  expect_identical(.istem_sonuclari(kayit)[[1]]$message, list(durum = "ret", sesli_metin = "İlk ses", sahip_nesli = 0L))
+  expect_identical(.istem_sonuclari(kayit)[[1]]$message, list(durum = "ret", sesli_metin = "İlk ses", ses_id = 1L, sahip_nesli = 0L))
 })
 
 test_that("balonsuz yazılı gönderimde yalnız bekleyen kayıt reddi taslağı geri verir", {
@@ -511,4 +512,35 @@ test_that("balonsuz yazılı gönderimde yalnız bekleyen kayıt reddi taslağı
   expect_length(.istem_sonuclari(kayit), 1L)
   expect_identical(.istem_sonuclari(kayit)[[1]]$message,
                    list(durum = "ret", text = "Yazı", sahip_nesli = 0L))
+})
+
+test_that("aynı ses kaydının reddi ve kabulü aynı kimliği taşır, yeni kayıt ayrılır", {
+  kayit <- new.env()
+  kayit$ses <- shiny::reactiveVal("")
+  kayit$jeton <- 1L
+  env <- .istem_ortami(kayit)
+  gonder <- function(text, values) {
+    if (length(kayit$sesli) != 3L) return("bekleyen_yanit")
+    kabul <- kayit$ud$mergen_istem_kabul_bildir
+    kabul(list(id = "a"))
+    kabul(list(id = "a"))
+  }
+  shiny::testServer(function(input, output, session) {
+    kayit$ud <- session$userData
+    .istem_sunucusu(env, kayit, TRUE, gonder)(input, output, session)
+  }, {
+    for (i in 1:3) {
+      kayit$ses("Aynı ses")
+      session$flushReact()
+      expect_null(kayit$ud$mergen_istem_kabul_bildir)
+    }
+    kayit$jeton <- 2L
+    kayit$ses("")
+    session$flushReact()
+    kayit$ses("Aynı ses")
+    session$flushReact()
+  })
+  sonuc <- .istem_sonuclari(kayit)
+  expect_identical(vapply(sonuc, function(s) s$message$ses_id, integer(1)), c(1L, 1L, 1L, 2L))
+  expect_identical(vapply(sonuc, function(s) s$message$durum, character(1)), c("ret", "ret", "kabul", "ret"))
 })

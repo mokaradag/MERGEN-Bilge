@@ -113,11 +113,11 @@ mergen_stream_worker_prepare <- function() {
     }))), error = function(e) NULL)
   nesil <- state$standby_generation <- new.env(parent = emptyenv())
   # Kuyruk boş kalsa da takılı başlangıcı bir kez denetle. Hata döngüsünde yeni süreç açma.
-  if (!is.null(state$standby)) mergen_cancellable_worker_schedule(function() {
+  if (!is.null(state$standby)) tryCatch(mergen_cancellable_worker_schedule(function() {
     if (identical(nesil, state$standby_generation) && !is.null(state$standby) &&
         !mergen_stream_worker_ready(state$standby))
       mergen_stream_worker_release()
-  }, delay = 30)
+  }, delay = 30), error = function(e) mergen_stream_worker_release())
   invisible(NULL)
 }
 
@@ -156,13 +156,17 @@ mergen_stream_worker_release <- function(shutdown = FALSE) {
   if (is.null(state$standby)) return(TRUE)
   process <- state$standby
   state$retiring <- TRUE
+  # Yalnız iş için boşaltılan yuva gecikmeli açılırsa boşta hazırlığı tamamla.
+  is_icin <- length(state$jobs) > 0L && !shutdown
   temizle <- function() {
     if (identical(process, state$standby)) {
       state$standby <- NULL
       state$retiring <- state$retire_poll <- state$standby_quarantined <- FALSE
+      if (is_icin && isTRUE(state$warming) && !length(state$jobs)) mergen_stream_worker_prepare()
     }
   }
   if (shutdown) {
+    state$retire_poll <- FALSE
     for (i in seq_len(3L)) {
       if (mergen_process_stop(process)) break
       try(process$wait(50L), silent = TRUE)
@@ -179,6 +183,11 @@ mergen_stream_worker_release <- function(shutdown = FALSE) {
     state$retire_poll <- TRUE
     mergen_retire_process(process, temizle, on_uncertain = function() {
       if (identical(process, state$standby)) state$standby_quarantined <- TRUE
+    }, on_schedule_error = function() {
+      if (identical(process, state$standby)) {
+        state$retire_poll <- FALSE
+        state$standby_quarantined <- TRUE
+      }
     })
   }
   is.null(state$standby)

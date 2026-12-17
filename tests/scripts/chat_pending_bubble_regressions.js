@@ -193,7 +193,11 @@ context.localStorage = { getItem: () => null };
 vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../www/js/shiny_message_handlers.js'), 'utf8'), context);
 // Balon betiği hiç çalışmadan da gerçek sonuç işleyicisi taslağı korur.
 context.getMergenChatInputElement = () => input;
-input.setSelectionRange = (bas, son) => { input.selectionStart = bas; input.selectionEnd = son; };
+input.setSelectionRange = (bas, son, yon) => {
+  input.selectionStart = bas;
+  input.selectionEnd = son;
+  input.selectionDirection = yon;
+};
 function sesliRet(metin, nesil = 0) {
   shinyHandlers.mergenIstemSonucu({ durum: 'ret', sesli_metin: metin, sahip_nesli: nesil });
 }
@@ -1475,6 +1479,37 @@ const once = sent.length;
 trigger('click', '#send_stop_btn', btn);
 assert.equal(sent.length, once);
 
+const sesSonucu = (durum, id, metin) => shinyHandlers.mergenIstemSonucu({
+  durum, ses_id: id, sesli_metin: metin, sahip_nesli: context.mergenIstemSahipNesli || 0
+});
+userType('');
+sendClick('A\n');
+const sonYazi = lastId();
+ilerlet(60000);
+sesSonucu('ret', 1, 'Sesli');
+sesSonucu('ret', 1, 'Sesli');
+assert.equal(input.value, 'Sesli\nA\n');
+result(sonYazi, 'kabul', 'msg_son');
+assert.equal(input.value, 'Sesli');
+await temizle();
+userType('İlk ses\nTaslak');
+input.setSelectionRange(1, 3, 'backward');
+ekAlani.appendChild(el('span', { class: 'file-chip' }));
+sesSonucu('ret', 2, 'İlk ses');
+assert.match(liveText(), /dosya seçimini/);
+assert.equal(input.value, 'İlk ses\nİlk ses\nTaslak');
+assert.equal(input.selectionDirection, 'backward');
+sesSonucu('kabul', 2);
+assert.equal(input.value, 'İlk ses\nTaslak');
+assert.equal(input.selectionDirection, 'backward');
+assert.equal(input.selectionStart, 1);
+assert.equal(ekAlani.children.length, 1);
+ekAlani.removeChild(ekAlani.children[0]);
+sesSonucu('ret', 3, 'Soru');
+userType('Sorular\nİlk ses\nTaslak', 7);
+sesSonucu('kabul', 3);
+assert.equal(input.value, 'Sorular\nİlk ses\nTaslak');
+userType('');
 input.value = 'ABCD';
 input.setSelectionRange(1, 3);
 sesliRet('bir\r\niki', context.mergenIstemSahipNesli);
@@ -1509,5 +1544,30 @@ sesliRet('Sesli çağrı', 17);
 assert.match(liveText(), /Metin giriş alanında/);
 assert.equal(input.value, 'Sesli çağrı\ntaslak');
 assert.equal(sent.length, sesOnce);
+const sec = input.setSelectionRange;
+input.setSelectionRange = undefined;
+input.value = 'Taslak';
+sesSonucu('ret', 4, 'İstanbul');
+sesSonucu('ret', 4, 'İstanbul');
+assert.equal(input.value, 'İstanbul\nTaslak');
+sesSonucu('kabul', 4);
+assert.equal(input.value, 'Taslak');
+input.setSelectionRange = sec;
+const fazla = 'ğ'.repeat(19990);
+input.value = fazla;
+sesliRet('Sesli deneme', 17);
+sendClick(input.value);
+assert.equal(sent.length, sesOnce);
+assert.equal(input.value, 'Sesli deneme\n' + fazla);
+sendClick('😀'.repeat(20000));
+assert.equal(sent.length, sesOnce + 1);
+for (const ek of [true, false]) {
+  if (ek) ekAlani.appendChild(el('span', { class: 'file-chip' }));
+  else ekAlani.removeChild(ekAlani.children[0]);
+  input.value = 'Korunan taslak';
+  shinyHandlers.mergenIstemSonucu({ durum: 'ret', text: '', sahip_nesli: 17 });
+  assert.match(liveText(), ek ? /dosya seçimini/ : /yeniden ekleyin/);
+  assert.equal(input.value, 'Korunan taslak');
+}
 console.log('chat_pending_bubble_regressions: OK');
 })().catch(e => { console.error(e); process.exit(1); });

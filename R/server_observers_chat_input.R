@@ -95,6 +95,8 @@ chatInputObserversInit <- function(input, session, values, settings_data,
   # Aynı istemci kimliğiyle yeniden teslim edilen istem ikinci kez işlenmez;
   # ilk sonucu yeniden bildirilir. Oturum kapsamlı ve sınırlıdır (son 32 kimlik).
   islenen_istemler <- list()
+  sesli_ret <- NULL
+  sesli_sira <- 0L
   # Aynı oturumda sahip değişince (ya da kimlik/yetki düşünce) önceki sahibin
   # sonuçlanmamış istemleri istemcide metni geri yüklenmeden düşer; yeni
   # sahibin girdisine eski sahibin istemi taşınmaz. Kimlik önbelleği sıfırlanır.
@@ -108,6 +110,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
   if (exists("mergen_session_on_owner_change", mode = "function", inherits = TRUE)) {
     mergen_session_on_owner_change(session, function(neden) {
       islenen_istemler <<- list()
+      sesli_ret <<- NULL
       try(session$sendCustomMessage("mergenBekleyenIstemSifirla", list(neden = neden, nesil = kimlik_nesli())), silent = TRUE)
     })
   }
@@ -281,9 +284,22 @@ chatInputObserversInit <- function(input, session, values, settings_data,
   observeEvent(stt_data$final_text(), {
     txt <- stt_data$final_text()
     if (nzchar(txt)) {
+      # Yalnız aynı kayıt penceresindeki değişmemiş döküm yeniden deneniyor.
+      jeton <- if (is.function(stt_data$oturum_jetonu)) stt_data$oturum_jetonu()
+      if (!is.null(jeton) && !is.null(sesli_ret) && identical(jeton, sesli_ret$jeton) && identical(txt, sesli_ret$metin)) {
+        session$userData$mergen_istem_kabul_bildir <- function(mesaj) {
+          if (is.null(sesli_ret)) return(invisible(NULL))
+          session$sendCustomMessage("mergenIstemSonucu",
+            list(durum = "kabul", ses_id = sesli_sira, sahip_nesli = kimlik_nesli()))
+          sesli_ret <<- NULL
+        }
+        on.exit(session$userData$mergen_istem_kabul_bildir <- NULL, add = TRUE)
+      } else sesli_ret <<- NULL
       if (identical(send_message(txt, sesli_istem = TRUE), "bekleyen_yanit")) {
+        if (is.null(sesli_ret)) sesli_sira <<- sesli_sira + 1L
+        sesli_ret <<- list(jeton = jeton, metin = txt)
         session$sendCustomMessage("mergenIstemSonucu",
-          list(durum = "ret", sesli_metin = txt, sahip_nesli = kimlik_nesli()))
+          list(durum = "ret", sesli_metin = txt, ses_id = sesli_sira, sahip_nesli = kimlik_nesli()))
         # Aynı döküm sonraki onayda yeniden olay üretebilsin.
         stt_data$final_text("")
       }

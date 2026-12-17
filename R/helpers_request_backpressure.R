@@ -33,10 +33,12 @@
 #   slots : token -> list(kind, ts)
 #   stats : kind -> list(admitted, rejected, expired)
 #   seq   : monotonik token sayacı
-.mergen_backpressure_state <- new.env(parent = emptyenv())
-.mergen_backpressure_state$slots <- list()
-.mergen_backpressure_state$stats <- list()
-.mergen_backpressure_state$seq <- 0L
+if (!exists(".mergen_backpressure_state", inherits = FALSE)) {
+  .mergen_backpressure_state <- new.env(parent = emptyenv())
+  .mergen_backpressure_state$slots <- list()
+  .mergen_backpressure_state$stats <- list()
+  .mergen_backpressure_state$seq <- 0L
+}
 
 if (!exists("%||%", mode = "function", inherits = TRUE)) {
   `%||%` <- function(a, b) if (is.null(a)) b else a
