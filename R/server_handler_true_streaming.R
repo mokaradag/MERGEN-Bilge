@@ -306,7 +306,7 @@ handle_true_streaming_mode <- function(ctx) {
     # sonucu beklemez; geri çağrı yalnız kendi isteğini serbest bırakır.
     usage <- list(model = ctx$model_selected, duration = sure_degeri, success = request_success)
     session$userData$son_tamamlanan_akis <- req_id
-    mergen_stream_finish_write(ctx, stream_env, values$messages[[idx]], usage,
+    makbuz <- mergen_stream_finish_write(ctx, stream_env, values$messages[[idx]], usage,
                                cleanup_streaming_state, function() {
       mergen_stream_dispatch_followups(
         session = session,
@@ -320,6 +320,18 @@ handle_true_streaming_mode <- function(ctx) {
         apply_guard = function() mergen_stream_request_current(ctx, stream_env, completed = TRUE)
       )
     })
+    if (isTRUE(request_success)) {
+      # Durdur yalnız üretim süresince görünür. Devam istemi yazı sırasını bekleyebilir.
+      kayit <- new.env(parent = emptyenv())
+      kayit$id <- req_id
+      kayit$gecerli <- function() mergen_stream_request_current(ctx, stream_env, completed = TRUE) &&
+        mergen_stream_write_valid(ctx, stream_env, stream_env$chat_id)
+      session$userData$son_akis_kaydi <- kayit
+      kayit$makbuz <- promises::finally(makbuz, function() {
+        if (identical(session$userData$son_akis_kaydi, kayit)) session$userData$son_akis_kaydi <- NULL
+      })
+      ctx$reset_chat_state_fn()
+    }
     on.exit(NULL)
     invisible(NULL)
   }

@@ -331,9 +331,8 @@ mergen_stream_finish_write <- function(ctx, stream, message, usage, cleanup, fol
       if (usage$success && isTRUE(stream$pk_validated) && mergen_stream_may_publish(ctx, stream) &&
           sum(vapply(ctx$values$messages, function(m) identical(m$id, message$id), logical(1))) == 1L) followups()
     })
-    invisible(NULL)
+    !is.null(result) && !isTRUE(stream$bayat_istem)
   }
   work <- promises::then(mergen_stream_prompt_write(ctx, stream), save_response)
-  promises::then(work, finish, onRejected = function(e) finish(NULL, e))
-  invisible(NULL)
+  invisible(promises::then(work, finish, onRejected = function(e) finish(NULL, e)))
 }

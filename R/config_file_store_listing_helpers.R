@@ -280,6 +280,9 @@
   df <- .file_store_deduplicate_rows(df)
 
   filesystem_paths <- .file_store_user_dir_paths(user_id)
+  # İndekste görünen aynı fiziksel yolu her dosya için tekrar kovada arama.
+  # Farklı yollar ve indeks dışı dosyalar olağan ad çözümlemesinden geçer.
+  filesystem_paths <- filesystem_paths[!filesystem_paths %in% df$path]
   if (!length(filesystem_paths)) {
     return(df)
   }

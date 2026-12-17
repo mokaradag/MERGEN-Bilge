@@ -114,6 +114,10 @@ chatInputObserversInit <- function(input, session, values, settings_data,
       try(session$sendCustomMessage("mergenBekleyenIstemSifirla", list(neden = neden, nesil = kimlik_nesli())), silent = TRUE)
     })
   }
+  sonucu_sakla <- function(kimlik, sonuc) {
+    islenen_istemler[[kimlik]] <<- sonuc
+    if (length(islenen_istemler) > 32L) islenen_istemler <<- utils::tail(islenen_istemler, 32L)
+  }
   istemi_isle <- function(istem) {
     # Nesne (adlandırılmış liste) olmayan yük alan erişiminde hata verip oturumu
     # kapatabilirdi; reddedilir. Boş metinli nesne (yalnız dosya istemi) geçerlidir.
@@ -143,6 +147,39 @@ chatInputObserversInit <- function(input, session, values, settings_data,
     if (nzchar(istem_kimligi) && istem_kimligi %in% names(islenen_istemler)) {
       try(session$sendCustomMessage("mergenIstemSonucu", islenen_istemler[[istem_kimligi]]), silent = TRUE)
       return(invisible(NULL))
+    }
+    # Kullanıcı son yanıt kaydedilirken Gönder'e basarsa aynı görünümde tek
+    # istem bekler. Değişen bağlama veya başka söyleşiye kendiliğinden gönderilmez.
+    kayit <- session$userData$son_akis_kaydi
+    if (nzchar(istem_kimligi) && !is.null(kayit) && identical(kayit$id, active_request_id()) &&
+        kayit$gecerli() && !isTRUE(values$is_sending)) {
+      if (identical(kayit$bekleyen, istem_kimligi)) return(invisible(NULL))
+      if (is.null(kayit$bekleyen)) {
+        kayit$bekleyen <- istem_kimligi
+        ekler <- session_files()
+        model <- settings_data$model_selection
+        bitti <- FALSE
+        devam <- function(ok) shiny::isolate({
+          if (bitti) return(invisible(NULL))
+          bitti <<- TRUE
+          iptal()
+          if (!isTRUE(nesil == kimlik_nesli()) || (is.function(session$isClosed) && session$isClosed()))
+            return(invisible(NULL))
+          if (isTRUE(ok) && kayit$gecerli() && is.null(active_request_id()) &&
+              identical(model, settings_data$model_selection) && identical(ekler, session_files())) {
+            istemi_isle(istem)
+          } else {
+            ret <- list(client_id = istem_kimligi, durum = "ret")
+            sonucu_sakla(istem_kimligi, ret)
+            session$sendCustomMessage("mergenIstemSonucu", ret)
+          }
+          invisible(NULL)
+        })
+        # Uzayan kayıtta taslağı geri ver. Geç makbuz yeniden gönderim başlatamaz.
+        iptal <- later::later(function() devam(FALSE), delay = 10)
+        promises::then(kayit$makbuz, devam, onRejected = function(e) devam(FALSE))
+        return(invisible(NULL))
+      }
     }
     # Kaydı başarısız mesajın kimliği character(0)/NA olabilir: "" sayılır ki
     # iki eksik kimlik eşleşip eklenen mesaj "ret" sanılmasın; konuma düşülür.
@@ -188,8 +225,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
         son_kimlik <- if (length(eklenen)) kimlik(eklenen[[length(eklenen)]]) else ""
         if (nzchar(son_kimlik)) sonuc$mesaj_id <- son_kimlik
       }
-      islenen_istemler[[istem_kimligi]] <<- sonuc
-      if (length(islenen_istemler) > 32L) islenen_istemler <<- utils::tail(islenen_istemler, 32L)
+      sonucu_sakla(istem_kimligi, sonuc)
       if (is.null(erken_kabul)) {
         try(session$sendCustomMessage("mergenIstemSonucu", sonuc), silent = TRUE)
       }

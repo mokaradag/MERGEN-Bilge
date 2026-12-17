@@ -125,8 +125,9 @@ $(document).ready(function() {
 
     const $bar = $progress.find('.progress-bar');
     const text = ($bar.text() || '').trim();
-    // Ortak ilerleme çubuğunu yalnızca tek Shiny yüklemesi kullanabilir.
-    const suruyor = $progress.hasClass('active');
+    // Shiny boş çubuğu da active sınıfıyla oluşturur. İlk seçimi kilitleme.
+    const input = document.getElementById('file_manager_module-bulk_upload');
+    const suruyor = !!input?.files?.length && $progress.hasClass('active');
     $('#file_manager_module-bulk_upload, #file_manager_module-clear_pending_files').prop('disabled', suruyor);
     const ready = !suruyor && !$bar.hasClass('progress-bar-danger') &&
       (text === 'Upload complete' || text === 'Aktarım için hazır');

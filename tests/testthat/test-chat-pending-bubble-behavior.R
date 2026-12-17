@@ -41,7 +41,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
     )
     env$chatInputObserversInit(
       input = input, session = yakalayan, values = values, settings_data = list(),
-      stop_generation = shiny::reactiveVal(FALSE), active_request_id = shiny::reactiveVal(NULL),
+      stop_generation = shiny::reactiveVal(FALSE), active_request_id = kayit$etkin %||% shiny::reactiveVal(NULL),
       reset_chat_state = function() kayit$sifirlama <- (kayit$sifirlama %||% 0L) + 1L,
       send_message = function(text, sesli_istem = FALSE) {
         if (isTRUE(sesli_istem)) kayit$sesli <- c(kayit$sesli, text)
@@ -55,7 +55,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
                                     list(list(id = paste0("msg_", kayit$sayac), type = "user", content = text)))
         }
       },
-      current_user_id = 7L, file_manager_data = NULL, session_files = shiny::reactiveVal(list()),
+      current_user_id = 7L, file_manager_data = NULL, session_files = kayit$ekler %||% shiny::reactiveVal(list()),
       file_to_add = shiny::reactiveVal(NULL),
       stt_data = list(start_session = function() NULL, oturum_jetonu = function() kayit$jeton,
                       final_text = kayit$ses %||% shiny::reactiveVal(""))
@@ -543,4 +543,38 @@ test_that("aynı ses kaydının reddi ve kabulü aynı kimliği taşır, yeni ka
   sonuc <- .istem_sonuclari(kayit)
   expect_identical(vapply(sonuc, function(s) s$message$ses_id, integer(1)), c(1L, 1L, 1L, 2L))
   expect_identical(vapply(sonuc, function(s) s$message$durum, character(1)), c("ret", "ret", "kabul", "ret"))
+})
+
+test_that("kayıt sürerken gelen devam istemi yalnız aynı söyleşide ve tek kez işlenir", {
+  for (durum in c("tamam", "gezinme", "hata", "ek değişikliği", "sahip değişikliği")) {
+    kayit <- new.env()
+    kayit$mesajlar <- list()
+    kayit$etkin <- shiny::reactiveVal("ilk")
+    kayit$ekler <- shiny::reactiveVal(list())
+    env <- .istem_ortami(kayit)
+    shiny::testServer(.istem_sunucusu(env, kayit, TRUE), {
+      is <- new.env()
+      is$id <- "ilk"
+      is$gecerli <- function() isTRUE(is$ayni)
+      is$ayni <- TRUE
+      is$makbuz <- promises::promise(function(resolve, reject) is$bitir <- resolve)
+      session$userData$son_akis_kaydi <- is
+      for (i in 1:2) session$setInputs(send_prompt_from_js = list(
+        text = "Devam", client_id = "ikinci", nonce = i))
+      expect_null(kayit$gonderilen)
+      expect_length(.istem_sonuclari(kayit), 0L)
+      if (durum == "gezinme") is$ayni <- FALSE
+      if (durum == "ek değişikliği") kayit$ekler(list("başka.txt"))
+      if (durum == "sahip değişikliği") session$userData$kimlik_nesli <- 1L
+      kayit$etkin(NULL)
+      session$userData$son_akis_kaydi <- NULL
+      is$bitir(durum != "hata")
+      for (i in 1:10) later::run_now(0)
+      expect_identical(kayit$gonderilen, if (durum == "tamam") "Devam" else NULL)
+      if (durum != "sahip değişikliği") {
+        expect_length(.istem_sonuclari(kayit), 1L)
+        expect_identical(.istem_sonuclari(kayit)[[1]]$message$durum, if (durum == "tamam") "kabul" else "ret")
+      }
+    })
+  }
 })

@@ -7,16 +7,13 @@
 #           satırla şişiriyordu. Satır akış başına YALNIZCA bir kez yazılmalıdır.
 # ==============================================================================
 
-test_that("ilk ham HTTP parçası satırı akıl yürütme akışında yalnızca bir kez yazılır", {
-  skip_if_not_installed("curl")
-  skip_if_not_installed("jsonlite")
-
+.akis_deney_ortami <- function() {
   kok <- resolve_repo_root_for_tests()
   env <- new.env(parent = globalenv())
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
-  loglar <- character(0)
+  env$loglar <- character(0)
   env$log_info <- function(msg, ...) {
-    loglar <<- c(loglar, as.character(msg)[1])
+    env$loglar <- c(env$loglar, as.character(msg)[1])
     invisible(NULL)
   }
   env$get_local_model_capabilities <- function(model) {
@@ -35,6 +32,14 @@ test_that("ilk ham HTTP parçası satırı akıl yürütme akışında yalnızca
   source(file.path(kok, "R/helpers_llm_response_postprocess.R"), encoding = "UTF-8", local = env)
   suppressWarnings(source(file.path(kok, "R/helpers_llm_sse.R"), encoding = "UTF-8", local = env))
 
+  env
+}
+
+test_that("ilk ham HTTP parçası satırı akıl yürütme akışında yalnızca bir kez yazılır", {
+  skip_if_not_installed("curl")
+  skip_if_not_installed("jsonlite")
+
+  env <- .akis_deney_ortami()
   olay <- function(delta) {
     paste0("data: ", jsonlite::toJSON(list(choices = list(list(delta = delta))),
                                       auto_unbox = TRUE), "\n\n")
@@ -48,11 +53,12 @@ test_that("ilk ham HTTP parçası satırı akıl yürütme akışında yalnızca
 
   testthat::local_mocked_bindings(
     new_handle = function(...) list(),
+    handle_data = function(handle) list(status_code = 200L),
     handle_setheaders = function(handle, ...) invisible(NULL),
     handle_setopt = function(handle, ...) invisible(NULL),
     curl_fetch_stream = function(url, fun, handle, ...) {
       for (p in parcalar) fun(charToRaw(p))
-      list(status_code = 200L)
+      stop("Bitişten sonra bağlantının kapanması beklendi.")
     },
     .package = "curl"
   )
@@ -63,39 +69,16 @@ test_that("ilk ham HTTP parçası satırı akıl yürütme akışında yalnızca
   expect_true(isTRUE(sonuc$success), info = as.character(sonuc$error %||% ""))
   expect_identical(sonuc$content, "Yanit")
 
-  ilk_parca <- grepl("ilk ham HTTP", loglar, fixed = TRUE)
+  ilk_parca <- grepl("ilk ham HTTP", env$loglar, fixed = TRUE)
   expect_identical(sum(ilk_parca), 1L)
-  expect_identical(sum(grepl("ilk delta", loglar, fixed = TRUE)), 1L)
+  expect_identical(sum(grepl("ilk delta", env$loglar, fixed = TRUE)), 1L)
 })
 
 test_that("ilk bayt zamanı yarım UTF-8 harfle biten ilk parçada ölçülür", {
   skip_if_not_installed("curl")
   skip_if_not_installed("jsonlite")
 
-  kok <- resolve_repo_root_for_tests()
-  env <- new.env(parent = globalenv())
-  env$`%||%` <- function(a, b) if (is.null(a)) b else a
-  loglar <- character(0)
-  env$log_info <- function(msg, ...) {
-    loglar <<- c(loglar, as.character(msg)[1])
-    invisible(NULL)
-  }
-  env$get_local_model_capabilities <- function(model) {
-    list(stream_reasoning = TRUE, allow_reasoning_fallback = FALSE)
-  }
-  env$resolve_local_llm_credentials <- function(model) {
-    list(endpoint = "http://localhost:1234/v1/chat/completions",
-         default_api_key = "", allow_user_key = FALSE)
-  }
-  env$should_omit_temperature <- function(model) FALSE
-  env$apply_model_request_overrides <- function(body, model) body
-  env$should_allow_reasoning_fallback <- function(...) FALSE
-
-  source(file.path(kok, "R/helpers_llm_stream_io.R"), encoding = "UTF-8", local = env)
-  source(file.path(kok, "R/helpers_llm_sse_events.R"), encoding = "UTF-8", local = env)
-  source(file.path(kok, "R/helpers_llm_response_postprocess.R"), encoding = "UTF-8", local = env)
-  suppressWarnings(source(file.path(kok, "R/helpers_llm_sse.R"), encoding = "UTF-8", local = env))
-
+  env <- .akis_deney_ortami()
   olay <- function(delta) {
     paste0("data: ", jsonlite::toJSON(list(choices = list(list(delta = delta))),
                                       auto_unbox = TRUE), "\n\n")
@@ -110,13 +93,14 @@ test_that("ilk bayt zamanı yarım UTF-8 harfle biten ilk parçada ölçülür",
 
   testthat::local_mocked_bindings(
     new_handle = function(...) list(),
+    handle_data = function(handle) list(status_code = 200L),
     handle_setheaders = function(handle, ...) invisible(NULL),
     handle_setopt = function(handle, ...) invisible(NULL),
     curl_fetch_stream = function(url, fun, handle, ...) {
       fun(ham_parcalar[[1]])
-      ilk_sonrasi <<- sum(grepl("ilk ham HTTP", loglar, fixed = TRUE))
+      ilk_sonrasi <<- sum(grepl("ilk ham HTTP", env$loglar, fixed = TRUE))
       fun(ham_parcalar[[2]])
-      list(status_code = 200L)
+      stop("Bitişten sonra bağlantının kapanması beklendi.")
     },
     .package = "curl"
   )
@@ -127,5 +111,33 @@ test_that("ilk bayt zamanı yarım UTF-8 harfle biten ilk parçada ölçülür",
   expect_true(isTRUE(sonuc$success), info = as.character(sonuc$error %||% ""))
   expect_identical(sonuc$content, "\u015fey")
   expect_identical(ilk_sonrasi, 1L)
-  expect_identical(sum(grepl("ilk ham HTTP", loglar, fixed = TRUE)), 1L)
+  expect_identical(sum(grepl("ilk ham HTTP", env$loglar, fixed = TRUE)), 1L)
+})
+
+test_that("akış son parçayı korur ve bitiş bildirimiyle bağlantıyı beklemeden döner", {
+  env <- .akis_deney_ortami()
+  durum <- 200L
+  parcalar <- character()
+  testthat::local_mocked_bindings(
+    handle_data = function(handle) list(status_code = durum),
+    curl_fetch_stream = function(url, fun, handle, ...) {
+      for (p in parcalar) fun(charToRaw(enc2utf8(p)))
+      stop("Bitiş bildirimi göz ardı edildi.")
+    },
+    .package = "curl"
+  )
+  dosya <- withr::local_tempfile()
+  calistir <- function(durdur = NULL) env$call_local_llm_sse_worker(
+    list(list(type = "user", content = "Merhaba")), list(model_selection = "deneme"), dosya, durdur)
+  ilk <- 'data: {"choices":[{"delta":{"content":"Önce "},"finish_reason":null}]}\n\n'
+  son <- 'data: {"choices":[{"delta":{"content":"son"},"finish_reason":"stop"}]}\n\n'
+  parcalar <- c(ilk, paste0(son, ilk))
+  expect_identical(calistir()$content, "Önce son")
+  parcalar <- c(ilk, "data: [DO", "NE]\r\n\r\n")
+  expect_identical(calistir()$content, "Önce")
+  durum <- 503L
+  expect_identical(calistir()$error, "API_HTTP_ERROR_503")
+  durdur <- withr::local_tempfile()
+  file.create(durdur)
+  expect_true(calistir(durdur)$aborted)
 })

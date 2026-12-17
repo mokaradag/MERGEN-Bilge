@@ -353,12 +353,14 @@ call_local_llm_sse_worker <- function(chat_history,
       api_url
     ))
 
+    akis_bitti <- FALSE
     process_single_event <- function(parsed_event) {
       if (is.null(parsed_event)) {
         return(invisible(NULL))
       }
 
       if (isTRUE(parsed_event$done)) {
+        akis_bitti <<- TRUE
         return(invisible(NULL))
       }
 
@@ -445,6 +447,12 @@ call_local_llm_sse_worker <- function(chat_history,
         )
       }
 
+      # Bitiş nedeni son metinle aynı olayda gelebilir.
+      neden <- .llm_sse_safe_get(event_obj, list("choices", 1L, "finish_reason"))
+      if (is.character(neden) && length(neden) == 1L &&
+          neden %in% c("stop", "length", "content_filter", "tool_calls", "function_call")) {
+        akis_bitti <<- TRUE
+      }
       event_sources <- extract_llm_event_sources(event_obj)
       if (!is.null(event_sources) && length(event_sources) > 0) {
         accumulated_sources <<- event_sources
@@ -477,6 +485,10 @@ call_local_llm_sse_worker <- function(chat_history,
 		}
 		process_single_event(parsed_event)
 
+        if (akis_bitti) {
+          normalized <- ""
+          break
+        }
         normalized <- remainder
       }
 
@@ -516,7 +528,9 @@ call_local_llm_sse_worker <- function(chat_history,
       )
     }
 
-    response_meta <- curl::curl_fetch_stream(
+    # Sunucu bağlantıyı açık tutsa bile tam bitiş olayında okumayı bırak.
+    # curl bağlantıyı çıkışta kapatır. HTTP ve kullanıcı iptali denetimleri korunur.
+    response_meta <- withRestarts(curl::curl_fetch_stream(
       api_url,
       fun = function(raw_chunk) {
         if (streaming_should_stop(stop_file)) {
@@ -544,10 +558,11 @@ call_local_llm_sse_worker <- function(chat_history,
 
         event_buffer <<- paste0(event_buffer, chunk_text)
         process_event_buffer(force = FALSE)
+        if (akis_bitti) invokeRestart("mergen_sse_bitti", curl::handle_data(h))
         invisible(NULL)
       },
       handle = h
-    )
+    ), mergen_sse_bitti = identity)
 
     # Akış bittikten sonra buffer'da kalan tam baytları işle
     tail_text <- tryCatch(chunk_decoder$flush(), error = function(e) "")

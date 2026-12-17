@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 let izle;
 const dugumler = new Map();
-const secim = { files: [{ name: 'İstanbul-ölçüm.csv' }] };
+const secim = { files: [] };
 const olaylar = new Map();
 const gonderilen = [];
 
@@ -43,6 +43,7 @@ function dugum() {
 
 let yakalananDegisiklik;
 const belge = {
+  getElementById: () => secim,
   querySelector: () => ({}),
   addEventListener: (olay, isle, yakala) => {
     if (olay === 'change') yakalananDegisiklik = { isle, yakala };
@@ -51,6 +52,9 @@ const belge = {
 const durum = dugum();
 const cubuk = dugum();
 dugumler.set('#bulk_upload_div .shiny-file-input-progress', durum);
+const kilit = dugum();
+dugumler.set('#file_manager_module-bulk_upload, #file_manager_module-clear_pending_files', kilit);
+durum.addClass('active');
 const baglam = vm.createContext({
   document: belge,
   MutationObserver: class { constructor(fn) { izle = fn; } observe() {} },
@@ -59,6 +63,8 @@ const baglam = vm.createContext({
 });
 baglam.window = baglam;
 vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../www/js/file_handlers.js'), 'utf8'), baglam);
+assert.equal(kilit.disabled, false, 'Shiny boş çubuğu etkin çizse bile ilk seçim açık kalmalı');
+secim.files = [{ name: 'İstanbul-ölçüm.csv' }];
 const sec = () => olaylar.get('change:#file_manager_module-bulk_upload').call(secim);
 const tikla = btn => btn.click.call(btn, { preventDefault() {} });
 const aktifAnahtar = '#file_manager_module-execute_bulk_upload';
@@ -102,6 +108,7 @@ let btn = dugumler.get(aktifAnahtar);
 assert.equal(btn.disabled, true);
 cubuk.text('Upload complete'); // Dosya adı böyle olsa da aktarım sürüyor.
 izle();
+assert.equal(kilit.disabled, true, 'gerçek aktarım sürerken yeni seçim engellenmeli');
 tikla(btn);
 assert.equal(btn.disabled, true);
 assert.equal(gonderilen.length, 0);
@@ -109,6 +116,7 @@ assert.equal(gonderilen.length, 0);
 durum.removeClass('active');
 cubuk.addClass('progress-bar-danger');
 izle();
+assert.equal(kilit.disabled, false, 'hata sonrasında tekrar seçim yapılabilmeli');
 assert.equal(btn.disabled, true, 'aktarım hatası onay değildir');
 cubuk.removeClass('progress-bar-danger');
 izle();
