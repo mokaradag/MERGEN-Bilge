@@ -694,7 +694,10 @@ test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve �
   withr::local_options(mergen.cancellable_workers = 2L)
   env <- .cancellation_env()
   state <- env$.MERGEN_CANCELLABLE_WORKERS
-  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  denetim <- NULL
+  env$mergen_cancellable_worker_schedule <- function(callback, delay) {
+    if (delay == 30) denetim <<- callback
+  }
   state$warming <- TRUE
   env$mergen_stream_worker_prepare()
   worker <- state$standby
@@ -724,6 +727,8 @@ test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve �
                  function(value) response <<- value)
   expect_null(state$standby)
   expect_identical(state$jobs[[2L]]$process, worker)
+  expect_false(any(vapply(as.list(environment(denetim)), identical, logical(1), worker)))
+  denetim()
   worker$wait(10000L)
   expect_false(worker$is_alive())
   env$mergen_cancellable_worker_tick()
@@ -762,7 +767,9 @@ test_that("hazır akış işçisi sıradaki kayıt işinin tek yuvasını alamaz
 })
 
 test_that("bayat istem hazır sürece iletilmez ve belirsiz teslim tekrarlanmaz", {
+  withr::local_options(mergen.cancellable_workers = 2L)
   env <- .cancellation_env()
+  env$mergen_cancellable_worker_launch <- function(...) fail("Belirsiz teslim soğuk işçide tekrarlandı")
   env$mergen_cancellable_worker_schedule <- function(...) NULL
   state <- env$.MERGEN_CANCELLABLE_WORKERS
   calls <- failures <- 0L
@@ -900,4 +907,99 @@ test_that("ilk istemin iki işi yalnız ikisi de sığıyorsa birlikte başlar",
   expect_true(env$mergen_stream_pair_ready())
   state$jobs <- list(list(lane = "interactive", priority = 0L))
   expect_false(env$mergen_stream_pair_ready())
+})
+
+test_that("kapasite hatası hazır teslimi durdurur, çalışan işin sonucunu ve kuyruğu kaybetmez", {
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  state$standby <- list(is_alive = function() TRUE, get_state = function() "idle")
+  sonraki <- NULL
+  env$mergen_cancellable_worker_schedule <- function(callback, delay) sonraki <<- callback
+  env$mergen_cancellable_worker_capacity <- function(...) stop("Geçici kapasite hatası")
+  expect_false(env$mergen_stream_pair_ready())
+  expect_false(env$mergen_cancellable_worker_admissible("durable"))
+  sonuc <- NULL
+  baslayan <- 0L
+  canli <- TRUE
+  env$mergen_cancellable_worker_launch <- function(...) {
+    baslayan <<- baslayan + 1L
+    list(is_alive = function() canli, get_result = function() 42L)
+  }
+  promises::then(env$mergen_cancellable_worker_promise(raw(), function() TRUE), function(x) sonuc <<- x)
+  sonraki()
+  expect_identical(baslayan, 0L)
+  env$mergen_cancellable_worker_capacity <- function(...) 2L
+  sonraki()
+  expect_identical(baslayan, 1L)
+  env$mergen_cancellable_worker_capacity <- function(...) stop("Geçici kapasite hatası")
+  sonraki()
+  expect_true(state$scheduled)
+  canli <- FALSE
+  sonraki()
+  for (i in 1:10) later::run_now(0)
+  expect_identical(sonuc, 42L)
+  expect_length(state$jobs, 0L)
+})
+
+test_that("iki yuvada sonradan gelen dosya alımı ilk yazıyı modelin arkasına atmaz", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  canli <- TRUE
+  state$standby <- list(is_alive = function() canli, get_state = function() "idle",
+                        kill_tree = function() canli <<- FALSE)
+  baslayan <- character()
+  env$mergen_cancellable_worker_launch <- function(payload) {
+    baslayan <<- c(baslayan, rawToChar(payload))
+    list(is_alive = function() TRUE)
+  }
+  expect_true(env$mergen_stream_pair_ready())
+  yaz <- structure(function() TRUE, ilk_istem_sahibi = 42L)
+  model <- structure(function() TRUE, ilk_yazi_ile = TRUE)
+  env$mergen_cancellable_worker_promise(charToRaw("ilk"), yaz)
+  env$mergen_cancellable_worker_promise(structure(raw(), mergen_sse = TRUE), model)
+  env$mergen_cancellable_worker_promise(charToRaw("dosya"), function() TRUE, lane = "durable",
+                                       on_uncertain = function(e) NULL)
+  env$mergen_cancellable_worker_tick()
+  expect_identical(baslayan, c("ilk", "dosya"))
+  expect_null(state$jobs[[2]]$process)
+})
+
+test_that("ilk yazı zaman aşımı yoklamasından önce bitmişse makbuz bir kez okunur", {
+  env <- .cancellation_env()
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  okuma <- 0L
+  env$mergen_cancellable_worker_launch <- function(...) list(is_alive = function() FALSE,
+    get_result = function() { okuma <<- okuma + 1L; list(chat_id = 7L, db_id = 11L) })
+  sonuc <- NULL
+  yaz <- structure(function() TRUE, ilk_istem_sahibi = 42L)
+  promises::then(env$mergen_cancellable_worker_promise(raw(), yaz, timeout = 90),
+    function(x) sonuc <<- x, onRejected = function(e) sonuc <<- e)
+  env$mergen_cancellable_worker_tick()
+  env$.MERGEN_CANCELLABLE_WORKERS$jobs[[1]]$started <- Sys.time() - 91
+  for (i in 1:2) env$mergen_cancellable_worker_tick()
+  for (i in 1:10) later::run_now(0)
+  expect_identical(sonuc, list(chat_id = 7L, db_id = 11L))
+  expect_identical(okuma, 1L)
+})
+
+test_that("kapanışta belirsiz işçi yeniden açılışta bırakılır ve karantina sayısı düzelir", {
+  withr::local_options(mergen.cancellable_workers = 1L)
+  env <- .cancellation_env()
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_worker_monitor.R"), local = env, encoding = "UTF-8")
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  deneme <- 0L
+  state$standby <- list(is_alive = function() deneme < 4L,
+    kill_tree = function() deneme <<- deneme + 1L, kill = function(...) NULL, wait = function(...) NULL)
+  uyari <- NULL
+  env$log_warn <- function(msg) uyari <<- msg
+  expect_false(env$mergen_stream_worker_release(shutdown = TRUE))
+  expect_match(uyari, "doğrulanamadı")
+  expect_identical(env$get_worker_monitor_info()$cancellable_pool$quarantined_jobs, 1L)
+  state$warming <- TRUE
+  env$mergen_stream_worker_prepare()
+  expect_identical(deneme, 4L)
+  expect_null(state$standby)
+  expect_identical(env$get_worker_monitor_info()$cancellable_pool$quarantined_jobs, 0L)
 })

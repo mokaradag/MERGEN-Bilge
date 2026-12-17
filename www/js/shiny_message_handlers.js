@@ -3,6 +3,50 @@
 
 $(document).ready(function() {
 
+  let canliBolge = null;
+  // Ekran okuyucu bildirimi: meşgul balonun dışında, tek bir kibar canlı bölge.
+  // Bölge modül yüklenirken (boş) oluşturulur; aynı görevde oluşturulup
+  // doldurulan bir canlı bölgenin ilk duyurusu bazı ekran okuyucularda kaçar.
+  if (document.body && typeof document.createElement === 'function') {
+    canliBolge = document.createElement('div');
+    canliBolge.setAttribute('role', 'status');
+    canliBolge.setAttribute('aria-live', 'polite');
+    canliBolge.className = 'mergen-istem-canli-bolge';
+    canliBolge.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;';
+    document.body.appendChild(canliBolge);
+  }
+
+  // Tek sonuç kanalı, balon modülü yokken de sesli retleri karşılar.
+  Shiny.addCustomMessageHandler('mergenIstemSonucu', function(veri) {
+    const balon = window.MergenBekleyenIstem;
+    const sesli = typeof veri?.sesli_metin === 'string';
+    const ham = sesli ? veri.sesli_metin : veri?.text;
+    if (veri?.durum !== 'ret' || typeof ham !== 'string') {
+      if (balon) balon.sonucuIsle(veri);
+      return;
+    }
+    if (veri.sahip_nesli !== (window.mergenIstemSahipNesli || 0)) return;
+    const metin = ham.replace(/\r\n?/g, '\n');
+    if (!metin.trim()) return;
+    if (balon) {
+      if (!balon.sonucuIsle({ ...veri, sesli_metin: metin })) return;
+    } else {
+      const alan = window.getMergenChatInputElement?.();
+      if (!alan) return;
+      if (alan.value !== metin) {
+        const ek = metin + (alan.value ? '\n' : '');
+        const { selectionStart, selectionEnd, selectionDirection } = alan;
+        alan.value = ek + alan.value;
+        alan.setSelectionRange(selectionStart + ek.length, selectionEnd + ek.length, selectionDirection);
+        window.adjustTextareaHeight?.(alan);
+        window.updateCharCounter?.();
+      }
+    }
+    if (canliBolge) canliBolge.textContent = (sesli ? 'Sesli istem' : 'İstem') +
+      ' gönderilmedi. Metin giriş alanında.' +
+      (balon?.varMi() ? ' Diğer istem gönderiliyor…' : '');
+  });
+
   // Giriş alanı isteğe bağlı balon modülü yüklenmediğinde de sahip değişimini izler.
   function eskiTaslakGecmisiniEngelle(e) {
     if ((e.inputType === 'historyUndo' || e.inputType === 'historyRedo') &&
@@ -17,6 +61,7 @@ $(document).ready(function() {
     if (window.MergenBekleyenIstem) {
       window.MergenBekleyenIstem.sahipDegisti(veri);
     } else if ((!veri || veri.neden !== 'yetki_degisti') && window.getMergenChatInputElement) {
+      if (canliBolge) canliBolge.textContent = '';
       const input = window.getMergenChatInputElement();
       if (input) {
         input.value = '';

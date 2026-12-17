@@ -225,7 +225,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
       error = function(e) invisible(NULL)
     )
 
-    tryCatch(send_message(ham_metin), error = function(e) {
+    durum <- tryCatch(send_message(ham_metin), error = function(e) {
       if (is.null(erken_kabul)) stop(e)
       # Kabul bildirildi; istemi geri yükleme, ama oturumu da kilitli bırakma.
       active_request_id(NULL)
@@ -238,6 +238,11 @@ chatInputObserversInit <- function(input, session, values, settings_data,
       }
       showToast(session, "Mesajınız alındı ancak yanıt başlatılamadı.", "error")
     })
+    # Balon yoksa istem kimliği ve istemci tarafında saklanan kopya da yoktur.
+    if (!nzchar(istem_kimligi) && identical(durum, "bekleyen_yanit")) {
+      session$sendCustomMessage("mergenIstemSonucu",
+        list(durum = "ret", text = ham_metin, sahip_nesli = nesil))
+    }
     invisible(NULL)
   }
 
@@ -276,8 +281,12 @@ chatInputObserversInit <- function(input, session, values, settings_data,
   observeEvent(stt_data$final_text(), {
     txt <- stt_data$final_text()
     if (nzchar(txt)) {
-      if (identical(send_message(txt, sesli_istem = TRUE), "bekleyen_yanit"))
-        session$sendCustomMessage("mergenIstemSonucu", list(durum = "ret", sesli_metin = txt))
+      if (identical(send_message(txt, sesli_istem = TRUE), "bekleyen_yanit")) {
+        session$sendCustomMessage("mergenIstemSonucu",
+          list(durum = "ret", sesli_metin = txt, sahip_nesli = kimlik_nesli()))
+        # Aynı döküm sonraki onayda yeniden olay üretebilsin.
+        stt_data$final_text("")
+      }
     }
   })
 

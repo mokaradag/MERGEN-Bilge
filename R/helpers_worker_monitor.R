@@ -163,8 +163,8 @@ get_worker_monitor_info <- function() {
   active_jobs <- sum(vapply(task_ids, function(id) {
     identical(monitor_env$tasks[[id]]$execution_pool %||% "future", "future")
   }, logical(1)))
-  callr_jobs <- if (exists(".MERGEN_CANCELLABLE_WORKERS", inherits = TRUE))
-    .MERGEN_CANCELLABLE_WORKERS$jobs %||% list() else list()
+  state <- if (exists(".MERGEN_CANCELLABLE_WORKERS", inherits = TRUE)) .MERGEN_CANCELLABLE_WORKERS
+  callr_jobs <- state$jobs %||% list()
   callr_live <- Filter(function(job) !isTRUE(job$quarantined), callr_jobs)
   callr_running <- sum(vapply(callr_live, function(job) !is.null(job$process), logical(1)))
 
@@ -190,7 +190,7 @@ get_worker_monitor_info <- function() {
       total_workers = if (exists("mergen_cancellable_worker_capacity", mode = "function")) mergen_cancellable_worker_capacity() else 0L,
       active_workers = callr_running,
       queued_jobs = length(callr_live) - callr_running,
-      quarantined_jobs = length(callr_jobs) - length(callr_live),
+      quarantined_jobs = length(callr_jobs) - length(callr_live) + as.integer(isTRUE(state$standby_quarantined)),
       durable_jobs = sum(vapply(callr_live, function(job)
         identical(job$lane %||% "interactive", "durable"), logical(1)))
     ),

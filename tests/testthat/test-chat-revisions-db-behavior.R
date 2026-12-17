@@ -158,6 +158,14 @@ testthat::test_that("yanıt yazma işlemi başka sekmenin yeni isteminden sonra 
   }
   msg <- list(type = "ai", content = "alternatif", prompt_guard = list(user_id = 7L, message_id = 3L))
   testthat::expect_gt(env$save_message_to_db(1L, msg), 0L)
+  # Aynı istem yeniden yanıtlandıktan sonra eski makbuzla gelen yazı geri alınır.
+  eski <- msg
+  eski$content <- "gecikmiş"
+  eski$prompt_guard$message_count <- 4L
+  testthat::expect_error(env$save_message_to_db(1L, eski, new_chat = list(user_id = 7L), receipt = TRUE),
+                         class = "mergen_stale_prompt")
+  son <- DBI::dbGetQuery(f$conn, "SELECT MessageContent FROM MB_Messages WHERE ChatID = 1 ORDER BY MessageOrder DESC LIMIT 1")
+  testthat::expect_identical(son$MessageContent, "alternatif")
   DBI::dbExecute(f$conn, "INSERT INTO MB_Messages (ChatID, MessageType, MessageOrder) VALUES (1, 'user', 9)")
   testthat::expect_error(env$save_message_to_db(1L, msg), class = "mergen_stale_prompt")
   n <- DBI::dbGetQuery(f$conn, "SELECT COUNT(*) AS n FROM MB_Messages WHERE MessageContent = 'alternatif'")$n

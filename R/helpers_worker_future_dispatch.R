@@ -111,10 +111,11 @@ mergen_stream_worker_prepare <- function() {
       loadNamespace("jsonlite")
       loadNamespace("logger")
     }))), error = function(e) NULL)
-  aday <- state$standby
+  nesil <- state$standby_generation <- new.env(parent = emptyenv())
   # Kuyruk boş kalsa da takılı başlangıcı bir kez denetle. Hata döngüsünde yeni süreç açma.
-  if (!is.null(aday)) mergen_cancellable_worker_schedule(function() {
-    if (identical(aday, state$standby) && !mergen_stream_worker_ready(aday))
+  if (!is.null(state$standby)) mergen_cancellable_worker_schedule(function() {
+    if (identical(nesil, state$standby_generation) && !is.null(state$standby) &&
+        !mergen_stream_worker_ready(state$standby))
       mergen_stream_worker_release()
   }, delay = 30)
   invisible(NULL)
@@ -125,7 +126,8 @@ mergen_stream_pair_ready <- function() {
   state <- .MERGEN_CANCELLABLE_WORKERS
   if (length(state$jobs) || is.null(state$standby)) return(FALSE)
   model <- list(lane = "interactive", process = state$standby)
-  .mergen_cancellable_has_room(list(model), "interactive") && mergen_stream_worker_ready(state$standby)
+  .mergen_cancellable_has_room(list(model), "interactive", total = .mergen_cancellable_capacity_snapshot()) &&
+    mergen_stream_worker_ready(state$standby)
 }
 
 mergen_stream_worker_ready <- function(process) {
@@ -153,26 +155,30 @@ mergen_stream_worker_release <- function(shutdown = FALSE) {
   state <- .MERGEN_CANCELLABLE_WORKERS
   if (is.null(state$standby)) return(TRUE)
   process <- state$standby
+  state$retiring <- TRUE
+  temizle <- function() {
+    if (identical(process, state$standby)) {
+      state$standby <- NULL
+      state$retiring <- state$retire_poll <- state$standby_quarantined <- FALSE
+    }
+  }
   if (shutdown) {
-    state$retiring <- TRUE
     for (i in seq_len(3L)) {
       if (mergen_process_stop(process)) break
       try(process$wait(50L), silent = TRUE)
     }
-    if (!identical(mergen_process_status(process), FALSE))
-      cat("[SHUTDOWN] UYARI: Hazır işçinin çıkışı doğrulanamadı.\n")
-  }
-  if (isTRUE(state$retiring)) {
-    if (!identical(mergen_process_status(process), FALSE)) return(FALSE)
-    state$standby <- NULL
-    state$retiring <- FALSE
-  } else {
-    state$retiring <- TRUE
-    mergen_retire_process(process, function() {
-      if (identical(process, state$standby)) {
-        state$standby <- NULL
-        state$retiring <- FALSE
-      }
+    if (!identical(mergen_process_status(process), FALSE)) {
+      state$standby_quarantined <- TRUE
+      log_warn("[SHUTDOWN] Hazır işçinin çıkışı doğrulanamadı.")
+      return(FALSE)
+    }
+    temizle()
+  } else if (identical(mergen_process_status(process), FALSE)) {
+    temizle()
+  } else if (!isTRUE(state$retire_poll)) {
+    state$retire_poll <- TRUE
+    mergen_retire_process(process, temizle, on_uncertain = function() {
+      if (identical(process, state$standby)) state$standby_quarantined <- TRUE
     })
   }
   is.null(state$standby)

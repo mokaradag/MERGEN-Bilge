@@ -666,6 +666,8 @@ test_that("kilitli nesil bağlamasında yeni söyleşi ilk istemin anahtarını 
   lockBinding("pk_unsaved_chat_epoch", oturum$userData)
   ilk <- env$mergen_chat_epoch(oturum)
   env$mergen_pk_bump_chat_epoch(oturum)
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_pk_async_session_registry.R"),
+         local = env, encoding = "UTF-8")
   expect_identical(env$mergen_pending_chat_key(NULL, ilk), "yeni_0")
   expect_identical(env$mergen_pending_chat_key(NULL, env$mergen_chat_epoch(oturum)), "yeni_1")
   expect_identical(env$mergen_pk_chat_identity(oturum, list()), "<new-chat>:1")
@@ -689,4 +691,57 @@ test_that("ilk makbuz son yoklamadan önce gelirse yanıt yazılmayan bitiş de 
   ud$bekleyen_yanitlar[["7"]] <- "sonraki"
   temizle()
   expect_identical(ud$bekleyen_yanitlar[["7"]], "sonraki")
+})
+
+test_that("geç makbuzda önizleme hatası kilit bırakmaz ve başka isteğin yanıt sırası korunur", {
+  for (baska in c(FALSE, TRUE)) {
+    env <- .soylesi_ortami()
+    env$log_warn <- env$showToast <- function(...) NULL
+    tamamla <- NULL
+    yazilar <- 0L
+    env$mergen_stream_write <- function(...) {
+      yazilar <<- yazilar + 1L
+      promises::promise(function(resolve, reject) tamamla <<- resolve)
+    }
+    shiny::testServer(function(input, output, session) NULL, {
+      ud <- session$userData
+      ud$llm_request_owner <- "yeni"
+      values <- shiny::reactiveValues(saved_chats = list(), show_welcome = TRUE)
+      ctx <- list(session = session, values = values, current_user_id = 42L,
+                  user_prompt_msg = list(id = "i", type = "user", content = "Soru"))
+      stream <- list2env(list(req_id = "ilk", user_prompt_id = "i", chat_epoch = 0L,
+                              owner_guard = env$mergen_session_owner_guard(session)), parent = emptyenv())
+      temizlik <- 0L
+      env$mergen_stream_finish_write(ctx, stream, list(id = "y", type = "ai"), list(success = TRUE),
+        function() temizlik <<- temizlik + 1L, function() fail("Eski öneri üretildi"))
+      if (baska) ud$bekleyen_yanitlar[["7"]] <- "yeni"
+      else ud$refresh_recent_chats <- function(...) stop("Önizleme hatası")
+      tamamla(list(chat_id = 7L, db_id = 11L, message_count = 1L))
+      for (i in 1:25) later::run_now(0)
+      expect_identical(temizlik, 1L)
+      expect_identical(yazilar, 1L)
+      expect_null(ud$bekleyen_yanitlar$yeni_0)
+      expect_identical(ud$bekleyen_yanitlar[["7"]], if (baska) "yeni" else NULL)
+      expect_identical(isTRUE(stream$bayat_istem), baska)
+    })
+  }
+})
+
+test_that("bitmiş modelin kotası ilk makbuz beklenirken diğer oturuma açılır", {
+  withr::local_envvar(c(MERGEN_MAX_CONCURRENT_LLM = "1"))
+  env <- .soylesi_ortami()
+  for (dosya in c("helpers_request_backpressure.R", "helpers_send_message_core.R"))
+    source(file.path(resolve_repo_root_for_tests(), "R", dosya), local = env, encoding = "UTF-8")
+  env$mergen_stream_write <- function(...) promises::promise(function(resolve, reject) NULL)
+  ilk <- env$mergen_backpressure_try_acquire()
+  expect_false(env$mergen_backpressure_try_acquire()$acquired)
+  ud <- new.env(parent = emptyenv())
+  values <- shiny::reactiveValues(backpressure_token = ilk$token, backpressure_request_id = "ilk")
+  ctx <- list(session = list(userData = ud), values = values, user_prompt_msg = list(type = "user"))
+  stream <- list2env(list(req_id = "ilk", user_prompt_id = "i", chat_epoch = 0L,
+                          settled = TRUE, owner_guard = function() TRUE), parent = emptyenv())
+  env$mergen_stream_finish_write(ctx, stream, list(type = "ai"), list(success = TRUE),
+                                function() fail("Erken temizlik"), function() NULL)
+  expect_identical(ud$bekleyen_yanitlar$yeni_0, "ilk")
+  expect_true(env$mergen_backpressure_try_acquire()$acquired)
 })

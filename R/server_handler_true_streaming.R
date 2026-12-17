@@ -389,16 +389,17 @@ handle_true_streaming_mode <- function(ctx) {
     as.numeric(difftime(future_submit_time, istek_baslangici, units = "secs"))
   ))
 
-  # Tek yuvada model kendi isteminin kuyruk süresini tüketmemeli.
-  birlikte <- is.null(stream_env$chat_id) && exists("mergen_stream_pair_ready", mode = "function") &&
-    mergen_stream_pair_ready()
-  if (!birlikte) schedule_chat_persist()
+  # Temizleme kilidi ve yazının kuyruk sırası model tesliminden önce alınır.
+  model_gecerli <- mergen_stream_worker_guard(ctx, stream_env)
+  if (is.null(stream_env$chat_id) && exists("mergen_stream_pair_ready", mode = "function") &&
+      mergen_stream_pair_ready()) attr(model_gecerli, "ilk_yazi_ile") <- TRUE
+  schedule_chat_persist()
   sse_promise <- tryCatch(tracked_future_promise(
     task_fn = mergen_true_streaming_task_fn(
       chat_history_for_sse, settings_for_sse, stream_file_for_sse, stop_file_for_sse
     ),
     task_type = "llm_true_streaming",
-    cancel_check = mergen_stream_worker_guard(ctx, stream_env),
+    cancel_check = model_gecerli,
     session_token = session$token,
     meta = list(
       model = ctx$model_selected
@@ -412,8 +413,7 @@ handle_true_streaming_mode <- function(ctx) {
       stream_file_for_sse = stream_file_for_sse,
       stop_file_for_sse = stop_file_for_sse
     )
-  ), error = mergen_stream_dispatch_error(ctx, stream_env, cleanup_streaming_state),
-  finally = if (birlikte) schedule_chat_persist())
+  ), error = mergen_stream_dispatch_error(ctx, stream_env, cleanup_streaming_state))
 
   sse_promise <- promises::then(
     sse_promise,

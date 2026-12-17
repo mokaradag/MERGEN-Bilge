@@ -81,7 +81,7 @@ sendMessageInit <- function(
     sohbet <- mergen_pending_chat_key(values$current_chat_id, mergen_chat_epoch(session))
     if (values$is_sending || !is.null(session$userData$bekleyen_yanitlar[[sohbet]])) {
       showToast(session, "Lütfen önceki isteğin tamamlanmasını bekleyin.", "warning")
-      return(invisible(if (isTRUE(sesli_istem)) "bekleyen_yanit" else NULL))
+      return(invisible(if (isTRUE(sesli_istem) || !values$is_sending) "bekleyen_yanit" else NULL))
     }
 
     existing <- mergen_resolve_existing_prompt(existing_prompt_id, values, effective_user_id)

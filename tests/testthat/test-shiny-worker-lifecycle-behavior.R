@@ -882,7 +882,16 @@ test_that("65 saniyelik model tek veya iki yuvada kendi istemini zaman aşımın
       list(is_alive = function() tur == "llm_true_streaming",
            get_result = function() list(chat_id = 7L, db_id = 23L, message_count = 1L))
     }
+    env$mergen_stream_pair_ready <- function() yuva == 2L
     env$tracked_future_promise <- function(task_type, cancel_check, queue_timeout = 300, ...) {
+      if (task_type == "llm_true_streaming") {
+        expect_true(env$mergen_stream_creation_pending(7L))
+        # Ayrı süreçte Tümünü Temizle, model teslimi sırasında özel kilidi alamaz.
+        yol <- file.path(env$.MB_PRESENCE_DIRECTORY$chat_path, "soylesi-7.lock")
+        expect_true(callr::r(function(yol) {
+          is.null(filelock::lock(yol, exclusive = TRUE, timeout = 0))
+        }, args = list(yol)))
+      }
       env$mergen_cancellable_worker_promise(task_type, cancel_check, queue_timeout = queue_timeout)
     }
     shiny::testServer(function(input, output, session) NULL, {

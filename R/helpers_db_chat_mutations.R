@@ -6,8 +6,6 @@
 # - Bağlantı yardımcıları R/helpers_db_connection.R içindedir.
 # - Doğrulama yardımcıları R/helpers_db_validation.R içindedir.
 # - Sohbet okuma/listeleme yardımcıları R/helpers_db_chat_readers.R içindedir.
-# - Kullanıcı, geri bildirim ve kullanım log işlemleri R/helpers_database.R
-#   içinde kalır.
 # ==============================================================================
 
 # İlk istemle birlikte çağrıldığında aynı işlemin bağlantısını kullan.
@@ -150,7 +148,9 @@ save_message_to_db <- function(chat_id, msg, new_chat = NULL, receipt = FALSE) {
   next_order <- as.integer(order_info$next_order[1] %||% 1L)
   # Sıra aralığı işlem sonuna kadar kilitli; başka sekme denetim ile yazma arasına giremez.
   guard <- msg$prompt_guard
-  if (!is.null(guard) && !chat_prompt_is_current(chat_id, guard$user_id, guard$message_id, conn = conn)) {
+  if (!is.null(guard) && (
+      (!is.null(guard$message_count) && !isTRUE(order_info$message_count == guard$message_count + 1L)) ||
+      !chat_prompt_is_current(chat_id, guard$user_id, guard$message_id, conn = conn))) {
     stop(errorCondition("Son istem değişti. Söyleşiyi yeniden açın.", class = "mergen_stale_prompt"))
   }
 

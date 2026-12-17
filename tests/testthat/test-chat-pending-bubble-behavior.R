@@ -484,15 +484,31 @@ testthat::test_that("yalnız bekleyen yanıt nedeniyle reddedilen sesli istem ta
   kayit <- new.env()
   kayit$ses <- shiny::reactiveVal("")
   env <- .istem_ortami(kayit)
-  gonder <- function(text, values) if (text == "İlk ses") "bekleyen_yanit"
+  gonder <- function(text, values) if (length(kayit$sesli) == 1L) "bekleyen_yanit"
   shiny::testServer(.istem_sunucusu(env, kayit, TRUE, gonder), {
+    kayit$ses("İlk ses")
+    session$flushReact()
+    expect_identical(kayit$ses(), "")
     kayit$ses("İlk ses")
     session$flushReact()
     kayit$ses("İkinci ses")
     session$flushReact()
   })
-  expect_identical(kayit$gonderilen, c("İlk ses", "İkinci ses"))
+  expect_identical(kayit$gonderilen, c("İlk ses", "İlk ses", "İkinci ses"))
   expect_identical(kayit$sesli, kayit$gonderilen)
   expect_length(.istem_sonuclari(kayit), 1L)
-  expect_identical(.istem_sonuclari(kayit)[[1]]$message, list(durum = "ret", sesli_metin = "İlk ses"))
+  expect_identical(.istem_sonuclari(kayit)[[1]]$message, list(durum = "ret", sesli_metin = "İlk ses", sahip_nesli = 0L))
+})
+
+test_that("balonsuz yazılı gönderimde yalnız bekleyen kayıt reddi taslağı geri verir", {
+  kayit <- new.env()
+  env <- .istem_ortami(kayit)
+  gonder <- function(text, values) if (text == "Yazı") "bekleyen_yanit"
+  shiny::testServer(.istem_sunucusu(env, kayit, FALSE, gonder), {
+    session$setInputs(send_prompt_from_js = list(text = "Yazı", sahip_nesli = 0L))
+    session$setInputs(send_prompt_from_js = list(text = "Başka"))
+  })
+  expect_length(.istem_sonuclari(kayit), 1L)
+  expect_identical(.istem_sonuclari(kayit)[[1]]$message,
+                   list(durum = "ret", text = "Yazı", sahip_nesli = 0L))
 })

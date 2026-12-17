@@ -228,8 +228,9 @@ mergen_pk_bump_chat_epoch <- function(session) {
   invisible(yeni)
 }
 
-# Kalici olmayan nesil artislarinin surec-yerel aynasi (bkz. yukaridaki not).
-.pk_chat_epoch_mirror <- new.env(parent = emptyenv())
+# Aynı süreçte kaynaklar yeniden yüklense de bekleyen yazının nesli değişmez.
+if (!exists(".pk_chat_epoch_mirror", inherits = FALSE))
+  .pk_chat_epoch_mirror <- new.env(parent = emptyenv())
 
 mergen_pk_chat_identity <- function(session, values) {
   kimlik <- try(shiny::isolate(values$current_chat_id), silent = TRUE)

@@ -38,8 +38,7 @@ $(document).ready(function() {
   // Zaman aşımına uğramış istemler (sınırlı): geç sonuç doğru eşlenir.
   const zamanAsimlari = [];
   let dugmeOnceki = null;
-  // Sunucunun bildirdiği oturum sahibi nesli; her isteme eklenir.
-  let canliBolge = null;
+  const canliBolge = document.querySelector('.mergen-istem-canli-bolge');
 
   function istemMetniCoz(b64) {
     try {
@@ -47,17 +46,6 @@ $(document).ready(function() {
     } catch (e) { return null; }
   }
 
-  // Ekran okuyucu bildirimi: meşgul balonun dışında, tek bir kibar canlı bölge.
-  // Bölge modül yüklenirken (boş) oluşturulur; aynı görevde oluşturulup
-  // doldurulan bir canlı bölgenin ilk duyurusu bazı ekran okuyucularda kaçar.
-  if (document.body && typeof document.createElement === 'function') {
-    canliBolge = document.createElement('div');
-    canliBolge.setAttribute('role', 'status');
-    canliBolge.setAttribute('aria-live', 'polite');
-    canliBolge.className = 'mergen-istem-canli-bolge';
-    canliBolge.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;';
-    document.body.appendChild(canliBolge);
-  }
   function canliBildir(metin) {
     if (canliBolge) canliBolge.textContent = metin;
   }
@@ -476,7 +464,7 @@ $(document).ready(function() {
     const mevcut = sonDeger;
     const secBas = typeof giris.selectionStart === 'number' ? giris.selectionStart : null;
     const secSon = typeof giris.selectionEnd === 'number' ? giris.selectionEnd : null;
-    if (!mevcut.trim()) {
+    if (!mevcut) {
       geriYuklemeler.length = 0;
       giris.value = ham;
       geriYuklemeler.unshift({ id: kayit.id, bas: 0, son: ham.length, duzenlendi: false, ayirici: false });
@@ -662,21 +650,18 @@ $(document).ready(function() {
     if (degisti) dugmeDurumunuGuncelle();
   }).observe(sohbetKabi, { childList: true, subtree: true });
 
-  if (window.Shiny && typeof Shiny.addCustomMessageHandler === 'function') {
-    Shiny.addCustomMessageHandler('mergenIstemSonucu', function(veri) {
-      // Ses penceresi kapandı. Yazılı taslağı ezmeden dökümü geri koy.
-      if (veri && veri.durum === 'ret' && typeof veri.sesli_metin === 'string') {
-        metniGeriYukle({ id: 'ses_' + (++istemSirasi), hamMetin: veri.sesli_metin });
-        dugmeDurumunuGuncelle();
-        return;
-      }
-      const kayit = bekleyenIstemler[alanlaBul(bekleyenIstemler, 'id', veri && veri.client_id)];
-      if (!kayit) { gecSonucuIsle(veri); return; }
-      listedenCikar(bekleyenIstemler, kayit);
-      if (kayit.sonucZamanlayici) clearTimeout(kayit.sonucZamanlayici);
-      if (veri.durum === 'kabul') kabulEt(kayit, String(veri.mesaj_id || '')); else reddet(kayit);
+  function sonucuIsle(veri) {
+    if (veri && veri.durum === 'ret' && typeof veri.sesli_metin === 'string') {
+      const eklendi = metniGeriYukle({ id: 'ses_' + (++istemSirasi), hamMetin: veri.sesli_metin });
       dugmeDurumunuGuncelle();
-    });
+      return eklendi;
+    }
+    const kayit = bekleyenIstemler[alanlaBul(bekleyenIstemler, 'id', veri && veri.client_id)];
+    if (!kayit) { gecSonucuIsle(veri); return; }
+    listedenCikar(bekleyenIstemler, kayit);
+    if (kayit.sonucZamanlayici) clearTimeout(kayit.sonucZamanlayici);
+    if (veri.durum === 'kabul') kabulEt(kayit, String(veri.mesaj_id || '')); else reddet(kayit);
+    dugmeDurumunuGuncelle();
   }
 
   function sahipDegisti(veri) {
@@ -812,6 +797,7 @@ $(document).ready(function() {
 
   window.MergenBekleyenIstem = {
     varMi: kilitliMi,
+    sonucuIsle: sonucuIsle,
     // Girdi programatik olarak değiştiğinde (Escape ile temizleme gibi; 'input'
     // olayı yayılmaz) bölüm sahipliği ve düğme kilidi hemen uzlaştırılır.
     girdiDegisti: function() { bolumleriEsitle(); dugmeDurumunuGuncelle(); },

@@ -191,6 +191,29 @@ const context = vm.createContext({
 context.window = context;
 context.localStorage = { getItem: () => null };
 vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../www/js/shiny_message_handlers.js'), 'utf8'), context);
+// Balon betiği hiç çalışmadan da gerçek sonuç işleyicisi taslağı korur.
+context.getMergenChatInputElement = () => input;
+input.setSelectionRange = (bas, son) => { input.selectionStart = bas; input.selectionEnd = son; };
+function sesliRet(metin, nesil = 0) {
+  shinyHandlers.mergenIstemSonucu({ durum: 'ret', sesli_metin: metin, sahip_nesli: nesil });
+}
+input.value = 'ABCD';
+input.setSelectionRange(1, 3);
+sesliRet('bir\r\niki\rüç');
+assert.equal(input.value, 'bir\niki\nüç\nABCD');
+assert.equal(input.value.slice(input.selectionStart, input.selectionEnd), 'BC');
+assert.equal(sent.length, 0);
+const ilkBildirim = document.querySelector(".mergen-istem-canli-bolge");
+assert.match(ilkBildirim.textContent, /Sesli istem gönderilmedi/);
+shinyHandlers.mergenIstemSonucu({ durum: 'ret', text: 'Yazı', sahip_nesli: 1 });
+assert.equal(input.value, 'bir\niki\nüç\nABCD');
+shinyHandlers.mergenIstemSonucu({ durum: 'ret', text: 'Yazı', sahip_nesli: 0 });
+assert.equal(input.value, 'Yazı\nbir\niki\nüç\nABCD');
+assert.equal(input.value.slice(input.selectionStart, input.selectionEnd), 'BC');
+assert.match(ilkBildirim.textContent, /^İstem gönderilmedi/);
+assert.equal(sent.length, 0);
+ilkBildirim.textContent = "";
+input.value = '';
 vm.runInContext(pendingSource, context, { filename: 'chat_pending_message.js' });
 vm.runInContext(source, context, { filename: 'input_handlers.js' });
 
@@ -1452,6 +1475,16 @@ const once = sent.length;
 trigger('click', '#send_stop_btn', btn);
 assert.equal(sent.length, once);
 
+input.value = 'ABCD';
+input.setSelectionRange(1, 3);
+sesliRet('bir\r\niki', context.mergenIstemSahipNesli);
+assert.equal(input.value, 'bir\niki\nABCD');
+assert.equal(input.value.slice(input.selectionStart, input.selectionEnd), 'BC');
+assert.match(liveText(), /Sesli istem gönderilmedi/);
+userType('');
+userType('bir\niki');
+sesliRet('bir\r\niki', context.mergenIstemSahipNesli);
+assert.equal(input.value, 'bir\niki');
 context.MergenBekleyenIstem = null;
 input.value = 'eski sahip';
 shinyHandlers.mergenBekleyenIstemSifirla({ neden: 'sahip_degisti', nesil: 17 });
@@ -1470,7 +1503,10 @@ for (const olay of sent.slice(gonderimSayisi)) {
 // Sesli istem reddedilirse yazılı taslak ve döküm birlikte kalır.
 input.value = 'taslak';
 const sesOnce = sent.length;
-shinyHandlers.mergenIstemSonucu({ durum: 'ret', sesli_metin: 'Sesli çağrı' });
+sesliRet('Önceki kullanıcı', 16);
+assert.equal(input.value, 'taslak');
+sesliRet('Sesli çağrı', 17);
+assert.match(liveText(), /Metin giriş alanında/);
 assert.equal(input.value, 'Sesli çağrı\ntaslak');
 assert.equal(sent.length, sesOnce);
 console.log('chat_pending_bubble_regressions: OK');
