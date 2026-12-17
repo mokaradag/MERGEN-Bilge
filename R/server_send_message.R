@@ -77,7 +77,9 @@ sendMessageInit <- function(
     }
 
     request_start_time <- Sys.time()
-    log_info(sprintf("[CHAT PERF] send_message giriş yaptı - %.3f sn", 0))
+    # Ağ sürücüsündeki günlük yazıları model teslimini bekletmesin.
+    ayrintili_olcum <- exists("mergen_perf_enabled", mode = "function") && mergen_perf_enabled()
+    if (ayrintili_olcum) log_info("[CHAT PERF] send_message giriş yaptı - 0.000 sn")
     engel <- mergen_chat_submission_warning(session, values)
     if (!is.null(engel)) {
       showToast(session, engel, "warning")
@@ -145,20 +147,23 @@ sendMessageInit <- function(
     bp_handoff <- FALSE
     on.exit(if (!isTRUE(bp_handoff)) mergen_send_message_release_slot(bp_admission$token), add = TRUE)
 
-    log_info(sprintf(
+    yol_ms <- as.numeric(difftime(Sys.time(), request_start_time, units = "secs")) * 1000
+    if (ayrintili_olcum) log_info(sprintf(
       "[CHAT PERF] Yol seçildi - araç=%s, dosya=%d, gecen=%.3f sn",
       tool_family,
       uploaded_count,
-      as.numeric(difftime(Sys.time(), request_start_time, units = "secs"))
+      yol_ms / 1000
     ))
 
+    # Güvenli kilit dizini yoksa söyleşiyi burada oluştur. Böylece işçi
+    # yalnız mevcut kayda yazar, temizlemeden sonra yeni söyleşi açamaz.
     defer_chat_creation <- is.null(values$current_chat_id) &&
       mergen_should_defer_chat_creation(
         tool_family = tool_family,
         uploaded_count = uploaded_count,
         current_settings = current_settings,
         settings_data = settings_data
-      )
+      ) && isTRUE(nzchar(.MB_PRESENCE_DIRECTORY$chat_path, keepNA = TRUE))
 
     chat_prepare <- mergen_prepare_send_message_chat(
       session = session,
@@ -208,10 +213,6 @@ sendMessageInit <- function(
 
     current_settings <- runtime_model$current_settings
     model_selected <- runtime_model$model_selected
-    excel_deep_on <- runtime_model$excel_deep_on
-    excel_deep_level <- runtime_model$excel_deep_level
-    coding_deep_on <- runtime_model$coding_deep_on
-    coding_deep_level <- runtime_model$coding_deep_level
     mcp_reasoning_stream_on <- runtime_model$mcp_reasoning_stream_on
 
     # Langflow araçları için standart (simüle) düşünme paneli kullanılır (spinner değil).
@@ -390,17 +391,6 @@ sendMessageInit <- function(
 
       chat_id_val <- isolate(values$current_chat_id)
 
-      # Model daha önce tek noktadan çözüldü; burada yalnızca ayarlara sabitlenir.
-      log_info(sprintf(
-        "[DERIN DUSUNME] arac=%s excel=%s/%s coding=%s/%s -> model=%s",
-        tool_family,
-        excel_deep_on,
-        excel_deep_level,
-        coding_deep_on,
-        coding_deep_level,
-        model_selected
-      ))
-
       current_settings$current_user_id <- effective_user_id
       current_settings$tool_family <- tool_family
 
@@ -489,7 +479,7 @@ sendMessageInit <- function(
   	  log_debug("[MONITORING] SQL analizi için düşünmeli model tespit edildi; streaming kapatılıp non-streaming kullanılacak")
   	}
 
-      log_info(sprintf(
+      if (ayrintili_olcum) log_info(sprintf(
         "[CHAT PERF] LLM isteği hazırlanıyor - yol=%s, profil=%s, gecen=%.3f sn",
         tool_family,
         stream_profile$label,
@@ -504,13 +494,14 @@ sendMessageInit <- function(
         # GERÇEK SSE modu
         log_debug("[MONITORING] AI isteği başlatılıyor (GERÇEK SSE modu)")
 
-        # Kritik yol dostu: varsayılan olarak yalnızca hafif sayım/boyut özeti
-        # yazılır. Tam istem/ayar dökümü yalnızca açık tanılama bayrağıyla üretilir.
-        mergen_log_llm_request_debug(
-          "LLM_REQUEST_TRUE_STREAMING", model_selected, messages_to_process, current_settings
-        )
+        if (ayrintili_olcum || mergen_llm_request_debug_enabled()) {
+          mergen_log_llm_request_debug(
+            "LLM_REQUEST_TRUE_STREAMING", model_selected, messages_to_process, current_settings
+          )
+        }
 
         true_stream_ctx <- list(
+          yol_ms = yol_ms,
           session = session,
           input = input,
           output = output,

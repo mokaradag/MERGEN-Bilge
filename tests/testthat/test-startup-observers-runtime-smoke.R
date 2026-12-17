@@ -1855,3 +1855,27 @@ testthat::test_that("Tümünü Temizle sonrası (değer eşit olsa da) gecikmiş
     testthat::expect_length(shiny::isolate(session$userData$.values$saved_chats), 0L)
   })
 })
+
+testthat::test_that("giriş kapanmadan tamamlanan ön izleme bağlı karşılama ekranında görünür", {
+  .startup_observers_source_once()
+  rec <- new.env()
+  rec$preview_result <- rec$full_result <- list("10" = list(title = "Son söyleşi", timestamp = Sys.time()))
+  stubs <- .with_startup_db_stubs(rec)
+  on.exit(stubs$restore(), add = TRUE)
+  shiny::testServer(function(input, output, session) {
+    values <- shiny::reactiveValues(show_welcome = TRUE, saved_chats = list())
+    session$userData$refresh_recent_chats <- function(chats) rec$gosterilen <- names(chats)
+    startupObserversInit(input, session, values, function(...) {
+      session$userData$welcome_screen_attached <- TRUE
+    }, current_user_id = function() 42L, boot_ready = .make_boot_ready_recorder())
+  }, {
+    session$flushReact()
+    session$setInputs(startup_lane_resolved = list(lane = "fast_lane"))
+    session$setInputs(welcome_client_ready = list(fast_lane = TRUE))
+    for (i in 1:5) later::run_now(0.02)
+    testthat::expect_false(isTRUE(session$userData$deep_space_dismissed))
+    testthat::expect_identical(rec$gosterilen, "10")
+    testthat::expect_identical(rec$preview, 1L)
+    testthat::expect_identical(rec$full, 1L)
+  })
+})

@@ -230,6 +230,12 @@ if (isTRUE(use_console_colors)) {
   log_layout(layout_glue, index = 2)
 }
 
+# Varsayılan sohbet süreleri konsolda kalsın. Ağdaki günlük dosyası
+# yanıtın tamamlanmasını ve sıradaki istemi bekletmesin.
+log_appender(function(lines) invisible(NULL), namespace = "soylesi_olcum", index = 1)
+log_appender(mergen_console_appender, namespace = "soylesi_olcum", index = 2)
+log_threshold(resolve_mergen_log_threshold(), namespace = "soylesi_olcum", index = 2)
+
 # --- GÜVENLİ LOG SARICILARI ---
 # Tüm uygulama logları bu sarmalayıcılardan geçer.
 # ÖNEMLİ:

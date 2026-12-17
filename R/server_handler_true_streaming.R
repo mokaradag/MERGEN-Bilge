@@ -76,7 +76,8 @@ handle_true_streaming_mode <- function(ctx) {
     settings_data$user_config <- session$userData$user_config
   }
 
-  log_info(sprintf("[CHAT PERF] True streaming başladı - profil=%s, yoklama=%dms",
+  ayrintili_olcum <- exists("mergen_perf_enabled", mode = "function") && mergen_perf_enabled()
+  if (ayrintili_olcum) log_info(sprintf("[CHAT PERF] True streaming başladı - profil=%s, yoklama=%dms",
     stream_profile$label %||% "standard", poll_interval_ms))
 
 
@@ -125,7 +126,7 @@ handle_true_streaming_mode <- function(ctx) {
     if (!isTRUE(stream_env$first_ui_logged)) {
       stream_env$first_ui_logged <- TRUE
       stream_env$first_ui_ms <- as.numeric(difftime(Sys.time(), istek_baslangici, units = "secs")) * 1000
-      log_info(sprintf("[CHAT PERF] İlk UI kabuğu gönderildi - %.3f sn", stream_env$first_ui_ms / 1000))
+      if (ayrintili_olcum) log_info(sprintf("[CHAT PERF] İlk UI kabuğu gönderildi - %.3f sn", stream_env$first_ui_ms / 1000))
     }
 
     removeUI(selector = "#typing-animation-wrapper", immediate = TRUE)
@@ -288,7 +289,7 @@ handle_true_streaming_mode <- function(ctx) {
       perf_tracker$track_request(sure_degeri)
     }
 
-    log_info(sprintf(
+    if (ayrintili_olcum) log_info(sprintf(
       "[CHAT PERF] Akış sonlandırıldı - basarili=%s, sure=%.3f sn",
       if (isTRUE(request_success)) "TRUE" else "FALSE",
       sure_degeri
@@ -298,7 +299,8 @@ handle_true_streaming_mode <- function(ctx) {
     mergen_log_chat_perf_summary(
       stream_env$req_id, ctx$model_selected, stream_profile$label %||% "standard",
       stream_env$first_reasoning_ms, stream_env$first_answer_ms, stream_env$first_ui_ms,
-      as.numeric(difftime(Sys.time(), istek_baslangici, units = "secs")) * 1000)
+      as.numeric(difftime(Sys.time(), istek_baslangici, units = "secs")) * 1000,
+      yol_ms = ctx$yol_ms, gonderim_ms = stream_env$gonderim_ms)
 
     # Gönderim sahipliği yazı sonucuna devredilir. Yeni Söyleşi bu
     # sonucu beklemez; geri çağrı yalnız kendi isteğini serbest bırakır.
@@ -384,7 +386,7 @@ handle_true_streaming_mode <- function(ctx) {
   future_submit_time <- Sys.time()
   settings_for_sse$future_submit_unix <- as.numeric(future_submit_time)
 
-  log_info(sprintf(
+  if (ayrintili_olcum) log_info(sprintf(
     "[CHAT PERF] future_promise gönderiliyor - %.3f sn",
     as.numeric(difftime(future_submit_time, istek_baslangici, units = "secs"))
   ))
@@ -416,6 +418,7 @@ handle_true_streaming_mode <- function(ctx) {
     )
   ), error = mergen_stream_dispatch_error(ctx, stream_env, cleanup_streaming_state))
 
+  stream_env$gonderim_ms <- as.numeric(difftime(Sys.time(), istek_baslangici, units = "secs")) * 1000
   sse_promise <- promises::then(
     sse_promise,
     onFulfilled = function(res) {
@@ -491,7 +494,7 @@ handle_true_streaming_mode <- function(ctx) {
           stream_env$first_delta_logged <- TRUE
           ilk_delta_ms <- as.numeric(difftime(Sys.time(), istek_baslangici, units = "secs")) * 1000
           stream_env$first_answer_ms <- ilk_delta_ms
-          log_info(sprintf("[CHAT PERF] İlk delta gözlendi - %.3f sn", ilk_delta_ms / 1000))
+          if (ayrintili_olcum) log_info(sprintf("[CHAT PERF] İlk delta gözlendi - %.3f sn", ilk_delta_ms / 1000))
           # Grep-dostu, sır-redakteli, varsayılan KAPALI perf işareti
           # (MERGEN_PERF_LOG=1): modelin ilk-token gecikmesini izler.
           mergen_perf_log("stream.first_delta", fields = list(

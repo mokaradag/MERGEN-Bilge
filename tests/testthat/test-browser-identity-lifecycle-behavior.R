@@ -474,6 +474,8 @@ test_that("tarayıcıdan geri yüklenen yanıtta işlevsiz geri bildirim düğme
     session$flushReact()
     msgs <- session$userData$.values$messages
     expect_true(all(vapply(msgs, function(m) isTRUE(m$tarayicidan_geri_yuklendi), logical(1))))
+    # Tarayıcı kaydı, ekranda duran karşılamanın son konuşmalarını engellememeli.
+    expect_true(session$userData$.values$show_welcome)
     html <- paste(env$eklenen, collapse = "\n")
     expect_false(grepl("like_message", html, fixed = TRUE))
     expect_false(grepl("dislike_message", html, fixed = TRUE))

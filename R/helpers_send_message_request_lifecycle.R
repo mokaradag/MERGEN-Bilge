@@ -171,7 +171,7 @@ mergen_prepare_send_message_chat <- function(session,
                                              defer_chat_creation,
                                              generate_title_from_prompt) {
   # Opsiyonel performans ölçümü (yalnızca MERGEN_PERF_LOG açıkken aktiftir).
-  .perf_start <- if (exists("mergen_perf_now", mode = "function", inherits = TRUE)) mergen_perf_now() else NULL
+  .perf_start <- if (exists("mergen_perf_enabled", mode = "function") && mergen_perf_enabled()) mergen_perf_now()
   if (!is.null(.perf_start)) on.exit(mergen_perf_log("send_message.prepare_chat", .perf_start), add = TRUE)
 
   if (!is.null(values$current_chat_id)) return(list(ok = TRUE, pending_chat_title = NULL))
@@ -180,7 +180,7 @@ mergen_prepare_send_message_chat <- function(session,
   chat_title <- generate_title_from_prompt(title_prompt, max_len = 60)
 
   if (isTRUE(defer_chat_creation)) {
-    log_info(sprintf(
+    if (!is.null(.perf_start)) log_info(sprintf(
       "[CHAT PERF] Yeni sohbet kaydı ertelendi - araç=%s, gecen=%.3f sn",
       tool_family,
       as.numeric(difftime(Sys.time(), request_start_time, units = "secs"))
@@ -205,7 +205,7 @@ mergen_prepare_send_message_chat <- function(session,
     messages = list(), message_count = 0L
   )
 
-  log_info(sprintf(
+  if (!is.null(.perf_start)) log_info(sprintf(
     "[CHAT PERF] Yeni sohbet kaydı oluşturuldu - gecen=%.3f sn",
     as.numeric(difftime(Sys.time(), request_start_time, units = "secs"))
   ))

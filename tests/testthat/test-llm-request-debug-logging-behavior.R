@@ -169,3 +169,23 @@ testthat::test_that("mergen_llm_request_debug_enabled bayrak çözümlemesi doğ
   Sys.setenv(MERGEN_DEBUG = "TRUE")
   testthat::expect_true(mergen_llm_request_debug_enabled())
 })
+
+testthat::test_that("olağan gönderim kayıt hazırlığında günlük beklemez ve süreleri tek özette verir", {
+  env <- new.env(parent = globalenv())
+  for (ad in c("utils_common.R", "helpers_performance_instrumentation.R", "helpers_send_message_request_lifecycle.R"))
+    source(file.path(resolve_repo_root_for_tests(), "R", ad), local = env, encoding = "UTF-8")
+  satirlar <- character()
+  env$log_info <- function(msg, ...) satirlar <<- c(satirlar, msg)
+  withr::local_envvar(c(MERGEN_PERF_LOG = "0"))
+  hazirla <- function() env$mergen_prepare_send_message_chat(
+    list(), list(current_chat_id = NULL), "Merhaba", "none", 7L, Sys.time(), TRUE,
+    function(p, max_len) p)
+  testthat::expect_true(hazirla()$ok)
+  testthat::expect_length(satirlar, 0L)
+  env$mergen_log_chat_perf_summary("deneme", "yerel", "plain_fast", yol_ms = 12, gonderim_ms = 45)
+  testthat::expect_length(satirlar, 1L)
+  testthat::expect_match(satirlar, "route_ms=12 submit_ms=45", fixed = TRUE)
+  Sys.setenv(MERGEN_PERF_LOG = "1")
+  testthat::expect_true(hazirla()$ok)
+  testthat::expect_true(any(grepl("Yeni sohbet kaydı ertelendi", satirlar, fixed = TRUE)))
+})

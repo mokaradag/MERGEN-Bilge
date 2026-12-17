@@ -96,7 +96,8 @@ mergen_prepare_send_message_model_runtime <- function(input,
     coding_deep_level = coding_deep_level
   )
 
-  log_info(sprintf(
+  ayrintili_olcum <- exists("mergen_perf_enabled", mode = "function") && mergen_perf_enabled()
+  if (ayrintili_olcum) log_info(sprintf(
     "[MODEL RESOLVE] arac=%s excel=%s/%s coding=%s/%s -> resolved_model=%s",
     tool_family,
     excel_deep_on,
@@ -119,7 +120,7 @@ mergen_prepare_send_message_model_runtime <- function(input,
   current_settings$enable_mcp_reasoning_stream <- mcp_reasoning_stream_on
   current_settings$mcp_reasoning_request_id <- req_id
 
-  log_info(sprintf(
+  if (ayrintili_olcum) log_info(sprintf(
     "[MCP REASONING STREAM] enabled=%s tool=%s model=%s",
     mcp_reasoning_stream_on,
     tool_family,

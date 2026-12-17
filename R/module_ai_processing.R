@@ -79,10 +79,14 @@ mergen_tts_llm_task <- function(history_copy, settings_for_llm, start_time) {
 
 # Yalnız bağımlılık adları ısıtılır. İstem, oturum veya model çağrısı gerekmez.
 mergen_ai_warm_dependencies <- function() {
-  for (tur in c("llm_non_streaming", "llm_streaming")) {
+  turler <- c("llm_non_streaming", "llm_streaming")
+  if (nzchar(trimws(Sys.getenv("LANGFLOW_BASE_URL")))) turler <- c(turler, "langflow_chat")
+  for (tur in turler) {
     hazir <- tryCatch({
       is <- if (tur == "llm_non_streaming") {
         mergen_non_streaming_task(list(), list(), "", "")
+      } else if (tur == "langflow_chat") {
+        list(task_fn = mergen_langflow_task("", "", "", "", "", 300), globals = list())
       } else {
         list(task_fn = mergen_tts_llm_task(list(), list(), Sys.time()), globals = list())
       }

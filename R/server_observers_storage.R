@@ -186,8 +186,9 @@ storageObserversInit <- function(input, session, output, values, settings_data,
 
       removeUI(selector = "#chat_content_container > *", multiple = TRUE)
       
+      # Tarayıcı kaydı iletileri geri getirir, görünür ekranı değiştirmez.
+      # Karşılama açıksa son konuşmaların geç gelen sonucunu engelleme.
       values$messages <- geri_yuklenen
-      values$show_welcome <- FALSE
       
       if (length(values$messages) > 0) {
         for (i in seq_along(values$messages)) {

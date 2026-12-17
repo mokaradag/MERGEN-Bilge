@@ -120,7 +120,7 @@ mergen_log_llm_request_debug <- function(label, model, messages = list(), settin
     msg_count,
     if (is.finite(total_chars)) as.character(total_chars) else "NA",
     if (is.finite(max_tokens)) as.character(max_tokens) else "NA"
-  )), silent = TRUE)
+  ), namespace = if (mergen_perf_enabled()) "global" else "soylesi_olcum"), silent = TRUE)
 
   # Tam döküm yalnızca açık tanılama bayrağıyla ve sır-redakteli (dbg_dump).
   if (mergen_llm_request_debug_enabled() &&
@@ -143,22 +143,23 @@ mergen_log_chat_perf_summary <- function(request_id,
                                          first_reasoning_ms = NA_real_,
                                          first_answer_ms = NA_real_,
                                          first_ui_ms = NA_real_,
-                                         total_ms = NA_real_) {
+                                         total_ms = NA_real_,
+                                         yol_ms = NA_real_, gonderim_ms = NA_real_) {
   num_field <- function(value) {
     num <- suppressWarnings(as.numeric(value %||% NA_real_)[1])
     if (is.null(num) || length(num) == 0L || !is.finite(num)) "NA" else sprintf("%.0f", num)
   }
 
   try(log_info(sprintf(
-    "[CHAT PERF SUMMARY] req=%s model=%s path=%s first_reasoning_ms=%s first_answer_ms=%s first_ui_ms=%s total_ms=%s",
+    "[CHAT PERF SUMMARY] req=%s model=%s path=%s first_reasoning_ms=%s first_answer_ms=%s first_ui_ms=%s total_ms=%s route_ms=%s submit_ms=%s",
     as.character(request_id %||% "")[1],
     as.character(model %||% "")[1],
     as.character(path %||% "")[1],
     num_field(first_reasoning_ms),
     num_field(first_answer_ms),
     num_field(first_ui_ms),
-    num_field(total_ms)
-  )), silent = TRUE)
+    num_field(total_ms), num_field(yol_ms), num_field(gonderim_ms)
+  ), namespace = if (mergen_perf_enabled()) "global" else "soylesi_olcum"), silent = TRUE)
 
   invisible(NULL)
 }

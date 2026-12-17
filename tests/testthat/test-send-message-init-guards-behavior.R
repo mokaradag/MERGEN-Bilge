@@ -149,3 +149,23 @@ test_that("ilk söyleşi hazırlanamazsa karşılama ekranı açık kalır", {
   expect_true(.smi_rec$hazirlama)
   expect_true(durum$show_welcome)
 })
+
+test_that("kilit dizini hazırlanamadığında yeni söyleşi işçiye bırakılmaz", {
+  .smi_env$SSO_ENABLED <- FALSE
+  .smi_env$resolve_effective_user_id <- function(...) 7L
+  .smi_env$mergen_build_send_message_prompt_snapshot <- function(...) list(user_message_text = "İstem", uploaded_count = 0L)
+  .smi_env$reactiveValuesToList <- function(...) list()
+  .smi_env$mergen_determine_tool_family <- function(...) list(tool_family = "none", current_settings = list())
+  .smi_env$mergen_send_message_acquire_slot <- function(...) list(acquired = TRUE, token = NULL)
+  .smi_env$mergen_should_defer_chat_creation <- function(...) TRUE
+  .smi_env$mergen_prepare_send_message_chat <- function(defer_chat_creation, ...) {
+    .smi_rec$ertelendi <- defer_chat_creation
+    list(ok = FALSE)
+  }
+  .smi_env$.MB_PRESENCE_DIRECTORY <- list(chat_path = "")
+  .smi_make_send(.smi_session(), .smi_values())("İstem")
+  expect_false(.smi_rec$ertelendi)
+  .smi_env$.MB_PRESENCE_DIRECTORY$chat_path <- withr::local_tempdir()
+  .smi_make_send(.smi_session(), .smi_values())("İstem")
+  expect_true(.smi_rec$ertelendi)
+})
