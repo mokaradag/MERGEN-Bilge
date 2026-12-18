@@ -691,6 +691,22 @@ test_that("alım kuyruğundaki yükleme sonraki boş yuvayı sohbetten önce al�
   }
 })
 
+test_that("soğuk işçi aynı görev yükünde her isteğin güncel ayarını alır", {
+  env <- .cancellation_env()
+  task <- function() Sys.getenv("MERGEN_MAX_OUTPUT_TOKENS", unset = NA_character_)
+  environment(task) <- new.env(parent = baseenv())
+  payload <- serialize(task, NULL)
+  withr::local_envvar(c(MERGEN_MAX_OUTPUT_TOKENS = "4096"))
+  for (deger in c("4096", NA_character_, "8192")) {
+    if (is.na(deger)) Sys.unsetenv("MERGEN_MAX_OUTPUT_TOKENS") else Sys.setenv(MERGEN_MAX_OUTPUT_TOKENS = deger)
+    isci <- env$mergen_cancellable_worker_launch(payload)
+    tryCatch({
+      isci$wait(10000L)
+      expect_identical(isci$get_result(), deger)
+    }, finally = env$mergen_process_stop(isci))
+  }
+})
+
 test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve çıkar", {
   withr::local_options(mergen.cancellable_workers = 2L)
   env <- .cancellation_env()
@@ -699,6 +715,9 @@ test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve �
   env$mergen_cancellable_worker_schedule <- function(callback, delay) {
     if (delay == 30) denetim <<- callback
   }
+  # Hazırlık sırasında kalıtılan üç değer de teslimde değişmeli.
+  withr::local_envvar(c(MERGEN_LLM_TIMEOUT_SEC = "15", MERGEN_MAX_OUTPUT_TOKENS = "2048",
+                       MERGEN_REASONING_DEBUG = "TRUE"))
   state$warming <- TRUE
   env$mergen_stream_worker_prepare()
   worker <- state$standby
@@ -718,7 +737,12 @@ test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve �
   soguk <- env$mergen_cancellable_worker_launch(serialize(task, NULL))
   on.exit(env$mergen_process_stop(soguk), add = TRUE)
   soguk$wait(10000L)
-  beklenen <- soguk$get_result()[[4]]
+  # Windows'ta Sys.setenv ile boş değer atamak değişkeni kaldırır.
+  beklenen <- unname(Sys.getenv(c("MERGEN_LLM_TIMEOUT_SEC", "MERGEN_MAX_OUTPUT_TOKENS",
+                                  "MERGEN_REASONING_DEBUG"), unset = NA_character_))
+  bos <- if (.Platform$OS.type == "windows") NA_character_ else ""
+  expect_identical(beklenen, c("60", bos, NA_character_))
+  expect_identical(soguk$get_result()[[4]], beklenen)
   payload <- structure(serialize(task, NULL), mergen_sse = TRUE)
   # Birinci yuvadaki yazı, model işçisinin çıkışına kadar tamamlanamaz.
   writing <- TRUE
@@ -738,7 +762,6 @@ test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve �
   expect_false(worker$is_alive())
   env$mergen_cancellable_worker_tick()
   for (i in 1:10) later::run_now(0)
-  expect_identical(beklenen, c("60", "", NA_character_))
   expect_identical(response, list(pid, TRUE, TRUE, beklenen))
   expect_length(state$jobs, 1L)
   writing <- FALSE
