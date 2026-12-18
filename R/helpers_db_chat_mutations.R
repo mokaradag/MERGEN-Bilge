@@ -11,7 +11,8 @@
 # İlk istemle birlikte çağrıldığında aynı işlemin bağlantısını kullan.
 create_new_chat_in_db <- function(user_id, initial_title = "Yeni Söyleşi", conn = NULL) {
   stopifnot(!is.null(user_id))
-  validate_chat_title(initial_title)
+  # İstemden gelen başlık SQL metnine eklenmez, ayrı parametre olarak bağlanır.
+  validate_chat_title_value(initial_title)
   initial_title <- normalize_db_visible_value(initial_title)
   if (is.null(conn)) {
     conn_info <- get_connection()

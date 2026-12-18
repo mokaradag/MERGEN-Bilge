@@ -262,6 +262,13 @@ mergen_saved_chats_is_active <- function(etkin_id, chat_id) {
   isTRUE(etkin > 0L) && identical(etkin, mergen_canonical_user_id(as.character(chat_id)))
 }
 
+# Makbuz gelene kadar hedefin önbelleği canlı yanıttan geride olabilir.
+mergen_saved_chats_reload_blocked <- function(session, values, chat_id) {
+  !is.null(session$userData$bekleyen_yanitlar[[chat_id]]) ||
+    (mergen_saved_chats_is_active(values$current_chat_id, chat_id) &&
+       (isTRUE(values$is_sending) || isTRUE(values$typing)))
+}
+
 # DB istemi reddettiğinde bir sonraki açılış söyleşiyi yeniden okur.
 mergen_saved_chats_mark_transcript_stale <- function(values, chat_id = values$current_chat_id) {
   anahtar <- as.character(chat_id)

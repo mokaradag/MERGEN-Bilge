@@ -215,6 +215,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
     # beklemeden yazılır). Böylece uzun süren eşzamanlı analiz istemci zaman
     # aşımını tetikleyip kayıtlı istemi girdiye geri yüklemez. Kabul kesindir;
     # çıkıştaki bildirim yinelenmez.
+    sesli_kopya <- FALSE
     erken_kabul <- NULL
     if (nzchar(istem_kimligi)) {
       session$userData$mergen_istem_kabul_bildir <- function(mesaj) {
@@ -246,6 +247,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
         son_kimlik <- if (length(eklenen)) kimlik(eklenen[[length(eklenen)]]) else ""
         if (nzchar(son_kimlik)) sonuc$mesaj_id <- son_kimlik
       }
+      if (sesli_kopya && identical(sonuc$durum, "kabul")) sesli_ret <<- NULL
       sonucu_sakla(istem_kimligi, sonuc)
       if (is.null(erken_kabul)) {
         try(session$sendCustomMessage("mergenIstemSonucu", sonuc), silent = TRUE)
@@ -285,6 +287,12 @@ chatInputObserversInit <- function(input, session, values, settings_data,
       error = function(e) invisible(NULL)
     )
 
+    # Balonsuz gönderimde de yalnız kesin kabul, geri alınan dökümü tüketir.
+    sesli_kopya <- !is.null(sesli_ret) && identical(trimws(ham_metin), trimws(sesli_ret$metin))
+    if (!nzchar(istem_kimligi) && sesli_kopya) {
+      session$userData$mergen_istem_kabul_bildir <- function(mesaj) sesli_ret <<- NULL
+      on.exit(session$userData$mergen_istem_kabul_bildir <- NULL, add = TRUE)
+    }
     durum <- tryCatch(send_message(ham_metin), error = function(e) {
       if (is.null(erken_kabul)) stop(e)
       # Kabul bildirildi; istemi geri yükleme, ama oturumu da kilitli bırakma.

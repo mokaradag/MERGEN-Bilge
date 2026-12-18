@@ -58,7 +58,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
       },
       current_user_id = 7L, file_manager_data = NULL, session_files = kayit$ekler %||% shiny::reactiveVal(list()),
       file_to_add = shiny::reactiveVal(NULL),
-      stt_data = list(start_session = function() NULL, oturum_jetonu = function() kayit$jeton,
+      stt_data = list(start_session = function(ret = NULL) kayit$geri <- ret, oturum_jetonu = function() kayit$jeton,
                       final_text = kayit$ses %||% shiny::reactiveVal(""))
     )
   }
@@ -598,6 +598,36 @@ test_that("kayıt sürerken gelen devam istemi yalnız aynı söyleşide ve tek 
         expect_length(.istem_sonuclari(kayit), 1L)
         expect_identical(.istem_sonuclari(kayit)[[1]]$message$durum, if (durum == "tamam") "kabul" else "ret")
       }
+    })
+  }
+})
+
+test_that("sesli taslak yalnız aynı metin yazıyla kabul edilince geri alma listesinden çıkar", {
+  for (balon in c(TRUE, FALSE)) {
+    kayit <- new.env()
+    kayit$ses <- shiny::reactiveVal("")
+    kayit$jeton <- 7L
+    env <- .istem_ortami(kayit)
+    gonder <- function(text, values) {
+      if (length(kayit$gonderilen) <= 2L) return("kayit_reddi")
+      kanca <- kayit$ud$mergen_istem_kabul_bildir
+      if (is.function(kanca)) kanca(list(id = "mesaj"))
+    }
+    shiny::testServer(function(input, output, session) {
+      kayit$ud <- session$userData
+      .istem_sunucusu(env, kayit, TRUE, gonder)(input, output, session)
+    }, {
+      kayit$ses("Sesli taslak")
+      session$flushReact()
+      for (i in 1:3) {
+        metin <- if (i == 2L) "Başka istem" else "Sesli taslak"
+        session$setInputs(send_prompt_from_js = list(text = metin, nonce = i, client_id = if (balon) paste0("g", i)))
+        session$setInputs(voice_btn = i)
+        if (i < 3L) expect_identical(kayit$geri, list(jeton = 7L, metin = "Sesli taslak"))
+        else expect_null(kayit$geri)
+        expect_null(session$userData$mergen_istem_kabul_bildir)
+      }
+      expect_length(kayit$gonderilen, 4L)
     })
   }
 })

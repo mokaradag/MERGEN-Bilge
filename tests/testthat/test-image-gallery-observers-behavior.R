@@ -205,12 +205,14 @@ testthat::test_that("navigate_to_chat bulunamayan söyleşide yükleniyor görü
 
 # Başarılı galeri yönlendirmesi tanımsız değişkenle düşmez: söyleşi açılır,
 # başarı bildirimi gösterilir ve yükleme kilidi gecikmeli geri çağrıyla bırakılır.
-.galeri_basari_calistir <- function(saved_chats, db_impl, kimlik = 7L, etkin = NULL, sifirla = NULL,
+.galeri_basari_calistir <- function(saved_chats, db_impl, kimlik = 7L, etkin = NULL, sifirla = NULL, yaziliyor = FALSE, geri_don = FALSE,
                                     geri_bildirim = function(...) list(liked = character(), disliked = character())) {
   fix <- .source_gallery_obs_for_test(load_in_progress = FALSE, db_impl = db_impl)
   env <- fix$env; rec <- fix$rec
   rec$gecikmeler <- 0L; rec$basari <- 0L; rec$bekleyen <- list(); rec$sekmeler <- character(); rec$sifirlama <- 0L
   env$updateTabItems <- function(session, inputId, selected) rec$sekmeler <- c(rec$sekmeler, selected)
+  for (dosya in c("helpers_async_result_guard.R", "helpers_pk_async_marker_store.R", "helpers_pk_async_request_markers.R", "helpers_pk_async_session_registry.R"))
+    source(file.path(resolve_repo_root_for_tests(), "R", dosya), local = env, encoding = "UTF-8")
   env$load_feedback_from_db <- geri_bildirim
   env$normalize_character_id <- function(x) x %||% ""
   env$get_characters_data <- function() NULL
@@ -231,6 +233,11 @@ testthat::test_that("navigate_to_chat bulunamayan söyleşide yükleniyor görü
     nav <- shiny::reactiveVal(NULL)
     lock <- shiny::reactiveVal(FALSE)
     values <- shiny::reactiveValues(saved_chats = saved_chats, messages = list(), current_chat_id = etkin)
+    if (geri_don) rec$ilk_ziyaret <- env$mergen_chat_owner_guard(session, values)
+    if (yaziliyor) {
+      session$userData$bekleyen_yanitlar <- list("5" = "istek")
+      values$messages <- list(list(content = "Canlı yanıt"))
+    }
     if (is.function(sifirla)) session$userData$mergen_etkin_sohbeti_sifirla <- function() {
       rec$sifirlama <- rec$sifirlama + 1L
       sifirla(values)
@@ -247,11 +254,20 @@ testthat::test_that("navigate_to_chat bulunamayan söyleşide yükleniyor görü
   }, {
     session$flushReact()
     rec$kilit <- shiny::isolate(rec$lock())
+    rec$nesil <- session$userData$pk_unsaved_chat_epoch
+    rec$yazi <- session$userData$bekleyen_yanitlar
     rec$acik <- shiny::isolate(rec$values$current_chat_id)
     rec$mesaj_sayisi <- length(shiny::isolate(rec$values$messages))
     # Bekleyen gecikmeli geri çağrılar (kilit bırakma) şimdi çalıştırılır.
     for (g in rec$bekleyen) shiny::isolate(eval(g$ifade, envir = g$ortam))
     rec$kilit_sonra <- shiny::isolate(rec$lock())
+    if (geri_don) {
+      nav(list(chat_id = as.character(etkin)))
+      session$flushReact()
+      expect_identical(values$current_chat_id, etkin)
+      expect_identical(session$userData$pk_unsaved_chat_epoch, 2L)
+      expect_false(rec$ilk_ziyaret())
+    }
   })
   rec
 }
@@ -342,4 +358,21 @@ testthat::test_that("hidrasyon ve beğeni okuması birlikte başarısız olsa da
   testthat::expect_identical(rec$mesaj_sayisi, 2L)
   testthat::expect_true(any(grepl("önbellekteki kayıt gösteriliyor", .toast_msgs(rec), fixed = TRUE)))
   testthat::expect_identical(utils::tail(rec$sekmeler, 1L), "chat")
+})
+
+test_that("galeri bekleyen yanıtı korur ve yalnız hedef değiştiğinde söyleşi neslini ilerletir", {
+  liste <- list("5" = list(messages = list(list(content = "İstem"), list(content = "Yanıt"))))
+  for (etkin in c(5L, 6L)) {
+    ret <- .galeri_basari_calistir(liste, NULL, etkin = etkin, yaziliyor = TRUE)
+    expect_identical(ret$acik, etkin)
+    expect_identical(shiny::isolate(ret$values$messages[[1]]$content), "Canlı yanıt")
+    expect_identical(ret$yazi, list("5" = "istek"))
+    expect_null(ret$nesil)
+    expect_false(ret$kilit_sonra)
+    liste[["6"]] <- liste[["5"]]
+    ac <- .galeri_basari_calistir(liste, NULL, etkin = etkin, geri_don = etkin == 6L)
+    expect_identical(ac$acik, 5L)
+    expect_identical(ac$mesaj_sayisi, 2L)
+    expect_identical(ac$nesil, if (etkin == 6L) 1L else NULL)
+  }
 })

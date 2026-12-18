@@ -172,7 +172,7 @@ test_that("ilk istem reddedilirse başlık ve mesaj aynı işlemde geri alınır
          local = env, encoding = "UTF-8")
   olaylar <- character()
   kaydet <- function(ad) olaylar <<- c(olaylar, ad)
-  env$validate_message_content <- env$validate_chat_title <- identity
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_db_validation.R"), local = env, encoding = "UTF-8")
   env$normalize_db_visible_value <- env$normalize_db_technical_value <- env$normalize_db_params <- identity
   env$db_acquire_tx_connection <- function(...) list(conn = "işlem")
   env$db_release_tx_connection <- function(...) kaydet("iade")
@@ -720,15 +720,31 @@ test_that("ilk makbuz son yoklamadan önce gelirse yanıt yazılmayan bitiş de 
   expect_identical(ud$bekleyen_yanitlar[["7"]], "sonraki")
 })
 
-test_that("kodlama isteminin geçersiz otomatik başlığı güvenli başlığa döner", {
+test_that("istem başlığı SQL sözcükleri içerdiğinde de bağlı parametre olarak korunur", {
   env <- .soylesi_ortami()
   source(file.path(resolve_repo_root_for_tests(), "R/helpers_db_validation.R"), local = env, encoding = "UTF-8")
-  for (metin in c("SELECT * FROM tablo", "Döngü örneği")) {
-    sonuc <- env$mergen_prepare_send_message_chat(NULL, list(), metin, "coding", 7L, Sys.time(),
-                                                  TRUE, function(x, max_len) x)
-    expect_true(sonuc$ok)
-    expect_identical(sonuc$pending_chat_title, if (startsWith(metin, "SELECT")) "Yeni Söyleşi" else metin)
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_db_chat_mutations.R"), local = env, encoding = "UTF-8")
+  env$normalize_db_visible_value <- env$normalize_db_params <- identity
+  env$get_connection <- function() list(conn = "bağlantı")
+  env$release_connection <- function(...) NULL
+  env$dbGetQuery <- function(conn, query, params) {
+    expect_identical(query, "INSERT INTO MB_Chats (UserID, ChatTitle) OUTPUT INSERTED.ChatID AS ChatID VALUES (?, ?)")
+    expect_identical(params, list(7L, beklenen))
+    data.frame(ChatID = 9L)
   }
+  for (metin in c("SELECT * FROM tablo", "Delete this message from my history", "Select cheap items from the menu",
+                  "Döngü örneği", "a'; DROP TABLE x", "!!!")) {
+    beklenen <- if (metin == "!!!") "Yeni Söyleşi" else metin
+    for (ertele in c(TRUE, FALSE)) {
+      durum <- new.env()
+      sonuc <- env$mergen_prepare_send_message_chat(NULL, durum, metin, "coding", 7L, Sys.time(),
+                                                    ertele, env$chat_generate_title_from_prompt)
+      expect_true(sonuc$ok)
+      expect_identical(if (ertele) sonuc$pending_chat_title else durum$saved_chats[["9"]]$title, beklenen)
+    }
+  }
+  for (gecersiz in list("", NA_character_, c("a", "b"), strrep("a", 201)))
+    expect_error(env$create_new_chat_in_db(7L, gecersiz), "Chat title")
   bildirim <- NULL
   env$create_new_chat_in_db <- function(...) stop("Sürücü bilgisi PWD=deney")
   env$showToast <- function(session, message, type) bildirim <<- message

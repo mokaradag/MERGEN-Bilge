@@ -126,14 +126,9 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     }
 
     # Açık söyleşiye dönmek, canlı yanıtın belleğini ve DOM'unu yenilemez.
-    if (!is.null(session$userData$bekleyen_yanitlar[[chat_id]])) {
+    if (mergen_saved_chats_reload_blocked(session, values, chat_id)) {
       if (mergen_saved_chats_is_active(values$current_chat_id, chat_id)) updateTabItems(session, "tabs", "chat")
       else showToast(session, "Söyleşi kaydediliyor. Kayıt bitince yeniden açın.", "info")
-      return(invisible(NULL))
-    }
-    if (mergen_saved_chats_is_active(values$current_chat_id, chat_id) &&
-        (isTRUE(values$is_sending) || isTRUE(values$typing))) {
-      updateTabItems(session, "tabs", "chat")
       return(invisible(NULL))
     }
 

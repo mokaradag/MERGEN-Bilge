@@ -126,7 +126,6 @@ sendMessageInit <- function(
     current_settings <- reactiveValuesToList(settings_data)
 
     skip_mcp_once <- isTRUE(quick_action_skip_mcp())
-    if (skip_mcp_once) quick_action_skip_mcp(FALSE)
 
     routing_info <- mergen_determine_tool_family(
       settings_data = settings_data,
@@ -164,7 +163,7 @@ sendMessageInit <- function(
         settings_data = settings_data
       )
     if (defer_chat_creation && !isTRUE(nzchar(.MB_PRESENCE_DIRECTORY$chat_path, keepNA = TRUE))) {
-      showToast(session, "Söyleşi kaydı hazır değil. İstem gönderilmedi, lütfen yeniden deneyin.", "warning")
+      showToast(session, "Söyleşi kilit dizini kullanılamıyor. İstem gönderilmedi. Sistem yöneticinize başvurun.", "warning")
       return(invisible("kayit_reddi"))
     }
 
@@ -233,6 +232,7 @@ sendMessageInit <- function(
     shinyjs::runjs("$('#send_stop_btn').addClass('stop-mode');")
     # Erişilebilirlik: durdur kipinde ekran okuyucu etiketi (aria-label) de güncellenir.
     shinyjs::runjs("$('#send_stop_btn').attr('title', 'Durdur').attr('aria-label', 'Üretimi durdur');")
+    if (skip_mcp_once) quick_action_skip_mcp(FALSE)
     if (is.function(session$userData$mergen_istem_kabul_bildir)) session$userData$mergen_istem_kabul_bildir(user_prompt_msg)  # kabul, eşzamanlı analizden ÖNCE iletilir
 
     values$is_sending <- TRUE
