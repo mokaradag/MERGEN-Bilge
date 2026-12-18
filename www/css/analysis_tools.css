@@ -129,13 +129,11 @@
  * AYARLAR SAYFASI ANALİZ KARTI
  * ------------------------------------------------------------------------------ */
 
-.analysis-settings-card {
-  border-left: 4px solid #10b981;
+/* Kimlik rengi kart şeridinin alt çizgisinde (Rota gösterge kartı dili) */
+.analysis-settings-card > .settings-title:first-child {
+  border-bottom: 3px solid #10b981;
 }
 
-.analysis-settings-card .settings-title {
-  color: var(--text-primary, #f1f5f9);
-}
 
 /* Ayarlar sayfasında derin düşünme switch */
 .deep-thinking-switch-container {

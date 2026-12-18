@@ -43,35 +43,39 @@ section.content,
 .admin-header-fixed {
   position: relative;
   z-index: 1000;
-  background: var(--background-light, #2a2a2a);
+  background: var(--color-surface);
   flex-shrink: 0;
-  border-radius: 0 16px 16px 0;
+  border-radius: 0;
   min-height: 50px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-card);
 }
 
 .admin-header-fixed > .chat-header {
   margin-bottom: 0;
 }
 
+/* Rozet: kompakt kurumsal hap; koyu kırmızı degrade beyaz metinle 4.5:1 üstünde */
 .admin-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
-  color: white;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  margin-left: 12px;
+  gap: 5px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+  margin-left: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .admin-tabs-sticky-wrapper {
-  background: var(--background-dark);
-  padding: 15px 25px 15px 25px;
+  background: var(--color-bg);
+  padding: 14px 25px 10px 25px;
   position: sticky;
   top: 50px;
   z-index: 105;
@@ -82,44 +86,58 @@ section.content,
   margin-bottom: 0;
 }
 
+/* Alt sekmeler: Rota bölümlü denetimi; seçili sekme kurumsal mavi dolgu */
 .admin-tabs-container .nav-pills {
-  background: var(--background-light);
-  padding: 6px;
+  background: var(--color-surface);
+  padding: 3px;
   border-radius: 10px;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px;
   margin-bottom: 0;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: var(--shadow-card);
 }
 
 .admin-tabs-container .nav-pills > li > a {
   background: transparent !important;
-  color: var(--text-secondary) !important;
+  color: var(--color-text-soft) !important;
   border: none !important;
   border-radius: 8px !important;
-  padding: 10px 16px !important;
-  font-weight: 500 !important;
-  transition: all 0.3s ease !important;
+  padding: 7px 13px !important;
+  font-size: 13px;
+  font-weight: 550 !important;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
   display: flex !important;
   align-items: center !important;
-  gap: 8px !important;
+  gap: 7px !important;
+}
+
+.admin-tabs-container .nav-pills > li > a > i {
+  color: var(--color-text-dim);
 }
 
 .admin-tabs-container .nav-pills > li > a:hover {
-  background: rgba(255, 107, 53, 0.1) !important;
-  color: var(--primary-color) !important;
+  background: color-mix(in oklab, var(--color-selection-line) 9%, transparent) !important;
+  color: var(--color-text) !important;
 }
 
 .admin-tabs-container .nav-pills > li.active > a,
 .admin-tabs-container .nav-pills > li.active > a:hover,
 .admin-tabs-container .nav-pills > li.active > a:focus {
-  /* Beyaz yazı/ikon 3:1 üzerinde kalsın diye marka turuncusunun koyu tonu. */
-  background: linear-gradient(135deg, #c9440c 0%, #c2410c 100%) !important;
-  color: white !important;
-  box-shadow: 
-    0 6px 20px rgba(255, 107, 53, 0.4),
-    0 0 0 1px rgba(255, 107, 53, 0.2) !important;
+  background: var(--color-selection-fill) !important;
+  color: var(--color-selection-fg) !important;
+  font-weight: 650 !important;
+  box-shadow: inset 0 -2px var(--color-selection-fg) !important;
+}
+
+.admin-tabs-container .nav-pills > li.active > a > i {
+  color: inherit;
+}
+
+.admin-tabs-container .nav-pills > li > a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
 }
 
 .admin-scrollable-content {
@@ -158,107 +176,151 @@ section.content,
   margin-bottom: 20px;
 }
 
+/* Gösterge kartı (Rota .stat): etiket mavi şerittir, alt çizgisi kartın
+   tonunu taşır; değer altta, ikon sağda tonlu çiptir. DOM değişmez:
+   .metric-content "contents" olur ve öğeler ızgara alanlarına yerleşir. */
 .metric-card {
-  background: var(--background-light);
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  padding: 20px;
-  display: flex;
+  --metric-tone: var(--color-selection-line);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title title" "value icon" "sub icon";
   align-items: center;
-  gap: 16px;
-  transition: all 0.3s ease;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
   cursor: default;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card);
 }
 
 .metric-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lg);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card-hover);
 }
 
-.metric-card.blue .metric-icon { background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); }
-.metric-card.green .metric-icon { background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); }
-.metric-card.purple .metric-icon { background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%); }
-.metric-card.orange .metric-icon { background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); }
-.metric-card.cyan .metric-icon { background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); }
-.metric-card.red .metric-icon { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
-.metric-card.yellow .metric-icon { background: linear-gradient(135deg, #facc15 0%, #eab308 100%); }
-.metric-card.teal .metric-icon { background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%); }
-.metric-card.slate .metric-icon { background: linear-gradient(135deg, #64748b 0%, #475569 100%); }
+.metric-card.blue { --metric-tone: #2563eb; }
+.metric-card.green { --metric-tone: #16a34a; }
+.metric-card.purple { --metric-tone: #7c3aed; }
+.metric-card.orange { --metric-tone: #ea580c; }
+.metric-card.cyan { --metric-tone: #0891b2; }
+.metric-card.red { --metric-tone: #dc2626; }
+.metric-card.yellow { --metric-tone: #ca8a04; }
+.metric-card.teal { --metric-tone: #0d9488; }
+.metric-card.slate { --metric-tone: #64748b; }
 
 .metric-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
+  grid-area: icon;
+  width: 38px;
+  height: 38px;
+  margin: 12px 16px 12px 0;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  background: color-mix(in oklab, var(--metric-tone) 14%, transparent);
 }
 
 .metric-icon i {
-  font-size: 22px;
-  color: white;
+  font-size: 17px;
+  color: color-mix(in oklab, var(--metric-tone) 78%, var(--color-text));
 }
 
 .metric-content {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  display: contents;
 }
 
-.metric-value {
+/* Açık temanın genel span/div 'inherit' kuralını aşmak için kart kapsamı */
+.metric-card .metric-value {
+  grid-area: value;
+  padding: 12px 18px 14px;
   font-size: 26px;
   font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-sans);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.metric-card .metric-title {
+  grid-area: title;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  color: var(--color-header-band-ink);
+  background: var(--color-header-band-bg);
+  border-bottom: 3px solid var(--metric-tone);
   font-family: var(--font-sans);
 }
 
-.metric-title {
-  font-size: 13px;
-  color: var(--text-muted);
-  font-weight: 500;
-  margin-top: 2px;
-  font-family: var(--font-sans);
+.metric-card .metric-subtitle {
+  grid-area: sub;
+  align-self: start;
+  margin-top: -10px;
+  padding: 0 18px 14px;
+  font-size: 11.5px;
+  color: var(--color-text-dim);
 }
 
-.metric-subtitle {
-  font-size: 11px;
-  color: var(--text-muted);
-  opacity: 0.7;
-  margin-top: 4px;
-}
-
+/* Analiz kartı: Rota kartı; ilk satırdaki başlık kurumsal mavi şerittir */
 .analytics-card {
-  background: var(--background-light);
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  padding: 24px;
+  --mb-card-pad: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--mb-card-pad);
   margin-bottom: 20px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card);
 }
 
 .analytics-card .card-title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   margin-bottom: 20px;
 }
 
+/* Şerit yerel bir koyu "ada"dır: metin ve simge tonları beyaza döner */
+.analytics-card > .card-title-row:first-child {
+  --color-text: var(--color-header-band-ink);
+  --color-text-dim: var(--color-header-band-icon);
+  margin: calc(var(--mb-card-pad) * -1) calc(var(--mb-card-pad) * -1) 16px;
+  padding: 8px var(--mb-card-pad);
+  min-height: 46px;
+  background: var(--color-header-band-bg);
+  border-bottom: 1px solid color-mix(in oklab, black 22%, var(--color-header-band-bg));
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+}
+
 .analytics-card .card-title {
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-text);
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   font-family: var(--font-sans);
 }
 
 .analytics-card .card-title i {
-  color: var(--primary-color);
+  color: var(--color-selection-ink);
+}
+
+.analytics-card > .card-title-row:first-child .card-title,
+.analytics-card > .card-title-row:first-child .card-title i,
+.analytics-card > .card-title-row:first-child .info-btn {
+  color: var(--color-header-band-ink);
 }
 
 .info-btn {
@@ -278,11 +340,11 @@ section.content,
   min-height: 420px;
 }
 
-
 .table-container {
-  background: var(--background-dark);
-  border-radius: 12px;
-  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
   overflow: hidden;
 }
 
@@ -300,13 +362,11 @@ section.content,
   overflow-y: auto;
 }
 
-
 .scrollable-table-equal {
   flex: 1;
   max-height: 320px;
   overflow-y: auto;
 }
-
 
 .admin-datatable {
   width: 100% !important;
@@ -314,14 +374,14 @@ section.content,
 }
 
 .admin-datatable thead th {
-  background: linear-gradient(145deg, #1a2744 0%, #1e2d4a 100%) !important;
-  color: #e2e8f0 !important;
+  background: var(--color-header-band-bg) !important;
+  color: var(--color-header-band-ink) !important;
   font-weight: 600 !important;
-  padding: 12px 16px !important;
-  border-bottom: 2px solid rgba(99, 140, 255, 0.2) !important;
-  font-size: 13px !important;
+  padding: 10px 16px !important;
+  border-bottom: 1px solid color-mix(in oklab, black 22%, var(--color-header-band-bg)) !important;
+  font-size: 12.5px !important;
   text-transform: none !important;
-  letter-spacing: 0.5px !important;
+  letter-spacing: 0.01em !important;
   font-family: var(--font-sans) !important;
   position: sticky;
   top: 0;
@@ -330,15 +390,15 @@ section.content,
 
 .admin-datatable tbody td {
   background: transparent !important;
-  color: var(--text-secondary) !important;
-  padding: 12px 16px !important;
-  border-bottom: 1px solid var(--border-color) !important;
-  font-size: 14px !important;
+  color: var(--color-text) !important;
+  padding: 10px 16px !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  font-size: 13.5px !important;
   font-family: var(--font-sans) !important;
 }
 
 .admin-datatable tbody tr:hover td {
-  background: rgba(255, 107, 53, 0.05) !important;
+  background: color-mix(in oklab, var(--color-selection-line) 7%, transparent) !important;
 }
 
 .admin-datatable tbody tr:last-child td {
@@ -533,16 +593,12 @@ section.content,
     justify-content: center;
   }
   
-  .metric-card {
-    padding: 16px;
-  }
-  
-  .metric-value {
+  .metric-card .metric-value {
     font-size: 24px;
   }
   
   .analytics-card {
-    padding: 16px;
+    --mb-card-pad: 16px;
   }
   
   .admin-tabs-sticky-wrapper {
@@ -646,46 +702,3 @@ section.content,
   text-align: right !important;
 }
 
-/* =============================================================================
-   Açık tema: Yönetici Paneli ADMIN rozetleri
-   Genel Analiz, Geri Bildirim Analizi, Hata Analizi,
-   Yanıt Geri Bildirimi ve Sistem Durumu başlıklarında ortak görünüm.
-   ============================================================================= */
-
-html[data-theme="light"] .admin-header-fixed .admin-badge,
-html[data-theme="light"] .admin-header-fixed .chat-header .admin-badge {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 6px !important;
-
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
-  color: #ffffff !important;
-
-  padding: 4px 12px !important;
-  border-radius: 20px !important;
-  border: 1px solid rgba(255, 255, 255, 0.40) !important;
-
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  line-height: 1.2 !important;
-  letter-spacing: 0.5px !important;
-  text-transform: uppercase !important;
-
-  margin-left: 12px !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-
-  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.30) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18) !important;
-
-  vertical-align: middle !important;
-  align-self: center !important;
-}
-
-html[data-theme="light"] .admin-header-fixed .admin-badge i,
-html[data-theme="light"] .admin-header-fixed .chat-header .admin-badge i {
-  color: #ffffff !important;
-  line-height: 1 !important;
-}
