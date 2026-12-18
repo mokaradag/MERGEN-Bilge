@@ -171,8 +171,8 @@ testthat::test_that("mergen_llm_request_debug_enabled bayrak çözümlemesi doğ
 })
 
 testthat::test_that("olağan gönderim kayıt hazırlığında günlük beklemez ve süreleri tek özette verir", {
-  env <- new.env(parent = globalenv())
-  for (ad in c("utils_common.R", "helpers_performance_instrumentation.R", "helpers_send_message_request_lifecycle.R"))
+  env <- new.env(parent = baseenv())
+  for (ad in c("utils_common.R", "helpers_db_validation.R", "helpers_performance_instrumentation.R", "helpers_send_message_request_lifecycle.R"))
     source(file.path(resolve_repo_root_for_tests(), "R", ad), local = env, encoding = "UTF-8")
   satirlar <- character()
   env$log_info <- function(msg, ...) satirlar <<- c(satirlar, msg)

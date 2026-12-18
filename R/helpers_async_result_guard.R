@@ -80,7 +80,7 @@ mergen_stream_bind_cleanup <- function(ctx, stream_env) {
   cleanup <- function(...) {
     stream_env$finalized <- TRUE
     # Yanıtsız bitişte sırayı burada bırak. Yazı başladıysa yalnız makbuz yolu bırakır.
-    if (!is.null(stream_env$response_key) && !isTRUE(stream_env$response_pending))
+    if (!is.null(stream_env$response_key) && !isTRUE(stream_env$response_pending) && !isTRUE(stream_env$prompt_pending))
       mergen_stream_release_response(ctx, stream_env)
     if (!is.null(ctx$values)) try(chat_discard_stream_placeholder(ctx$session, ctx$values, stream_env$msg_id), silent = TRUE)
     if (!is.null(stream_env$poll_observer)) {

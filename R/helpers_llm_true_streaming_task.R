@@ -63,6 +63,7 @@ mergen_stream_write <- function(session, user_id, chat_id, message, title = NULL
   oturum <- session$userData
   nesil <- oturum$saved_chats_temizleme_nesli
   gecerli <- function() identical(nesil, oturum$saved_chats_temizleme_nesli)
+  attr(gecerli, "soylesi_yazisi") <- TRUE
   belirsiz <- NULL
   if (is.null(chat_id)) {
     sahibi <- mergen_request_owner_guard(session)
@@ -210,7 +211,8 @@ mergen_chat_submission_warning <- function(session, values) {
   key <- mergen_pending_chat_key(values$current_chat_id, mergen_chat_epoch(session))
   if (values$is_sending || !is.null(session$userData$bekleyen_yanitlar[[key]]))
     return("Lütfen önceki isteğin tamamlanmasını bekleyin.")
-  if (any(vapply(values$messages, function(m) isTRUE(m$bayat_istem), logical(1))))
+  if (isTRUE(values$saved_chats[[key]]$bayat_istem) ||
+      any(vapply(values$messages, function(m) isTRUE(m$bayat_istem), logical(1))))
     return("Yanıt başka bir sekmede değişti. Göndermeden önce söyleşiyi yeniden açın.")
   NULL
 }
@@ -250,6 +252,7 @@ mergen_stream_prompt_write <- function(ctx, stream) {
     if (isTRUE(prompt$kayit_belirsiz)) stop("İstem daha önce yazılmaya çalışıldı.")
     mergen_stream_write(ctx$session, ctx$current_user_id, stream$chat_id, prompt, title = ctx$pending_chat_title)
   }, error = function(e) promises::promise_reject(e))
+  stream$prompt_pending <- TRUE
   stream$prompt_write <- promises::then(work, function(result) {
     # İlk makbuz Durdur ile son yoklama arasında da gelebilir.
     if (is.null(stream$chat_id) && (!isTRUE(stream$finalized) || isTRUE(stream$response_pending)) &&
@@ -262,7 +265,8 @@ mergen_stream_prompt_write <- function(ctx, stream) {
     stream$bayat_istem <- inherits(e, "mergen_stale_prompt")
     if (!stream$bayat_istem) shiny::isolate(mergen_stream_keep_unsaved(ctx, stream, stream$chat_id, prompt))
     log_warn(sprintf("[CHAT] İstem kaydı doğrulanamadı: %s", mergen_db_error_log_summary(e)))
-    showToast(ctx$session, "İstem kaydı doğrulanamadı. Yanıt kaydedilmeyecek. Ayrılmadan önce metni kopyalayın.", "error")
+    if (mergen_stream_request_current(ctx, stream, completed = TRUE))
+      showToast(ctx$session, "İstem kaydı doğrulanamadı. Yanıt kaydedilmeyecek. Ayrılmadan önce metni kopyalayın.", "error")
     NULL
   })
   # Durdur, ilk yazının makbuzundan önce gönderim kilidini bırakabilir.
@@ -276,6 +280,11 @@ mergen_stream_prompt_write <- function(ctx, stream) {
         ud$bekleyen_yanitlar[[key]] <- NULL
     })
   }
+  stream$prompt_write <- promises::finally(stream$prompt_write, function() {
+    stream$prompt_pending <- FALSE
+    if (isTRUE(stream$finalized) && !isTRUE(stream$response_pending))
+      mergen_stream_release_response(ctx, stream)
+  })
   stream$prompt_write
 }
 
@@ -291,11 +300,13 @@ mergen_stream_finish_write <- function(ctx, stream, message, usage, cleanup, fol
     if (is.null(prompt)) return(NULL)
     chat_id <<- prompt$chat_id
     if (!mergen_stream_write_valid(ctx, stream, chat_id)) return(NULL)
-    # Kilit çakışmasında aynı işçiye yalnız kullanım bilgisini gönder.
+    # Geç ilk yanıt başka isteğin kilidini alamaz. Asıl kararı işlemdeki sıra denetimi verir.
+    koruma <- ctx$user_prompt_msg$prompt_guard
+    ilk <- is.null(koruma) || isTRUE(koruma$first_response)
     kayit <- NULL
-    if (isTRUE(mergen_stream_reserve_response(ctx, stream, chat_id))) {
+    if (isTRUE(mergen_stream_reserve_response(ctx, stream, chat_id)) || (ilk && isTRUE(usage$success))) {
       kayit <- message
-      kayit$prompt_guard <- list(first_response = is.null(ctx$user_prompt_msg$prompt_guard))
+      kayit$prompt_guard <- list(first_response = ilk)
       if (!usage$success) kayit$type <- "ai_diagnostic"
     }
     mergen_stream_write(ctx$session, ctx$current_user_id, prompt$chat_id, kayit,
@@ -306,9 +317,14 @@ mergen_stream_finish_write <- function(ctx, stream, message, usage, cleanup, fol
     stream$response_pending <- FALSE
     mergen_stream_release_response(ctx, stream, stream$response_key %||% mergen_pending_chat_key(chat_id, NULL))
     if (!mergen_stream_write_valid(ctx, stream, chat_id)) return(invisible(NULL))
+    if (isFALSE(result$kullanim_yazildi)) log_warn("[CHAT] Kullanım kaydı yazılamadı.")
     if (!is.null(error)) {
       log_warn(sprintf("[CHAT] Yanıt kaydı doğrulanamadı: %s", mergen_db_error_log_summary(error)))
-      showToast(ctx$session, "Yanıt kaydı doğrulanamadı. Geri bildirim kullanılamıyor.", "error")
+      if (mergen_stream_request_current(ctx, stream, completed = TRUE)) {
+        uyari <- if (inherits(error, "mergen_stale_prompt")) "Yanıt değişti. Söyleşiyi yeniden açın." else
+          "Yanıt kaydı doğrulanamadı. Geri bildirim kullanılamıyor."
+        showToast(ctx$session, uyari, "error")
+      }
     }
     shiny::isolate({
       if (inherits(error, "mergen_stale_prompt") || isTRUE(stream$bayat_istem)) {
@@ -319,13 +335,14 @@ mergen_stream_finish_write <- function(ctx, stream, message, usage, cleanup, fol
             ctx$values$messages[[idx]]$include_in_context <- FALSE
           }
         }
+        if (inherits(error, "mergen_stale_prompt") && !is.null(ctx$values$saved_chats[[as.character(chat_id)]]))
+          ctx$values$saved_chats[[as.character(chat_id)]]$bayat_istem <- TRUE
         mergen_saved_chats_mark_transcript_stale(ctx$values, chat_id)
         return(invisible(NULL))
       }
       if (is.null(result)) {
         mergen_stream_keep_unsaved(ctx, stream, chat_id, message)
       } else {
-        if (isFALSE(result$kullanim_yazildi)) log_warn("[CHAT] Yanıt kaydedildi, kullanım kaydı yazılamadı.")
         mergen_stream_record_write(ctx, stream, message, result)
       }
       if (usage$success && isTRUE(stream$pk_validated) && mergen_stream_may_publish(ctx, stream) &&

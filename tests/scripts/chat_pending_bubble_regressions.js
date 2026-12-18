@@ -216,6 +216,18 @@ assert.equal(input.value, 'Yazı\nbir\niki\nüç\nABCD');
 assert.equal(input.value.slice(input.selectionStart, input.selectionEnd), 'BC');
 assert.match(ilkBildirim.textContent, /^İstem gönderilmedi/);
 assert.equal(sent.length, 0);
+input.value = '';
+// Bağımsız kayıtların sözcükleri eşit olabilir. Kabul, canlı alanda kendi ekini kaldırır.
+for (const id of [41, 42]) {
+  shinyHandlers.mergenIstemSonucu({ durum: 'ret', ses_id: id, sesli_metin: 'Kayıt', sahip_nesli: 0 });
+}
+assert.equal(input.value, 'Kayıt\nKayıt');
+const yenilenenAlan = { value: input.value };
+context.getMergenChatInputElement = () => yenilenenAlan;
+shinyHandlers.mergenIstemSonucu({ durum: 'kabul', ses_id: 42, sahip_nesli: 0 });
+assert.equal(yenilenenAlan.value, 'Kayıt');
+assert.equal(input.value, 'Kayıt\nKayıt');
+context.getMergenChatInputElement = () => input;
 ilkBildirim.textContent = "";
 input.value = '';
 vm.runInContext(pendingSource, context, { filename: 'chat_pending_message.js' });
@@ -1503,6 +1515,8 @@ sesSonucu('kabul', 2);
 assert.equal(input.value, 'İlk ses\nTaslak');
 assert.equal(input.selectionDirection, 'backward');
 assert.equal(input.selectionStart, 1);
+userType('İlk ses\nİlk ses\nTaslak', 3, 'historyUndo');
+assert.equal(input.value, 'İlk ses\nTaslak');
 assert.equal(ekAlani.children.length, 1);
 ekAlani.removeChild(ekAlani.children[0]);
 sesSonucu('ret', 3, 'Soru');
@@ -1559,6 +1573,21 @@ sesliRet('Sesli deneme', 17);
 sendClick(input.value);
 assert.equal(sent.length, sesOnce);
 assert.equal(input.value, 'Sesli deneme\n' + fazla);
+const sayac = el('span');
+utility.document = { getElementById: id => id === 'char_counter' ? sayac : input };
+utility.window.getMergenChatInputElement = () => input;
+for (const harf of ['a', 'ğ', '😀']) {
+  input.value = harf.repeat(20001);
+  utility.window.updateCharCounter();
+  assert.equal(sayac.textContent, '20001 / 20000');
+  assert.ok(sayac.classList.contains('char-limit-exceeded'));
+  sendClick(input.value);
+  assert.equal(sent.length, sesOnce);
+  input.value = harf.repeat(20000);
+  utility.window.updateCharCounter();
+  assert.equal(sayac.textContent, '20000 / 20000');
+  assert.ok(!sayac.classList.contains('char-limit-exceeded'));
+}
 sendClick('😀'.repeat(20000));
 assert.equal(sent.length, sesOnce + 1);
 for (const ek of [true, false]) {

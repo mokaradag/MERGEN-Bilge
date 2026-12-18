@@ -981,6 +981,17 @@ test_that("kimlik değişiminden sonra kuyruktaki eski onay yeni kimlikle yayın
       session$setInputs(accept_btn = 1)
       expect_identical(session$returned$final_text(), "merhaba")
 
+      jeton <- session$returned$oturum_jetonu()
+      session$returned$start_session(list(jeton = jeton, metin = "merhaba"))
+      expect_false(identical(session$returned$oturum_jetonu(), jeton))
+      session$setInputs(transcribed_text = "")
+      session$setInputs(onceki_btn = 1)
+      expect_identical(rv$transcription_history, "merhaba")
+      expect_identical(session$returned$oturum_jetonu(), jeton)
+      session$setInputs(transcribed_text = "merhaba")
+      session$setInputs(accept_btn = 4)
+      expect_identical(session$returned$final_text(), "merhaba")
+
       # A modalı yeniden açar, metin yazar; onay işlenmeden kimlik B'ye geçer.
       session$returned$start_session()
       session$setInputs(transcribed_text = "A kullanıcısının gizli metni")

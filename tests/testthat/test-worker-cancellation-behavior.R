@@ -346,12 +346,13 @@ test_that("callr çocuğunun anlamsal hatası çağırana ulaşır", {
   env <- .cancellation_env()
   source(file.path(resolve_repo_root_for_tests(), "R/helpers_worker_monitor.R"), encoding = "UTF-8", local = env)
   error <- NULL
-  p <- env$tracked_future_promise(function() stop("RATE_LIMIT: x"), dependency_mode = "explicit",
+  p <- env$tracked_future_promise(function() stop(errorCondition("RATE_LIMIT: x", class = "mergen_stale_prompt")),
+    dependency_mode = "explicit",
     globals = list(), cancel_check = function() TRUE)
   promises::catch(p, function(e) error <<- e)
   deadline <- Sys.time() + 15
   while (is.null(error) && Sys.time() < deadline) later::run_now(0.05)
-  expect_s3_class(error, "condition")
+  expect_s3_class(error, "mergen_stale_prompt")
   expect_match(conditionMessage(error), "RATE_LIMIT: x", fixed = TRUE)
   expect_length(env$.MERGEN_CANCELLABLE_WORKERS$jobs, 0L)
 })
@@ -706,14 +707,18 @@ test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve �
   expect_s3_class(worker, "r_session")
   expect_identical(worker$poll_process(10000L), "ready")
   pid <- worker$get_pid()
-  withr::local_envvar(c(MERGEN_LLM_TIMEOUT_SEC = "60", MERGEN_MAX_OUTPUT_TOKENS = "750",
-                       MERGEN_REASONING_DEBUG = "FALSE"))
+  withr::local_envvar(c(MERGEN_LLM_TIMEOUT_SEC = "60", MERGEN_MAX_OUTPUT_TOKENS = "",
+                       MERGEN_REASONING_DEBUG = NA_character_))
   task <- function() {
     signalCondition(structure(list(message = "ilerleme"), class = c("callr_message", "condition")))
-    list(Sys.getpid(), "Çağrı", all(c("curl", "jsonlite", "logger") %in% loadedNamespaces()),
-         unname(Sys.getenv(c("MERGEN_LLM_TIMEOUT_SEC", "MERGEN_MAX_OUTPUT_TOKENS", "MERGEN_REASONING_DEBUG"))))
+    list(Sys.getpid(), identical(veri, rep(as.raw(1:250), 5000L)), all(c("curl", "jsonlite", "logger") %in% loadedNamespaces()),
+         unname(Sys.getenv(c("MERGEN_LLM_TIMEOUT_SEC", "MERGEN_MAX_OUTPUT_TOKENS", "MERGEN_REASONING_DEBUG"), unset = NA_character_)))
   }
-  environment(task) <- new.env(parent = globalenv())
+  environment(task) <- list2env(list(veri = rep(as.raw(1:250), 5000L)), parent = globalenv())
+  soguk <- env$mergen_cancellable_worker_launch(serialize(task, NULL))
+  on.exit(env$mergen_process_stop(soguk), add = TRUE)
+  soguk$wait(10000L)
+  beklenen <- soguk$get_result()[[4]]
   payload <- structure(serialize(task, NULL), mergen_sse = TRUE)
   # Birinci yuvadaki yazı, model işçisinin çıkışına kadar tamamlanamaz.
   writing <- TRUE
@@ -733,7 +738,8 @@ test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve �
   expect_false(worker$is_alive())
   env$mergen_cancellable_worker_tick()
   for (i in 1:10) later::run_now(0)
-  expect_identical(response, list(pid, "Çağrı", TRUE, c("60", "750", "FALSE")))
+  expect_identical(beklenen, c("60", "", NA_character_))
+  expect_identical(response, list(pid, TRUE, TRUE, beklenen))
   expect_length(state$jobs, 1L)
   writing <- FALSE
   env$mergen_cancellable_worker_tick()

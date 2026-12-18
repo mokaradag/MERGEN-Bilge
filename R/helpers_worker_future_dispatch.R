@@ -79,7 +79,10 @@ mergen_cancellable_worker_env <- function() {
 
 mergen_cancellable_worker_run <- function(payload) {
   ayarlar <- attr(payload, "mergen_sse_env")
-  if (length(ayarlar)) do.call(Sys.setenv, as.list(ayarlar))
+  if (length(ayarlar)) {
+    if (anyNA(ayarlar)) Sys.unsetenv(names(ayarlar)[is.na(ayarlar)])
+    if (any(!is.na(ayarlar))) do.call(Sys.setenv, as.list(ayarlar[!is.na(ayarlar)]))
+  }
   for (pkg in attr(payload, "mergen_packages")) library(pkg, character.only = TRUE)
   fn <- unserialize(payload)
   list2env(as.list(environment(fn), all.names = TRUE), envir = globalenv())

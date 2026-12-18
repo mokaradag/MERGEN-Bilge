@@ -3408,17 +3408,26 @@ test_that("çıkışı belirsiz hazır işçi son yuvayı tutarken dosya alımı
   withr::local_options(mergen.cancellable_workers = 2L)
   withr::local_envvar(c(MERGEN_FILE_INGESTION_QUEUE_TIMEOUT = "5"))
   durum <- env$.MERGEN_CANCELLABLE_WORKERS
-  durum$jobs <- list(list(lane = "interactive", process = TRUE))
+  durum$jobs <- list(list(lane = "interactive", process = NULL, priority = 0L))
   durum$standby <- list(is_alive = function() NA)
   durum$retiring <- FALSE
   hata <- NULL
   dosya <- .ingestionUpload("bekleyen.txt")
   withr::defer(unlink(dosya$datapath))
+  kapasite <- env$mergen_cancellable_worker_capacity
+  env$mergen_cancellable_worker_capacity <- function(...) stop("Kapasite okunamadı")
+  ret <- env$file_ingestion_submit_batch(env$file_ingestion_create_controller(),
+    list(.ingestionTask(env, dosya)), "42")
+  expect_identical(ret$status, "rejected")
+  expect_length(env$.file_ingestion_state()$pending, 0L)
+  env$mergen_cancellable_worker_capacity <- kapasite
   is <- env$file_ingestion_submit_batch(env$file_ingestion_create_controller(),
     list(.ingestionTask(env, dosya)), "42", on_failure = function(m, ...) hata <<- m)
   expect_identical(is$status, "queued")
   kuyruk <- env$.file_ingestion_state()
   expect_identical(kuyruk$active, 0L)
+  durum$jobs[[1]]$process <- TRUE
+  expect_false(env$mergen_cancellable_worker_admissible("durable"))
   kuyruk$pending[[1]]$queued_at <- Sys.time() - 6
   env$file_ingestion_pump()
   expect_length(kuyruk$pending, 0L)

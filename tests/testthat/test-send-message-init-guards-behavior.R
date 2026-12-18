@@ -30,6 +30,8 @@ testthat::local_edition(3)
 .smi_env$log_info <- function(...) invisible(NULL)
 .smi_env$`%||%` <- function(a, b) if (is.null(a)) b else a
 
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_async_result_guard.R"),
+       encoding = "UTF-8", local = .smi_env)
 source(file.path(resolve_repo_root_for_tests(), "R", "helpers_llm_true_streaming_task.R"),
        encoding = "UTF-8", local = .smi_env)
 source(
@@ -145,12 +147,12 @@ test_that("ilk söyleşi hazırlanamazsa karşılama ekranı açık kalır", {
   durum$show_welcome <- TRUE
   .smi_rec$hazirlama <- FALSE
   gonder <- .smi_make_send(.smi_session(), durum)
-  expect_null(gonder("İstem"))
+  expect_identical(gonder("İstem"), "kayit_reddi")
   expect_true(.smi_rec$hazirlama)
   expect_true(durum$show_welcome)
 })
 
-test_that("kilit dizini hazırlanamadığında yeni söyleşi işçiye bırakılmaz", {
+test_that("kilit dizini yokken SQL ve model çağrısından önce taslak reddedilir", {
   .smi_env$SSO_ENABLED <- FALSE
   .smi_env$resolve_effective_user_id <- function(...) 7L
   .smi_env$mergen_build_send_message_prompt_snapshot <- function(...) list(user_message_text = "İstem", uploaded_count = 0L)
@@ -163,8 +165,12 @@ test_that("kilit dizini hazırlanamadığında yeni söyleşi işçiye bırakıl
     list(ok = FALSE)
   }
   .smi_env$.MB_PRESENCE_DIRECTORY <- list(chat_path = "")
-  .smi_make_send(.smi_session(), .smi_values())("İstem")
-  expect_false(.smi_rec$ertelendi)
+  .smi_rec$ertelendi <- NULL
+  for (sesli in c(FALSE, TRUE)) {
+    sonuc <- .smi_make_send(.smi_session(), .smi_values())("İstem", sesli_istem = sesli)
+    expect_identical(sonuc, "kayit_reddi")
+    expect_null(.smi_rec$ertelendi)
+  }
   .smi_env$.MB_PRESENCE_DIRECTORY$chat_path <- withr::local_tempdir()
   .smi_make_send(.smi_session(), .smi_values())("İstem")
   expect_true(.smi_rec$ertelendi)

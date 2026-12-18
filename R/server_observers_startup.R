@@ -177,7 +177,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 		} else if (isTRUE(session$userData$deep_space_dismissed)) {
 		  render_welcome_screen(chats, replace_existing = FALSE)
 		}
-	  }, error = function(e) cat("[STARTUP] Son konuşmalar çizilemedi.\n"))
+	  }, error = function(e) log_warn("[STARTUP] Son konuşmalar çizilemedi."))
 	  invisible(NULL)
 	}
 

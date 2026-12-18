@@ -64,7 +64,7 @@ sendMessageInit <- function(
 	}
 
   send_message <- function(prompt_text, is_summarization_request = FALSE,
-                           existing_prompt_id = NULL, sesli_istem = FALSE) {
+                           existing_prompt_id = NULL, sesli_istem = FALSE, duzenleme = FALSE) {
     if (isTRUE(SSO_ENABLED) && !isTRUE(session$userData$auth_initialized)) {
       showToast(session, "Kimlik doğrulama tamamlanmadan mesaj gönderilemez.", "warning")
       return(invisible(NULL))
@@ -155,15 +155,18 @@ sendMessageInit <- function(
       yol_ms / 1000
     ))
 
-    # Güvenli kilit dizini yoksa söyleşiyi burada oluştur. Böylece işçi
-    # yalnız mevcut kayda yazar, temizlemeden sonra yeni söyleşi açamaz.
+    # Kilitsiz ilk yazı temizlemeyle yarışır. Kabulden önce taslağı geri ver.
     defer_chat_creation <- is.null(values$current_chat_id) &&
       mergen_should_defer_chat_creation(
         tool_family = tool_family,
         uploaded_count = uploaded_count,
         current_settings = current_settings,
         settings_data = settings_data
-      ) && isTRUE(nzchar(.MB_PRESENCE_DIRECTORY$chat_path, keepNA = TRUE))
+      )
+    if (defer_chat_creation && !isTRUE(nzchar(.MB_PRESENCE_DIRECTORY$chat_path, keepNA = TRUE))) {
+      showToast(session, "Söyleşi kaydı hazır değil. İstem gönderilmedi, lütfen yeniden deneyin.", "warning")
+      return(invisible("kayit_reddi"))
+    }
 
     chat_prepare <- mergen_prepare_send_message_chat(
       session = session,
@@ -176,7 +179,7 @@ sendMessageInit <- function(
       generate_title_from_prompt = chat_generate_title_from_prompt
     )
 
-    if (!isTRUE(chat_prepare$ok)) return(invisible(NULL))
+    if (!isTRUE(chat_prepare$ok)) return(invisible("kayit_reddi"))
 
     mergen_clear_welcome_for_send_message(session, values)
 
@@ -184,7 +187,7 @@ sendMessageInit <- function(
     user_prompt_msg <- existing$prompt %||% add_message_fn(display_text, "user")
 
     if (!is.null(existing)) {
-      guard <- list(user_id = effective_user_id, message_id = existing$prompt$db_id)
+      guard <- list(user_id = effective_user_id, message_id = existing$prompt$db_id, first_response = isTRUE(duzenleme))
       user_prompt_msg$prompt_guard <- guard
       add_message_fn <- mergen_bind_prompt_writer(add_message_fn, guard)
       simulate_streaming_stoppable_fn <- mergen_bind_prompt_writer(simulate_streaming_stoppable_fn, guard)

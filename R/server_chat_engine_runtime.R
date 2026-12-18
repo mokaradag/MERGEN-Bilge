@@ -189,7 +189,7 @@ serverBindChatEngineRuntime <- function(input,
     file_runtime$file_manager_data,
     state$session_files,
     state$file_to_add,
-    stt_data
+    stt_data, quick_action_skip_mcp = state$quick_action_skip_mcp
   )
 
   misc_observers_init_fn(

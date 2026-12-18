@@ -19,7 +19,7 @@ $(document).ready(function() {
   // Balonsuz görünümde yalnız hiç düzenlenmemiş son sesli ek çıkarılabilir.
   let sesEki = null;
   document.addEventListener?.('input', e => {
-    if (sesEki && e.target === sesEki.alan) sesEki = null;
+    if (sesEki && e.target === window.getMergenChatInputElement?.()) sesEki = null;
   });
   function taslagiGuncelle(alan, deger, fark) {
     const { selectionStart: bas, selectionEnd: son, selectionDirection: yon } = alan;
@@ -42,9 +42,10 @@ $(document).ready(function() {
     if (veri?.durum !== 'ret' || typeof ham !== 'string') {
       if (balon) balon.sonucuIsle(veri);
       else if (veri?.durum === 'kabul' && sesEki && veri.ses_id === sesEki.id) {
-        const { alan, deger, uzunluk } = sesEki;
+        const { deger, uzunluk } = sesEki;
+        const alan = window.getMergenChatInputElement?.();
         sesEki = null;
-        if (alan.value === deger) taslagiGuncelle(alan, deger.slice(uzunluk), -uzunluk);
+        if (alan && alan.value === deger) taslagiGuncelle(alan, deger.slice(uzunluk), -uzunluk);
       }
       return;
     }
@@ -57,15 +58,15 @@ $(document).ready(function() {
       return;
     }
     if (balon) {
-      if (!balon.sonucuIsle({ ...veri, sesli_metin: metin })) return;
+      if (!balon.sonucuIsle(sesli ? { ...veri, sesli_metin: metin } : { ...veri, text: metin })) return;
     } else {
       const alan = window.getMergenChatInputElement?.();
       if (!alan) return;
       const tekrar = sesEki && veri.ses_id === sesEki.id && alan.value === sesEki.deger;
-      if (!tekrar && alan.value !== metin) {
+      if (!tekrar && (alan.value !== metin || (sesEki && veri.ses_id && veri.ses_id !== sesEki.id))) {
         const ek = metin + (alan.value ? '\n' : '');
         taslagiGuncelle(alan, ek + alan.value, ek.length);
-        sesEki = veri.ses_id ? { id: veri.ses_id, alan, deger: alan.value, uzunluk: ek.length } : null;
+        sesEki = veri.ses_id ? { id: veri.ses_id, deger: alan.value, uzunluk: ek.length } : null;
       }
     }
     if (canliBolge) canliBolge.textContent = (sesli ? 'Sesli istem' : 'İstem') +

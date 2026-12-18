@@ -25,6 +25,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
   env$showToast <- function(session, message, type = "info", ...) {
     kayit$toast <- c(kayit$toast, message)
   }
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_send_message_core.R"), local = env, encoding = "UTF-8")
   source(file.path(resolve_repo_root_for_tests(), "R", "server_observers_chat_input.R"),
          encoding = "UTF-8", local = env)
   env
@@ -40,7 +41,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
       userData = session$userData, token = "test"
     )
     env$chatInputObserversInit(
-      input = input, session = yakalayan, values = values, settings_data = list(),
+      input = input, session = yakalayan, values = values, settings_data = kayit$ayar %||% list(),
       stop_generation = shiny::reactiveVal(FALSE), active_request_id = kayit$etkin %||% shiny::reactiveVal(NULL),
       reset_chat_state = function() kayit$sifirlama <- (kayit$sifirlama %||% 0L) + 1L,
       send_message = function(text, sesli_istem = FALSE) {
@@ -546,24 +547,46 @@ test_that("aynı ses kaydının reddi ve kabulü aynı kimliği taşır, yeni ka
 })
 
 test_that("kayıt sürerken gelen devam istemi yalnız aynı söyleşide ve tek kez işlenir", {
-  for (durum in c("tamam", "gezinme", "hata", "ek değişikliği", "sahip değişikliği")) {
+  for (durum in c("tamam", "gezinme", "hata", "ek değişikliği", "sahip değişikliği", "araç", "model", "yol", "süre", "akış")) {
     kayit <- new.env()
     kayit$mesajlar <- list()
     kayit$etkin <- shiny::reactiveVal("ilk")
-    kayit$ekler <- shiny::reactiveVal(list())
+    kayit$ekler <- shiny::reactiveVal(list(list(name = "rapor.txt")))
+    kayit$ayar <- shiny::reactiveValues(model_selection = "ilk")
     env <- .istem_ortami(kayit)
     shiny::testServer(.istem_sunucusu(env, kayit, TRUE), {
+      if (durum == "akış") kayit$ayar$enable_process_tools <- TRUE
+      session$userData$current_session_files <- list("rapor.txt" = list(path = "ilk"))
       is <- new.env()
       is$id <- "ilk"
       is$gecerli <- function() isTRUE(is$ayni)
       is$ayni <- TRUE
       is$makbuz <- promises::promise(function(resolve, reject) is$bitir <- resolve)
       session$userData$son_akis_kaydi <- is
-      for (i in 1:2) session$setInputs(send_prompt_from_js = list(
-        text = "Devam", client_id = "ikinci", nonce = i))
+      if (durum == "süre") {
+        zamanla <- later::later
+        testthat::local_mocked_bindings(later = function(func, delay = 0, ...) {
+          if (identical(delay, 10)) {
+            kayit$son_tarih <- func
+            return(function() NULL)
+          }
+          zamanla(func, delay, ...)
+        }, .package = "later")
+      }
+      metin <- if (durum == "süre") "" else "Devam"
+      session$setInputs(send_prompt_from_js = list(text = metin, client_id = "ikinci", nonce = 1))
+      if (durum == "gezinme") is$ayni <- FALSE
+      session$setInputs(send_prompt_from_js = list(text = "Devam", client_id = "ikinci", nonce = 2))
+      if (durum == "araç") kayit$ayar$enable_process_tools <- TRUE
+      if (durum == "akış") session$setInputs(chat_process_flow = "başka")
+      if (durum == "model") kayit$ayar$model_selection <- "başka"
+      if (durum == "yol") session$userData$current_session_files[["rapor.txt"]]$path <- "yeni"
       expect_null(kayit$gonderilen)
       expect_length(.istem_sonuclari(kayit), 0L)
-      if (durum == "gezinme") is$ayni <- FALSE
+      if (durum == "süre") {
+        kayit$son_tarih()
+        expect_match(tail(kayit$toast, 1L), "dosya seçimini")
+      }
       if (durum == "ek değişikliği") kayit$ekler(list("başka.txt"))
       if (durum == "sahip değişikliği") session$userData$kimlik_nesli <- 1L
       kayit$etkin(NULL)

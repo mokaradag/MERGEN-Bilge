@@ -146,7 +146,8 @@ mb_presence_initialize <- function() {
   # Tek başlatıcıda varlık yayını kapalı kalsa da kilit dizini ortak olmalı.
   ortak <- if (nzchar(dizin)) dizin else tryCatch(mb_presence_shared_dir(kilit = TRUE), error = function(e) "")
   guvenli <- nzchar(ortak) && isTRUE(tryCatch(.mb_presence_secure_dir(ortak), error = function(e) FALSE))
-  if (!guvenli) cat("[STARTUP] Söyleşi kilidi hazırlanamadı:", if (!nzchar(ortak)) "yerel sürücü" else "dizin izinleri", "\n")
+  if (!guvenli) log_warn(sprintf("[STARTUP] Söyleşi kilidi hazırlanamadı: %s",
+                                    if (!nzchar(ortak)) "yerel sürücü" else "dizin izinleri"))
   .MB_PRESENCE_DIRECTORY$chat_path <- if (guvenli) normalizePath(ortak, winslash = "/") else ""
   .MB_PRESENCE_DIRECTORY$path <- if (guvenli) dizin else ""
   .MB_PRESENCE_DIRECTORY$ready <- TRUE

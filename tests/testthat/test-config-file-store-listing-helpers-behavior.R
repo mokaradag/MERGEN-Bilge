@@ -135,9 +135,10 @@ test_that(".file_store_list_user_files_relaxed boş/olmayan dizin için boş kar
 })
 
 test_that("listeleme yalnızca indekste olmayan yolların görünen adını arar", {
-  ortam <- new.env(parent = globalenv())
-  source(file.path(resolve_repo_root_for_tests(), "R", "config_file_store_listing_helpers.R"),
-         local = ortam, encoding = "UTF-8")
+  ortam <- new.env(parent = baseenv())
+  for (ad in c("utils_common.R", "utils_text_encoding.R", "utils_path_helpers.R",
+               "config_file_store_index_mutation.R", "config_file_store_listing_helpers.R"))
+    source(file.path(resolve_repo_root_for_tests(), "R", ad), local = ortam, encoding = "UTF-8")
   yollar <- file.path(tempdir(), paste0(seq_len(100L), ".txt"))
   kayitlar <- data.frame(key = basename(yollar), path = yollar, name = paste0("Ölçüm", seq_along(yollar), ".txt"))
   ek <- file.path(tempdir(), "ek.csv")

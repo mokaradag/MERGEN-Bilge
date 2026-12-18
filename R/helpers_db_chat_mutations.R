@@ -229,25 +229,8 @@ save_message_safely <- function(chat_id, message, user_id = NULL) {
     save_message_to_db(chat_id, message)
   }, error = function(e) {
     if (inherits(e, "mergen_stale_prompt")) stop(e)
-    # Log failed messages to file for recovery
-    log_file <- file.path(tempdir(), paste0("failed_messages_", Sys.Date(), ".log"))
-    log_entry <- list(
-      timestamp = Sys.time(),
-      chat_id = chat_id,
-      message = message,
-      user_id = user_id,
-      error = e$message
-    )
-    log_json <- as.character(jsonlite::toJSON(log_entry, auto_unbox = TRUE))
-    if (exists("normalize_text_for_log", mode = "function", inherits = TRUE)) {
-      log_json <- normalize_text_for_log(log_json)
-    }
-    if (exists("redact_sensitive_text", mode = "function", inherits = TRUE)) {
-      log_json <- redact_sensitive_text(log_json)
-    }
-
-    cat(log_json, "\n", file = log_file, append = TRUE, useBytes = TRUE)
-    warning(paste("Message save failed, logged to:", log_file))
+    # İstem veya sürücü metni geçici dosyaya da yazılmamalı.
+    log_warn(sprintf("[CHAT] İleti kaydedilemedi: %s", mergen_db_error_log_summary(e)))
     if (inherits(e, "mergen_connection_unavailable") && identical(message$type, "user")) stop(e)
     return(NULL)
   })

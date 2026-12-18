@@ -428,7 +428,7 @@ testthat::test_that("doğrulanmamış silmede yeniden okunan özet liste hedefin
 })
 
 testthat::test_that("canlı söyleşiye dönüş transkripti yeniden yüklemez", {
-  for (bayrak in c("is_sending", "typing")) {
+  for (bayrak in c("is_sending", "typing", "makbuz")) {
     kayit <- new.env()
     env <- .silme_ortami(kayit)
     env$load_chat_messages_from_db <- function(...) stop("Canlı transkript veritabanından okunmamalı.")
@@ -437,7 +437,8 @@ testthat::test_that("canlı söyleşiye dönüş transkripti yeniden yüklemez",
     shiny::testServer(.yukleme_sunucusu(env, kayit, baslangic, etkin = 7L), {
       session$flushReact()
       values <- session$userData$.values
-      values[[bayrak]] <- TRUE
+      if (bayrak == "makbuz") session$userData$bekleyen_yanitlar <- list("7" = "ilk")
+      else values[[bayrak]] <- TRUE
       canli <- list(list(id = "m1", type = "user", content = "güncel istem"),
                     list(id = "m2", type = "ai", content = "süren yanıt"))
       values$messages <- canli

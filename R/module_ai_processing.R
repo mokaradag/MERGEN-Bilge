@@ -93,7 +93,7 @@ mergen_ai_warm_dependencies <- function() {
       sonuc <- worker_monitor_auto_globals(tur, is$task_fn, is$globals)
       isTRUE(sonuc$ok) && !is.null(worker_monitor_dep_cache_get(tur, is$task_fn, is$globals))
     }, error = function(e) FALSE)
-    if (!hazir) cat("[STARTUP] UYARI:", tur, "bağımlılık taraması ilk istekte yapılacak.\n")
+    if (!hazir) log_warn(sprintf("[STARTUP] %s bağımlılık taraması ilk istekte yapılacak.", tur))
   }
   invisible(NULL)
 }

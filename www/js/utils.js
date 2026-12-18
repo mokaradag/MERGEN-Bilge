@@ -99,7 +99,7 @@ window.updateCharCounter = function() {
   const counterEl = document.getElementById('char_counter');
   if (!counterEl) return;
 
-  const currentLength = chatInputEl ? (chatInputEl.value || '').length : 0;
+  const currentLength = chatInputEl ? Array.from(chatInputEl.value || '').length : 0;
   counterEl.textContent = `${currentLength} / ${charLimit}`;
 
   if (currentLength > charLimit) {

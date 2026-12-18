@@ -158,8 +158,11 @@ test_that("Eski istem reddedildiğinde yanıt bağlamdan çıkarılır ve kaynak
     values$is_sending <- FALSE
     expect_match(env$mergen_chat_submission_warning(session, values), "yeniden açın")
     values$messages <- list(list(type = "ai", content = "Kayıtlı yanıt"))
-    expect_null(env$mergen_chat_submission_warning(session, values))
+    expect_match(env$mergen_chat_submission_warning(session, values), "yeniden açın")
     expect_true(values$saved_chats[["7"]]$transkript_yenile)
+    values$saved_chats[["7"]] <- env$mergen_chat_reconcile_hydrated_detail(
+      list(messages = values$messages, message_count = 1L), values$saved_chats[["7"]])
+    expect_null(env$mergen_chat_submission_warning(session, values))
   })
 })
 
@@ -464,6 +467,9 @@ test_that("bekleyen yanıt yalnız kendi söyleşisinin gönderimini durdurur ve
     expect_identical(values$messages, list(yanit))
     values$current_chat_id <- 7L
     gonder("", existing_prompt_id = "i")
+    expect_identical(kabul, "8")
+    values$saved_chats[["7"]] <- list(title = "A", hidrate_edildi = TRUE)
+    gonder("", existing_prompt_id = "i")
     expect_identical(kabul, c("8", "7"))
   })
 })
@@ -516,8 +522,14 @@ test_that("yalnız bağlantı alınmadan kesilen istem bir kez daha yazılır", 
     }
     values <- list2env(list(current_chat_id = 7L, messages = list(), saved_chats = list()))
     session <- list(userData = list2env(list(llm_request_owner = "a")))
-    expect_warning(istem <- env$chat_add_message(session, values, list(), NULL, "İstem", current_user_id = 42L),
-                   "Message save failed")
+    gunluk <- character()
+    env$log_warn <- function(metin) gunluk <<- c(gunluk, metin)
+    once <- list.files(tempdir(), "^failed_messages_", full.names = TRUE)
+    boyut <- file.size(once)
+    istem <- env$chat_add_message(session, values, list(), NULL, "GizliDeney", current_user_id = 42L)
+    expect_true(any(grepl("İleti kaydedilemedi", gunluk)))
+    expect_false(any(grepl("GizliDeney|INSERT INTO", gunluk)))
+    expect_identical(file.size(list.files(tempdir(), "^failed_messages_", full.names = TRUE)), boyut)
     ctx <- list(session = session, values = values, current_user_id = 42L, user_prompt_msg = istem)
     stream <- list2env(list(req_id = "a", user_prompt_id = istem$id, chat_id = 7L, chat_epoch = 0L,
                             owner_guard = env$mergen_session_owner_guard(session)))
@@ -708,6 +720,44 @@ test_that("ilk makbuz son yoklamadan önce gelirse yanıt yazılmayan bitiş de 
   expect_identical(ud$bekleyen_yanitlar[["7"]], "sonraki")
 })
 
+test_that("kodlama isteminin geçersiz otomatik başlığı güvenli başlığa döner", {
+  env <- .soylesi_ortami()
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_db_validation.R"), local = env, encoding = "UTF-8")
+  for (metin in c("SELECT * FROM tablo", "Döngü örneği")) {
+    sonuc <- env$mergen_prepare_send_message_chat(NULL, list(), metin, "coding", 7L, Sys.time(),
+                                                  TRUE, function(x, max_len) x)
+    expect_true(sonuc$ok)
+    expect_identical(sonuc$pending_chat_title, if (startsWith(metin, "SELECT")) "Yeni Söyleşi" else metin)
+  }
+  bildirim <- NULL
+  env$create_new_chat_in_db <- function(...) stop("Sürücü bilgisi PWD=deney")
+  env$showToast <- function(session, message, type) bildirim <<- message
+  env$log_warn <- function(...) NULL
+  sonuc <- env$mergen_prepare_send_message_chat(NULL, list(), "Soru", "coding", 7L, Sys.time(),
+                                                FALSE, function(x, max_len) x)
+  expect_false(sonuc$ok)
+  expect_identical(bildirim, "Yeni söyleşi oluşturulamadı. Lütfen yeniden deneyin.")
+})
+
+test_that("kayıtlı söyleşide yanıtsız durdurma istem makbuzunu bekler", {
+  env <- .soylesi_ortami()
+  tamamla <- NULL
+  env$mergen_stream_write <- function(...) promises::promise(function(resolve, reject) tamamla <<- resolve)
+  env$mergen_stream_record_write <- env$mergen_clear_request_state <- function(...) NULL
+  ud <- new.env(parent = emptyenv())
+  ctx <- list(session = list(userData = ud), user_prompt_msg = list(type = "user"))
+  stream <- list2env(list(req_id = "ilk", user_prompt_id = "i", chat_id = 7L,
+                          settled = TRUE, owner_guard = function() TRUE,
+                          stream_file = tempfile(), stop_file = tempfile()), parent = emptyenv())
+  expect_true(env$mergen_stream_reserve_response(ctx, stream, 7L))
+  env$mergen_stream_prompt_write(ctx, stream)
+  env$mergen_stream_bind_cleanup(ctx, stream)()
+  expect_identical(ud$bekleyen_yanitlar[["7"]], "ilk")
+  tamamla(list(chat_id = 7L, db_id = 10L))
+  for (i in 1:20) later::run_now(0)
+  expect_length(ud$bekleyen_yanitlar, 0L)
+})
+
 test_that("geç makbuzda önizleme hatası kilit bırakmaz ve başka isteğin yanıt sırası korunur", {
   for (baska in c(FALSE, TRUE)) {
     env <- .soylesi_ortami()
@@ -738,8 +788,7 @@ test_that("geç makbuzda önizleme hatası kilit bırakmaz ve başka isteğin ya
       expect_length(yazilar, 2L)
       expect_identical(yazilar[[2]]$prompt, 11L)
       expect_true(yazilar[[2]]$usage$success)
-      if (baska) expect_null(yazilar[[2]]$message)
-      else expect_true(yazilar[[2]]$message$prompt_guard$first_response)
+      expect_true(yazilar[[2]]$message$prompt_guard$first_response)
       expect_null(ud$bekleyen_yanitlar$yeni_0)
       expect_identical(ud$bekleyen_yanitlar[["7"]], if (baska) "yeni" else NULL)
       expect_identical(isTRUE(stream$bayat_istem), baska)

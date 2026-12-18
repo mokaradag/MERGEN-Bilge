@@ -162,14 +162,9 @@ mergen_should_defer_chat_creation <- function(tool_family, uploaded_count, curre
     !isTRUE(settings_data$enable_tts_audio)
 }
 
-mergen_prepare_send_message_chat <- function(session,
-                                             values,
-                                             user_message_text,
-                                             tool_family,
-                                             effective_user_id,
-                                             request_start_time,
-                                             defer_chat_creation,
-                                             generate_title_from_prompt) {
+mergen_prepare_send_message_chat <- function(session, values, user_message_text,
+                                             tool_family, effective_user_id, request_start_time,
+                                             defer_chat_creation, generate_title_from_prompt) {
   # Opsiyonel performans ölçümü (yalnızca MERGEN_PERF_LOG açıkken aktiftir).
   .perf_start <- if (exists("mergen_perf_enabled", mode = "function") && mergen_perf_enabled()) mergen_perf_now()
   if (!is.null(.perf_start)) on.exit(mergen_perf_log("send_message.prepare_chat", .perf_start), add = TRUE)
@@ -178,6 +173,8 @@ mergen_prepare_send_message_chat <- function(session,
 
   title_prompt <- if (nchar(user_message_text) > 0) user_message_text else "Dosya Analizi"
   chat_title <- generate_title_from_prompt(title_prompt, max_len = 60)
+  if (!isTRUE(tryCatch(validate_chat_title(chat_title), error = function(e) FALSE)))
+    chat_title <- "Yeni Söyleşi"
 
   if (isTRUE(defer_chat_creation)) {
     if (!is.null(.perf_start)) log_info(sprintf(
@@ -192,7 +189,8 @@ mergen_prepare_send_message_chat <- function(session,
   new_chat_id <- tryCatch({
     create_new_chat_in_db(effective_user_id, initial_title = chat_title)
   }, error = function(e) {
-    showToast(session, paste("Yeni sohbet oluşturulamadı:", e$message), "error")
+    log_warn(sprintf("[CHAT] Söyleşi oluşturulamadı: %s", mergen_db_error_log_summary(e)))
+    showToast(session, "Yeni söyleşi oluşturulamadı. Lütfen yeniden deneyin.", "error")
     NULL
   })
 

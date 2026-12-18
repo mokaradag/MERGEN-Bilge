@@ -354,6 +354,7 @@ call_local_llm_sse_worker <- function(chat_history,
     ))
 
     akis_bitti <- FALSE
+    metin_bitti <- FALSE
     process_single_event <- function(parsed_event) {
       if (is.null(parsed_event)) {
         return(invisible(NULL))
@@ -369,6 +370,13 @@ call_local_llm_sse_worker <- function(chat_history,
         return(invisible(NULL))
       }
 
+      event_sources <- extract_llm_event_sources(event_obj)
+      if (length(event_sources)) accumulated_sources <<- event_sources
+      # Metin bitse de [DONE] öncesinde ayrı kaynak olayları gelebilir.
+      if (metin_bitti) return(invisible(NULL))
+      neden <- .llm_sse_safe_get(event_obj, list("choices", 1L, "finish_reason"))
+      metin_bitti <<- is.character(neden) && length(neden) == 1L &&
+        neden %in% c("stop", "length", "content_filter", "tool_calls", "function_call")
 		delta_bundle <- extract_llm_delta_bundle(event_obj)
 
 		raw_delta_text <- enc2utf8(delta_bundle$content)
@@ -445,17 +453,6 @@ call_local_llm_sse_worker <- function(chat_history,
           text_value = delta_text,
           stream_con = stream_con
         )
-      }
-
-      # Bitiş nedeni son metinle aynı olayda gelebilir.
-      neden <- .llm_sse_safe_get(event_obj, list("choices", 1L, "finish_reason"))
-      if (is.character(neden) && length(neden) == 1L &&
-          neden %in% c("stop", "length", "content_filter", "tool_calls", "function_call")) {
-        akis_bitti <<- TRUE
-      }
-      event_sources <- extract_llm_event_sources(event_obj)
-      if (!is.null(event_sources) && length(event_sources) > 0) {
-        accumulated_sources <<- event_sources
       }
 
       invisible(NULL)

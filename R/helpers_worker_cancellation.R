@@ -113,13 +113,18 @@ mergen_cancellable_worker_capacity <- function(lane = NULL) {
 mergen_cancellable_worker_admissible <- function(lane = "interactive", priority = 0L) {
   jobs <- .MERGEN_CANCELLABLE_WORKERS$jobs %||% list()
   canli <- .mergen_cancellable_live_jobs(lane)
-  bekleyen <- Filter(function(job) is.null(job$process), canli)
   total <- .mergen_cancellable_capacity_snapshot()
-  if (length(canli) >= .mergen_cancellable_queue_limit(priority) || length(bekleyen) ||
+  if (length(canli) >= .mergen_cancellable_queue_limit(priority) ||
+      any(vapply(canli, function(job) is.null(job$process), logical(1))) ||
       !.mergen_cancellable_has_room(jobs, lane, total = total)) return(FALSE)
-  # Alım kendi son tarihini ancak fiziksel yuva gerçekten açılınca bırakır.
-  is.null(.MERGEN_CANCELLABLE_WORKERS$standby) || .mergen_cancellable_running(jobs) + 1L < total ||
-    mergen_stream_worker_release()
+  # Alım son yuvayı isteyince etkileşimli şerit zaten geri çekilir. Hazır süreç
+  # de varsa ondan önce başlayacak işler için ayrıca fiziksel yer gerekir.
+  if (is.null(.MERGEN_CANCELLABLE_WORKERS$standby)) return(TRUE)
+  bekleyen <- sum(vapply(jobs, function(job) is.null(job$process) && !isTRUE(job$finished) &&
+    isTRUE(job$priority <= priority) && .mergen_cancellable_has_room(jobs, job$lane, total = total), logical(1)))
+  if (bekleyen + .mergen_cancellable_running(jobs) + 1L < total) return(TRUE)
+  # Sıradaki iş hazır süreci kullanabilir. İlk yoklama ona karar versin.
+  bekleyen == 0L && mergen_stream_worker_release()
 }
 
 # Kullanıcı iptali, yürütme/kuyruk zaman aşımı ve belirsiz süreç ayrı bildirilir.
@@ -149,7 +154,11 @@ mergen_cancellable_worker_settle <- function(job, error = NULL) {
     e
   }
   if (!is.null(error)) try(job$reject(unwrap(error)), silent = TRUE) else
-    tryCatch(job$resolve(mergen_cancellable_worker_result(job$process)), error = function(e) try(job$reject(unwrap(e)), silent = TRUE))
+    tryCatch({
+      # Tembel argümanı resolve içinde açarsak callr hatasını söz yakalar, asıl sınıf kaybolur.
+      sonuc <- mergen_cancellable_worker_result(job$process)
+      job$resolve(sonuc)
+    }, error = function(e) try(job$reject(unwrap(e)), silent = TRUE))
   invisible(NULL)
 }
 
@@ -161,7 +170,7 @@ mergen_cancellable_worker_start <- function(job, ready) {
       job$process <- state$standby
       state$standby <- NULL
       attr(job$payload, "mergen_sse_env") <- Sys.getenv(c(
-        "MERGEN_LLM_TIMEOUT_SEC", "MERGEN_MAX_OUTPUT_TOKENS", "MERGEN_REASONING_DEBUG"))
+        "MERGEN_LLM_TIMEOUT_SEC", "MERGEN_MAX_OUTPUT_TOKENS", "MERGEN_REASONING_DEBUG"), unset = NA_character_)
       job$process$call(mergen_cancellable_worker_run, args = list(payload = job$payload))
       # Girdi kapanınca işin ardından süreç çıkar. Normal iptal ve ölüm denetimi sürer.
       processx::processx_conn_close(job$process$get_input_connection())
@@ -221,7 +230,8 @@ mergen_cancellable_worker_tick <- function() {
           if (is.function(job$on_uncertain))
             uncertain_jobs[[length(uncertain_jobs) + 1L]] <- job
           # İlk yazının iki kilidini de gerçek süreç çıkışına kadar tut.
-          if (!identical(job$lane, "durable") && is.null(attr(job$current, "ilk_istem_sahibi")))
+          if (!identical(job$lane, "durable") && !isTRUE(attr(job$current, "soylesi_yazisi")) &&
+              is.null(attr(job$current, "ilk_istem_sahibi")))
             mergen_cancellable_worker_settle(job, simpleError(.MERGEN_CANCELLABLE_END_MESSAGES[["uncertain"]]))
         }
         job$next_probe <- Sys.time() + 5
@@ -309,7 +319,7 @@ mergen_cancellable_worker_promise <- function(payload, current, timeout = 1800, 
         isTRUE(try(current(), silent = TRUE))) {
       mergen_cancellable_worker_start(job, TRUE)
     }
-    state$jobs[[length(state$jobs) + 1L]] <- job
+    if (!isTRUE(job$finished)) state$jobs[[length(state$jobs) + 1L]] <- job
   })
 }
 

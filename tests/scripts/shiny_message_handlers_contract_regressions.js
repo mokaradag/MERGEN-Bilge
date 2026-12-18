@@ -105,12 +105,14 @@ async function testSavedRestore(mode) {
   const storage = new Map([['mergen_current_chat', JSON.stringify({ v: 2, owner: 'server-owner', messages: [{ type: 'ai', content: 'tanıtım' }] })]]);
   let bubble = { textContent: 'tanıtım' };
   let rendered = false;
+  let yeniOturum = false;
   const labels = [];
   const win = {
     localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) },
     mergenTTS: { queue: [], isPlaying: false, currentAudio: null },
     Shiny: { setInputValue(name, payload) {
       c.shinyEvents.push({ name, value: payload });
+      if (!yeniOturum) return;
       if (mode === 'reject' || !payload || payload.owner !== 'server-owner' || !Array.isArray(payload.messages)) {
         storage.delete('mergen_current_chat'); return;
       }
@@ -126,6 +128,15 @@ async function testSavedRestore(mode) {
   };
   const c = vm.createContext({
     shinyEvents: [], Date, JSON, assert: (ok, label) => { assert.ok(ok, label); labels.push(label); },
+    testConsoleNoise() {},
+    async loadFreshApp(label, saved) {
+      assert.equal(c.shinyEvents.length, 1, 'Yeni söyleşide geç teslim de sınanmalı');
+      c.shinyEvents = [];
+      yeniOturum = true;
+      storage.set('mergen_current_chat', JSON.stringify(saved));
+      win.Shiny.setInputValue('load_chat_from_storage', saved);
+      return { win, doc };
+    },
     wait: async () => {}, fail: label => assert.fail(label),
     waitFor: async (condition, label) => {
       if (!condition() && mode === 'accept') await new Promise(setImmediate);

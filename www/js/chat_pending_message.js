@@ -310,6 +310,13 @@ $(document).ready(function() {
     return false;
   }
 
+  function duzenlemeyiSakla(eski) {
+    const bolumler = [];
+    for (const b of geriYuklemeler) bolumler.push({ ...b });
+    duzenlemeYigini.push({ eski, bolumler });
+    if (duzenlemeYigini.length > DUZENLEME_YIGINI_SINIRI) duzenlemeYigini.shift();
+  }
+
   // Girdinin bilinen son değerinden bu yana yapılan değişikliği bölümlere uygular.
   // Programatik atamalar (Escape, gönderim sonrası temizleme) da buradan geçer.
   function bolumleriEsitle(imlec, girdiTuru) {
@@ -331,14 +338,8 @@ $(document).ready(function() {
     const d = sd || duzenlemeBolgesi(eski, yeni, imlec);
     const fark = yeni.length - eski.length;
     const ekleme = d.bas === d.eskiSon;
-    const oncekiBolumler = [];
-    for (let k = 0; k < geriYuklemeler.length; k++) oncekiBolumler.push(Object.assign({}, geriYuklemeler[k]));
-    // Her kullanıcı düzenlemesi (Geri Al değil) yığına eklenir: daha sonraki bir
-    // düzenlemenin geri alınması silmenin geri alınması sanılmaz.
-    if (!geriAl) {
-      duzenlemeYigini.push({ eski: eski, bolumler: oncekiBolumler });
-      while (duzenlemeYigini.length > DUZENLEME_YIGINI_SINIRI) duzenlemeYigini.shift();
-    }
+    // Her düzenlemeyi sakla ki Geri Al daha eski bir silmeye uygulanmasın.
+    if (!geriAl) duzenlemeyiSakla(eski);
     for (let i = 0; i < geriYuklemeler.length;) {
       const b = geriYuklemeler[i];
       if (d.secimli && d.bas <= b.bas && d.eskiSon >= b.son) {
@@ -434,8 +435,9 @@ $(document).ready(function() {
     };
     let yeni = '';
     let imlec = 0;
-    birlesik.forEach(function(r) { yeni += deger.slice(imlec, r[0]); imlec = r[1]; });
+    for (const [bas, son] of birlesik) { yeni += deger.slice(imlec, bas); imlec = son; }
     yeni += deger.slice(imlec);
+    duzenlemeyiSakla(deger);
     geriYuklemeler.length = 0;
     kalanlar.forEach(function(b) {
       if (b.oncekiAyirici != null) {
@@ -448,7 +450,6 @@ $(document).ready(function() {
     });
     giris.value = yeni;
     sonDeger = yeni;
-    duzenlemeYigini.length = 0;
     if (secBas !== null && secSon !== null && typeof giris.setSelectionRange === 'function') {
       try { giris.setSelectionRange(esle(secBas), esle(secSon), yon); } catch (e) {}
     }
@@ -663,9 +664,10 @@ $(document).ready(function() {
       sahipsizleriBudala();
       return;
     }
-    if (veri && veri.durum === 'ret' && typeof veri.sesli_metin === 'string') {
-      const id = veri.ses_id ? 'ses_' + veri.ses_id : 'ses_eski_' + (++istemSirasi);
-      const eklendi = metniGeriYukle({ id, hamMetin: veri.sesli_metin });
+    const hamMetin = veri?.sesli_metin ?? veri?.text;
+    if (veri?.durum === 'ret' && !veri.client_id && typeof hamMetin === 'string') {
+      const id = veri.ses_id ? 'ses_' + veri.ses_id : 'metin_' + (++istemSirasi);
+      const eklendi = metniGeriYukle({ id, hamMetin });
       dugmeDurumunuGuncelle();
       return eklendi;
     }

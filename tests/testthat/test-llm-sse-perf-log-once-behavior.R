@@ -131,8 +131,13 @@ test_that("akış son parçayı korur ve bitiş bildirimiyle bağlantıyı bekle
     list(list(type = "user", content = "Merhaba")), list(model_selection = "deneme"), dosya, durdur)
   ilk <- 'data: {"choices":[{"delta":{"content":"Önce "},"finish_reason":null}]}\n\n'
   son <- 'data: {"choices":[{"delta":{"content":"son"},"finish_reason":"stop"}]}\n\n'
-  parcalar <- c(ilk, paste0(son, ilk))
-  expect_identical(calistir()$content, "Önce son")
+  kaynak <- 'data: {"sources":[{"title":"Belge"}]}\n\n'
+  bitis <- 'data: {"usage":{"total_tokens":3}}\n\ndata: [DONE]\n\n'
+  for (parcalar in list(c(ilk, paste0(son, ilk, kaynak, bitis)), c(ilk, son, kaynak, bitis))) {
+    sonuc <- calistir()
+    expect_identical(sonuc$content, "Önce son")
+    expect_identical(sonuc$sources[[1]]$title, "Belge")
+  }
   parcalar <- c(ilk, "data: [DO", "NE]\r\n\r\n")
   expect_identical(calistir()$content, "Önce")
   durum <- 503L
