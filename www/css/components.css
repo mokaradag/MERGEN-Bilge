@@ -142,29 +142,68 @@
   font-size: 14.5px !important;
 }
 
-/* Modal Pencere Stilleri */
+/* Modal pencereler (iki tema): yüzey gövde, Rota kart şeridi başlık,
+   ikincil yüzeyde alt çubuk. Başlık yerel belirteç adasıdır. */
 .modal-content {
-  background-color: var(--background-medium) !important;
-  color: var(--text-secondary) !important;
-  border: 1px solid var(--border-color) !important;
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-soft) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-elevated);
 }
 
 .modal-header {
-  background-color: var(--background-light) !important;
-  border-bottom: 1px solid var(--border-color) !important;
+  --color-text: var(--color-header-band-ink);
+  background: var(--color-header-band-bg) !important;
+  color: var(--color-header-band-ink);
+  border-bottom: 1px solid color-mix(in oklab, black 22%, var(--color-header-band-bg)) !important;
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  padding: 12px 20px;
+}
+
+.modal-header .modal-title,
+.modal-header h4 {
+  color: var(--color-header-band-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.modal-header .modal-title i {
+  color: var(--color-header-band-icon);
+}
+
+.modal-header .close {
+  color: var(--color-header-band-ink) !important;
+  opacity: 0.85;
+  text-shadow: none;
+}
+
+.modal-header .close:hover,
+.modal-header .close:focus-visible {
+  opacity: 1;
 }
 
 .modal-body {
-  background-color: var(--background-medium) !important;
+  background-color: var(--color-surface) !important;
 }
 
 .modal-footer {
-  background-color: var(--background-light) !important;
-  border-top: 1px solid var(--border-color) !important;
+  background-color: var(--color-surface-2) !important;
+  border-top: 1px solid var(--color-border) !important;
+  border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px);
+  padding: 12px 20px;
+}
+
+.modal-backdrop.in {
+  opacity: 0.55;
+}
+
+.modal-backdrop {
+  background-color: oklch(18% 0.03 262);
 }
 
 .close {
-  color: var(--text-secondary) !important;
+  color: var(--color-text-soft) !important;
 }
 
 /* Bildirim (Toast) Stilleri */
@@ -179,17 +218,21 @@
   gap: 12px;
 }
 
+/* Bildirim: yüzey kart, solda durum tonunda ince şerit */
 .toast {
-  background: var(--background-light);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 16px 20px;
+  --toast-tone: var(--color-info);
+  --toast-ink: var(--color-info-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--toast-tone);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px 12px 16px;
   min-width: 300px;
   max-width: 400px;
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--shadow-elevated);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   animation: slideInRight 0.3s ease;
 }
 
@@ -198,44 +241,46 @@
 }
 
 .toast-icon {
-  font-size: 20px;
+  font-size: 17px;
   flex-shrink: 0;
+  color: var(--toast-ink);
 }
 
-.toast-success .toast-icon {
-  color: var(--success-color);
+.toast-success {
+  --toast-tone: var(--color-success);
+  --toast-ink: var(--color-success-ink);
 }
 
-.toast-error .toast-icon {
-  color: var(--danger-color);
+.toast-error {
+  --toast-tone: var(--color-danger);
+  --toast-ink: var(--color-danger-ink);
 }
 
-.toast-warning .toast-icon {
-  color: var(--warning-color);
-}
-
-.toast-info .toast-icon {
-  color: var(--info-color);
+.toast-warning {
+  --toast-tone: var(--color-warning);
+  --toast-ink: var(--color-warning-ink);
 }
 
 .toast-message {
   flex: 1;
-  font-size: 14px;
-  color: var(--text-secondary);
+  font-size: 13.5px;
+  color: var(--color-text);
 }
 
 .toast-close {
   pointer-events: auto;
   background: transparent;
   border: none;
-  color: var(--text-muted);
+  color: var(--color-text-dim);
   cursor: pointer;
   padding: 4px;
-  transition: color var(--transition-fast);
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .toast-close:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
+  background: var(--color-hover);
 }
 
 /* Kaydırma Çubuğu (Scrollbar) */
@@ -260,83 +305,96 @@
   background-clip: padding-box;
 }
 
-/* Form Elemanları (Genel) */
+/* Form elemanları (iki tema, Rota denetim dili): yüzey zemin, belirgin
+   kenarlık, kurumsal mavi odak halkası. */
 .form-control,
 select.form-control {
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-  border-radius: 6px !important;
-  padding: 8px 12px !important;
+  background-color: var(--color-surface) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  color: var(--color-text) !important;
+  border-radius: var(--radius-md) !important;
+  padding: 7px 11px !important;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.form-control:hover,
+select.form-control:hover {
+  border-color: color-mix(in oklab, var(--color-selection-line) 45%, var(--color-border-strong)) !important;
 }
 
 .form-control:focus,
 select.form-control:focus {
-  background-color: var(--background-dark) !important;
-  border-color: var(--primary-color) !important;
-  box-shadow: 0 0 0 2px rgba(255, 107, 53, 0.2) !important;
-  color: var(--text-primary) !important;
+  background-color: var(--color-surface) !important;
+  border-color: var(--color-selection-line) !important;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-selection-line) 22%, transparent) !important;
+  color: var(--color-text) !important;
 }
 
 .form-control option,
 select.form-control option {
-  background-color: var(--background-dark) !important;
-  color: var(--text-secondary) !important;
+  background-color: var(--color-surface) !important;
+  color: var(--color-text) !important;
 }
 
 textarea.form-control {
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
   min-height: 38px !important;
 }
 
-textarea.form-control:focus {
-  background-color: var(--background-dark) !important;
-  border-color: var(--primary-color) !important;
-  box-shadow: 0 0 0 2px rgba(255, 107, 53, 0.2) !important;
-}
-
-/* Selectize Dropdown (Koyu Tema) */
+/* Selectize açılır menüleri */
 .selectize-input,
 .selectize-dropdown {
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
+  background-color: var(--color-surface) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  color: var(--color-text) !important;
+  border-radius: var(--radius-md) !important;
+}
+
+.selectize-input.focus {
+  border-color: var(--color-selection-line) !important;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-selection-line) 22%, transparent) !important;
+}
+
+.selectize-dropdown {
+  box-shadow: var(--shadow-elevated) !important;
 }
 
 .selectize-dropdown-content {
-  background-color: var(--background-dark) !important;
+  background-color: var(--color-surface) !important;
 }
 
 .selectize-dropdown .option {
-  background-color: var(--background-dark) !important;
-  color: var(--text-secondary) !important;
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-soft) !important;
 }
 
 .selectize-dropdown .option:hover,
 .selectize-dropdown .active {
-  background-color: var(--background-medium) !important;
-  color: var(--text-primary) !important;
+  background-color: color-mix(in oklab, var(--color-selection-line) 12%, var(--color-surface)) !important;
+  color: var(--color-text) !important;
 }
 
-/* Onay Kutusu (Checkbox) Stilleri */
+/* Onay kutusu: seçili durum kurumsal mavi dolgu */
 input[type="checkbox"] {
   appearance: none;
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--border-color);
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--color-border-strong);
   border-radius: 4px;
   margin-right: 8px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
   position: relative;
   vertical-align: middle;
+  background-color: var(--color-surface);
+}
+
+input[type="checkbox"]:hover {
+  border-color: var(--color-selection-line);
 }
 
 input[type="checkbox"]:checked {
-  background: var(--primary-color);
-  border-color: var(--primary-color);
+  background: var(--color-selection-fill);
+  border-color: var(--color-selection-fill);
 }
 
 input[type="checkbox"]:checked::after {
@@ -345,8 +403,13 @@ input[type="checkbox"]:checked::after {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: white;
-  font-size: 14px;
+  color: var(--color-selection-fg);
+  font-size: 13px;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 /* Mobil için buton metin gizleme */

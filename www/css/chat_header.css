@@ -29,7 +29,8 @@
   gap: 6px;
 }
 
-.chat-header .page-title {
+.chat-header .page-title,
+.files-header .page-title {
   margin: 0;
   font-family: var(--font-sans);
   font-size: 15px;
