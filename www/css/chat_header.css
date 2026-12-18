@@ -169,27 +169,9 @@
   }
 }
 
-/* Açık tema: üst başlık piksel hizalama düzeltmesi.
+/* Açık tema: sayfa başlık şeritleri 50px hizası.
  * line-height yalnızca başlık metnine verilir; rozetlere miras kalmaz.
  */
-html[data-theme="light"] .main-header,
-html[data-theme="light"] .main-header .logo,
-html[data-theme="light"] .main-header .navbar,
-html[data-theme="light"] .main-header .navbar-brand {
-  height: 50px !important;
-  min-height: 50px !important;
-  max-height: 50px !important;
-  margin-top: 0 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  box-sizing: border-box !important;
-}
-
-html[data-theme="light"] .main-header .navbar-brand {
-  display: flex !important;
-  align-items: center !important;
-  line-height: normal !important;
-}
 
 html[data-theme="light"] .chat-header,
 html[data-theme="light"] .settings-header-fixed,

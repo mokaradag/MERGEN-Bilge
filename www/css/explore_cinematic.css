@@ -31,7 +31,7 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
   color: #f1f5f9;
-  font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-size: 15px !important;
   font-weight: 600;
   letter-spacing: 0.22em;
@@ -122,7 +122,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   padding: 0 20px;
-  font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-family: var(--font-sans);
   transform: translateY(24px);
   opacity: 0;
   transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.5s ease;

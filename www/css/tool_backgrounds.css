@@ -182,8 +182,7 @@ html[data-theme="light"] .tool-bg-corner-glow {
 .tool-bg-layer .alo-code-item {
   position: relative;
   padding: 4px 0;
-  font-family: "Consolas", "Cascadia Code", "JetBrains Mono",
-               "Courier New", monospace;
+  font-family: var(--font-code);
   font-size: 12px;
   line-height: 1.66;
   white-space: pre;

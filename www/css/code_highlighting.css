@@ -55,7 +55,7 @@
   flex-grow: 1;
   padding: 0 0 0 15px;
   background-color: #1e1e1e;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-family: var(--font-code);
   font-size: 14px;
   line-height: 21px;
   width: 100%;

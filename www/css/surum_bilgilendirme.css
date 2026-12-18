@@ -126,7 +126,7 @@
 }
 
 .version-badge-text {
-  font-family: 'Jura', 'Segoe UI', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-size: 11px !important;
   color: rgba(226, 232, 240, 0.7);
   letter-spacing: 0.1em;
@@ -227,7 +227,7 @@
 }
 
 .surum-modal-title {
-  font-family: 'Orbitron', 'Segoe UI', sans-serif !important;
+  font-family: var(--font-display) !important;
   font-size: 24px !important;
   font-weight: 400;
   color: #ffffff;
@@ -316,7 +316,7 @@
 }
 
 .surum-card-version {
-  font-family: 'Orbitron', 'Segoe UI', sans-serif !important;
+  font-family: var(--font-display) !important;
   font-size: 24px !important;
   font-weight: 500;
   color: #ffffff;

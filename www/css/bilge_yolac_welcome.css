@@ -53,7 +53,7 @@
   border: 2px solid rgba(122, 229, 130, 0.55);
   border-radius: 10px;
   background: rgba(6, 10, 18, 0.85);
-  font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
+  font-family: var(--font-code);
   font-size: 13px;
   color: #d7e3f4;
   text-align: left;

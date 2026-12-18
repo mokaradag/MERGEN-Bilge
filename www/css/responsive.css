@@ -2,10 +2,7 @@
 
 /* Tablet ve daha küçük ekranlar için ayarlar */
 @media (max-width: 768px) {
-  .content-wrapper {
-    margin-left: 0 !important;
-  }
-    
+  /* İçerik kaydırması layout.css'te AdminLTE ile aynı 767px eşiğindedir. */
   .welcome-title {
     font-size: 36px;
   }

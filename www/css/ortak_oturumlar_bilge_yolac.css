@@ -496,7 +496,7 @@
 /* --- Canlı ajan çıktısı yüzeyi (KismiYanit; terminal dili) --------------------------- */
 /* Araç/kabuk satırları ve asistan metni tüm katılımcılara eş anlı yayınlanır. */
 .oo-kismi-yanit-by {
-  font-family: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+  font-family: var(--font-code);
   font-size: 0.82em;
   line-height: 1.5;
   background: var(--color-bg, rgba(6, 10, 20, 0.55));

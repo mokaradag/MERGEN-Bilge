@@ -137,8 +137,8 @@ html[data-theme="light"] .health-release-run-picker .selectize-input {
 .health-path-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
 .health-path-summary > div { background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.15); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
 .health-path-summary strong { color: #93c5fd; font-size: 12px; }
-.health-path-summary span { color: #e2e8f0; font-family: Consolas, 'Courier New', monospace; font-size: 12px; overflow-wrap: anywhere; }
-.health-path-copy-btn { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; border: 1px solid rgba(59, 130, 246, 0.32); border-radius: 10px; padding: 7px 10px; color: #bfdbfe; background: linear-gradient(135deg, rgba(59, 130, 246, 0.16), rgba(99, 102, 241, 0.12)); font-family: Consolas, 'Courier New', monospace; font-size: 12px; text-align: left; cursor: pointer; transition: all 0.18s ease; }
+.health-path-summary span { color: #e2e8f0; font-family: var(--font-code); font-size: 12px; overflow-wrap: anywhere; }
+.health-path-copy-btn { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; border: 1px solid rgba(59, 130, 246, 0.32); border-radius: 10px; padding: 7px 10px; color: #bfdbfe; background: linear-gradient(135deg, rgba(59, 130, 246, 0.16), rgba(99, 102, 241, 0.12)); font-family: var(--font-code); font-size: 12px; text-align: left; cursor: pointer; transition: all 0.18s ease; }
 .health-path-copy-btn span { overflow-wrap: anywhere; }
 .health-path-copy-btn:hover { color: #ffffff; border-color: rgba(255, 107, 53, 0.55); background: linear-gradient(135deg, rgba(255, 107, 53, 0.22), rgba(245, 158, 11, 0.12)); transform: translateY(-1px); }
 
@@ -168,7 +168,7 @@ html[data-theme="light"] .health-release-run-picker .selectize-input {
   box-shadow: none;
   border-bottom: 1px solid rgba(148, 163, 184, 0.2);
 }
-.health-check-id { color: #64748b; font-family: Consolas, 'Courier New', monospace; font-size: 11px; margin-top: 3px; }
+.health-check-id { color: #64748b; font-family: var(--font-code); font-size: 11px; margin-top: 3px; }
 
 .health-worker-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr); gap: 16px; align-items: stretch; }
 .health-worker-grid > * { min-width: 0; }

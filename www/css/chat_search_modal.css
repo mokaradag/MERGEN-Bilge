@@ -67,7 +67,7 @@
   outline: none;
   color: #f0f0f0;
   font-size: 18px;
-  font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   caret-color: #60a5fa;
 }
 
@@ -245,7 +245,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 70%;
-  font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
 }
 
 .chat-search-result-meta {

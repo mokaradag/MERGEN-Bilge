@@ -105,7 +105,7 @@
 .destek-file-item-size {
   font-size: 13px;
   color: var(--text-muted);
-  font-family: monospace;
+  font-family: var(--font-code);
 }
 
 .destek-file-item-remove {
