@@ -149,10 +149,13 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
     }
 
     # Etkin yanıt hâlâ bu söyleşiye aitse var olan akışı yeniden çizme.
-    if (isTRUE(etkin_uid > 0L) && mergen_saved_chats_is_active(values$current_chat_id, chat_id) &&
-        (isTRUE(values$is_sending) || isTRUE(values$typing))) {
-      shinydashboard::updateTabItems(session, "tabs", "chat")
-      galeri_hedefine_kaydir(info, values$messages, sona_kaydir = FALSE)
+    hedef_degisti <- !mergen_saved_chats_is_active(values$current_chat_id, chat_id)
+    if (mergen_saved_chats_reload_blocked(session, values, chat_id)) {
+      if (hedef_degisti) showToast(session, "Söyleşi kaydediliyor. Kayıt bitince yeniden açın.", "info")
+      else if (isTRUE(etkin_uid > 0L)) {
+        shinydashboard::updateTabItems(session, "tabs", "chat")
+        galeri_hedefine_kaydir(info, values$messages, sona_kaydir = FALSE)
+      }
       return(invisible(NULL))
     }
 
@@ -259,6 +262,8 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
       values$liked_messages <- all_feedback$liked
       values$disliked_messages <- all_feedback$disliked
     }
+    if (hedef_degisti && exists("mergen_pk_bump_chat_epoch", mode = "function"))
+      mergen_pk_bump_chat_epoch(session)
     values$current_chat_id <- chat_id_int
     values$show_welcome <- FALSE
 

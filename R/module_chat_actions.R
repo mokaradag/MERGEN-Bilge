@@ -218,7 +218,7 @@ chatActionsInit <- function(input, session, values,
       last <- utils::tail(values$messages, 1L)
       last <- if (length(last)) last[[1L]] else NULL
       if (identical(mergen_canonical_user_id(last$db_id), branch$prompt_id)) {
-        send_message_fn(new_txt, existing_prompt_id = last$id)
+        send_message_fn(new_txt, existing_prompt_id = last$id, duzenleme = TRUE)
       }
     } else {
       showToast(session, "Düzenleme kaydedildi. Yeni söyleşiyi Kayıtlı Söyleşiler'den açın.", "info")

@@ -22,7 +22,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
                                     stop_generation, active_request_id,
                                     reset_chat_state, send_message,
                                     current_user_id, file_manager_data,
-                                    session_files, file_to_add, stt_data) {
+                                    session_files, file_to_add, stt_data, quick_action_skip_mcp = NULL) {
 
   # current_user_id parametresi artık sabit değer veya provider fonksiyonu olabilir.
   # Bu yardımcı her iki durumu da güvenli şekilde çözümler.
@@ -95,6 +95,8 @@ chatInputObserversInit <- function(input, session, values, settings_data,
   # Aynı istemci kimliğiyle yeniden teslim edilen istem ikinci kez işlenmez;
   # ilk sonucu yeniden bildirilir. Oturum kapsamlı ve sınırlıdır (son 32 kimlik).
   islenen_istemler <- list()
+  sesli_ret <- NULL
+  sesli_sira <- 0L
   # Aynı oturumda sahip değişince (ya da kimlik/yetki düşünce) önceki sahibin
   # sonuçlanmamış istemleri istemcide metni geri yüklenmeden düşer; yeni
   # sahibin girdisine eski sahibin istemi taşınmaz. Kimlik önbelleği sıfırlanır.
@@ -108,8 +110,16 @@ chatInputObserversInit <- function(input, session, values, settings_data,
   if (exists("mergen_session_on_owner_change", mode = "function", inherits = TRUE)) {
     mergen_session_on_owner_change(session, function(neden) {
       islenen_istemler <<- list()
+      sesli_ret <<- NULL
       try(session$sendCustomMessage("mergenBekleyenIstemSifirla", list(neden = neden, nesil = kimlik_nesli())), silent = TRUE)
     })
+  }
+  sonucu_sakla <- function(kimlik, sonuc) {
+    islenen_istemler[[kimlik]] <<- sonuc
+    if (length(islenen_istemler) > 32L) {
+      bitenler <- vapply(islenen_istemler, is.list, logical(1))
+      islenen_istemler[[which(bitenler)[1]]] <<- NULL
+    }
   }
   istemi_isle <- function(istem) {
     # Nesne (adlandırılmış liste) olmayan yük alan erişiminde hata verip oturumu
@@ -138,8 +148,59 @@ chatInputObserversInit <- function(input, session, values, settings_data,
     }
 
     if (nzchar(istem_kimligi) && istem_kimligi %in% names(islenen_istemler)) {
-      try(session$sendCustomMessage("mergenIstemSonucu", islenen_istemler[[istem_kimligi]]), silent = TRUE)
+      if (is.list(islenen_istemler[[istem_kimligi]]))
+        try(session$sendCustomMessage("mergenIstemSonucu", islenen_istemler[[istem_kimligi]]), silent = TRUE)
       return(invisible(NULL))
+    }
+    # Kullanıcı son yanıt kaydedilirken Gönder'e basarsa aynı görünümde tek
+    # istem bekler. Değişen bağlama veya başka söyleşiye kendiliğinden gönderilmez.
+    kayit <- session$userData$son_akis_kaydi
+    if (nzchar(istem_kimligi) && !is.null(kayit) && identical(kayit$id, active_request_id()) &&
+        kayit$gecerli() && !isTRUE(values$is_sending)) {
+      if (is.null(kayit$bekleyen)) {
+        kayit$bekleyen <- istem_kimligi
+        # Görünüm değişse de kimlik yalnız bu makbuzun devam çağrısına aittir.
+        islenen_istemler[[istem_kimligi]] <<- FALSE
+        baglam <- function() {
+          ekler <- session_files()
+          adlar <- vapply(ekler, function(ek) if (is.list(ek)) ek$name %||% "" else as.character(ek)[1], character(1))
+          # Liste yenilenirken arayüz kimliği değişebilir. Kayıtlı yol aynı dosyada sabittir.
+          kayitlar <- session$userData$current_session_files[adlar]
+          atla <- is.function(quick_action_skip_mcp) && isTRUE(quick_action_skip_mcp())
+          arac <- mergen_determine_tool_family(settings_data, length(ekler), atla, list())$tool_family
+          rota <- switch(arac,
+            process = list(input$chat_process_flow, settings_data$process_flow_selection),
+            coding = list(settings_data$coding_deep_thinking, settings_data$coding_deep_level,
+                          input$chat_coding_deep_thinking, input$chat_coding_deep_level),
+            mcp_excel = list(settings_data$excel_deep_thinking, settings_data$excel_deep_level,
+                             input$chat_excel_deep_thinking, input$chat_excel_deep_level))
+          list(settings_data$model_selection, arac, rota, ekler, kayitlar)
+        }
+        ilk_baglam <- baglam()
+        bitti <- FALSE
+        devam <- function(ok) shiny::isolate({
+          if (bitti) return(invisible(NULL))
+          bitti <<- TRUE
+          iptal()
+          if (!isTRUE(nesil == kimlik_nesli()) || (is.function(session$isClosed) && session$isClosed()))
+            return(invisible(NULL))
+          if (isTRUE(ok) && kayit$gecerli() && is.null(active_request_id()) &&
+              identical(ilk_baglam, baglam())) {
+            islenen_istemler[[istem_kimligi]] <<- NULL
+            istemi_isle(istem)
+          } else {
+            ret <- list(client_id = istem_kimligi, durum = "ret")
+            sonucu_sakla(istem_kimligi, ret)
+            session$sendCustomMessage("mergenIstemSonucu", ret)
+            showToast(session, "Bekleyen istem gönderilmedi. İstemi ve dosya seçimini kontrol edip yeniden deneyin.", "warning")
+          }
+          invisible(NULL)
+        })
+        # Uzayan kayıtta taslağı geri ver. Geç makbuz yeniden gönderim başlatamaz.
+        iptal <- later::later(function() devam(FALSE), delay = 10)
+        promises::then(kayit$makbuz, devam, onRejected = function(e) devam(FALSE))
+        return(invisible(NULL))
+      }
     }
     # Kaydı başarısız mesajın kimliği character(0)/NA olabilir: "" sayılır ki
     # iki eksik kimlik eşleşip eklenen mesaj "ret" sanılmasın; konuma düşülür.
@@ -154,6 +215,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
     # beklemeden yazılır). Böylece uzun süren eşzamanlı analiz istemci zaman
     # aşımını tetikleyip kayıtlı istemi girdiye geri yüklemez. Kabul kesindir;
     # çıkıştaki bildirim yinelenmez.
+    sesli_kopya <- FALSE
     erken_kabul <- NULL
     if (nzchar(istem_kimligi)) {
       session$userData$mergen_istem_kabul_bildir <- function(mesaj) {
@@ -185,8 +247,8 @@ chatInputObserversInit <- function(input, session, values, settings_data,
         son_kimlik <- if (length(eklenen)) kimlik(eklenen[[length(eklenen)]]) else ""
         if (nzchar(son_kimlik)) sonuc$mesaj_id <- son_kimlik
       }
-      islenen_istemler[[istem_kimligi]] <<- sonuc
-      if (length(islenen_istemler) > 32L) islenen_istemler <<- utils::tail(islenen_istemler, 32L)
+      if (sesli_kopya && identical(sonuc$durum, "kabul")) sesli_ret <<- NULL
+      sonucu_sakla(istem_kimligi, sonuc)
       if (is.null(erken_kabul)) {
         try(session$sendCustomMessage("mergenIstemSonucu", sonuc), silent = TRUE)
       }
@@ -225,7 +287,13 @@ chatInputObserversInit <- function(input, session, values, settings_data,
       error = function(e) invisible(NULL)
     )
 
-    tryCatch(send_message(ham_metin), error = function(e) {
+    # Balonsuz gönderimde de yalnız kesin kabul, geri alınan dökümü tüketir.
+    sesli_kopya <- !is.null(sesli_ret) && identical(trimws(ham_metin), trimws(sesli_ret$metin))
+    if (!nzchar(istem_kimligi) && sesli_kopya) {
+      session$userData$mergen_istem_kabul_bildir <- function(mesaj) sesli_ret <<- NULL
+      on.exit(session$userData$mergen_istem_kabul_bildir <- NULL, add = TRUE)
+    }
+    durum <- tryCatch(send_message(ham_metin), error = function(e) {
       if (is.null(erken_kabul)) stop(e)
       # Kabul bildirildi; istemi geri yükleme, ama oturumu da kilitli bırakma.
       active_request_id(NULL)
@@ -238,6 +306,11 @@ chatInputObserversInit <- function(input, session, values, settings_data,
       }
       showToast(session, "Mesajınız alındı ancak yanıt başlatılamadı.", "error")
     })
+    # Balon yoksa istem kimliği ve istemci tarafında saklanan kopya da yoktur.
+    if (!nzchar(istem_kimligi) && is.character(durum) && isTRUE(durum %in% c("bekleyen_yanit", "kayit_reddi"))) {
+      session$sendCustomMessage("mergenIstemSonucu",
+        list(durum = "ret", text = ham_metin, sahip_nesli = nesil))
+    }
     invisible(NULL)
   }
 
@@ -270,13 +343,32 @@ chatInputObserversInit <- function(input, session, values, settings_data,
   }, ignoreInit = TRUE)
 
   observeEvent(input$voice_btn, {
-    stt_data$start_session()
+    if (is.null(sesli_ret)) stt_data$start_session() else stt_data$start_session(sesli_ret)
   }, ignoreInit = TRUE)
 
   observeEvent(stt_data$final_text(), {
     txt <- stt_data$final_text()
     if (nzchar(txt)) {
-      send_message(txt)
+      # Yalnız aynı jetonla geri alınan değişmemiş döküm yeniden deneniyor.
+      jeton <- if (is.function(stt_data$oturum_jetonu)) stt_data$oturum_jetonu()
+      if (!is.null(jeton) && !is.null(sesli_ret) && identical(jeton, sesli_ret$jeton) && identical(txt, sesli_ret$metin)) {
+        session$userData$mergen_istem_kabul_bildir <- function(mesaj) {
+          if (is.null(sesli_ret)) return(invisible(NULL))
+          session$sendCustomMessage("mergenIstemSonucu",
+            list(durum = "kabul", ses_id = sesli_sira, sahip_nesli = kimlik_nesli()))
+          sesli_ret <<- NULL
+        }
+        on.exit(session$userData$mergen_istem_kabul_bildir <- NULL, add = TRUE)
+      } else sesli_ret <<- NULL
+      durum <- send_message(txt, sesli_istem = TRUE)
+      if (is.character(durum) && isTRUE(durum %in% c("bekleyen_yanit", "kayit_reddi"))) {
+        if (is.null(sesli_ret)) sesli_sira <<- sesli_sira + 1L
+        sesli_ret <<- list(jeton = jeton, metin = txt)
+        session$sendCustomMessage("mergenIstemSonucu",
+          list(durum = "ret", sesli_metin = txt, ses_id = sesli_sira, sahip_nesli = kimlik_nesli()))
+        # Aynı döküm sonraki onayda yeniden olay üretebilsin.
+        stt_data$final_text("")
+      }
     }
   })
 

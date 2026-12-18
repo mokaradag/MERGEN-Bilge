@@ -131,7 +131,11 @@ storageObserversInit <- function(input, session, output, values, settings_data,
     }
     if (is.null(sahip)) return(invisible(NULL))
     if (is.null(sohbet_sahibi)) sohbet_sahibi <<- sahip
-    if (!identical(sohbet_sahibi, sahip)) {
+    # Kalıcı geçmiş karşılama kartından açılır. Çakışmalı geçmiş kurtarma kaydı olamaz.
+    if (!identical(sohbet_sahibi, sahip) ||
+        any(vapply(values$messages, function(m) isTRUE(m$bayat_istem), logical(1))) ||
+        (!is.null(values$current_chat_id) &&
+         all(vapply(values$messages, function(m) !is.null(m$db_id), logical(1))))) {
       session$sendCustomMessage("clearCurrentChat", list())
       return(invisible(NULL))
     }
@@ -144,6 +148,7 @@ storageObserversInit <- function(input, session, output, values, settings_data,
   # Tarayıcı kaydı kimlik hazır olana kadar bekletilir; kimlik geldiğinde ya da
   # değiştiğinde aşağıdaki geri yükleme gözlemcisi yeniden değerlendirir.
   bekleyen_geri_yukleme <- reactiveVal(NULL)
+  acilis_nesli <- mergen_chat_epoch(session)
   kimlik_sinyali <- mergen_session_identity_signal(session)
 
   observeEvent(input$load_chat_from_storage, {
@@ -166,7 +171,9 @@ storageObserversInit <- function(input, session, output, values, settings_data,
       return(invisible(NULL))
     }
 
-    # Sahip etiketi yalnızca doğrulanmış kimlikle üretildiği için user_id güvenilirdir.
+    # Geç tarayıcı olayı yeni veya seçilmiş bir söyleşiyi değiştiremez.
+    if (!is.null(values$current_chat_id) || length(values$messages) ||
+        !identical(acilis_nesli, mergen_chat_epoch(session))) return(invisible(NULL))
     geri_yuklenen <- mergen_chat_storage_restore_messages(
       loaded_data$messages, user_id = session$userData$user_id
     )
@@ -186,8 +193,8 @@ storageObserversInit <- function(input, session, output, values, settings_data,
 
       removeUI(selector = "#chat_content_container > *", multiple = TRUE)
       
+      mergen_clear_welcome_for_send_message(session, values)
       values$messages <- geri_yuklenen
-      values$show_welcome <- FALSE
       
       if (length(values$messages) > 0) {
         for (i in seq_along(values$messages)) {

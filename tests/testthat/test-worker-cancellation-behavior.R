@@ -1,5 +1,7 @@
 .cancellation_env <- function() {
   env <- new.env(parent = globalenv())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_worker_future_dispatch.R"),
+         encoding = "UTF-8", local = env)
   source(file.path(resolve_repo_root_for_tests(), "R", "helpers_worker_cancellation.R"),
          encoding = "UTF-8", local = env)
   env
@@ -344,12 +346,13 @@ test_that("callr çocuğunun anlamsal hatası çağırana ulaşır", {
   env <- .cancellation_env()
   source(file.path(resolve_repo_root_for_tests(), "R/helpers_worker_monitor.R"), encoding = "UTF-8", local = env)
   error <- NULL
-  p <- env$tracked_future_promise(function() stop("RATE_LIMIT: x"), dependency_mode = "explicit",
+  p <- env$tracked_future_promise(function() stop(errorCondition("RATE_LIMIT: x", class = "mergen_stale_prompt")),
+    dependency_mode = "explicit",
     globals = list(), cancel_check = function() TRUE)
   promises::catch(p, function(e) error <<- e)
   deadline <- Sys.time() + 15
   while (is.null(error) && Sys.time() < deadline) later::run_now(0.05)
-  expect_s3_class(error, "condition")
+  expect_s3_class(error, "mergen_stale_prompt")
   expect_match(conditionMessage(error), "RATE_LIMIT: x", fixed = TRUE)
   expect_length(env$.MERGEN_CANCELLABLE_WORKERS$jobs, 0L)
 })
@@ -686,4 +689,481 @@ test_that("alım kuyruğundaki yükleme sonraki boş yuvayı sohbetten önce al�
     expect_identical(env$.mergen_cancellable_running(env$.MERGEN_CANCELLABLE_WORKERS$jobs), total)
     for (i in 1:10) later::run_now(0)
   }
+})
+
+test_that("soğuk işçi aynı görev yükünde her isteğin güncel ayarını alır", {
+  env <- .cancellation_env()
+  task <- function() Sys.getenv("MERGEN_MAX_OUTPUT_TOKENS", unset = NA_character_)
+  environment(task) <- new.env(parent = baseenv())
+  payload <- serialize(task, NULL)
+  withr::local_envvar(c(MERGEN_MAX_OUTPUT_TOKENS = "4096"))
+  for (deger in c("4096", NA_character_, "8192")) {
+    if (is.na(deger)) Sys.unsetenv("MERGEN_MAX_OUTPUT_TOKENS") else Sys.setenv(MERGEN_MAX_OUTPUT_TOKENS = deger)
+    isci <- env$mergen_cancellable_worker_launch(payload)
+    tryCatch({
+      isci$wait(10000L)
+      expect_identical(isci$get_result(), deger)
+    }, finally = env$mergen_process_stop(isci))
+  }
+})
+
+test_that("hazır akış işçisi ilk yoklamayı beklemeden tek istem alır ve çıkar", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  denetim <- NULL
+  env$mergen_cancellable_worker_schedule <- function(callback, delay) {
+    if (delay == 30) denetim <<- callback
+  }
+  # Hazırlık sırasında kalıtılan üç değer de teslimde değişmeli.
+  withr::local_envvar(c(MERGEN_LLM_TIMEOUT_SEC = "15", MERGEN_MAX_OUTPUT_TOKENS = "2048",
+                       MERGEN_REASONING_DEBUG = "TRUE"))
+  state$warming <- TRUE
+  env$mergen_stream_worker_prepare()
+  worker <- state$standby
+  on.exit(if (!is.null(worker)) env$mergen_process_stop(worker), add = TRUE)
+  state$warming <- FALSE
+  expect_s3_class(worker, "r_session")
+  expect_identical(worker$poll_process(10000L), "ready")
+  pid <- worker$get_pid()
+  withr::local_envvar(c(MERGEN_LLM_TIMEOUT_SEC = "60", MERGEN_MAX_OUTPUT_TOKENS = "",
+                       MERGEN_REASONING_DEBUG = NA_character_))
+  task <- function() {
+    signalCondition(structure(list(message = "ilerleme"), class = c("callr_message", "condition")))
+    list(Sys.getpid(), identical(veri, rep(as.raw(1:250), 5000L)), all(c("curl", "jsonlite", "logger") %in% loadedNamespaces()),
+         unname(Sys.getenv(c("MERGEN_LLM_TIMEOUT_SEC", "MERGEN_MAX_OUTPUT_TOKENS", "MERGEN_REASONING_DEBUG"), unset = NA_character_)))
+  }
+  environment(task) <- list2env(list(veri = rep(as.raw(1:250), 5000L)), parent = globalenv())
+  soguk <- env$mergen_cancellable_worker_launch(serialize(task, NULL))
+  on.exit(env$mergen_process_stop(soguk), add = TRUE)
+  soguk$wait(10000L)
+  # Windows'ta Sys.setenv ile boş değer atamak değişkeni kaldırır.
+  beklenen <- unname(Sys.getenv(c("MERGEN_LLM_TIMEOUT_SEC", "MERGEN_MAX_OUTPUT_TOKENS",
+                                  "MERGEN_REASONING_DEBUG"), unset = NA_character_))
+  bos <- if (.Platform$OS.type == "windows") NA_character_ else ""
+  expect_identical(beklenen, c("60", bos, NA_character_))
+  expect_identical(soguk$get_result()[[4]], beklenen)
+  payload <- structure(serialize(task, NULL), mergen_sse = TRUE)
+  # Birinci yuvadaki yazı, model işçisinin çıkışına kadar tamamlanamaz.
+  writing <- TRUE
+  env$mergen_cancellable_worker_launch <- function(payload) {
+    list(is_alive = function() writing, get_result = function() TRUE)
+  }
+  env$mergen_cancellable_worker_promise(raw(), function() TRUE)
+  env$mergen_cancellable_worker_tick()
+  response <- NULL
+  promises::then(env$mergen_cancellable_worker_promise(payload, function() TRUE),
+                 function(value) response <<- value)
+  expect_null(state$standby)
+  expect_identical(state$jobs[[2L]]$process, worker)
+  expect_false(any(vapply(as.list(environment(denetim)), identical, logical(1), worker)))
+  denetim()
+  worker$wait(10000L)
+  expect_false(worker$is_alive())
+  env$mergen_cancellable_worker_tick()
+  for (i in 1:10) later::run_now(0)
+  expect_identical(response, list(pid, TRUE, TRUE, beklenen))
+  expect_length(state$jobs, 1L)
+  writing <- FALSE
+  env$mergen_cancellable_worker_tick()
+  expect_length(state$jobs, 0L)
+})
+
+test_that("hazır akış işçisi sıradaki kayıt işinin tek yuvasını alamaz", {
+  withr::local_options(mergen.cancellable_workers = 1L)
+  env <- .cancellation_env()
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  alive <- TRUE
+  state$standby <- list(is_alive = function() alive, get_state = function() "idle",
+                        kill_tree = function() NULL, kill = function(...) NULL)
+  # Ham yükü yerel kod sayfasında yeniden yorumlamadan, çağrı başına ayrı karşılaştır.
+  started <- list()
+  env$mergen_cancellable_worker_launch <- function(payload) {
+    started <<- c(started, list(as.raw(payload)))
+    list(is_alive = function() TRUE)
+  }
+  env$mergen_cancellable_worker_promise(charToRaw("kayıt"), function() TRUE)
+  env$mergen_cancellable_worker_promise(structure(raw(), mergen_sse = TRUE), function() TRUE)
+  env$mergen_cancellable_worker_tick()
+  expect_length(started, 0L)
+  expect_false(is.null(state$standby))
+  alive <- FALSE
+  env$mergen_cancellable_worker_tick()
+  expect_identical(started, list(charToRaw("kayıt")))
+  expect_null(state$standby)
+  expect_null(state$jobs[[2L]]$process)
+})
+
+test_that("bayat istem hazır sürece iletilmez ve belirsiz teslim tekrarlanmaz", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  env$mergen_cancellable_worker_launch <- function(...) fail("Belirsiz teslim soğuk işçide tekrarlandı")
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  calls <- failures <- 0L
+  alive <- TRUE
+  state$standby <- list(is_alive = function() alive, get_state = function() "idle",
+                        kill_tree = function() alive <<- FALSE,
+                        call = function(...) { calls <<- calls + 1L; stop("bağlantı kesildi") })
+  send <- function(valid) promises::catch(env$mergen_cancellable_worker_promise(
+    structure(raw(), mergen_sse = TRUE), function() valid), function(e) failures <<- failures + 1L)
+  send(FALSE)
+  env$mergen_cancellable_worker_tick()
+  expect_identical(calls, 0L)
+  send(TRUE)
+  expect_identical(calls, 1L)
+  expect_null(state$standby)
+  env$mergen_cancellable_worker_tick()
+  for (i in 1:10) later::run_now(0)
+  expect_false(alive)
+  expect_identical(calls, 1L)
+  expect_identical(failures, 2L)
+  expect_length(state$jobs, 0L)
+})
+
+test_that("hazır teslim şerit kotasını, önceliği ve karantinayı gözetir", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  yer <- function(...) env$.mergen_cancellable_has_room(list(...), "interactive", priority = 0L)
+  alim <- list(lane = "durable", process = TRUE)
+  bekleyen <- list(lane = "interactive", priority = 0L)
+  expect_true(yer(alim))
+  expect_false(yer(alim, bekleyen))
+  expect_false(yer(bekleyen))
+  expect_true(yer(alim, list(lane = "durable", priority = 0L)))
+  expect_true(yer(list(lane = "interactive", priority = 2L)))
+  expect_true(yer(alim, list(process = TRUE, finished = TRUE)))
+  expect_false(yer(alim, list(process = TRUE, finished = TRUE, quarantined = TRUE)))
+})
+
+test_that("çıkışı belirsiz boş işçi kapasiteyi tutar ve bir daha istem almaz", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  canli <- TRUE
+  state$standby <- list(is_alive = function() canli, get_state = function() "idle",
+                        kill_tree = function() NULL, kill = function(...) NULL)
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  sayi <- 0L
+  env$mergen_cancellable_worker_launch <- function(...) {
+    sayi <<- sayi + 1L
+    list(is_alive = function() TRUE)
+  }
+  for (i in 1:2) env$mergen_cancellable_worker_promise(raw(), function() TRUE)
+  env$mergen_cancellable_worker_tick()
+  expect_identical(sayi, 1L)
+  expect_false(env$mergen_stream_worker_ready(state$standby))
+  canli <- NA
+  env$mergen_cancellable_worker_tick()
+  expect_identical(sayi, 1L)
+  canli <- FALSE
+  env$mergen_cancellable_worker_tick()
+  expect_identical(sayi, 2L)
+  expect_null(state$standby)
+})
+
+test_that("bozuk oturum emekliye ayrılır, yeniden yükleme sahipliği korur ve tek yuvada hazırlık durur", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  state$warming <- TRUE
+  canli <- TRUE
+  state$standby <- list(is_alive = function() canli, get_state = function() "broken",
+                        kill_tree = function() canli <<- FALSE)
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_worker_cancellation.R"), local = env, encoding = "UTF-8")
+  expect_identical(state, env$.MERGEN_CANCELLABLE_WORKERS)
+  env$mergen_stream_worker_prepare()
+  on.exit(env$mergen_stream_worker_release(shutdown = TRUE), add = TRUE)
+  expect_false(canli)
+  expect_s3_class(state$standby, "r_session")
+  options(mergen.cancellable_workers = 1L)
+  env$mergen_cancellable_worker_tick()
+  env$mergen_stream_worker_release(shutdown = TRUE)
+  env$mergen_stream_worker_prepare()
+  expect_null(state$standby)
+  env$mergen_cancellable_worker_capacity <- function(...) stop("Kapasite okunamadı")
+  expect_no_error(env$mergen_stream_worker_prepare())
+  expect_null(state$standby)
+})
+
+test_that("kapanış ilk denemede sonlanmayan işçiyi tekrar denetler", {
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  deneme <- 0L
+  state$standby <- list(is_alive = function() deneme < 2L,
+                         kill_tree = function() deneme <<- deneme + 1L)
+  expect_true(env$mergen_stream_worker_release(shutdown = TRUE))
+  expect_identical(deneme, 2L)
+  expect_null(state$standby)
+})
+
+test_that("karantinadaki ilk yazı çıkmadan sonuçlanmaz ve geç makbuz kaybolmaz", {
+  env <- .cancellation_env()
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  canli <- TRUE
+  env$mergen_cancellable_worker_launch <- function(...) list(
+    is_alive = function() canli, kill_tree = function() NULL, kill = function(...) NULL,
+    get_result = function() list(chat_id = 7L, db_id = 11L))
+  gecerli <- function() TRUE
+  attr(gecerli, "ilk_istem_sahibi") <- 42L
+  sonuc <- NULL
+  uyari <- 0L
+  promises::then(env$mergen_cancellable_worker_promise(raw(), gecerli,
+    on_uncertain = function(e) uyari <<- uyari + 1L), function(x) sonuc <<- x)
+  env$mergen_cancellable_worker_tick()
+  is <- env$.MERGEN_CANCELLABLE_WORKERS$jobs[[1]]
+  is$started <- Sys.time() - 3600
+  for (i in 1:3) env$mergen_cancellable_worker_tick()
+  expect_true(is$quarantined)
+  expect_false(is$finished)
+  is$next_probe <- NULL
+  env$mergen_cancellable_worker_tick()
+  expect_identical(uyari, 1L)
+  canli <- FALSE
+  is$next_probe <- NULL
+  env$mergen_cancellable_worker_tick()
+  for (i in 1:10) later::run_now(0)
+  expect_identical(sonuc, list(chat_id = 7L, db_id = 11L))
+  expect_length(env$.MERGEN_CANCELLABLE_WORKERS$jobs, 0L)
+})
+
+test_that("ilk istemin iki işi yalnız ikisi de sığıyorsa birlikte başlar", {
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  state$standby <- list(is_alive = function() TRUE, get_state = function() "idle")
+  withr::local_options(mergen.cancellable_workers = 1L)
+  expect_false(env$mergen_stream_pair_ready())
+  options(mergen.cancellable_workers = 2L)
+  env$.file_ingestion_queue_env <- list(pending = list("dosya"))
+  expect_false(env$mergen_stream_pair_ready())
+  env$.file_ingestion_queue_env$pending <- list()
+  expect_true(env$mergen_stream_pair_ready())
+  state$jobs <- list(list(lane = "interactive", priority = 0L))
+  expect_false(env$mergen_stream_pair_ready())
+})
+
+test_that("kapasite hatası hazır teslimi durdurur, çalışan işin sonucunu ve kuyruğu kaybetmez", {
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  state$standby <- list(is_alive = function() TRUE, get_state = function() "idle")
+  sonraki <- NULL
+  env$mergen_cancellable_worker_schedule <- function(callback, delay) sonraki <<- callback
+  env$mergen_cancellable_worker_capacity <- function(...) stop("Geçici kapasite hatası")
+  expect_false(env$mergen_stream_pair_ready())
+  expect_false(env$mergen_cancellable_worker_admissible("durable"))
+  sonuc <- NULL
+  baslayan <- 0L
+  canli <- TRUE
+  env$mergen_cancellable_worker_launch <- function(...) {
+    baslayan <<- baslayan + 1L
+    list(is_alive = function() canli, get_result = function() 42L)
+  }
+  promises::then(env$mergen_cancellable_worker_promise(raw(), function() TRUE), function(x) sonuc <<- x)
+  sonraki()
+  expect_identical(baslayan, 0L)
+  env$mergen_cancellable_worker_capacity <- function(...) 2L
+  sonraki()
+  expect_identical(baslayan, 1L)
+  env$mergen_cancellable_worker_capacity <- function(...) stop("Geçici kapasite hatası")
+  sonraki()
+  expect_true(state$scheduled)
+  canli <- FALSE
+  sonraki()
+  for (i in 1:10) later::run_now(0)
+  expect_identical(sonuc, 42L)
+  expect_length(state$jobs, 0L)
+})
+
+test_that("iki yuvada sonradan gelen dosya alımı ilk yazıyı modelin arkasına atmaz", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  canli <- TRUE
+  state$standby <- list(is_alive = function() canli, get_state = function() "idle",
+                        kill_tree = function() canli <<- FALSE)
+  baslayan <- character()
+  env$mergen_cancellable_worker_launch <- function(payload) {
+    baslayan <<- c(baslayan, rawToChar(payload))
+    list(is_alive = function() TRUE)
+  }
+  expect_true(env$mergen_stream_pair_ready())
+  yaz <- structure(function() TRUE, ilk_istem_sahibi = 42L)
+  model <- structure(function() TRUE, ilk_yazi_ile = TRUE)
+  env$mergen_cancellable_worker_promise(charToRaw("ilk"), yaz)
+  env$mergen_cancellable_worker_promise(structure(raw(), mergen_sse = TRUE), model)
+  env$mergen_cancellable_worker_promise(charToRaw("dosya"), function() TRUE, lane = "durable",
+                                       on_uncertain = function(e) NULL)
+  env$mergen_cancellable_worker_tick()
+  expect_identical(baslayan, c("ilk", "dosya"))
+  expect_null(state$jobs[[2]]$process)
+})
+
+test_that("ilk yazı zaman aşımı yoklamasından önce bitmişse makbuz bir kez okunur", {
+  env <- .cancellation_env()
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  okuma <- 0L
+  env$mergen_cancellable_worker_launch <- function(...) list(is_alive = function() FALSE,
+    get_result = function() { okuma <<- okuma + 1L; list(chat_id = 7L, db_id = 11L) })
+  sonuc <- NULL
+  yaz <- structure(function() TRUE, ilk_istem_sahibi = 42L)
+  promises::then(env$mergen_cancellable_worker_promise(raw(), yaz, timeout = 90),
+    function(x) sonuc <<- x, onRejected = function(e) sonuc <<- e)
+  env$mergen_cancellable_worker_tick()
+  env$.MERGEN_CANCELLABLE_WORKERS$jobs[[1]]$started <- Sys.time() - 91
+  for (i in 1:2) env$mergen_cancellable_worker_tick()
+  for (i in 1:10) later::run_now(0)
+  expect_identical(sonuc, list(chat_id = 7L, db_id = 11L))
+  expect_identical(okuma, 1L)
+})
+
+test_that("kapanışta belirsiz işçi yeniden açılışta bırakılır ve karantina sayısı düzelir", {
+  withr::local_options(mergen.cancellable_workers = 1L)
+  env <- .cancellation_env()
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_worker_monitor.R"), local = env, encoding = "UTF-8")
+  state <- env$.MERGEN_CANCELLABLE_WORKERS
+  deneme <- 0L
+  state$standby <- list(is_alive = function() deneme < 4L,
+    kill_tree = function() deneme <<- deneme + 1L, kill = function(...) NULL, wait = function(...) NULL)
+  uyari <- NULL
+  env$log_warn <- function(msg) uyari <<- msg
+  expect_false(env$mergen_stream_worker_release(shutdown = TRUE))
+  expect_match(uyari, "doğrulanamadı")
+  expect_identical(env$get_worker_monitor_info()$cancellable_pool$quarantined_jobs, 1L)
+  state$warming <- TRUE
+  env$mergen_stream_worker_prepare()
+  expect_identical(deneme, 4L)
+  expect_null(state$standby)
+  expect_identical(env$get_worker_monitor_info()$cancellable_pool$quarantined_jobs, 0L)
+})
+
+test_that("ilk yazının belirsiz çıkışında makbuz bir kez okunur, eksikse ilk neden korunur", {
+  for (neden in c("unknown", "timeout")) for (var in c(TRUE, FALSE)) {
+    env <- .cancellation_env()
+    env$mergen_cancellable_worker_schedule <- function(...) NULL
+    okuma <- 0L
+    durum <- NA
+    env$mergen_cancellable_worker_launch <- function(...) list(
+      is_alive = function() durum, kill_tree = function() durum <<- FALSE,
+      get_result = function() {
+        okuma <<- okuma + 1L
+        if (!var) stop("Makbuz bulunamadı")
+        list(chat_id = 7L, db_id = 11L)
+      })
+    yaz <- structure(function() TRUE, ilk_istem_sahibi = 42L)
+    sonuc <- NULL
+    promises::then(env$mergen_cancellable_worker_promise(raw(), yaz, timeout = 90),
+      function(x) sonuc <<- x, onRejected = function(e) sonuc <<- conditionMessage(e))
+    env$mergen_cancellable_worker_tick()
+    if (neden == "timeout") env$.MERGEN_CANCELLABLE_WORKERS$jobs[[1]]$started <- Sys.time() - 91
+    for (i in 1:4) env$mergen_cancellable_worker_tick()
+    for (i in 1:10) later::run_now(0)
+    expect_identical(okuma, 1L)
+    expect_identical(sonuc, if (var) list(chat_id = 7L, db_id = 11L) else env$.MERGEN_CANCELLABLE_END_MESSAGES[[neden]])
+  }
+})
+
+test_that("ilk yoklama kurulamazsa hazır işçi veri almaz, sonraki gönderim izlenir", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  durum <- env$.MERGEN_CANCELLABLE_WORKERS
+  teslim <- 0L
+  durum$standby <- list(get_state = function() "idle", is_alive = function() TRUE,
+                         call = function(...) teslim <<- teslim + 1L)
+  env$mergen_cancellable_worker_schedule <- function(...) stop("Kayıt hatası")
+  hata <- NULL
+  promises::catch(env$mergen_cancellable_worker_promise(structure(raw(), mergen_sse = TRUE),
+    function() TRUE), function(e) hata <<- conditionMessage(e))
+  for (i in 1:10) later::run_now(0)
+  expect_match(hata, "Kayıt hatası")
+  expect_identical(teslim, 0L)
+  expect_length(durum$jobs, 0L)
+  expect_false(isTRUE(durum$scheduled))
+  env$mergen_cancellable_worker_schedule <- function(...) NULL
+  env$mergen_cancellable_worker_promise(raw(), function() TRUE)
+  expect_true(durum$scheduled)
+})
+
+test_that("kapanış kaydı hatası çalışan işin yoklamasını ve bekleyen alımın payını bozmaz", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  durum <- env$.MERGEN_CANCELLABLE_WORKERS
+  canli <- TRUE
+  durum$standby <- list(is_alive = function() TRUE, kill_tree = function() NULL, kill = function(...) NULL)
+  env$mergen_cancellable_worker_schedule <- function(callback, delay) if (delay >= 0.5) stop("Kayıt hatası")
+  baslayan <- 0L
+  env$mergen_cancellable_worker_launch <- function(...) {
+    baslayan <<- baslayan + 1L
+    list(is_alive = function() canli, get_result = function() 1L)
+  }
+  for (i in 1:2) env$mergen_cancellable_worker_promise(raw(), function() TRUE)
+  env$mergen_cancellable_worker_tick()
+  expect_true(durum$scheduled)
+  expect_false(durum$retire_poll)
+  expect_true(durum$retiring)
+  env$.file_ingestion_queue_env <- list(pending = list("yükleme"))
+  canli <- FALSE
+  for (i in 1:3) env$mergen_cancellable_worker_tick()
+  expect_identical(baslayan, 1L)
+  expect_true(env$mergen_cancellable_worker_admissible("durable"))
+})
+
+test_that("kaynak yenilemesi önceki işin kota ve dosya alım sahipliğini korur", {
+  env <- .cancellation_env()
+  withr::local_envvar(c(MERGEN_MAX_CONCURRENT_LLM = "1", MERGEN_FILE_INGESTION_MAX_CONCURRENT = "1"))
+  yukle <- function() for (ad in c("helpers_file_ingestion_queue.R", "helpers_request_backpressure.R"))
+    source(file.path(resolve_repo_root_for_tests(), "R", ad), local = env, encoding = "UTF-8")
+  yukle()
+  env$file_ingestion_pool_has_capacity <- function() TRUE
+  expect_true(env$file_ingestion_try_acquire_slot())
+  ilk <- env$mergen_backpressure_try_acquire()
+  yukle()
+  expect_false(env$mergen_backpressure_try_acquire()$acquired)
+  expect_false(env$file_ingestion_try_acquire_slot())
+  env$file_ingestion_release_slot()
+  expect_true(env$file_ingestion_try_acquire_slot())
+  env$mergen_backpressure_release(ilk$token)
+  ikinci <- env$mergen_backpressure_try_acquire()
+  expect_true(ikinci$acquired)
+  env$mergen_backpressure_release(ilk$token)
+  expect_false(env$mergen_backpressure_try_acquire()$acquired)
+  expect_identical(env$.file_ingestion_state()$active, 1L)
+})
+
+test_that("iş için gecikmeli kapanan süreç boşta bir kez yenilenir", {
+  env <- .cancellation_env()
+  durum <- env$.MERGEN_CANCELLABLE_WORKERS
+  durum$warming <- TRUE
+  durum$jobs <- list(list(process = TRUE))
+  canli <- TRUE
+  durum$standby <- list(is_alive = function() canli, kill_tree = function() NULL, kill = function(...) NULL)
+  yokla <- NULL
+  env$mergen_cancellable_worker_schedule <- function(callback, delay) yokla <<- callback
+  sayi <- 0L
+  env$mergen_stream_worker_prepare <- function() sayi <<- sayi + 1L
+  expect_false(env$mergen_stream_worker_release())
+  durum$jobs <- list()
+  canli <- FALSE
+  yokla()
+  yokla()
+  expect_identical(sayi, 1L)
+  expect_null(durum$standby)
+})
+
+test_that("hazır işçinin başlangıç denetimi kurulamazsa kapanır ve uygulama çalışmayı sürdürür", {
+  withr::local_options(mergen.cancellable_workers = 2L)
+  env <- .cancellation_env()
+  durum <- env$.MERGEN_CANCELLABLE_WORKERS
+  durum$warming <- TRUE
+  canli <- TRUE
+  testthat::local_mocked_bindings(r_session = list(new = function(...) {
+    list(is_alive = function() canli, kill_tree = function() canli <<- FALSE)
+  }), .package = "callr")
+  env$mergen_cancellable_worker_schedule <- function(...) stop("Yoklama kurulamadı")
+  expect_no_error(env$mergen_stream_worker_prepare())
+  expect_false(canli)
+  expect_null(durum$standby)
+  expect_false(isTRUE(durum$retire_poll))
+  expect_true(env$mergen_cancellable_worker_admissible())
 })

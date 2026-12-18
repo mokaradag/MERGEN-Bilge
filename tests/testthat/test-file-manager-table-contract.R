@@ -127,3 +127,20 @@ test_that("file manager upload display normalization prefers explicit display me
   expect_equal(normalized$file_name, "Görünen İsim.pdf")
   expect_equal(normalized$file_info$name, "Görünen İsim.pdf")
 })
+
+test_that("ortak eylem şablonu her satırın indirme ve işlem kimliklerini ayrı tutar", {
+  env <- .load_file_manager_table_helpers()
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_file_manager_state_runtime.R"),
+         local = env, encoding = "UTF-8")
+  durum <- new.env(parent = emptyenv())
+  durum$files <- env$fm_empty_files_df()
+  ns <- shiny::NS("yonetim")
+  yardim <- env$fm_create_file_action_helpers(session = NULL, ns = ns, module_values_provider = function() durum)
+  zaman <- as.POSIXct("2025-04-19 13:45:23", tz = "UTC")
+  for (i in 1:3) {
+    kimlik <- paste0("file_", i)
+    yardim$append_uploaded_file_row(paste0(i, ".txt"), 1024, list(mtime = zaman), kimlik)
+    expect_identical(durum$files$Islemler[i], env$fm_build_file_actions_html(kimlik, ns))
+    expect_identical(durum$files$Yuklenme_Tarihi[i], "2025-04-19 13:45")
+  }
+})

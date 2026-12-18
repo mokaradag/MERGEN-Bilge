@@ -23,7 +23,7 @@ validate_username <- function(username) {
   TRUE
 }
 
-validate_chat_title <- function(title) {
+validate_chat_title_value <- function(title) {
   if (is.null(title) || length(title) != 1L || is.na(title)) {
     stop("Chat title cannot be empty.", call. = FALSE)
   }
@@ -33,7 +33,6 @@ validate_chat_title <- function(title) {
   # Başlık LLM özetinden veya Windows yerel kod sayfasından geçersiz çok baytlı
   # dizi taşıyabilir; korumasız `nchar()` "invalid multibyte string" hatası
   # fırlatır ve kayıt akışı uzunluk gerekçesiyle REDDEDİLMEK yerine kesilir.
-  gecerli_utf8 <- isTRUE(suppressWarnings(validUTF8(title)))
   n_title <- suppressWarnings(nchar(title, type = "chars", allowNA = TRUE))
   if (is.na(n_title)) {
     n_title <- nchar(title, type = "bytes")
@@ -47,6 +46,13 @@ validate_chat_title <- function(title) {
     stop("Chat title cannot be empty.", call. = FALSE)
   }
 
+  TRUE
+}
+
+validate_chat_title <- function(title) {
+  validate_chat_title_value(title)
+  title <- as.character(title)
+  gecerli_utf8 <- isTRUE(suppressWarnings(validUTF8(title)))
   dangerous_patterns <- c(
     "';",
     "--",

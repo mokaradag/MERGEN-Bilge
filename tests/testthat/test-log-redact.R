@@ -98,48 +98,20 @@ test_that("redact_sensitive_text DB ve SSO env sırlarını literal değer olara
   expect_true(any(grepl("<SSO_CLIENT_SECRET:redacted>", sonuc, fixed = TRUE)))
 })
 
-.read_log_redact_text_utf8 <- function(path) {
-  size <- suppressWarnings(file.info(path)$size[1])
-  if (is.na(size) || size <= 0) {
-    return("")
-  }
-
-  con <- file(path, open = "rb")
-  on.exit(close(con), add = TRUE)
-
-  raw_data <- readBin(con, what = "raw", n = size)
-
-  txt <- suppressWarnings(
-    iconv(list(raw_data), from = "UTF-8", to = "UTF-8", sub = "byte")[[1]]
-  )
-
-  if (is.na(txt)) {
-    txt <- ""
-  }
-
-  txt <- gsub("\\r\\n?|\\r", "\n", txt, perl = TRUE, useBytes = TRUE)
-  Encoding(txt) <- "UTF-8"
-  txt
-}
-
-test_that("save_message_safely fallback log redaction contract korunur", {
-  repo_root <- resolve_repo_root_for_tests()
-  path <- file.path(repo_root, "R", "helpers_db_chat_mutations.R")
-  txt <- .read_log_redact_text_utf8(path)
-  txt_compact <- gsub("[[:space:]]+", "", txt, perl = TRUE, useBytes = TRUE)
-
-  expect_true(
-    grepl(
-      "log_json<-redact_sensitive_text(log_json)",
-      txt_compact,
-      fixed = TRUE,
-      useBytes = TRUE
-    ),
-    info = paste(
-      "save_message_safely fallback log path must redact log_json before cat().",
-      "Expected compact call: log_json<-redact_sensitive_text(log_json)"
-    )
-  )
+test_that("kayıt hatasında yalnız maskelenmiş özet yazılır, istem geçici dosyaya düşmez", {
+  env <- new.env(parent = baseenv())
+  for (dosya in c("utils_log_redact.R", "helpers_db_chat_mutations.R"))
+    source(file.path(resolve_repo_root_for_tests(), "R", dosya), encoding = "UTF-8", local = env)
+  kayit <- character()
+  env$log_warn <- function(x) kayit <<- c(kayit, x)
+  env$save_message_to_db <- function(...) stop("ODBC PWD=deneyParola <SQL> INSERT INTO MB_Messages")
+  gecici <- withr::local_tempdir()
+  env$tempdir <- function() gecici
+  expect_null(env$save_message_safely(1L, list(type = "user", content = "Özel istem metni"), 7L))
+  expect_length(kayit, 1L)
+  expect_match(kayit, "<SQL gizlendi>", fixed = TRUE)
+  expect_false(grepl("Özel istem metni|deneyParola|MB_Messages", kayit))
+  expect_length(list.files(gecici, all.files = TRUE, no.. = TRUE), 0L)
 })
 
 test_that("redact_sensitive_text key-value biçimindeki sırları maskeler", {

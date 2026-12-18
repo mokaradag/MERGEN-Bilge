@@ -70,6 +70,11 @@ $(document).ready(function() {
       return false;
     }
 
+    // Sunucudaki nchar(type = "chars") gibi ham Unicode karakterlerini say.
+    if (promptText.length > 20000 && Array.from(promptText).length > 20000) {
+      window.showToast?.('Mesaj çok uzun. Lütfen 20.000 karakterle sınırlayın.', 'warning');
+      return false;
+    }
     const istemKimligi = bekleyen ? bekleyen.ekle(promptText) : undefined;
 
     // sahip_nesli: istemin yazıldığı oturum sahibi nesli; sunucu eski nesilli

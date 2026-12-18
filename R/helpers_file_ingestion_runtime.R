@@ -212,7 +212,7 @@ file_ingestion_submit_batch <- function(controller,
     return(list(status = "empty", batch_id = batch_id, queued = 0L))
   }
 
-  if (mergen_cancellable_worker_capacity("durable") == 0L)
+  if (!isTRUE(try(mergen_cancellable_worker_capacity("durable") > 0L, silent = TRUE)))
     return(list(status = "rejected", batch_id = batch_id, queued = 0L))
 
   lease <- new.env(parent = emptyenv())

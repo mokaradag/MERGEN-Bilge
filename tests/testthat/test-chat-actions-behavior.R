@@ -184,8 +184,12 @@ testthat::test_that("düzenleme eksik geçmişi ve ham istem sınırını kayıt
     ))
     session$userData$mergen_open_edited_chat <- function(id, yerel_olusturuldu) {
       fix$rec$acilan <- list(id, yerel_olusturuldu)
+      values$current_chat_id <- id
+      values$messages <- list(list(id = "yeni", db_id = 11L, type = "user"))
     }
-    fix$env$chatActionsInit(input, session, values, 5L, function(...) NULL)
+    fix$env$chatActionsInit(input, session, values, 5L, function(prompt, existing_prompt_id, duzenleme) {
+      fix$rec$ilk <- list(prompt, existing_prompt_id, duzenleme)
+    })
   }, {
     session$flushReact()
     session$setInputs(edit_message_request = "3")
@@ -201,6 +205,7 @@ testthat::test_that("düzenleme eksik geçmişi ve ham istem sınırını kayıt
     session$setInputs(save_edited_message = 3)
     testthat::expect_identical(fix$rec$dal$content, "Düzeltilmiş istem")
     testthat::expect_identical(fix$rec$acilan, list("9", 100))
+    testthat::expect_identical(fix$rec$ilk, list("Düzeltilmiş istem", "yeni", TRUE))
   })
 })
 

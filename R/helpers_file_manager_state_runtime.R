@@ -52,8 +52,13 @@ fm_create_file_action_helpers <- function(
     invisible(updated)
   }
 
+  # Aynı modülde yalnız sunucunun ürettiği satır kimliği değişir.
+  eylem_sablonu <- NULL
   append_uploaded_file_row <- function(file_name, file_size, file_info, file_id) {
     module_values <- module_values_provider()
+    if (is.null(eylem_sablonu)) {
+      eylem_sablonu <<- fm_build_file_actions_html("MERGEN_SATIR_KIMLIGI", ns)
+    }
 
     module_values$files <- rbind(
       module_values$files,
@@ -62,7 +67,9 @@ fm_create_file_action_helpers <- function(
         file_size = file_size,
         file_info = file_info,
         file_id = file_id,
-        ns = ns
+        ns = ns,
+        actions_html = gsub("MERGEN_SATIR_KIMLIGI", htmltools::htmlEscape(file_id, attribute = TRUE),
+                            eylem_sablonu, fixed = TRUE)
       )
     )
 
@@ -169,14 +176,8 @@ fm_create_file_action_helpers <- function(
       sample(100000:999999, 1)
     )
 
-    stable_path <- if (path_exists_relaxed(in_path)) {
-      in_path
-    } else {
-      tryCatch(
-        normalize_mcp_path(in_path, must_exist = FALSE),
-        error = function(e) in_path
-      )
-    }
+    # Yol yukarıda doğrulandı. Ağ paylaşımını ikinci kez sorgulama.
+    stable_path <- in_path
 
     saved <- list(
       name = file_name,
@@ -324,21 +325,19 @@ fm_create_refresh_from_user_folder <- function(
 
       fm_debug("refresh_found", sprintf("%d candidate file(s) (source=%s)", nrow(df), source_tag))
 
+      # Boyut ve zamanı tek geçişte al. Okunamayan yollar için UNC yedeği korunur.
+      yollar <- gsub("\\", "/", df$path, fixed = TRUE)
+      bilgiler <- suppressWarnings(file.info(yollar, extra_cols = FALSE))
       for (i in seq_len(nrow(df))) {
         p <- df$path[i]
         display_name <- df$name[i]
-        exists_now <- path_exists_relaxed(p)
-
-        fm_debug("refresh_file", sprintf("%s -> %s exists=%s", display_name, p, exists_now))
-
-        if (!exists_now) {
+        if (is.na(bilgiler$size[i]) && !path_exists_relaxed(p)) {
           fm_debug("refresh_skip", sprintf("skipping %s (missing on disk)", display_name))
           next
         }
 
-        p_fixed <- gsub("\\\\", "/", p)
-
-        if (!file.exists(p_fixed) && !fs::file_exists(p_fixed)) {
+        p_fixed <- yollar[i]
+        if (is.na(bilgiler$size[i]) && !file.exists(p_fixed) && !fs::file_exists(p_fixed)) {
           if (grepl("^/[^/]", p_fixed)) {
             p_unc <- paste0("/", p_fixed)
             if (file.exists(p_unc) || fs::file_exists(p_unc)) {
@@ -349,7 +348,8 @@ fm_create_refresh_from_user_folder <- function(
 
         p <- p_fixed
 
-        f_size <- tryCatch({
+        f_size <- bilgiler$size[i]
+        if (is.na(f_size)) f_size <- tryCatch({
           s <- fs::file_info(p)$size
           if (is.na(s)) stop("NA size")
           as.numeric(s)
@@ -393,6 +393,7 @@ fm_create_refresh_from_user_folder <- function(
           name = display_name,
           datapath = p,
           size = f_size,
+          mtime = bilgiler$mtime[i],
           type = mime::guess_type(p) %||% tools::file_ext(display_name)
         )
 
@@ -400,11 +401,7 @@ fm_create_refresh_from_user_folder <- function(
 
         module_values <- module_values_provider()
 
-        if (!is.null(saved$id) && !is.null(module_values$file_contents[[saved$id]])) {
-          module_values$file_contents[[saved$id]]$persisted_path <- p
-          module_values$file_contents[[saved$id]]$datapath <- p
-          fm_debug("refresh_file", sprintf("restored entry id=%s", saved$id))
-        } else {
+        if (is.null(saved$id) || is.null(module_values$file_contents[[saved$id]])) {
           fm_debug("refresh_file", sprintf("process skipped for %s", display_name))
         }
       }

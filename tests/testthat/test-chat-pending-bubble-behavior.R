@@ -25,6 +25,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
   env$showToast <- function(session, message, type = "info", ...) {
     kayit$toast <- c(kayit$toast, message)
   }
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_send_message_core.R"), local = env, encoding = "UTF-8")
   source(file.path(resolve_repo_root_for_tests(), "R", "server_observers_chat_input.R"),
          encoding = "UTF-8", local = env)
   env
@@ -40,10 +41,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
       userData = session$userData, token = "test"
     )
     env$chatInputObserversInit(
-      input = input, session = yakalayan, values = values, settings_data = list(),
-      stop_generation = shiny::reactiveVal(FALSE), active_request_id = shiny::reactiveVal(NULL),
+      input = input, session = yakalayan, values = values, settings_data = kayit$ayar %||% list(),
+      stop_generation = shiny::reactiveVal(FALSE), active_request_id = kayit$etkin %||% shiny::reactiveVal(NULL),
       reset_chat_state = function() kayit$sifirlama <- (kayit$sifirlama %||% 0L) + 1L,
-      send_message = function(text) {
+      send_message = function(text, sesli_istem = FALSE) {
+        if (isTRUE(sesli_istem)) kayit$sesli <- c(kayit$sesli, text)
         kayit$gonderilen <- c(kayit$gonderilen, text)
         if (is.function(gonder)) return(gonder(text, values))
         if (isTRUE(mesaj_ekle)) {
@@ -54,9 +56,10 @@ if (requireNamespace("shiny", quietly = TRUE)) {
                                     list(list(id = paste0("msg_", kayit$sayac), type = "user", content = text)))
         }
       },
-      current_user_id = 7L, file_manager_data = NULL, session_files = shiny::reactiveVal(list()),
+      current_user_id = 7L, file_manager_data = NULL, session_files = kayit$ekler %||% shiny::reactiveVal(list()),
       file_to_add = shiny::reactiveVal(NULL),
-      stt_data = list(start_session = function() NULL, final_text = shiny::reactiveVal(""))
+      stt_data = list(start_session = function(ret = NULL) kayit$geri <- ret, oturum_jetonu = function() kayit$jeton,
+                      final_text = kayit$ses %||% shiny::reactiveVal(""))
     )
   }
 }
@@ -477,4 +480,154 @@ testthat::test_that("kabul, kullanıcı mesajı eklenince eşzamanlı analiz bit
   beklenen <- list(client_id = "istem_uzun_1", durum = "kabul", mesaj_id = "msg_77")
   testthat::expect_identical(sonuc[[1]]$message, beklenen)
   testthat::expect_identical(sonuc[[2]]$message, beklenen)
+})
+
+testthat::test_that("yalnız bekleyen yanıt nedeniyle reddedilen sesli istem taslağa döner", {
+  kayit <- new.env()
+  kayit$ses <- shiny::reactiveVal("")
+  env <- .istem_ortami(kayit)
+  gonder <- function(text, values) if (length(kayit$sesli) == 1L) "bekleyen_yanit"
+  shiny::testServer(.istem_sunucusu(env, kayit, TRUE, gonder), {
+    kayit$ses("İlk ses")
+    session$flushReact()
+    expect_identical(kayit$ses(), "")
+    kayit$ses("İlk ses")
+    session$flushReact()
+    kayit$ses("İkinci ses")
+    session$flushReact()
+  })
+  expect_identical(kayit$gonderilen, c("İlk ses", "İlk ses", "İkinci ses"))
+  expect_identical(kayit$sesli, kayit$gonderilen)
+  expect_length(.istem_sonuclari(kayit), 1L)
+  expect_identical(.istem_sonuclari(kayit)[[1]]$message, list(durum = "ret", sesli_metin = "İlk ses", ses_id = 1L, sahip_nesli = 0L))
+})
+
+test_that("balonsuz yazılı gönderimde yalnız bekleyen kayıt reddi taslağı geri verir", {
+  kayit <- new.env()
+  env <- .istem_ortami(kayit)
+  gonder <- function(text, values) if (text == "Yazı") "bekleyen_yanit"
+  shiny::testServer(.istem_sunucusu(env, kayit, FALSE, gonder), {
+    session$setInputs(send_prompt_from_js = list(text = "Yazı", sahip_nesli = 0L))
+    session$setInputs(send_prompt_from_js = list(text = "Başka"))
+  })
+  expect_length(.istem_sonuclari(kayit), 1L)
+  expect_identical(.istem_sonuclari(kayit)[[1]]$message,
+                   list(durum = "ret", text = "Yazı", sahip_nesli = 0L))
+})
+
+test_that("aynı ses kaydının reddi ve kabulü aynı kimliği taşır, yeni kayıt ayrılır", {
+  kayit <- new.env()
+  kayit$ses <- shiny::reactiveVal("")
+  kayit$jeton <- 1L
+  env <- .istem_ortami(kayit)
+  gonder <- function(text, values) {
+    if (length(kayit$sesli) != 3L) return("bekleyen_yanit")
+    kabul <- kayit$ud$mergen_istem_kabul_bildir
+    kabul(list(id = "a"))
+    kabul(list(id = "a"))
+  }
+  shiny::testServer(function(input, output, session) {
+    kayit$ud <- session$userData
+    .istem_sunucusu(env, kayit, TRUE, gonder)(input, output, session)
+  }, {
+    for (i in 1:3) {
+      kayit$ses("Aynı ses")
+      session$flushReact()
+      expect_null(kayit$ud$mergen_istem_kabul_bildir)
+    }
+    kayit$jeton <- 2L
+    kayit$ses("")
+    session$flushReact()
+    kayit$ses("Aynı ses")
+    session$flushReact()
+  })
+  sonuc <- .istem_sonuclari(kayit)
+  expect_identical(vapply(sonuc, function(s) s$message$ses_id, integer(1)), c(1L, 1L, 1L, 2L))
+  expect_identical(vapply(sonuc, function(s) s$message$durum, character(1)), c("ret", "ret", "kabul", "ret"))
+})
+
+test_that("kayıt sürerken gelen devam istemi yalnız aynı söyleşide ve tek kez işlenir", {
+  for (durum in c("tamam", "gezinme", "hata", "ek değişikliği", "sahip değişikliği", "araç", "model", "yol", "süre", "akış")) {
+    kayit <- new.env()
+    kayit$mesajlar <- list()
+    kayit$etkin <- shiny::reactiveVal("ilk")
+    kayit$ekler <- shiny::reactiveVal(list(list(name = "rapor.txt")))
+    kayit$ayar <- shiny::reactiveValues(model_selection = "ilk")
+    env <- .istem_ortami(kayit)
+    shiny::testServer(.istem_sunucusu(env, kayit, TRUE), {
+      if (durum == "akış") kayit$ayar$enable_process_tools <- TRUE
+      session$userData$current_session_files <- list("rapor.txt" = list(path = "ilk"))
+      is <- new.env()
+      is$id <- "ilk"
+      is$gecerli <- function() isTRUE(is$ayni)
+      is$ayni <- TRUE
+      is$makbuz <- promises::promise(function(resolve, reject) is$bitir <- resolve)
+      session$userData$son_akis_kaydi <- is
+      if (durum == "süre") {
+        zamanla <- later::later
+        testthat::local_mocked_bindings(later = function(func, delay = 0, ...) {
+          if (identical(delay, 10)) {
+            kayit$son_tarih <- func
+            return(function() NULL)
+          }
+          zamanla(func, delay, ...)
+        }, .package = "later")
+      }
+      metin <- if (durum == "süre") "" else "Devam"
+      session$setInputs(send_prompt_from_js = list(text = metin, client_id = "ikinci", nonce = 1))
+      if (durum == "gezinme") is$ayni <- FALSE
+      session$setInputs(send_prompt_from_js = list(text = "Devam", client_id = "ikinci", nonce = 2))
+      if (durum == "araç") kayit$ayar$enable_process_tools <- TRUE
+      if (durum == "akış") session$setInputs(chat_process_flow = "başka")
+      if (durum == "model") kayit$ayar$model_selection <- "başka"
+      if (durum == "yol") session$userData$current_session_files[["rapor.txt"]]$path <- "yeni"
+      expect_null(kayit$gonderilen)
+      expect_length(.istem_sonuclari(kayit), 0L)
+      if (durum == "süre") {
+        kayit$son_tarih()
+        expect_match(tail(kayit$toast, 1L), "dosya seçimini")
+      }
+      if (durum == "ek değişikliği") kayit$ekler(list("başka.txt"))
+      if (durum == "sahip değişikliği") session$userData$kimlik_nesli <- 1L
+      kayit$etkin(NULL)
+      session$userData$son_akis_kaydi <- NULL
+      is$bitir(durum != "hata")
+      for (i in 1:10) later::run_now(0)
+      expect_identical(kayit$gonderilen, if (durum == "tamam") "Devam" else NULL)
+      if (durum != "sahip değişikliği") {
+        expect_length(.istem_sonuclari(kayit), 1L)
+        expect_identical(.istem_sonuclari(kayit)[[1]]$message$durum, if (durum == "tamam") "kabul" else "ret")
+      }
+    })
+  }
+})
+
+test_that("sesli taslak yalnız aynı metin yazıyla kabul edilince geri alma listesinden çıkar", {
+  for (balon in c(TRUE, FALSE)) {
+    kayit <- new.env()
+    kayit$ses <- shiny::reactiveVal("")
+    kayit$jeton <- 7L
+    env <- .istem_ortami(kayit)
+    gonder <- function(text, values) {
+      if (length(kayit$gonderilen) <= 2L) return("kayit_reddi")
+      kanca <- kayit$ud$mergen_istem_kabul_bildir
+      if (is.function(kanca)) kanca(list(id = "mesaj"))
+    }
+    shiny::testServer(function(input, output, session) {
+      kayit$ud <- session$userData
+      .istem_sunucusu(env, kayit, TRUE, gonder)(input, output, session)
+    }, {
+      kayit$ses("Sesli taslak")
+      session$flushReact()
+      for (i in 1:3) {
+        metin <- if (i == 2L) "Başka istem" else "Sesli taslak"
+        session$setInputs(send_prompt_from_js = list(text = metin, nonce = i, client_id = if (balon) paste0("g", i)))
+        session$setInputs(voice_btn = i)
+        if (i < 3L) expect_identical(kayit$geri, list(jeton = 7L, metin = "Sesli taslak"))
+        else expect_null(kayit$geri)
+        expect_null(session$userData$mergen_istem_kabul_bildir)
+      }
+      expect_length(kayit$gonderilen, 4L)
+    })
+  }
 })

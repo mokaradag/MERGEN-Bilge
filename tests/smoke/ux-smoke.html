@@ -296,12 +296,13 @@
     }
   }
 
-  async function loadFreshApp(label) {
+  async function loadFreshApp(label, savedChat) {
     shinyEvents = [];
-    consoleEvents = [];
+    if (!savedChat) consoleEvents = [];
     statusEl.textContent = "Yükleniyor: " + label;
 
     prepareFreshAppStorage();
+    if (savedChat) localStorage.setItem("mergen_current_chat", JSON.stringify(savedChat));
 
     var appTarget = await navigateFrameToApp(label, 25000);
 
@@ -893,23 +894,18 @@
     ];
     var payload = { owner: owner, messages: historicalMessages };
 
-    win.localStorage.setItem(
-      "mergen_current_chat",
-      JSON.stringify({ v: 2, owner: owner, messages: historicalMessages })
-    );
+    // Yeni söyleşiye açılıştan kalan geç bir kayıt taşınmamalı.
+    win.Shiny.setInputValue("load_chat_from_storage", payload, { priority: "event" });
+    await wait(1300);
+    assert(!doc.querySelector("#chat_content_container .message-bubble"),
+      "Yeni Söyleşi geç gelen tarayıcı kaydını reddeder");
 
-    shinyEvents = [];
-
-    if (win.Shiny && typeof win.Shiny.setInputValue === "function") {
-      win.Shiny.setInputValue(
-        "load_chat_from_storage",
-        payload,
-        { priority: "event" }
-      );
-    } else {
-      fail("kayıtlı sohbet testi için Shiny bağlantısı bulunamadı");
-    }
-
+    // Gerçek geri yüklemeyi yeni oturumdaki başlangıç işleyicisi başlatır.
+    var restoredApp = await loadFreshApp("Kayıtlı söyleşi", {
+      v: 2, owner: owner, messages: historicalMessages
+    });
+    app.win = win = restoredApp.win;
+    app.doc = doc = restoredApp.doc;
     await waitFor(function () {
       var restored = doc.querySelector("#chat_content_container .message-bubble");
       return restored && restored.textContent.indexOf(historicalMessages[0].content) >= 0;

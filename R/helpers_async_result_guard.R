@@ -1,5 +1,16 @@
 # Oturum sahibi ve istek sınırlarını koruyan asenkron sonuç yardımcıları.
 
+mergen_chat_epoch <- function(session) {
+  if (exists("mergen_pk_chat_epoch", mode = "function")) return(mergen_pk_chat_epoch(session))
+  session$userData$pk_unsaved_chat_epoch %||% 0L
+}
+
+# İlk makbuzdan önce görünüm nesli, sonrasında kalıcı söyleşi kimliği kullanılır.
+mergen_pending_chat_key <- function(chat_id, epoch) {
+  if (is.null(chat_id)) return(paste0("yeni_", epoch %||% 0L))
+  as.character(mergen_canonical_user_id(chat_id))
+}
+
 # Sahip geri dönse bile önceki kimlik neslinin işi uygulanmaz.
 mergen_session_owner_guard <- function(session) {
   ud <- session$userData
@@ -18,10 +29,10 @@ mergen_session_owner_guard <- function(session) {
 mergen_chat_owner_guard <- function(session, values) {
   owner_guard <- mergen_session_owner_guard(session)
   chat_id <- shiny::isolate(values$current_chat_id)
-  epoch <- session$userData$pk_unsaved_chat_epoch %||% 0L
+  epoch <- mergen_chat_epoch(session)
   function() isTRUE(owner_guard()) &&
     identical(shiny::isolate(values$current_chat_id), chat_id) &&
-    identical(session$userData$pk_unsaved_chat_epoch %||% 0L, epoch)
+    identical(mergen_chat_epoch(session), epoch)
 }
 
 mergen_request_owner_guard <- function(session) {
@@ -35,7 +46,7 @@ mergen_stream_request_current <- function(ctx, stream_env, completed = FALSE) {
   if (!isTRUE(stream_env$owner_guard())) return(FALSE)
   if (!identical(ctx$session$userData$llm_request_owner, stream_env$req_id)) return(FALSE)
   if (!identical(shiny::isolate(ctx$values$current_chat_id), stream_env$chat_id)) return(FALSE)
-  if (!identical(ctx$session$userData$pk_unsaved_chat_epoch %||% 0L,
+  if (!identical(mergen_chat_epoch(ctx$session),
                  stream_env$chat_epoch)) return(FALSE)
   if (isTRUE(completed)) return(TRUE)
   active <- .mergen_request_state_read(ctx$active_request_id)
@@ -68,6 +79,9 @@ mergen_stream_dispatch_error <- function(ctx, stream_env, cleanup) {
 mergen_stream_bind_cleanup <- function(ctx, stream_env) {
   cleanup <- function(...) {
     stream_env$finalized <- TRUE
+    # Yanıtsız bitişte sırayı burada bırak. Yazı başladıysa yalnız makbuz yolu bırakır.
+    if (!is.null(stream_env$response_key) && !isTRUE(stream_env$response_pending) && !isTRUE(stream_env$prompt_pending))
+      mergen_stream_release_response(ctx, stream_env)
     if (!is.null(ctx$values)) try(chat_discard_stream_placeholder(ctx$session, ctx$values, stream_env$msg_id), silent = TRUE)
     if (!is.null(stream_env$poll_observer)) {
       try(stream_env$poll_observer$destroy(), silent = TRUE)

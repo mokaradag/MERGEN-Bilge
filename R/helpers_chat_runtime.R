@@ -118,7 +118,7 @@ chat_add_message <- function(session, values, settings_data, output,
         new_message$bayat_istem <<- TRUE
         mergen_saved_chats_mark_transcript_stale(values)
       }
-      showToast(session, paste("Mesaj kaydedilemedi:", e$message), "error")
+      showToast(session, "Mesaj kaydedilemedi. Lütfen söyleşiyi yeniden açın.", "error")
     })
     if (isTRUE(new_message$bayat_istem)) return(invisible(NULL))
     # Belirsiz INSERT sonucunda akış aynı istemi ikinci kez yazamaz.

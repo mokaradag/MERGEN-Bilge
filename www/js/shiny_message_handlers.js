@@ -3,6 +3,77 @@
 
 $(document).ready(function() {
 
+  let canliBolge = null;
+  // Ekran okuyucu bildirimi: meşgul balonun dışında, tek bir kibar canlı bölge.
+  // Bölge modül yüklenirken (boş) oluşturulur; aynı görevde oluşturulup
+  // doldurulan bir canlı bölgenin ilk duyurusu bazı ekran okuyucularda kaçar.
+  if (document.body && typeof document.createElement === 'function') {
+    canliBolge = document.createElement('div');
+    canliBolge.setAttribute('role', 'status');
+    canliBolge.setAttribute('aria-live', 'polite');
+    canliBolge.className = 'mergen-istem-canli-bolge';
+    canliBolge.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;';
+    document.body.appendChild(canliBolge);
+  }
+
+  // Balonsuz görünümde yalnız hiç düzenlenmemiş son sesli ek çıkarılabilir.
+  let sesEki = null;
+  document.addEventListener?.('input', e => {
+    if (sesEki && e.target === window.getMergenChatInputElement?.()) sesEki = null;
+  });
+  function taslagiGuncelle(alan, deger, fark) {
+    const { selectionStart: bas, selectionEnd: son, selectionDirection: yon } = alan;
+    alan.value = deger;
+    if (Number.isInteger(bas) && Number.isInteger(son) && typeof alan.setSelectionRange === 'function') {
+      try { alan.setSelectionRange(Math.max(0, bas + fark), Math.max(0, son + fark), yon); } catch (e) {}
+    }
+    window.adjustTextareaHeight?.(alan);
+    window.updateCharCounter?.();
+  }
+
+  // Tek sonuç kanalı, balon modülü yokken de sesli retleri karşılar.
+  Shiny.addCustomMessageHandler('mergenIstemSonucu', function(veri) {
+    const balon = window.MergenBekleyenIstem;
+    const sesli = typeof veri?.sesli_metin === 'string';
+    const ham = sesli ? veri.sesli_metin : veri?.text;
+    if (veri?.ses_id || typeof ham === 'string') {
+      if (veri.sahip_nesli !== (window.mergenIstemSahipNesli || 0)) return;
+    }
+    if (veri?.durum !== 'ret' || typeof ham !== 'string') {
+      if (balon) balon.sonucuIsle(veri);
+      else if (veri?.durum === 'kabul' && sesEki && veri.ses_id === sesEki.id) {
+        const { deger, uzunluk } = sesEki;
+        const alan = window.getMergenChatInputElement?.();
+        sesEki = null;
+        if (alan && alan.value === deger) taslagiGuncelle(alan, deger.slice(uzunluk), -uzunluk);
+      }
+      return;
+    }
+    const metin = ham.replace(/\r\n?/g, '\n');
+    const ekVar = !!document.querySelector('#file_prompt_indicator_ui')?.children?.length;
+    const uyari = ekVar ? ' Göndermeden önce dosya seçimini kontrol edin.' : '';
+    if (!metin.trim()) {
+      if (!sesli && canliBolge) canliBolge.textContent = 'Dosya istemi gönderilmedi.' +
+        (uyari || ' Lütfen dosyayı yeniden ekleyin.');
+      return;
+    }
+    if (balon) {
+      if (!balon.sonucuIsle(sesli ? { ...veri, sesli_metin: metin } : { ...veri, text: metin })) return;
+    } else {
+      const alan = window.getMergenChatInputElement?.();
+      if (!alan) return;
+      const tekrar = sesEki && veri.ses_id === sesEki.id && alan.value === sesEki.deger;
+      if (!tekrar && (alan.value !== metin || (sesEki && veri.ses_id && veri.ses_id !== sesEki.id))) {
+        const ek = metin + (alan.value ? '\n' : '');
+        taslagiGuncelle(alan, ek + alan.value, ek.length);
+        sesEki = veri.ses_id ? { id: veri.ses_id, deger: alan.value, uzunluk: ek.length } : null;
+      }
+    }
+    if (canliBolge) canliBolge.textContent = (sesli ? 'Sesli istem' : 'İstem') +
+      ' gönderilmedi. Metin giriş alanında.' + uyari +
+      (balon?.varMi() ? ' Diğer istem gönderiliyor…' : '');
+  });
+
   // Giriş alanı isteğe bağlı balon modülü yüklenmediğinde de sahip değişimini izler.
   function eskiTaslakGecmisiniEngelle(e) {
     if ((e.inputType === 'historyUndo' || e.inputType === 'historyRedo') &&
@@ -10,6 +81,7 @@ $(document).ready(function() {
   }
 
   Shiny.addCustomMessageHandler('mergenBekleyenIstemSifirla', function(veri) {
+    sesEki = null;
     const nesil = veri && veri.nesil;
     if (Number.isSafeInteger(nesil)) {
       window.mergenIstemSahipNesli = Math.max(window.mergenIstemSahipNesli || 0, nesil);
@@ -17,6 +89,7 @@ $(document).ready(function() {
     if (window.MergenBekleyenIstem) {
       window.MergenBekleyenIstem.sahipDegisti(veri);
     } else if ((!veri || veri.neden !== 'yetki_degisti') && window.getMergenChatInputElement) {
+      if (canliBolge) canliBolge.textContent = '';
       const input = window.getMergenChatInputElement();
       if (input) {
         input.value = '';

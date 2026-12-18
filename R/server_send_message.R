@@ -64,7 +64,7 @@ sendMessageInit <- function(
 	}
 
   send_message <- function(prompt_text, is_summarization_request = FALSE,
-                           existing_prompt_id = NULL) {
+                           existing_prompt_id = NULL, sesli_istem = FALSE, duzenleme = FALSE) {
     if (isTRUE(SSO_ENABLED) && !isTRUE(session$userData$auth_initialized)) {
       showToast(session, "Kimlik doğrulama tamamlanmadan mesaj gönderilemez.", "warning")
       return(invisible(NULL))
@@ -77,11 +77,13 @@ sendMessageInit <- function(
     }
 
     request_start_time <- Sys.time()
-    log_info(sprintf("[CHAT PERF] send_message giriş yaptı - %.3f sn", 0))
-    sohbet <- as.character(mergen_canonical_user_id(values$current_chat_id))
-    if (values$is_sending || !is.null(session$userData$bekleyen_yanitlar[[sohbet]])) {
-      showToast(session, "Lütfen önceki isteğin tamamlanmasını bekleyin.", "warning")
-      return()
+    # Ağ sürücüsündeki günlük yazıları model teslimini bekletmesin.
+    ayrintili_olcum <- exists("mergen_perf_enabled", mode = "function") && mergen_perf_enabled()
+    if (ayrintili_olcum) log_info("[CHAT PERF] send_message giriş yaptı - 0.000 sn")
+    engel <- mergen_chat_submission_warning(session, values)
+    if (!is.null(engel)) {
+      showToast(session, engel, "warning")
+      return(invisible(if (isTRUE(sesli_istem) || !values$is_sending) "bekleyen_yanit" else NULL))
     }
 
     existing <- mergen_resolve_existing_prompt(existing_prompt_id, values, effective_user_id)
@@ -124,7 +126,6 @@ sendMessageInit <- function(
     current_settings <- reactiveValuesToList(settings_data)
 
     skip_mcp_once <- isTRUE(quick_action_skip_mcp())
-    if (skip_mcp_once) quick_action_skip_mcp(FALSE)
 
     routing_info <- mergen_determine_tool_family(
       settings_data = settings_data,
@@ -145,13 +146,15 @@ sendMessageInit <- function(
     bp_handoff <- FALSE
     on.exit(if (!isTRUE(bp_handoff)) mergen_send_message_release_slot(bp_admission$token), add = TRUE)
 
-    log_info(sprintf(
+    yol_ms <- as.numeric(difftime(Sys.time(), request_start_time, units = "secs")) * 1000
+    if (ayrintili_olcum) log_info(sprintf(
       "[CHAT PERF] Yol seçildi - araç=%s, dosya=%d, gecen=%.3f sn",
       tool_family,
       uploaded_count,
-      as.numeric(difftime(Sys.time(), request_start_time, units = "secs"))
+      yol_ms / 1000
     ))
 
+    # Kilitsiz ilk yazı temizlemeyle yarışır. Kabulden önce taslağı geri ver.
     defer_chat_creation <- is.null(values$current_chat_id) &&
       mergen_should_defer_chat_creation(
         tool_family = tool_family,
@@ -159,6 +162,10 @@ sendMessageInit <- function(
         current_settings = current_settings,
         settings_data = settings_data
       )
+    if (defer_chat_creation && !isTRUE(nzchar(.MB_PRESENCE_DIRECTORY$chat_path, keepNA = TRUE))) {
+      showToast(session, "Söyleşi kilit dizini kullanılamıyor. İstem gönderilmedi. Sistem yöneticinize başvurun.", "warning")
+      return(invisible("kayit_reddi"))
+    }
 
     chat_prepare <- mergen_prepare_send_message_chat(
       session = session,
@@ -171,7 +178,7 @@ sendMessageInit <- function(
       generate_title_from_prompt = chat_generate_title_from_prompt
     )
 
-    if (!isTRUE(chat_prepare$ok)) return(invisible(NULL))
+    if (!isTRUE(chat_prepare$ok)) return(invisible("kayit_reddi"))
 
     mergen_clear_welcome_for_send_message(session, values)
 
@@ -179,7 +186,7 @@ sendMessageInit <- function(
     user_prompt_msg <- existing$prompt %||% add_message_fn(display_text, "user")
 
     if (!is.null(existing)) {
-      guard <- list(user_id = effective_user_id, message_id = existing$prompt$db_id)
+      guard <- list(user_id = effective_user_id, message_id = existing$prompt$db_id, first_response = isTRUE(duzenleme))
       user_prompt_msg$prompt_guard <- guard
       add_message_fn <- mergen_bind_prompt_writer(add_message_fn, guard)
       simulate_streaming_stoppable_fn <- mergen_bind_prompt_writer(simulate_streaming_stoppable_fn, guard)
@@ -208,10 +215,6 @@ sendMessageInit <- function(
 
     current_settings <- runtime_model$current_settings
     model_selected <- runtime_model$model_selected
-    excel_deep_on <- runtime_model$excel_deep_on
-    excel_deep_level <- runtime_model$excel_deep_level
-    coding_deep_on <- runtime_model$coding_deep_on
-    coding_deep_level <- runtime_model$coding_deep_level
     mcp_reasoning_stream_on <- runtime_model$mcp_reasoning_stream_on
 
     # Langflow araçları için standart (simüle) düşünme paneli kullanılır (spinner değil).
@@ -229,6 +232,7 @@ sendMessageInit <- function(
     shinyjs::runjs("$('#send_stop_btn').addClass('stop-mode');")
     # Erişilebilirlik: durdur kipinde ekran okuyucu etiketi (aria-label) de güncellenir.
     shinyjs::runjs("$('#send_stop_btn').attr('title', 'Durdur').attr('aria-label', 'Üretimi durdur');")
+    if (skip_mcp_once) quick_action_skip_mcp(FALSE)
     if (is.function(session$userData$mergen_istem_kabul_bildir)) session$userData$mergen_istem_kabul_bildir(user_prompt_msg)  # kabul, eşzamanlı analizden ÖNCE iletilir
 
     values$is_sending <- TRUE
@@ -390,17 +394,6 @@ sendMessageInit <- function(
 
       chat_id_val <- isolate(values$current_chat_id)
 
-      # Model daha önce tek noktadan çözüldü; burada yalnızca ayarlara sabitlenir.
-      log_info(sprintf(
-        "[DERIN DUSUNME] arac=%s excel=%s/%s coding=%s/%s -> model=%s",
-        tool_family,
-        excel_deep_on,
-        excel_deep_level,
-        coding_deep_on,
-        coding_deep_level,
-        model_selected
-      ))
-
       current_settings$current_user_id <- effective_user_id
       current_settings$tool_family <- tool_family
 
@@ -489,7 +482,7 @@ sendMessageInit <- function(
   	  log_debug("[MONITORING] SQL analizi için düşünmeli model tespit edildi; streaming kapatılıp non-streaming kullanılacak")
   	}
 
-      log_info(sprintf(
+      if (ayrintili_olcum) log_info(sprintf(
         "[CHAT PERF] LLM isteği hazırlanıyor - yol=%s, profil=%s, gecen=%.3f sn",
         tool_family,
         stream_profile$label,
@@ -504,13 +497,14 @@ sendMessageInit <- function(
         # GERÇEK SSE modu
         log_debug("[MONITORING] AI isteği başlatılıyor (GERÇEK SSE modu)")
 
-        # Kritik yol dostu: varsayılan olarak yalnızca hafif sayım/boyut özeti
-        # yazılır. Tam istem/ayar dökümü yalnızca açık tanılama bayrağıyla üretilir.
-        mergen_log_llm_request_debug(
-          "LLM_REQUEST_TRUE_STREAMING", model_selected, messages_to_process, current_settings
-        )
+        if (ayrintili_olcum || mergen_llm_request_debug_enabled()) {
+          mergen_log_llm_request_debug(
+            "LLM_REQUEST_TRUE_STREAMING", model_selected, messages_to_process, current_settings
+          )
+        }
 
         true_stream_ctx <- list(
+          yol_ms = yol_ms,
           session = session,
           input = input,
           output = output,

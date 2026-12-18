@@ -719,3 +719,52 @@ test_that("Windows varlık yayını doğrulanmış ACL olmadan kapalı kalır", 
   env$system2 <- function(...) stop("olay döngüsünde sürücü sorgusu")
   expect_false(env$.mb_presence_local_dir("C:\\presence"))
 })
+
+test_that("tek süreçte yayın kapalıyken ilk istem ve temizleme aynı kilidi kullanır", {
+  env <- .presence_env()
+  kok <- resolve_repo_root_for_tests()
+  for (ad in c("utils_common.R", "helpers_process_ownership.R"))
+    source(file.path(kok, "R", ad), local = env, encoding = "UTF-8")
+  withr::local_envvar(c(MERGEN_APP_WORKER_COUNT = "1", MERGEN_APP_WORKER_INDEX = "",
+                        MERGEN_PRESENCE_SHARED_DIR = ""))
+  dizin <- withr::local_tempdir()
+  env$tempdir <- function() file.path(dizin, "oturum")
+  dir.create(env$tempdir())
+  env$.mb_presence_local_dir <- function(...) TRUE
+  expect_false(env$mb_presence_initialize())
+  expect_identical(env$mb_presence_shared_dir(), "")
+  yaz <- env$mergen_chat_mutation_lock(7L, FALSE)
+  filelock::unlock(yaz$lock)
+  sil <- env$mergen_chat_mutation_lock(7L, TRUE)
+  on.exit(filelock::unlock(sil$lock), add = TRUE)
+  expect_identical(yaz$path, sil$path)
+  expect_true(file.exists(yaz$path))
+})
+
+test_that("Windows dizin doğrulaması Türkçe yolu komuttan ayırır ve çıkış durumunu denetler", {
+  env <- .presence_env()
+  yol <- "C:/Geçici/İşçi'nin alanı"
+  komut <- NULL
+  env$system2 <- function(command, args, ...) {
+    komut <<- tail(args, 1L)
+    c("", "secure", " ")
+  }
+  expect_true(env$.mb_presence_windows_acl(yol))
+  expect_false(grepl(yol, komut, fixed = TRUE))
+  expect_true(grepl(base64enc::base64encode(charToRaw(enc2utf8(yol))), komut, fixed = TRUE))
+  env$system2 <- function(...) structure("secure", status = 1L)
+  expect_false(env$.mb_presence_windows_acl(yol))
+  env$system2 <- function(...) c("başarısız", "secure")
+  expect_false(env$.mb_presence_windows_acl(yol))
+})
+
+test_that("Windows gerçek geçici dizinde sürücü ve erişim izinlerini yeniden doğrular", {
+  skip_if_not(.Platform$OS.type == "windows")
+  env <- .presence_env()
+  env$system2 <- base::system2
+  env$mb_presence_env <- function(...) new.env(parent = emptyenv())
+  yol <- file.path(withr::local_tempdir(), "İşçi'nin alanı")
+  expect_true(env$.mb_presence_local_dir(yol))
+  expect_true(env$.mb_presence_secure_dir(yol))
+  expect_true(env$.mb_presence_secure_dir(yol))
+})

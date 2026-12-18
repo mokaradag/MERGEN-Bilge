@@ -173,7 +173,8 @@ fm_build_unsupported_file_table_row <- function(file_name, file_size, file_id, n
   )
 }
 
-fm_build_file_table_row <- function(file_name, file_size, file_info, file_id, ns) {
+fm_build_file_table_row <- function(file_name, file_size, file_info, file_id, ns,
+                                    actions_html = fm_build_file_actions_html(file_id, ns)) {
   display_name <- fm_clean_file_display_name(file_name, file_info)
   ext <- tolower(tools::file_ext(display_name))
   datapath <- if (is.null(file_info)) NULL else file_info$datapath
@@ -182,8 +183,10 @@ fm_build_file_table_row <- function(file_name, file_size, file_info, file_id, ns
     Dosya_Adi = display_name,
     Boyut = paste(round((file_size %||% 0) / 1024, 2), "KB"),
     Tur = fm_file_ext_icon_html(ext),
-    Yuklenme_Tarihi = fm_format_file_timestamp(path = datapath),
-    Islemler = fm_build_file_actions_html(file_id = file_id, ns = ns),
+    Yuklenme_Tarihi = if (inherits(file_info$mtime, "POSIXt") && !is.na(file_info$mtime)) {
+      fm_format_file_timestamp(fallback_time = file_info$mtime)
+    } else fm_format_file_timestamp(path = datapath),
+    Islemler = actions_html,
     Model_Baglam = fm_build_attach_cell_html(
       file_id = file_id,
       file_name = display_name,

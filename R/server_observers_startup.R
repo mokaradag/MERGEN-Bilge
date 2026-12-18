@@ -168,16 +168,16 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 	)
 
 	refresh_welcome_if_needed <- function(chats) {
-	  if (!isTRUE(session$userData$deep_space_dismissed)) {
-		cat("[STARTUP] Giriş ekranı aktif, karşılama yeniden render ertelendi\n")
-		return(invisible(NULL))
-	  }
-
-	  if (!isTRUE(values$show_welcome)) {
-		return(invisible(NULL))
-	  }
-
-	  render_welcome_screen(chats, replace_existing = FALSE)
+	  if (!isTRUE(values$show_welcome)) return(invisible(NULL))
+	  # Giriş ekranı kapanmadan gelen listeyi bağlı karşılama bölümüne de uygula.
+	  # Aksi halde tam liste aynı üç öğeyi içerdiğinde çizim bir daha tetiklenmez.
+	  tryCatch({
+		if (isTRUE(session$userData$welcome_screen_attached) && is.function(session$userData$refresh_recent_chats)) {
+		  session$userData$refresh_recent_chats(chats)
+		} else if (isTRUE(session$userData$deep_space_dismissed)) {
+		  render_welcome_screen(chats, replace_existing = FALSE)
+		}
+	  }, error = function(e) log_warn("[STARTUP] Son konuşmalar çizilemedi."))
 	  invisible(NULL)
 	}
 
@@ -297,7 +297,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 			  detail = list(count = length(chats))
 			)
 			# Çizim hatası tam liste planlamasını (aşağıda) engellemez.
-			try(refresh_welcome_if_needed(chats), silent = TRUE)
+			refresh_welcome_if_needed(chats)
 		  } else {
 			mark_boot(
 			  "saved_chats_preview_hydrated",
@@ -514,9 +514,9 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 			  } else {
 				chats <- values$saved_chats %||% list()
 			  }
-			  # Görünür "Son Konuşmalar" dilimi yalnızca karşılama gerçekten görünürken
+			  # Görünür "Son Konuşmalar" dilimi yalnızca karşılama açıkken
 			  # hesaplanır; gizli karşılama için tüm liste sıralanmaz.
-			  karsilama_gorunur <- isTRUE(values$show_welcome) && isTRUE(session$userData$deep_space_dismissed)
+			  karsilama_gorunur <- isTRUE(values$show_welcome) && (isTRUE(session$userData$welcome_screen_attached) || isTRUE(session$userData$deep_space_dismissed))
 			  onceki_gorunur <- if (karsilama_gorunur) try(mergen_welcome_recent_items(values$saved_chats), silent = TRUE)
 			  values$saved_chats <- chats
 			  session$userData$saved_chats_full_loaded <- TRUE
@@ -532,7 +532,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 			  # geçmiş hazırlığını ve başarı akışını kesintiye uğratmaz.
 			  yeni_gorunur <- if (karsilama_gorunur) try(mergen_welcome_recent_items(chats), silent = TRUE)
 			  if (karsilama_gorunur && (inherits(onceki_gorunur, "try-error") || !identical(onceki_gorunur, yeni_gorunur))) {
-				try(refresh_welcome_if_needed(chats), silent = TRUE)
+				refresh_welcome_if_needed(chats)
 			  }
 			})
 			# Tam liste hazır: geçmiş ilk sayfası arka planda (işçide) hazırlanır.

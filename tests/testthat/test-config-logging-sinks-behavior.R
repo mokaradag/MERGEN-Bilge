@@ -179,3 +179,20 @@ testthat::test_that("log_error_with_context kayıt üretici yoksa güvenli geri 
   testthat::expect_length(hedef, 1L)
   testthat::expect_true(grepl("ham mesaj", hedef, fixed = TRUE))
 })
+
+testthat::test_that("sohbet süreleri olağan akışta dosyayı beklemez ve tanılamada kaydedilir", {
+  dizin <- withr::local_tempdir()
+  env <- .loggingSinksEnv(dizin)
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_performance_instrumentation.R"),
+         local = env, encoding = "UTF-8")
+  env$`%||%` <- function(a, b) if (is.null(a)) b else a
+  withr::local_envvar(c(MERGEN_PERF_LOG = "0"))
+  satirlar <- capture.output(env$mergen_log_chat_perf_summary("olcum1", "yerel", "plain_fast"))
+  testthat::expect_equal(sum(grepl("req=olcum1", satirlar, fixed = TRUE)), 1L)
+  testthat::expect_false(any(grepl("req=olcum1", .readTodaysLog(dizin), fixed = TRUE)))
+  env$log_warn("gerçek uyarı")
+  testthat::expect_true(any(grepl("gerçek uyarı", .readTodaysLog(dizin), fixed = TRUE)))
+  Sys.setenv(MERGEN_PERF_LOG = "1")
+  env$mergen_log_chat_perf_summary("olcum2", "yerel", "plain_fast")
+  testthat::expect_equal(sum(grepl("req=olcum2", .readTodaysLog(dizin), fixed = TRUE)), 1L)
+})

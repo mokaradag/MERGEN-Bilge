@@ -1,7 +1,7 @@
 # Kayıtlı söyleşi düzenleme dalları ve mevcut istemin yeniden kullanımı.
 
 # Başka bir sekmede yeni bir istem eklenmişse eski isteme yanıt ekleme.
-chat_prompt_is_current <- function(chat_id, user_id, message_id, conn = NULL) {
+chat_prompt_is_current <- function(chat_id, user_id, message_id, conn = NULL, first_response = FALSE) {
   ids <- vapply(list(chat_id, user_id, message_id), mergen_canonical_user_id, integer(1))
   if (any(ids <= 0L)) return(FALSE)
   if (is.null(conn)) {
@@ -9,18 +9,20 @@ chat_prompt_is_current <- function(chat_id, user_id, message_id, conn = NULL) {
     on.exit(release_connection(conn_info))
     conn <- conn_info$conn
   }
-  row <- dbGetQuery(conn, "
+  # Tanı satırı yanıt değildir. Açık yeniden deneme önceki yanıtı geçebilir.
+  turler <- if (isTRUE(first_response)) "('user','ai','assistant')" else "('user')"
+  row <- dbGetQuery(conn, paste0("
     SELECT m.MessageID FROM MB_Chats c
     JOIN MB_Messages m ON m.ChatID = c.ChatID
     WHERE c.ChatID = ? AND c.UserID = ? AND c.IsDeleted = 0
       AND m.MessageID = ? AND m.MessageType = 'user' AND m.MessageOrder IS NOT NULL
       AND NOT EXISTS (
         SELECT 1 FROM MB_Messages n
-        WHERE n.ChatID = m.ChatID AND n.MessageType = 'user'
+        WHERE n.ChatID = m.ChatID AND n.MessageType IN ", turler, "
           AND (n.MessageOrder > m.MessageOrder
                OR (n.MessageOrder = m.MessageOrder AND n.MessageID > m.MessageID))
       )
-  ", params = as.list(ids))
+  "), params = as.list(ids))
   nrow(row) == 1L
 }
 

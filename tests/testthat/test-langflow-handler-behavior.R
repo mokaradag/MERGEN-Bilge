@@ -315,3 +315,22 @@ test_that("Langflow işleyicisi görsel oluşturma spinner sınıflarını EKLEM
   expect_false(grepl("image-generating-spinner", txt, fixed = TRUE))
   expect_false(grepl("image-generating-text", txt, fixed = TRUE))
 })
+
+test_that("süreç işçisi oturum yerine yalnız çağrının altı değerini yakalar", {
+  env <- .source_langflow_handler_for_test()
+  env$call_langflow_chat <- function(...) list(...)
+  env$tracked_future_promise <- function(task_fn, ...) {
+    env$gorev <- task_fn
+    structure(list(), class = "fake_langflow_promise")
+  }
+  fix <- .make_langflow_ctx()
+  fix$ctx$session$yuk <- raw(1024^2)
+  env$handle_langflow_chat_mode(fix$ctx)
+  yakalanan <- environment(env$gorev)
+  expect_identical(parent.env(yakalanan), env)
+  expect_setequal(ls(yakalanan, all.names = TRUE),
+                  c("input_value", "base_url", "flow_id", "api_key", "session_id", "timeout_seconds"))
+  fix$ctx$user_message_text <- "Sonraki istem"
+  expect_identical(env$gorev()[[1]], "merhaba")
+  expect_identical(env$gorev()[[3]], "pf-1")
+})

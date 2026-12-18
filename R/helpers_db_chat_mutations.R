@@ -6,14 +6,13 @@
 # - Bağlantı yardımcıları R/helpers_db_connection.R içindedir.
 # - Doğrulama yardımcıları R/helpers_db_validation.R içindedir.
 # - Sohbet okuma/listeleme yardımcıları R/helpers_db_chat_readers.R içindedir.
-# - Kullanıcı, geri bildirim ve kullanım log işlemleri R/helpers_database.R
-#   içinde kalır.
 # ==============================================================================
 
 # İlk istemle birlikte çağrıldığında aynı işlemin bağlantısını kullan.
 create_new_chat_in_db <- function(user_id, initial_title = "Yeni Söyleşi", conn = NULL) {
   stopifnot(!is.null(user_id))
-  validate_chat_title(initial_title)
+  # İstemden gelen başlık SQL metnine eklenmez, ayrı parametre olarak bağlanır.
+  validate_chat_title_value(initial_title)
   initial_title <- normalize_db_visible_value(initial_title)
   if (is.null(conn)) {
     conn_info <- get_connection()
@@ -150,7 +149,9 @@ save_message_to_db <- function(chat_id, msg, new_chat = NULL, receipt = FALSE) {
   next_order <- as.integer(order_info$next_order[1] %||% 1L)
   # Sıra aralığı işlem sonuna kadar kilitli; başka sekme denetim ile yazma arasına giremez.
   guard <- msg$prompt_guard
-  if (!is.null(guard) && !chat_prompt_is_current(chat_id, guard$user_id, guard$message_id, conn = conn)) {
+  if (!is.null(guard) && !chat_prompt_is_current(
+      chat_id, guard$user_id, guard$message_id, conn = conn,
+      first_response = isTRUE(guard$first_response) || !is.null(guard$message_count))) {
     stop(errorCondition("Son istem değişti. Söyleşiyi yeniden açın.", class = "mergen_stale_prompt"))
   }
 
@@ -229,25 +230,8 @@ save_message_safely <- function(chat_id, message, user_id = NULL) {
     save_message_to_db(chat_id, message)
   }, error = function(e) {
     if (inherits(e, "mergen_stale_prompt")) stop(e)
-    # Log failed messages to file for recovery
-    log_file <- file.path(tempdir(), paste0("failed_messages_", Sys.Date(), ".log"))
-    log_entry <- list(
-      timestamp = Sys.time(),
-      chat_id = chat_id,
-      message = message,
-      user_id = user_id,
-      error = e$message
-    )
-    log_json <- as.character(jsonlite::toJSON(log_entry, auto_unbox = TRUE))
-    if (exists("normalize_text_for_log", mode = "function", inherits = TRUE)) {
-      log_json <- normalize_text_for_log(log_json)
-    }
-    if (exists("redact_sensitive_text", mode = "function", inherits = TRUE)) {
-      log_json <- redact_sensitive_text(log_json)
-    }
-
-    cat(log_json, "\n", file = log_file, append = TRUE, useBytes = TRUE)
-    warning(paste("Message save failed, logged to:", log_file))
+    # İstem veya sürücü metni geçici dosyaya da yazılmamalı.
+    log_warn(sprintf("[CHAT] İleti kaydedilemedi: %s", mergen_db_error_log_summary(e)))
     if (inherits(e, "mergen_connection_unavailable") && identical(message$type, "user")) stop(e)
     return(NULL)
   })

@@ -133,3 +133,23 @@ test_that(".file_store_list_user_files_relaxed boş/olmayan dizin için boş kar
     0L
   )
 })
+
+test_that("listeleme yalnızca indekste olmayan yolların görünen adını arar", {
+  ortam <- new.env(parent = baseenv())
+  for (ad in c("utils_common.R", "utils_text_encoding.R", "utils_path_helpers.R",
+               "config_file_store_index_mutation.R", "config_file_store_listing_helpers.R"))
+    source(file.path(resolve_repo_root_for_tests(), "R", ad), local = ortam, encoding = "UTF-8")
+  yollar <- file.path(tempdir(), paste0(seq_len(100L), ".txt"))
+  kayitlar <- data.frame(key = basename(yollar), path = yollar, name = paste0("Ölçüm", seq_along(yollar), ".txt"))
+  ek <- file.path(tempdir(), "ek.csv")
+  ortam$.file_store_user_dir_paths <- function(user_id) c(yollar, ek)
+  aranan <- character()
+  ortam$mergen_resolve_display_name <- function(p, user_id, idx) {
+    expect_identical(user_id, "42")
+    aranan <<- c(aranan, p)
+    "Çizelge.csv"
+  }
+  sonuc <- ortam$.file_store_merge_same_user_filesystem(kayitlar, "42", list())
+  expect_identical(aranan, ek)
+  expect_identical(sonuc$name, c(kayitlar$name, "Çizelge.csv"))
+})

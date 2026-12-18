@@ -56,6 +56,7 @@ sttServer <- function(id, parent_session, settings) {
     )
 
     final_text <- reactiveVal("")
+    onceki_ret <- tekrar_jetonu <- NULL
 
     # YETKİ: istemcinin kayıt durumu (toggle/audio_chunk) yetki değildir. STT
     # yalnızca canlı, doğrulanmış oturum kimliğiyle açılır ve her gönderimden
@@ -110,6 +111,7 @@ sttServer <- function(id, parent_session, settings) {
       # Önceki sahibin metni ve bekleyen onayı yeni kimliğe taşınmaz; kuyruk
       # sıfırlaması accept_after_pending'i de kapatır (gecikmeli onay yayınlamaz).
       rv$transcription_history <- ""
+      onceki_ret <<- tekrar_jetonu <<- NULL
       final_text("")
       reset_stt_queue()
       try(shinyjs::runjs(sprintf("window.STT_Client && window.STT_Client.stopAndCleanup('%s');", id)),
@@ -214,13 +216,13 @@ sttServer <- function(id, parent_session, settings) {
       if (is.na(text_to_send)) text_to_send <- ""
       rv$accept_after_pending <- FALSE
       stt_modal_acik <<- FALSE
-      removeModal()
+      removeModal(session = session)
       if (nzchar(text_to_send)) {
         final_text(text_to_send)
       }
     }
 
-    start_session <- function() {
+    start_session <- function(reddedilen = NULL) {
       if (!stt_yetkili()) {
         stt_kilitle()
         showNotification("Sesli giriş için oturum kimliği doğrulanmalıdır.", type = "warning", duration = 6)
@@ -228,6 +230,9 @@ sttServer <- function(id, parent_session, settings) {
       }
       stt_acilis_jetonu <<- stt_acilis_jetonu + 1L
       acilis_jetonu <- stt_acilis_jetonu
+      onceki_ret <<- reddedilen
+      tekrar_jetonu <<- NULL
+      final_text("")
       stt_kilitli <<- FALSE
       rv$transcription_history <- ""
       rv$transcribe_gen <- isolate(rv$transcribe_gen) + 1L
@@ -337,6 +342,7 @@ sttServer <- function(id, parent_session, settings) {
             class = "stt-controls",
             div(
               class = "stt-controls-left",
+              if (!is.null(onceki_ret)) actionButton(ns("onceki_btn"), "Önceki metni getir", class = "btn-stt-clear"),
               actionButton(ns("clear_btn"), "Temizle", icon = icon("trash-can"), class = "btn-stt-clear"),
               actionButton(ns("toggle_record_btn"), "Durdur", icon = icon("stop"), class = "btn-stt-record recording")
             ),
@@ -371,9 +377,22 @@ sttServer <- function(id, parent_session, settings) {
     # Jeton artırılır ki uçuşta olan (henüz dönmemiş) çeviriler temizlenen metne
     # geri eklenmesin.
     observeEvent(input$clear_btn, {
+      tekrar_jetonu <<- NULL
       rv$transcribe_gen <- isolate(rv$transcribe_gen) + 1L
       reset_stt_queue()
       push_transcription("")
+    })
+
+    # Aynı sözleri içeren yeni kayıt bağımsızdır. Yalnız açık seçim eski kimliği taşır.
+    observeEvent(input$onceki_btn, {
+      if (!isTRUE(stt_modal_acik) || stt_kilitli || !stt_yetkili() || is.null(onceki_ret)) return()
+      if (nzchar(input$transcribed_text %||% "") || nzchar(rv$transcription_history) ||
+          rv$pending_stt_chunks > 0L) {
+        showNotification("Önceki metin yalnız boş alana getirilebilir.", type = "warning")
+        return()
+      }
+      tekrar_jetonu <<- onceki_ret$jeton
+      push_transcription(onceki_ret$metin)
     })
 
     observeEvent(input$toggle_record_btn, {
@@ -690,7 +709,8 @@ sttServer <- function(id, parent_session, settings) {
 
     return(list(
       start_session = start_session,
-      final_text = final_text
+      final_text = final_text,
+      oturum_jetonu = function() tekrar_jetonu %||% stt_acilis_jetonu
     ))
   })
 }

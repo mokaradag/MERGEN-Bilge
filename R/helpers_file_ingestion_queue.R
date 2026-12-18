@@ -8,7 +8,9 @@
 #           R/helpers_file_ingestion_worker.R dosyasından sonra source edilir.
 # ==============================================================================
 
-.file_ingestion_queue_env <- new.env(parent = emptyenv())
+if (!exists(".file_ingestion_queue_env", inherits = FALSE)) {
+  .file_ingestion_queue_env <- new.env(parent = emptyenv())
+}
 
 .file_ingestion_state <- function() {
   if (is.null(.file_ingestion_queue_env$active)) {

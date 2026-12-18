@@ -76,6 +76,7 @@ test_that("SSO state, çıkış temizliği ve hesaba bağlı sohbet kaydı taray
     env <<- new.env(parent = globalenv())
     for (dosya in c("helpers_markdown_safety.R", "helpers_messaging.R",
                     "helpers_chat_message_formatting.R", "helpers_user_session_identity.R",
+                    "helpers_async_result_guard.R", "helpers_send_message_request_lifecycle.R",
                     "server_observers_storage.R")) {
       .kimlik_source_utf8(dosya, env)
     }
@@ -152,6 +153,16 @@ test_that("tarayıcıya yalnızca düz alanlar yazılır ve yalnız doğrulanmı
     expect_identical(yuk$owner, env$mergen_chat_storage_owner(session))
     expect_identical(names(yuk$messages[[1]]), c("type", "content", "timestamp", "include_in_context"))
     expect_false(grepl("gizli düşünce|<b>x</b>|99", jsonlite::toJSON(yuk$messages, auto_unbox = TRUE)))
+    v$messages[[2]]$bayat_istem <- TRUE
+    session$flushReact()
+    expect_identical(tail(gonderilen$liste, 1)[[1]]$type, "clearCurrentChat")
+    v$current_chat_id <- 15L
+    v$messages <- v$messages[1]
+    session$flushReact()
+    expect_identical(tail(gonderilen$liste, 1)[[1]]$type, "clearCurrentChat")
+    v$messages <- list()
+    session$setInputs(load_chat_from_storage = yuk)
+    expect_length(v$messages, 0L)
   })
 })
 
@@ -474,6 +485,8 @@ test_that("tarayıcıdan geri yüklenen yanıtta işlevsiz geri bildirim düğme
     session$flushReact()
     msgs <- session$userData$.values$messages
     expect_true(all(vapply(msgs, function(m) isTRUE(m$tarayicidan_geri_yuklendi), logical(1))))
+    expect_false(session$userData$.values$show_welcome)
+    expect_length(msgs, 2L)
     html <- paste(env$eklenen, collapse = "\n")
     expect_false(grepl("like_message", html, fixed = TRUE))
     expect_false(grepl("dislike_message", html, fixed = TRUE))

@@ -49,10 +49,11 @@ mb_presence_shared_dir <- function(kilit = FALSE) {
   if (is.null(turler[[surucu]])) {
     cikti <- tryCatch(suppressWarnings(system2(
       "powershell", c("-NoProfile", "-NonInteractive", "-Command",
-                      sprintf("[System.IO.DriveInfo]::new('%s').DriveType", surucu)),
+                      shQuote(sprintf("[Console]::WriteLine([IO.DriveInfo]::new('%s').DriveType.ToString())", surucu), type = "cmd")),
       stdout = TRUE, stderr = FALSE, timeout = 10
     )), error = function(e) character(0))
-    turler[[surucu]] <- identical(trimws(cikti[nzchar(trimws(cikti))])[1], "Fixed")
+    if (!is.null(attr(cikti, "status"))) return(FALSE)
+    turler[[surucu]] <- identical(trimws(cikti[nzchar(trimws(cikti))]), "Fixed")
   }
   isTRUE(turler[[surucu]])
 }
@@ -108,23 +109,32 @@ mb_presence_shared_dir <- function(kilit = FALSE) {
 }
 
 .mb_presence_windows_acl <- function(dizin) {
-  yol <- gsub("'", "''", dizin, fixed = TRUE)
+  # Yol komut satırının kod sayfasından ve PowerShell ayrıştırıcısından geçmez.
+  yol <- base64enc::base64encode(charToRaw(enc2utf8(dizin)))
   komut <- paste0(
-    "$ErrorActionPreference='Stop'; $p='", yol, "'; ",
-    "$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; ",
-    "$acl=Get-Acl -LiteralPath $p; $acl.SetOwner($sid); ",
+    "$ErrorActionPreference='Stop'; ",
+    "$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('", yol, "')); ",
+    "$dir=[IO.DirectoryInfo]::new($p); ",
+    "if (!$dir.Exists -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; ",
+    "$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User; ",
+    "$type=[Security.Principal.SecurityIdentifier]; ",
+    # Hesap adı çözümlemeden yalnız sahip ve erişim kurallarını işle.
+    "$acl=[Security.AccessControl.DirectorySecurity]::new(); ",
+    # Mevcut sahip için yeniden sahiplik yazma yetkisi gerekmez.
+    "if ($dir.GetAccessControl('Owner').GetOwner($type).Value -ne $sid.Value) { $acl.SetOwner($sid) }; ",
     "$acl.SetAccessRuleProtection($true,$false); ",
-    "@($acl.Access) | ForEach-Object { [void]$acl.RemoveAccessRuleSpecific($_) }; ",
-    "$rule=New-Object System.Security.AccessControl.FileSystemAccessRule($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'); ",
-    "$acl.AddAccessRule($rule); Set-Acl -LiteralPath $p -AclObject $acl; ",
-    "$check=Get-Acl -LiteralPath $p; ",
-    "if (!$check.AreAccessRulesProtected -or $check.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $sid.Value) { exit 1 }; ",
-    "if (@($check.Access | Where-Object { $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -ne $sid.Value }).Count -ne 0) { exit 1 }; ",
-    "Write-Output 'secure'")
+    "$rule=[Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'); ",
+    "$acl.AddAccessRule($rule); $dir.SetAccessControl($acl); ",
+    "$check=$dir.GetAccessControl('Owner,Access'); ",
+    "$rules=$check.GetAccessRules($true,$true,$type); ",
+    "if (!$check.AreAccessRulesProtected -or $check.GetOwner($type).Value -ne $sid.Value -or ",
+    "$rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $sid.Value -or ",
+    "$rules[0].AccessControlType -ne 'Allow' -or $rules[0].FileSystemRights -ne 'FullControl') { exit 1 }; ",
+    "[Console]::WriteLine('secure')")
   sonuc <- tryCatch(suppressWarnings(system2("powershell",
-    c("-NoProfile", "-NonInteractive", "-Command", shQuote(komut)),
+    c("-NoProfile", "-NonInteractive", "-Command", shQuote(komut, type = "cmd")),
     stdout = TRUE, stderr = FALSE, timeout = 10)), error = function(e) character(0))
-  is.null(attr(sonuc, "status")) && identical(trimws(sonuc), "secure")
+  is.null(attr(sonuc, "status")) && identical(trimws(sonuc[nzchar(trimws(sonuc))]), "secure")
 }
 
 # Sürücü ve izin kontrolleri oturum kabulünden önce yapılır.
@@ -136,6 +146,8 @@ mb_presence_initialize <- function() {
   # Tek başlatıcıda varlık yayını kapalı kalsa da kilit dizini ortak olmalı.
   ortak <- if (nzchar(dizin)) dizin else tryCatch(mb_presence_shared_dir(kilit = TRUE), error = function(e) "")
   guvenli <- nzchar(ortak) && isTRUE(tryCatch(.mb_presence_secure_dir(ortak), error = function(e) FALSE))
+  if (!guvenli) log_warn(sprintf("[STARTUP] Söyleşi kilidi hazırlanamadı: %s",
+                                    if (!nzchar(ortak)) "yerel sürücü" else "dizin izinleri"))
   .MB_PRESENCE_DIRECTORY$chat_path <- if (guvenli) normalizePath(ortak, winslash = "/") else ""
   .MB_PRESENCE_DIRECTORY$path <- if (guvenli) dizin else ""
   .MB_PRESENCE_DIRECTORY$ready <- TRUE

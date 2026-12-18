@@ -8,6 +8,17 @@
 #           bayat-istek koruması desenini izler.
 # ==============================================================================
 
+# Altı değeri burada zorla. İşçinin kapanışı sunucu oturumunu yakalamasın.
+mergen_langflow_task <- function(input_value, base_url, flow_id, api_key, session_id, timeout_seconds) {
+  force(input_value)
+  force(base_url)
+  force(flow_id)
+  force(api_key)
+  force(session_id)
+  force(timeout_seconds)
+  function() call_langflow_chat(input_value, base_url, flow_id, api_key, session_id, timeout_seconds)
+}
+
 # Langflow sohbet modunu işle.
 # ctx: mesaj gönderme bağlamından gerekli değişkenleri içeren liste.
 # Döndürür: TRUE (işlendi ve send_message erken dönüş yapmalı).
@@ -91,26 +102,8 @@ handle_langflow_chat_mode <- function(ctx) {
   # Görsel oluşturma spinner'ı KULLANILMAZ; böylece bu araçlar diğer düşünen
   # model akışlarıyla aynı deneyimi verir.
 
-  # Asenkron çağrı için yalnızca skalar yereller yakalanır (ağır api_config
-  # nesnesi worker tarafına taşınmaz).
-  input_value_local <- ctx$user_message_text
-  base_url_local <- base_url
-  flow_id_local <- flow_id
-  api_key_local <- api_key
-  session_id_local <- session_id
-  timeout_local <- timeout_seconds
-
   tracked_future_promise(
-    task_fn = function() {
-      call_langflow_chat(
-        input_value = input_value_local,
-        base_url = base_url_local,
-        flow_id = flow_id_local,
-        api_key = api_key_local,
-        session_id = session_id_local,
-        timeout_seconds = timeout_local
-      )
-    },
+    task_fn = mergen_langflow_task(ctx$user_message_text, base_url, flow_id, api_key, session_id, timeout_seconds),
     task_type = "langflow_chat",
     session_token = ctx$session$token,
     meta = list(tool_family = tool_family)

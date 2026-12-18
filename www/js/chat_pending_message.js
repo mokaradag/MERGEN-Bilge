@@ -38,8 +38,7 @@ $(document).ready(function() {
   // Zaman aşımına uğramış istemler (sınırlı): geç sonuç doğru eşlenir.
   const zamanAsimlari = [];
   let dugmeOnceki = null;
-  // Sunucunun bildirdiği oturum sahibi nesli; her isteme eklenir.
-  let canliBolge = null;
+  const canliBolge = document.querySelector('.mergen-istem-canli-bolge');
 
   function istemMetniCoz(b64) {
     try {
@@ -47,17 +46,6 @@ $(document).ready(function() {
     } catch (e) { return null; }
   }
 
-  // Ekran okuyucu bildirimi: meşgul balonun dışında, tek bir kibar canlı bölge.
-  // Bölge modül yüklenirken (boş) oluşturulur; aynı görevde oluşturulup
-  // doldurulan bir canlı bölgenin ilk duyurusu bazı ekran okuyucularda kaçar.
-  if (document.body && typeof document.createElement === 'function') {
-    canliBolge = document.createElement('div');
-    canliBolge.setAttribute('role', 'status');
-    canliBolge.setAttribute('aria-live', 'polite');
-    canliBolge.className = 'mergen-istem-canli-bolge';
-    canliBolge.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;';
-    document.body.appendChild(canliBolge);
-  }
   function canliBildir(metin) {
     if (canliBolge) canliBolge.textContent = metin;
   }
@@ -248,6 +236,9 @@ $(document).ready(function() {
     for (let i = 0; i < duzenlemeYigini.length; i++) {
       for (let k = 0; k < duzenlemeYigini[i].bolumler.length; k++) canli[duzenlemeYigini[i].bolumler[k].id] = true;
     }
+    for (const id of Object.keys(kabulEdilenler)) {
+      if (!canli[id]) delete kabulEdilenler[id];
+    }
     const sahipsizZa = [];
     for (let i = 0; i < zamanAsimlari.length; i++) {
       if (!canli[zamanAsimlari[i].id]) sahipsizZa.push(zamanAsimlari[i]);
@@ -319,6 +310,13 @@ $(document).ready(function() {
     return false;
   }
 
+  function duzenlemeyiSakla(eski) {
+    const bolumler = [];
+    for (const b of geriYuklemeler) bolumler.push({ ...b });
+    duzenlemeYigini.push({ eski, bolumler });
+    if (duzenlemeYigini.length > DUZENLEME_YIGINI_SINIRI) duzenlemeYigini.shift();
+  }
+
   // Girdinin bilinen son değerinden bu yana yapılan değişikliği bölümlere uygular.
   // Programatik atamalar (Escape, gönderim sonrası temizleme) da buradan geçer.
   function bolumleriEsitle(imlec, girdiTuru) {
@@ -340,14 +338,8 @@ $(document).ready(function() {
     const d = sd || duzenlemeBolgesi(eski, yeni, imlec);
     const fark = yeni.length - eski.length;
     const ekleme = d.bas === d.eskiSon;
-    const oncekiBolumler = [];
-    for (let k = 0; k < geriYuklemeler.length; k++) oncekiBolumler.push(Object.assign({}, geriYuklemeler[k]));
-    // Her kullanıcı düzenlemesi (Geri Al değil) yığına eklenir: daha sonraki bir
-    // düzenlemenin geri alınması silmenin geri alınması sanılmaz.
-    if (!geriAl) {
-      duzenlemeYigini.push({ eski: eski, bolumler: oncekiBolumler });
-      while (duzenlemeYigini.length > DUZENLEME_YIGINI_SINIRI) duzenlemeYigini.shift();
-    }
+    // Her düzenlemeyi sakla ki Geri Al daha eski bir silmeye uygulanmasın.
+    if (!geriAl) duzenlemeyiSakla(eski);
     for (let i = 0; i < geriYuklemeler.length;) {
       const b = geriYuklemeler[i];
       if (d.secimli && d.bas <= b.bas && d.eskiSon >= b.son) {
@@ -409,13 +401,14 @@ $(document).ready(function() {
     const secilen = geriYuklemeler.filter(secici);
     if (!secilen.length) return;
     const deger = sonDeger;
+    const yon = giris.selectionDirection;
     const secBas = typeof giris.selectionStart === 'number' ? giris.selectionStart : null;
     const secSon = typeof giris.selectionEnd === 'number' ? giris.selectionEnd : null;
     const kalanlar = geriYuklemeler.filter(function(b) { return secilen.indexOf(b) < 0; });
     const araliklar = secilen.map(function(b) {
       let bas = b.bas;
       let son = b.son;
-      if (b.ayirici || deger[son - 1] !== '\n') {
+      if (b.ayirici || (son === deger.length && b.oncekiAyirici != null) || deger[son - 1] !== '\n') {
         const sonrakiBolum = kalanlar.some(function(k) { return k.bas <= son && son < k.son; });
         // Önceki satır sonu yalnızca kalan hiçbir bölüme ait değilse kesilir.
         let oncekiSahipli = false;
@@ -442,8 +435,9 @@ $(document).ready(function() {
     };
     let yeni = '';
     let imlec = 0;
-    birlesik.forEach(function(r) { yeni += deger.slice(imlec, r[0]); imlec = r[1]; });
+    for (const [bas, son] of birlesik) { yeni += deger.slice(imlec, bas); imlec = son; }
     yeni += deger.slice(imlec);
+    duzenlemeyiSakla(deger);
     geriYuklemeler.length = 0;
     kalanlar.forEach(function(b) {
       if (b.oncekiAyirici != null) {
@@ -456,9 +450,8 @@ $(document).ready(function() {
     });
     giris.value = yeni;
     sonDeger = yeni;
-    duzenlemeYigini.length = 0;
     if (secBas !== null && secSon !== null && typeof giris.setSelectionRange === 'function') {
-      try { giris.setSelectionRange(esle(secBas), esle(secSon)); } catch (e) {}
+      try { giris.setSelectionRange(esle(secBas), esle(secSon), yon); } catch (e) {}
     }
     sahipsizleriBudala();
     girisiYenile(giris);
@@ -473,10 +466,12 @@ $(document).ready(function() {
     const ham = String(kayit.hamMetin || '');
     if (!giris || !ham.trim()) return false;
     bolumleriEsitle();
+    if (alanlaBul(geriYuklemeler, 'id', kayit.id) >= 0) return true;
     const mevcut = sonDeger;
+    const yon = giris.selectionDirection;
     const secBas = typeof giris.selectionStart === 'number' ? giris.selectionStart : null;
     const secSon = typeof giris.selectionEnd === 'number' ? giris.selectionEnd : null;
-    if (!mevcut.trim()) {
+    if (!mevcut) {
       geriYuklemeler.length = 0;
       giris.value = ham;
       geriYuklemeler.unshift({ id: kayit.id, bas: 0, son: ham.length, duzenlendi: false, ayirici: false });
@@ -497,7 +492,7 @@ $(document).ready(function() {
       }
       geriYuklemeler.unshift({ id: kayit.id, bas: 0, son: ham.length, duzenlendi: false, ayirici: true });
       if (secBas !== null && secSon !== null && typeof giris.setSelectionRange === 'function') {
-        try { giris.setSelectionRange(secBas + ek.length, secSon + ek.length); } catch (e) {}
+        try { giris.setSelectionRange(secBas + ek.length, secSon + ek.length, yon); } catch (e) {}
       }
     }
     sonDeger = String(giris.value || '');
@@ -509,6 +504,7 @@ $(document).ready(function() {
   // Geç kabul (asıl balon DOM'dayken): yalnızca bu isteğin DÜZENLENMEMİŞ bölümü
   // kalkar; kullanıcının düzenlediği ya da başka istekle çakışan bölüm kalır.
   function geriYuklemeyiUzlastir(kayit) {
+    kabulEdilenler[kayit.id] = true;
     bolumleriKaldir(function(b) { return b.id === kayit.id && !b.duzenlendi && !b.cakisti; });
   }
 
@@ -662,15 +658,25 @@ $(document).ready(function() {
     if (degisti) dugmeDurumunuGuncelle();
   }).observe(sohbetKabi, { childList: true, subtree: true });
 
-  if (window.Shiny && typeof Shiny.addCustomMessageHandler === 'function') {
-    Shiny.addCustomMessageHandler('mergenIstemSonucu', function(veri) {
-      const kayit = bekleyenIstemler[alanlaBul(bekleyenIstemler, 'id', veri && veri.client_id)];
-      if (!kayit) { gecSonucuIsle(veri); return; }
-      listedenCikar(bekleyenIstemler, kayit);
-      if (kayit.sonucZamanlayici) clearTimeout(kayit.sonucZamanlayici);
-      if (veri.durum === 'kabul') kabulEt(kayit, String(veri.mesaj_id || '')); else reddet(kayit);
+  function sonucuIsle(veri) {
+    if (veri?.ses_id && veri.durum === 'kabul') {
+      geriYuklemeyiUzlastir({ id: 'ses_' + veri.ses_id });
+      sahipsizleriBudala();
+      return;
+    }
+    const hamMetin = veri?.sesli_metin ?? veri?.text;
+    if (veri?.durum === 'ret' && !veri.client_id && typeof hamMetin === 'string') {
+      const id = veri.ses_id ? 'ses_' + veri.ses_id : 'metin_' + (++istemSirasi);
+      const eklendi = metniGeriYukle({ id, hamMetin });
       dugmeDurumunuGuncelle();
-    });
+      return eklendi;
+    }
+    const kayit = bekleyenIstemler[alanlaBul(bekleyenIstemler, 'id', veri && veri.client_id)];
+    if (!kayit) { gecSonucuIsle(veri); return; }
+    listedenCikar(bekleyenIstemler, kayit);
+    if (kayit.sonucZamanlayici) clearTimeout(kayit.sonucZamanlayici);
+    if (veri.durum === 'kabul') kabulEt(kayit, String(veri.mesaj_id || '')); else reddet(kayit);
+    dugmeDurumunuGuncelle();
   }
 
   function sahipDegisti(veri) {
@@ -721,7 +727,6 @@ $(document).ready(function() {
     if (!kilitliMi()) canliBildir('Gecikmeli istem iletildi.');
     // Kabul edilen istek hatırlanır: silinmiş bölümü Geri Al ile özgün hâliyle
     // dönerse hemen kaldırılır, yeniden gönderilmez.
-    kabulEdilenler[kayit.id] = true;
     geriYuklemeyiUzlastir(kayit);
     const mesajId = String(veri.mesaj_id || '');
     const dugum = mesajId && typeof document.getElementById === 'function'
@@ -806,6 +811,7 @@ $(document).ready(function() {
 
   window.MergenBekleyenIstem = {
     varMi: kilitliMi,
+    sonucuIsle: sonucuIsle,
     // Girdi programatik olarak değiştiğinde (Escape ile temizleme gibi; 'input'
     // olayı yayılmaz) bölüm sahipliği ve düğme kilidi hemen uzlaştırılır.
     girdiDegisti: function() { bolumleriEsitle(); dugmeDurumunuGuncelle(); },
