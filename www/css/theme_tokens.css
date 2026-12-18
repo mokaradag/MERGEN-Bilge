@@ -47,9 +47,11 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-pill: 999px;
-  --shell-topbar-h: 56px;
+  --shell-topbar-h: 50px;
   --shell-sidebar-w: 250px;
   --shell-rail-w: 64px;
+  /* Üst çubuk altında kalan görünür yükseklik; sayfa yükseklikleri buradan. */
+  --mb-viewport-h: calc(100vh - var(--shell-topbar-h));
   --shell-ease: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* --- Koyu tema (varsayılan): kurumsal laciverte çekilmiş kömür tonları --- */

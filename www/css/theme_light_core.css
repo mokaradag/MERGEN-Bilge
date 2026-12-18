@@ -51,53 +51,6 @@ html[data-theme="light"] li code {
   border-radius: 4px;
 }
 
-html[data-theme="light"] .btn-modern.btn-primary {
-  background: linear-gradient(135deg, var(--mb-brand-primary) 0%, var(--mb-brand-primary-alt) 100%) !important;
-  color: #ffffff !important;
-  border: none !important;
-  box-shadow: 0 6px 14px rgba(0, 48, 135, 0.22);
-}
-
-html[data-theme="light"] .btn-modern.btn-primary:hover {
-  background: linear-gradient(135deg, var(--mb-brand-primary-alt) 0%, #001f5c 100%) !important;
-  box-shadow: 0 8px 18px rgba(0, 48, 135, 0.28);
-}
-
-html[data-theme="light"] .btn-modern.btn-secondary {
-  background: var(--color-surface-2) !important;
-  color: var(--color-text) !important;
-  border: 1px solid var(--color-border) !important;
-}
-
-html[data-theme="light"] .btn-modern.btn-secondary:hover {
-  background: var(--color-surface-3) !important;
-  border-color: var(--mb-brand-primary) !important;
-  color: var(--mb-brand-primary) !important;
-}
-
-html[data-theme="light"] .btn-modern.btn-success {
-  background: linear-gradient(135deg, #16a34a, #0f7a36) !important;
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .btn-modern.btn-info {
-  background: linear-gradient(135deg, var(--mb-brand-support-teal), #045a60) !important;
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .action-btn,
-html[data-theme="light"] .voice-btn {
-  background: var(--color-surface-2) !important;
-  color: var(--mb-brand-primary) !important;
-  border: 1px solid var(--color-border) !important;
-}
-
-html[data-theme="light"] .action-btn:hover,
-html[data-theme="light"] .voice-btn:hover {
-  background: rgba(0, 48, 135, 0.08) !important;
-  border-color: var(--mb-brand-primary) !important;
-}
-
 html[data-theme="light"] .fab-button {
   background: var(--color-surface) !important;
   color: var(--mb-brand-primary) !important;
@@ -405,33 +358,6 @@ html:not([data-theme="light"]) .highcharts-grid-line {
   stroke-opacity: 0.40 !important;
 }
 
-html[data-theme="light"] .input-container {
-  background: transparent !important;
-  border-top: none !important;
-  box-shadow: none !important;
-  overflow: visible !important;
-}
-
-html[data-theme="light"] #chat_input_wrapper {
-  background: rgba(255, 255, 255, 0.88) !important;
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid rgba(0, 48, 135, 0.14) !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 8px 24px rgba(15, 28, 51, 0.10) !important;
-  border-radius: 14px;
-  overflow: visible !important;
-}
-
-html[data-theme="light"] textarea[name="user_input"] {
-  min-height: 24px !important;
-  line-height: 1.5 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  resize: none !important;
-  scrollbar-width: thin;
-  overflow-y: hidden !important;
-}
-
 html[data-theme="light"] .tool-selector-card {
   background: rgba(255, 255, 255, 0.85) !important;
   border: 1px solid rgba(0, 48, 135, 0.14) !important;
@@ -519,20 +445,6 @@ html[data-theme="light"] #file_preview_modal .close {
   opacity: 0.85;
 }
 
-html[data-theme="light"] #send_stop_btn,
-html[data-theme="light"] #send_message_btn {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid var(--mb-brand-primary, #003087) !important;
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.20);
-}
-
-html[data-theme="light"] #send_stop_btn:hover,
-html[data-theme="light"] #send_message_btn:hover {
-  background: linear-gradient(135deg, var(--mb-brand-primary-alt, #002D7A) 0%, var(--mb-brand-accent, #FF5620) 100%) !important;
-  box-shadow: 0 6px 18px rgba(0, 48, 135, 0.28);
-}
-
 html[data-theme="light"] .analysis-detail-select {
   background: #ffffff !important;
   color: var(--color-text, #0f1c33) !important;
@@ -551,38 +463,11 @@ html[data-theme="light"] .code-container {
   border: 1px solid #d0d7de !important;
 }
 
-html[data-theme="light"] .code-header {
-  background: #eaeef2 !important;
-  border-bottom: 1px solid #d0d7de !important;
-}
-
-html[data-theme="light"] .code-language {
-  color: #57606a !important;
-}
-
-html[data-theme="light"] .code-copy-btn {
-  color: #57606a !important;
-}
-
-html[data-theme="light"] .code-copy-btn:hover {
-  background: rgba(0, 48, 135, 0.08) !important;
-  color: var(--mb-brand-primary, #003087) !important;
-}
-
 /* Kod başlığı simgeleri: `.message-content i` (markdown italik rengi #c7d2fe)
  * Font Awesome simgesini de boyuyor, açık başlıkta simge okunmuyordu.
  * Simge düğmenin rengini alır; daralt düğmesi kopyala ile aynı renktedir. */
 html[data-theme="light"] .code-header-actions i {
   color: inherit !important;
-}
-
-html[data-theme="light"] .code-collapse-btn {
-  color: #57606a !important;
-}
-
-html[data-theme="light"] .code-collapse-btn:hover {
-  background: rgba(0, 48, 135, 0.08) !important;
-  color: var(--mb-brand-primary, #003087) !important;
 }
 
 html[data-theme="light"] .hljs {
@@ -939,18 +824,9 @@ html[data-theme="light"] .bs-tooltip-bottom .tooltip-arrow::before {
   box-shadow: none !important;
 }
 
-html[data-theme="light"] #send_stop_btn.stop-mode,
-html[data-theme="light"] #send_stop_btn[data-mode="stop"] {
-  border-color: #991b1b !important;
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid #b91c1c !important;
-  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.30) !important;
-}
-
 html[data-theme="light"] body {
-  background-image: radial-gradient(circle at 12% 0%, rgba(0, 48, 135, 0.05), transparent 38%), radial-gradient(circle at 92% 100%, rgba(255, 86, 32, 0.035), transparent 42%) !important;
-  background-color: #faf7f2 !important;
+  background-image: none !important;
+  background-color: var(--color-bg) !important;
   color: var(--color-text, #0f1c33) !important;
 }
 
@@ -979,7 +855,7 @@ html[data-theme="light"] #shiny-tab-admin_analytics,
 html[data-theme="light"] #shiny-tab-admin_geri_bildirim,
 html[data-theme="light"] #shiny-tab-admin_hata_analizi,
 html[data-theme="light"] #shiny-tab-admin_yanit_analizi {
-  background-color: #faf7f2 !important;
+  background-color: var(--color-bg) !important;
   color: var(--color-text, #0f1c33) !important;
 }
 
@@ -1038,15 +914,15 @@ html[data-theme="light"] #bulk_upload_div .form-control[readonly] {
 }
 
 html[data-theme="light"] #shiny-tab-health {
-  background-color: #faf7f2 !important;
+  background-color: var(--color-bg) !important;
   color: var(--color-text, #0f1c33) !important;
-  background: #faf7f2 !important;
+  background: var(--color-bg) !important;
   background-image: none !important;
 }
 
 html[data-theme="light"] #shiny-tab-health > div,
 html[data-theme="light"] #shiny-tab-health .content-container {
-  background: #faf7f2 !important;
+  background: var(--color-bg) !important;
   background-image: none !important;
 }
 

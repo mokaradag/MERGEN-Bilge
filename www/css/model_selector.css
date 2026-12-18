@@ -25,9 +25,9 @@
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  width: 36px !important;
-  height: 36px !important;
-  border-radius: 50% !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 8px !important;
   padding: 0 !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -67,7 +67,8 @@
   outline-offset: 2px !important;
 }
 
-/* shinyWidgets'in eklediği varsayılan ok işaretini gizle */
+/* shinyWidgets'in eklediği ok işaretini ve "minimal" alt çizgisini gizle */
+#chat_model_dropdown_container::before,
 #chat_model_dropdown_container::after {
   display: none !important;
 }

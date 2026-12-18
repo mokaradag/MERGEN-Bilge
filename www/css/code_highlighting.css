@@ -1,44 +1,51 @@
 /* www/css/code_highlighting.css - Kod blokları ve sözdizimi vurgulama stilleri */
 
-/* Kod Konteyneri */
+/* Kod konteyneri: kurumsal lacivert başlık bandı + kod yüzeyi (iki tema) */
 .code-container {
-  background: #1e1e1e;
-  border-radius: 8px;
+  background: var(--color-code-bg);
+  border-radius: 10px;
   overflow: hidden;
-  margin: 16px 0;
-  border: 1px solid #333;
-  font-family: var(--font-mono) !important;
+  margin: 8px 0 16px;
+  border: 1px solid color-mix(in oklab, var(--color-code-head-bg) 60%, var(--color-border));
+  font-family: var(--font-code) !important;
 }
 
 .code-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 16px;
-  background: #2d2d2d;
-  border-bottom: 1px solid #333;
+  min-height: 34px;
+  padding: 4px 6px 4px 12px;
+  background: var(--color-code-head-bg);
+  border-bottom: 0;
 }
 
 .code-language {
+  font-family: var(--font-sans);
   font-size: 12px;
-  color: var(--text-muted);
+  color: rgb(255 255 255 / 0.86);
   font-weight: 600;
 }
 
 .code-copy-btn {
   background: transparent;
   border: none;
-  color: var(--text-muted);
+  color: rgb(255 255 255 / 0.82);
   cursor: pointer;
   padding: 4px 8px;
-  border-radius: 4px;
-  transition: all var(--transition-fast);
-  font-size: 14px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  font-size: 13px;
 }
 
 .code-copy-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
+  background: rgb(255 255 255 / 0.12);
+  color: #ffffff;
+}
+
+.code-copy-btn:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.85);
+  outline-offset: 1px;
 }
 
 .code-copy-btn.copied {
@@ -54,7 +61,7 @@
 .code-content {
   flex-grow: 1;
   padding: 0 0 0 15px;
-  background-color: #1e1e1e;
+  background-color: transparent;
   font-family: var(--font-code);
   font-size: 14px;
   line-height: 21px;
@@ -91,7 +98,7 @@
 }
 
 .code-content::-webkit-scrollbar-track {
-  background: #1e1e1e;
+  background: transparent;
 }
 
 .code-content::-webkit-scrollbar-thumb {
@@ -168,7 +175,7 @@
 
 /* Akış Halindeki Kod Animasyonları */
 .code-container.streaming-code {
-  border: 1px solid rgba(255, 107, 53, 0.3);
+  border: 1px solid color-mix(in oklab, var(--color-selection-line) 45%, transparent);
   animation: borderPulse 2s ease-in-out infinite;
 }
 

@@ -28,8 +28,9 @@ ui <- dashboardPage(
       class = "dropdown mb-topbar-page",
       tags$div(
         class = "mb-topbar-page-copy",
-        tags$span(class = "mb-topbar-eyebrow", id = "mb_topbar_eyebrow"),
-        tags$span(class = "mb-topbar-title", id = "mb_topbar_title", "Ana Söyleşi")
+        tags$span(class = "mb-topbar-title", id = "mb_topbar_title", "Ana Söyleşi"),
+        tags$span(class = "mb-topbar-subtitle", id = "mb_topbar_subtitle",
+          "Kurumsal yapay zekâ ile söyleşi ve analiz")
       )
     )
   ),

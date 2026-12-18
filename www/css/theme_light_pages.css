@@ -8,17 +8,6 @@
  *           Hakkında) ile Yönetici panelleri ve Sistem Durumu panosu.
  * ============================================================ */
 
-html[data-theme="light"] .file-btn {
-  background: var(--color-surface-2) !important;
-  color: var(--mb-brand-primary) !important;
-  border: 1px solid var(--color-border) !important;
-}
-
-html[data-theme="light"] .file-btn:hover {
-  background: rgba(0, 48, 135, 0.08) !important;
-  border-color: var(--mb-brand-primary) !important;
-}
-
 html[data-theme="light"] .destek-feature-card,
 html[data-theme="light"] .destek-guide-card,
 html[data-theme="light"] .destek-contact-card,
@@ -505,7 +494,7 @@ html[data-theme="light"] .nav-tabs.admin-tabs > li.active > a {
 }
 
 html[data-theme="light"] #shiny-tab-image_gallery {
-  background-color: #faf7f2 !important;
+  background-color: var(--color-bg) !important;
   color: var(--color-text, #0f1c33) !important;
 }
 
@@ -798,7 +787,7 @@ html[data-theme="light"] .file-upload-card {
 html[data-theme="light"] #shiny-tab-health .admin-analytics-container,
 html[data-theme="light"] .health-dashboard,
 html[data-theme="light"] .health-dashboard-container {
-  background: #faf7f2 !important;
+  background: var(--color-bg) !important;
   background-image: none !important;
 }
 

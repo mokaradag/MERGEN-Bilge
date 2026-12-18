@@ -44,7 +44,14 @@
 (function () {
   'use strict';
 
-  var DEFAULT_EYEBROW = 'MERGEN Bilge';
+  var DEFAULT_SUBTITLE = 'MERGEN Bilge';
+  // Üst düzey sayfaların kısa açıklaması; alt sayfalarda grup adı kullanılır.
+  var PAGE_SUBTITLES = {
+    chat: 'Kurumsal yapay zekâ ile söyleşi ve analiz',
+    ortak_calismalar: 'Ekip ile paylaşılan söyleşi ve oturumlar',
+    files: 'Yüklenen belgeler ve üretilen çıktılar',
+    health: 'Sistem sağlığı ve izleme'
+  };
 
   // Menü bağlantısının görünür etiketini sade metin olarak döndürür.
   function linkLabel(link) {
@@ -57,13 +64,15 @@
   // Başlığı ve üst grup adını yazar; alt menü değilse ürün adı gösterilir.
   function renderTopbarTitle(link) {
     var titleEl = document.getElementById('mb_topbar_title');
-    var eyebrowEl = document.getElementById('mb_topbar_eyebrow');
+    var subtitleEl = document.getElementById('mb_topbar_subtitle');
     var title = linkLabel(link);
     if (!titleEl || !title) return;
     var group = link.closest('.treeview-menu');
     var parentLink = group && group.parentElement ? group.parentElement.querySelector(':scope > a') : null;
     titleEl.textContent = title;
-    if (eyebrowEl) eyebrowEl.textContent = parentLink ? linkLabel(parentLink) : DEFAULT_EYEBROW;
+    if (!subtitleEl) return;
+    subtitleEl.textContent = parentLink ? linkLabel(parentLink) :
+      (PAGE_SUBTITLES[link.getAttribute('data-value')] || DEFAULT_SUBTITLE);
   }
 
   function renderActiveTopbarTitle() {

@@ -1,9 +1,16 @@
 /* www/css/admin_analytics.css */
 
-.content-wrapper, 
+/* İçerik üst çubuğun altından başlar; sayfa şeritleri çubuğun altında kalmaz. */
+.content-wrapper {
+  height: 100vh !important;
+  overflow: hidden !important;
+  padding: var(--shell-topbar-h) 0 0 !important;
+  position: relative;
+}
+
 section.content,
 .tab-content {
-  height: 100vh !important;
+  height: var(--mb-viewport-h) !important;
   overflow: hidden !important;
   padding: 0 !important;
   position: relative;
@@ -16,12 +23,12 @@ section.content,
 
 .tab-pane#admin_analytics,
 .tab-pane#admin_analytics > .content {
-  height: 100vh;
+  height: var(--mb-viewport-h);
   overflow: hidden;
 }
 
 .admin-analytics-container {
-  height: 100vh;
+  height: var(--mb-viewport-h);
   display: flex;
   flex-direction: column;
   overflow: hidden;

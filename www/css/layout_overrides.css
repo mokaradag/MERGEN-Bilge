@@ -2,19 +2,19 @@
 
 /* Sohbet Konteyneri - Özel Kurallar */
 .chat-container {
-  height: calc(100vh - 170px);
-  min-height: calc(100vh - 170px);
-  max-height: calc(100vh - 170px);
+  height: calc(var(--mb-viewport-h) - 170px);
+  min-height: calc(var(--mb-viewport-h) - 170px);
+  max-height: calc(var(--mb-viewport-h) - 170px);
   overflow-y: auto;
   overflow-x: visible;
-  padding: 16px 32px 100px;
+  padding: 28px 32px 132px;
   scroll-behavior: smooth;
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   align-items: stretch;
-  gap: 16px;
+  gap: 22px;
   width: 100%;
   max-width: 100%;
 }
@@ -25,19 +25,22 @@
   justify-content: flex-start;
 }
 
-/* Dar Mod - Mesaj Genişlik Sınırlamaları */
-.chat-container:not(.widescreen-mode) .message-bubble {
-  max-width: 900px;
+/* Okuma sütunu: iletiler ve düzenleyici aynı ortalanmış genişliği paylaşır. */
+.chat-container,
+.input-container {
+  --mb-reading-col: 860px;
 }
 
-.chat-container:not(.widescreen-mode) .message-bubble:not([class*="user-message"]) {
-  margin-left: max(32px, calc(50% - 450px)) !important;
-  margin-right: auto !important;
+.chat-container.widescreen-mode,
+.input-container.widescreen-mode {
+  --mb-reading-col: 1120px;
 }
 
-.chat-container:not(.widescreen-mode) .message-bubble[class*="user-message"] {
-  margin-right: max(32px, calc(50% - 450px)) !important;
+.chat-container .message-bubble {
+  width: 100%;
+  max-width: var(--mb-reading-col);
   margin-left: auto !important;
+  margin-right: auto !important;
 }
 
 /* Geniş Ekran Modu - Giriş Konteyneri */

@@ -7,7 +7,7 @@
    ============================================================================== */
 
 .destek-container {
-  height: 100vh;
+  height: var(--mb-viewport-h);
   display: flex;
   flex-direction: column;
   overflow: hidden;

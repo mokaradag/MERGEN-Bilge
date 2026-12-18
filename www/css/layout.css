@@ -139,6 +139,30 @@ body {
   white-space: nowrap;
 }
 
+/* Statik kurumsal yedigen kesitleri (R/helpers_brand_motif.R). Döndürme,
+ * nabız veya parıltı yoktur; çizgiler kendi kırpma katmanında kalır. */
+.mb-hept {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.mb-hept svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.mb-hept-p {
+  fill: none;
+  stroke-width: 1.35;
+  vector-effect: non-scaling-stroke;
+}
+
+.mb-hept-teal { stroke: var(--mb-brand-motif-teal); }
+.mb-hept-orange { stroke: var(--mb-brand-motif-orange); }
+
 /* Kırpılmış yedigen kanadı: logo alanının hemen sağında, kendi katmanında. */
 .mb-topbar-motif {
   position: absolute;
@@ -190,9 +214,9 @@ body {
   line-height: 1.2;
 }
 
-.mb-topbar-eyebrow {
-  font-size: 11.5px;
-  font-weight: 500;
+.mb-topbar-subtitle {
+  font-size: 12px;
+  font-weight: 400;
   color: var(--tb-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -210,7 +234,7 @@ body {
 }
 
 .mb-topbar-title:empty,
-.mb-topbar-eyebrow:empty { display: none; }
+.mb-topbar-subtitle:empty { display: none; }
 
 @media (max-width: 900px) {
   .skin-blue .main-header { --tb-motif-w: 12px; }
@@ -408,9 +432,9 @@ body {
   }
 }
 
-/* Navigasyon için içerik ayarlaması */
+/* İçerik üst çubuğun altından başlar (sayfa şeritleri görünür kalır). */
 .content-wrapper {
-  padding-top: 45px !important;
+  padding-top: var(--shell-topbar-h) !important;
 }
 
 #chat_content_container {

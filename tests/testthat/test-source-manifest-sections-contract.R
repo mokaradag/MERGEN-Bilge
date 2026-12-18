@@ -334,7 +334,9 @@
   # varlık defteri (R/helpers_user_presence.R) performans modülünden ÖNCE.
   # n = 15L -> 16L: çok-süreçli varlık paylaşımı (R/helpers_user_presence_shared.R)
   # varlık defterinden SONRA, performans modülünden ÖNCE.
-  module_identity_startup = list(first = "R/module_sso.R", last = "R/module_quick_actions.R", n = 16L),
+  # 16L -> 17L: R/helpers_brand_motif.R (kurumsal yedigen kesitleri ve marka
+  # işareti) kenar çubuğu kullanıcı panelinden hemen önce yüklenir.
+  module_identity_startup = list(first = "R/module_sso.R", last = "R/module_quick_actions.R", n = 17L),
   # 5 -> 7 bilinçli güncelleme: Bilge Yolaç Oturumları sayfası
   # (R/module_claude_code_sessions_ui.R + R/module_claude_code_sessions.R)
   # stream_poll'dan sonra, ana server modülünden önce eklendi.
@@ -776,7 +778,8 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # R/module_chat_history_cache_policy.R 25 fonksiyon cırcırı nedeniyle
   # helpers_startup_chat_preview.R ve module_chat_history_background.R'den ayrıldı.
   # 528L -> 529L: R/helpers_db_chat_revisions.R, veritabanı yazma bütçesini korur.
-  expect_equal(length(runtime), 521L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  # 521L -> 522L: R/helpers_brand_motif.R (statik kurumsal marka geometrisi).
+  expect_equal(length(runtime), 522L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

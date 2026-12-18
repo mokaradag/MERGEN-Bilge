@@ -1,22 +1,33 @@
 /* www/css/welcome_modern.css */
-/* Modern Karşılama Ekranı Stilleri */
-
+/* Ana Söyleşi karşılama ekranı (kurumsal hibrit, MERGEN Rota ailesi).
+ * Düzen: karşılama sahnesi içinde selamlama başlığı + iki kart
+ * (Hızlı Başlangıç, Son Konuşmalar). Kart başlıkları kurumsal başlık
+ * bandını kullanır; renkler theme_tokens.css belirteçlerinden gelir.
+ * Zengin Deneyim şeridinde video ve nöral katman sahnenin arkasında
+ * kalır; Hızlı Başlangıç şeridinde statik kurumsal zemin kullanılır. */
 @charset "UTF-8";
 
 .modern-welcome-root {
+  --welcome-wash: color-mix(in oklab, var(--mb-brand-primary) 34%, transparent);
+  --welcome-stage-bg: color-mix(in oklab, var(--color-surface) 55%, transparent);
+  --welcome-stage-border: color-mix(in oklab, var(--color-border) 80%, transparent);
   position: relative;
   min-height: 100%;
   height: 100%;
   width: 100%;
   overflow: hidden;
-  background: #050505;
+  background:
+    radial-gradient(1100px 460px at 50% -12%, var(--welcome-wash), transparent 72%),
+    var(--color-bg);
 }
 
+/* --------------------------------------------------------------------------
+   Arka plan katmanları (Zengin Deneyim): video + nöral tuval
+   -------------------------------------------------------------------------- */
 .modern-welcome-bg-grid {
   position: absolute;
   inset: 0;
   display: grid;
-  /* Video tarafı daha geniş, neural ağ tarafı daha dar */
   grid-template-columns: 62fr 38fr;
   z-index: 0;
 }
@@ -38,7 +49,7 @@
 .modern-welcome-video-container {
   position: absolute;
   inset: 0;
-  background: #000;
+  background: var(--color-bg);
 }
 
 .modern-welcome-video {
@@ -61,39 +72,25 @@
   z-index: 0;
 }
 
-.modern-welcome-video-texture {
-  position: absolute;
-  inset: 0;
-  opacity: 0.15;
-  z-index: 20;
-  pointer-events: none;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-}
-
+.modern-welcome-video-texture,
 .modern-welcome-video-overlay {
-  position: absolute;
-  inset: 0;
-  background: transparent; /* Karartıyı kaldır */
-  opacity: 0;
-  z-index: 20;
-  pointer-events: none;
+  display: none;
 }
 
 .modern-welcome-video-vignette {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, #050505 0%, transparent 30%, transparent 100%);
+  background: linear-gradient(to top, var(--color-bg) 0%, transparent 35%);
   z-index: 20;
   pointer-events: none;
-  opacity: 0.3; /* Opacity'i azalt */
+  opacity: 0.6;
 }
 
 .modern-welcome-neural-side {
   position: relative;
   height: 100%;
   width: 100%;
-  background: #050505;
+  background: var(--color-bg);
 }
 
 .modern-welcome-neural-canvas-wrapper {
@@ -111,10 +108,13 @@
 .modern-welcome-neural-vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle, transparent 0%, rgba(5, 5, 5, 0.3) 100%);
+  background: radial-gradient(circle, transparent 0%, color-mix(in oklab, var(--color-bg) 40%, transparent) 100%);
   pointer-events: none;
 }
 
+/* --------------------------------------------------------------------------
+   Tam ekran sarmalayıcı ve görünürlük sözleşmesi
+   -------------------------------------------------------------------------- */
 .welcome-fullscreen-wrapper {
   position: fixed !important;
   top: 0 !important;
@@ -122,7 +122,7 @@
   right: 0 !important;
   bottom: 0 !important;
   z-index: 1000 !important;
-  background: #050505 !important;
+  background: var(--color-bg) !important;
   padding: 0 !important;
   margin: 0 !important;
   pointer-events: auto !important;
@@ -161,636 +161,448 @@
   display: flex !important;
 }
 
+.welcome-fullscreen-wrapper:not(.hidden) ~ #chat_main_wrapper .chat-header {
+  display: none !important;
+}
+
+.welcome-fullscreen-wrapper.hidden ~ #chat_main_wrapper .chat-header {
+  display: flex !important;
+}
+
+/* Kaydırma kabı: üst çubuğun altından başlar, yazma alanının üstünde biter. */
 .modern-welcome-content {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
+  display: block;
+  overflow-y: auto;
+  padding: 50px 32px 176px;
+  scrollbar-gutter: stable;
 }
 
+/* --------------------------------------------------------------------------
+   Karşılama sahnesi: selamlama + iki kart
+   -------------------------------------------------------------------------- */
 .modern-welcome-card {
-  position: absolute;
-  top: 82px;
-  left: 0;
-  right: 0;
-  bottom: 170px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-areas:
+    "hero hero"
+    "actions recent";
+  align-items: start;
+  gap: 18px 20px;
   width: 100%;
-  max-width: 1400px;
+  max-width: 1120px;
+  margin: 36px auto 0;
+  padding: 28px 28px 28px;
+  border-radius: 20px;
+  border: 1px solid var(--welcome-stage-border);
+  background: var(--welcome-stage-bg);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
-  border-radius: 1.5rem;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.2);
-  backdrop-filter: blur(8px);
 }
 
-@media (min-width: 768px) {
-  .modern-welcome-card {
-    flex-direction: row;
-    min-height: auto;
-    height: calc(100% - 252px);
-    max-width: 1000px; /* Daraltıldı: butonlar küçüldüğü için kart da küçültüldü */
-  }
+/* Son konuşma yoksa Hızlı Başlangıç tüm genişliği kullanır. */
+.modern-welcome-card:has(.modern-welcome-footer-section[style*="display: none"]) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "hero"
+    "actions";
 }
 
-.modern-welcome-card::before {
-  content: '';
+/* Kırpılmış yedigen köşesi: sahnenin sağ üst köşesinde yalnız bir kesit. */
+.modern-welcome-motif {
   position: absolute;
   top: 0;
-  left: 0;
   right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, #00f2ff 0%, #bd00ff 50%, #0066ff 100%);
-  opacity: 0.7;
-  z-index: 30;
+  width: 150px;
+  height: 156px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.5;
 }
 
+.modern-welcome-motif .mb-hept {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Sol panel kendi kutusunu üretmez; çocukları sahne ızgarasına katılır. */
 .modern-welcome-left-panel {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 1.5rem; /* Azaltıldı: 2rem → 1.5rem */
-  padding-top: 0.25rem; /* Azaltıldı: 0.5rem → 0.25rem */
-  background: rgba(5, 5, 5, 0.4);
-  backdrop-filter: blur(24px);
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
-  margin-top: 0;
-}
-
-@media (min-width: 768px) {
-  .modern-welcome-left-panel {
-    width: 45%; /* Dengelendi: 40% → 45% */
-    padding: 1.5rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .modern-welcome-left-panel {
-    padding: 2rem; /* Azaltıldı: 4rem → 2rem */
-  }
+  display: contents;
 }
 
 .modern-welcome-header-section {
-  display: flex;
-  flex-direction: column;
-  gap: 2.5rem;
+  grid-area: hero;
+  position: relative;
+  padding: 0 160px 4px 0;
 }
 
 .modern-welcome-branding {
   display: flex;
-  align-items: center; /* Düzeltildi: flex-end → center (ikon dikey ortalansın) */
-  gap: 1rem;
-  margin-bottom: 0.75rem;
-  height: 48px;
-}
-
-.modern-welcome-recent-title {
-  font-size: 14px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-family: var(--font-sans);
+  align-items: center;
+  gap: 16px;
 }
 
 .modern-welcome-icon-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 1rem;
-  background: linear-gradient(135deg, rgba(0, 242, 255, 0.1) 0%, rgba(0, 102, 255, 0.1) 100%);
-  box-shadow: 0 0 15px rgba(0, 242, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, var(--mb-brand-primary-80) 0%, var(--mb-brand-primary) 100%);
+  box-shadow: 0 6px 18px -8px color-mix(in oklab, var(--mb-brand-primary) 70%, transparent),
+              inset 0 0 0 1px rgb(255 255 255 / 0.14);
 }
 
 .modern-welcome-icon {
-  color: #00f2ff;
-  font-size: 1.875rem;
-  animation: pulse-slow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  filter: drop-shadow(0 0 8px rgba(0, 242, 255, 0.5));
+  font-size: 22px;
+  color: #ffffff;
+}
+
+.modern-welcome-title-group {
+  min-width: 0;
 }
 
 .modern-welcome-title-group h1 {
-  font-size: 36px; /* Font boyutunu 36px yap */
-  font-weight: 700;
-  letter-spacing: -0.015em; /* Harf aralığını azalt */
-  color: white;
-  font-family: var(--font-sans);
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
   margin: 0;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.3vw, 34px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
 }
 
 .modern-welcome-title-accent {
-  background: linear-gradient(90deg, #00f2ff 0%, #0066ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--color-accent-ink);
+}
+
+.modern-welcome-title-group .greeting-time-text {
+  color: var(--color-accent-ink);
+}
+
+.modern-welcome-title-group .greeting-name-text {
+  color: var(--color-text);
 }
 
 .modern-welcome-greeting-box {
-  margin-top: 3rem;
-  border-left: 2px solid rgba(0, 242, 255, 0.5);
-  padding: 0.25rem 0 0.25rem 1.25rem;
-  background: linear-gradient(90deg, rgba(0, 242, 255, 0.05) 0%, transparent 100%);
-  border-radius: 0 0.5rem 0.5rem 0;
+  margin-top: 12px;
+  padding-left: 68px;
 }
 
 .modern-welcome-greeting-container {
-  display: flex;
-  align-items: flex-start; /* Değiştirildi: center → flex-start (çok satırlı metin için) */
-  min-height: 5rem; /* Arttırıldı: 4rem → 5rem (çok satırlı metin için) */
-  height: auto; /* Sabit yükseklik yerine otomatik yükseklik */
+  min-height: 1.6em;
 }
 
 .modern-welcome-greeting-text {
-  font-size: 20px;
-  color: rgba(0, 242, 255, 0.9);
-  line-height: 1.5; /* Azaltıldı: 1.75 → 1.5 (daha kompakt görünüm) */
-  font-family: var(--font-code);
-  min-height: 2.5rem; /* Eklendi: Minimum yükseklik */
-}
-
-@media (min-width: 768px) {
-  .modern-welcome-greeting-text {
-    font-size: 20px;
-  }
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--color-muted);
 }
 
 .modern-welcome-greeting-dot {
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 9999px;
-  background: #00f2ff;
-  box-shadow: 0 0 10px #00f2ff;
-  margin-right: 0.75rem;
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent-fill);
+  box-shadow: 0 0 0 4px var(--color-accent-soft);
 }
 
 .modern-welcome-greeting-cursor {
   display: inline-block;
   width: 2px;
-  height: 1.25rem;
-  background: #00f2ff;
-  margin-left: 0.25rem;
-  vertical-align: middle;
-  animation: blink 1s step-end infinite;
+  height: 1.15em;
+  margin-left: -6px;
+  background: var(--color-selection-line);
+  animation: blink 1.1s steps(1) infinite;
 }
 
+/* --------------------------------------------------------------------------
+   Kartlar: kurumsal başlık bandı (Rota) ile Hızlı Başlangıç ve Son Konuşmalar
+   -------------------------------------------------------------------------- */
+.modern-welcome-right-panel,
 .modern-welcome-footer-section {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
-  margin-top: auto;
-  padding-bottom: 1.5rem;
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
 }
 
+.modern-welcome-right-panel { grid-area: actions; }
+.modern-welcome-footer-section { grid-area: recent; }
+
+.modern-welcome-texture-overlay {
+  display: none;
+}
+
+.modern-welcome-actions-header,
 .modern-welcome-recent-header {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  color: #9ca3af;
-  height: 24px;
-  line-height: 1;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 56px 9px 16px;
+  /* Belirteç adası: mavi bant üzerinde metin rengi beyaza döner. */
+  --color-text: var(--color-header-band-ink);
+  color: var(--color-header-band-ink);
+  background: var(--color-header-band-bg);
+  border-bottom: 1px solid color-mix(in oklab, black 22%, var(--color-header-band-bg));
 }
 
-.modern-welcome-recent-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  font-size: 14px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.modern-welcome-recent-title {
-  font-size: 14px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  line-height: 1;
-  margin: 0;
-  padding: 0;
-}
-
-.modern-welcome-recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
-.modern-welcome-preview-btn {
-  all: unset;
+.modern-welcome-actions-title-row,
+.modern-welcome-actions-title-left {
   display: flex;
   align-items: center;
-  width: 100%;
-  gap: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  background: rgba(255, 255, 255, 0.02);
-  border-radius: 0.5rem;
-  padding: 1rem;
-  text-align: left;
-  cursor: pointer;
-  transition: all 200ms;
-  box-sizing: border-box; /* Eklendi: padding dahil genişlik hesaplansın, sağ taşma düzeltildi */
-}
-
-.modern-welcome-preview-btn:hover {
-  border-color: rgba(189, 0, 255, 0.4);
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.modern-welcome-preview-icon-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 9999px;
-  background: #121212;
-  color: #6b7280;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  transition: color 200ms;
-}
-
-.modern-welcome-preview-btn:hover .modern-welcome-preview-icon-box {
-  color: #bd00ff;
-}
-
-.modern-welcome-preview-icon {
-  font-size: 1.25rem;
-}
-
-.modern-welcome-preview-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  flex: 1;
+  gap: 8px;
   min-width: 0;
 }
 
-.modern-welcome-preview-title {
-  font-size: 16px;
-  font-weight: 500;
-  color: #e5e7eb;
-  transition: color 200ms;
+.modern-welcome-zap-icon,
+.modern-welcome-recent-icon {
+  font-size: 13px;
+  color: var(--color-header-band-icon);
+}
+
+.modern-welcome-actions-title,
+.modern-welcome-recent-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-header-band-ink);
+}
+
+.modern-welcome-actions-scroll {
+  padding: 14px;
+}
+
+.modern-welcome-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Hızlı eylem kutucuğu: ikon yongası + başlık + açıklama */
+.modern-welcome-action-btn {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: block;
+  min-height: 74px;
+  border-radius: 10px;
+  cursor: pointer;
+  --action-rgb: var(--theme-r), var(--theme-g), var(--theme-b);
+}
+
+.modern-welcome-action-btn:focus-visible {
+  outline: 2px solid var(--color-selection-line);
+  outline-offset: 2px;
+}
+
+.modern-welcome-action-border-trail,
+.modern-welcome-action-bg,
+.modern-welcome-action-label {
+  display: none;
+}
+
+.modern-welcome-action-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  min-height: 74px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.modern-welcome-action-btn:hover .modern-welcome-action-inner {
+  border-color: rgb(var(--action-rgb) / 0.55);
+  background: color-mix(in srgb, rgb(var(--action-rgb)) 6%, var(--color-surface-2));
+  box-shadow: var(--shadow-card-hover);
+}
+
+.modern-welcome-action-btn:active .modern-welcome-action-inner {
+  transform: translateY(1px);
+}
+
+.modern-welcome-action-icon-area {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgb(var(--action-rgb) / 0.14);
+}
+
+.modern-welcome-action-icon {
+  font-size: 17px;
+  color: color-mix(in oklab, rgb(var(--action-rgb)) 78%, var(--color-text));
+}
+
+.modern-welcome-action-text-area {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.modern-welcome-action-title {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.modern-welcome-preview-btn:hover .modern-welcome-preview-title {
-  color: white;
+.modern-welcome-action-desc {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--color-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.modern-welcome-action-desc:empty {
+  display: none;
+}
+
+.modern-welcome-action-arrow {
+  flex: 0 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-dim);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.modern-welcome-action-arrow svg {
+  width: 18px;
+  height: 18px;
+}
+
+.modern-welcome-action-btn:hover .modern-welcome-action-arrow,
+.modern-welcome-action-btn:focus-visible .modern-welcome-action-arrow {
+  opacity: 1;
+  transform: none;
+  color: color-mix(in oklab, rgb(var(--action-rgb)) 78%, var(--color-text));
+}
+
+/* Son konuşmalar listesi */
+.modern-welcome-recent-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+.modern-welcome-preview-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--color-divider);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.modern-welcome-preview-btn:last-child {
+  border-bottom: 0;
+}
+
+.modern-welcome-preview-btn:hover {
+  background: var(--color-hover);
+}
+
+.modern-welcome-preview-btn:focus-visible {
+  outline: 2px solid var(--color-selection-line);
+  outline-offset: -2px;
+}
+
+.modern-welcome-preview-icon-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--color-selection-soft);
+  transition: background-color 140ms ease;
+}
+
+.modern-welcome-preview-btn:hover .modern-welcome-preview-icon-box {
+  background: color-mix(in oklab, var(--color-selection-fill) 24%, transparent);
+}
+
+.modern-welcome-preview-icon {
+  font-size: 13px;
+  color: var(--color-selection-ink);
+}
+
+.modern-welcome-preview-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modern-welcome-preview-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .modern-welcome-preview-snippet {
-  font-size: 13px;
-  color: #9ca3af;
+  font-size: 12px;
+  color: var(--color-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .modern-welcome-preview-time {
-  font-size: 13px; /* Font boyutunu büyüt */
-  color: #9ca3af;
-  font-family: var(--font-code);
-  letter-spacing: 0.02em; /* Okunabilirliği artır */
-}
-
-.modern-welcome-right-panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  background: rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(32px);
-}
-
-@media (min-width: 768px) {
-  .modern-welcome-right-panel {
-    width: 55%; /* Dengelendi: 60% → 55% */
-  }
-}
-
-.modern-welcome-texture-overlay {
-  position: absolute;
-  inset: 0;
-  opacity: 0.03;
-  mix-blend-mode: screen;
-  pointer-events: none;
-}
-
-.modern-welcome-actions-header {
-  flex: none;
-  padding: 0.75rem; /* Azaltıldı: 1.5rem → 0.75rem */
-  padding-bottom: 0.25rem; /* Azaltıldı: 0.5rem → 0.25rem */
-  z-index: 10;
-}
-
-@media (min-width: 768px) {
-  .modern-welcome-actions-header {
-    padding: 1.5rem; /* Azaltıldı: 3rem → 1.5rem */
-    padding-bottom: 0.25rem; /* Azaltıldı: 0.5rem → 0.25rem */
-  }
-}
-
-@media (min-width: 1024px) {
-  .modern-welcome-actions-header {
-    padding: 2rem; /* Azaltıldı: 4rem → 2rem */
-    padding-bottom: 0.25rem; /* Azaltıldı: 0.5rem → 0.25rem */
-  }
-}
-
-.modern-welcome-actions-title-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  padding-bottom: 0.5rem;
-  height: 48px;
-}
-
-.modern-welcome-actions-title-left {
-  display: inline-flex;
-  align-items: center; /* Düzeltildi: baseline → center (ikon dikey ortalansın) */
-  gap: 0.75rem;
-}
-
-.modern-welcome-zap-icon {
-  color: #00f2ff;
-  font-size: 1.5rem;
-  filter: drop-shadow(0 0 5px rgba(0, 242, 255, 0.5));
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.modern-welcome-actions-title {
-  font-size: 26px;
-  font-weight: 500;
-  color: #00f2ff;
-  letter-spacing: 0.01em;
-  font-family: var(--font-sans);
-  margin: 0;
-  padding: 0;
-  line-height: 1;
-}
-
-.modern-welcome-actions-scroll {
-  flex: 1;
-  overflow-y: hidden;
-  overflow-x: hidden;
-  padding: 0.75rem;
-  padding-top: 1rem;
-  padding-bottom: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  width: 100%;
-}
-
-.modern-welcome-actions-scroll:hover {
-  overflow-y: hidden;
-  overflow-x: hidden;
-}
-
-@media (min-width: 768px) {
-  .modern-welcome-actions-scroll {
-    padding: 1.5rem; /* Azaltıldı: 3rem → 1.5rem */
-    padding-top: 0.5rem; /* Azaltıldı: 1rem → 0.5rem */
-  }
-}
-
-@media (min-width: 1024px) {
-  .modern-welcome-actions-scroll {
-    padding: 2rem; /* Azaltıldı: 4rem → 2rem */
-    padding-top: 0.5rem; /* Azaltıldı: 1rem → 0.5rem */
-  }
-}
-
-.modern-welcome-actions-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.modern-welcome-actions-scroll::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 3px;
-}
-
-.modern-welcome-actions-scroll::-webkit-scrollbar-thumb {
-  background: rgba(0, 242, 255, 0.3);
-  border-radius: 3px;
-}
-
-.modern-welcome-actions-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 242, 255, 0.5);
-}
-
-.modern-welcome-actions-grid {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center; /* Eklendi: yarı genişlikteki butonları yatayda ortala */
-  gap: 1.25rem;
-  padding-bottom: 1.5rem;
-  padding-top: 8px; /* Eklendi: ilk butonun hover + snake trail üst kırpılmasını önle */
-  max-width: 100%;
-  margin: 0 auto;
-  width: 100%;
-  height: 100%;
-}
-
-.modern-welcome-action-btn {
-  all: unset;
-  position: relative;
-  width: 100%; /* Grid genişliğiyle eşit - kenar boşlukları grid padding'den gelir */
-  height: 72px;
-  padding: 0;
-  cursor: pointer;
-  transition: all 200ms;
-  outline: none;
-  display: block;
-  margin: 0 auto;
-  box-sizing: border-box;
-}
-
-.modern-welcome-action-btn:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-}
-
-.modern-welcome-action-btn:active {
-  transform: scale(0.98);
-}
-
-/* Snake trail (hover'da görünen kıvrılan kenarlık animasyonu) HER ZAMAN
- * butonun hover kenarlığının ÜSTÜNDE çizilir, içerik metin/ikonlarının
- * ALTINDA kalır. Eski regresyon: trail z-index 5, içerik default; bazı
- * tarayıcılarda hover border overlay altında kalıyordu.
- */
-.modern-welcome-action-border-trail {
-  position: absolute;
-  inset: -3px;
-  border-radius: 0.875rem;
-  opacity: 0;
-  transition: opacity 300ms;
-  pointer-events: none;
-  overflow: visible;
-  z-index: 20; /* Snake trail hover border'ın üstünde */
-}
-
-.modern-welcome-action-border-trail svg {
-  position: absolute;
-  top: -3px;
-  left: -3px;
-  right: -3px;
-  bottom: -3px;
-  width: calc(100% + 6px);
-  height: calc(100% + 6px);
-}
-
-.modern-welcome-action-btn:hover .modern-welcome-action-border-trail {
-  opacity: 1;
-}
-
-.modern-welcome-action-bg {
-  position: absolute;
-  inset: 5px;
-  border-radius: 1rem;
-  background: rgba(18, 18, 18, 0.95);
-  z-index: 1;
-}
-
-/* İç katmanın açık bir z-index'i var; snake trail'in üstünde olmamalı
- * ama metin/ikon içeriği için zemin oluşturmalı. */
-.modern-welcome-action-inner {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  border-radius: 0.875rem;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(24px);
-  transition: all 300ms;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  z-index: 10;
-}
-
-/* Metin/ikon içeriği snake trail'in de üstünde okunabilir kalır */
-.modern-welcome-action-inner > * {
-  position: relative;
-  z-index: 25;
-}
-
-.modern-welcome-action-btn:hover .modern-welcome-action-inner {
-  border-color: rgba(var(--theme-r), var(--theme-g), var(--theme-b), 0.3);
-  background: rgba(var(--theme-r), var(--theme-g), var(--theme-b), 0.05);
-}
-
-.modern-welcome-action-icon-area {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  height: 100%;
-  width: 80px; /* Fixed width */
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 1rem 0 0 1rem;
-  background: rgba(255, 255, 255, 0.05);
-  transition: all 300ms;
-}
-
-.modern-welcome-action-btn:hover .modern-welcome-action-icon-area {
-  border-right-color: rgba(var(--theme-r), var(--theme-g), var(--theme-b), 0.2);
-  background: rgba(var(--theme-r), var(--theme-g), var(--theme-b), 0.1);
-}
-
-.modern-welcome-action-icon {
-  font-size: 2rem;
-  color: #9ca3af;
-  transition: all 300ms;
-}
-
-.modern-welcome-action-btn:hover .modern-welcome-action-icon {
-  transform: scale(1.1);
-  color: rgb(var(--theme-r), var(--theme-g), var(--theme-b));
-  filter: drop-shadow(0 0 10px rgb(var(--theme-r), var(--theme-g), var(--theme-b)));
-}
-
-.modern-welcome-action-text-area {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  flex: 1;
-  height: 100%;
-  padding: 0 1.5rem;
-  text-align: left;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.modern-welcome-action-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: #6b7280;
-  transition: color 300ms;
-}
-
-.modern-welcome-action-btn:hover .modern-welcome-action-label {
-  color: rgb(var(--theme-r), var(--theme-g), var(--theme-b));
-}
-
-.modern-welcome-action-title {
-  font-family: var(--font-primary);
-  font-size: 18px;
-  font-weight: 700;
-  color: white;
-  letter-spacing: -0.025em;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 11.5px;
+  color: var(--color-text-dim);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  margin-top: 4px;
-}
-
-.modern-welcome-action-arrow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 60px; /* Fixed width */
-  height: 100%;
-  color: #4b5563;
-  transition: all 300ms;
-  flex-shrink: 0;
-}
-
-.modern-welcome-action-btn:hover .modern-welcome-action-arrow {
-  transform: translateX(4px);
-  color: white;
-}
-
-@keyframes pulse-slow {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
 }
 
 @keyframes blink {
@@ -798,12 +610,31 @@
   51%, 100% { opacity: 0; }
 }
 
-.welcome-fullscreen-wrapper:not(.hidden) ~ #chat_main_wrapper .chat-header {
-  display: none !important;
+@media (prefers-reduced-motion: reduce) {
+  .modern-welcome-greeting-cursor { animation: none; }
+  .modern-welcome-action-inner,
+  .modern-welcome-action-arrow,
+  .modern-welcome-preview-btn { transition: none; }
 }
 
-.welcome-fullscreen-wrapper.hidden ~ #chat_main_wrapper .chat-header {
-  display: flex !important;
+/* --------------------------------------------------------------------------
+   Duyarlı düzen
+   -------------------------------------------------------------------------- */
+@media (max-width: 1180px) {
+  .modern-welcome-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "hero"
+      "actions"
+      "recent";
+  }
+}
+
+@media (max-width: 900px) {
+  .modern-welcome-content { padding-left: 16px; padding-right: 16px; }
+  .modern-welcome-card { padding: 20px; margin-top: 20px; }
+  .modern-welcome-header-section { padding-right: 0; }
+  .modern-welcome-motif { display: none; }
 }
 
 @media (max-width: 768px) {
@@ -830,55 +661,32 @@
   }
 
   .modern-welcome-content {
-    display: block;
-    overflow-y: auto;
     padding: 12px;
   }
 
   .modern-welcome-card {
-    position: relative;
-    inset: auto;
-    flex-direction: column;
-    height: auto;
-    min-height: 0;
+    margin-top: 0;
+    padding: 16px;
+    border-radius: 16px;
   }
 
-  .modern-welcome-action-btn {
-    width: 100%;
+  .modern-welcome-greeting-box { padding-left: 0; }
+
+  .modern-welcome-actions-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
-
-@keyframes borderTrail {
-  0% {
-    stroke-dashoffset: 100;
-  }
-  100% {
-    stroke-dashoffset: -100;
-  }
-}
-
 
 /* --------------------------------------------------------------------------
    Hızlı Başlangıç (fast_lane) statik karşılama zemini
-   Sinematik arka plan videoları ve neural animasyon başlatılmaz; yerine
-   hafif, premium koyu bir degrade zemin gösterilir. Sürekli ağır animasyon
-   döngüsü yoktur. Zengin Deneyim'de bu kurallar hiç uygulanmaz.
+   Sinematik arka plan videoları ve nöral animasyon başlatılmaz; yerine
+   kurumsal, statik zemin kalır. Karşılama ve hızlı eylemler aynıdır.
    -------------------------------------------------------------------------- */
-
 html.mergen-fast-lane .modern-welcome-video-container video,
 html.mergen-fast-lane .modern-welcome-neural-canvas {
   display: none !important;
 }
 
-html.mergen-fast-lane .modern-welcome-video-container {
-  background:
-    radial-gradient(circle at 32% 30%, rgba(0, 45, 122, 0.4), transparent 58%),
-    radial-gradient(circle at 78% 82%, rgba(9, 120, 128, 0.2), transparent 60%),
-    linear-gradient(165deg, #05070f 0%, #0a1126 55%, #060910 100%);
-}
-
-html.mergen-fast-lane .modern-welcome-neural-canvas-wrapper {
-  background:
-    radial-gradient(circle at 62% 34%, rgba(70, 110, 190, 0.16), transparent 55%),
-    linear-gradient(200deg, #060a16 0%, #0a1124 60%, #05080f 100%);
+html.mergen-fast-lane .modern-welcome-bg-grid {
+  display: none;
 }
