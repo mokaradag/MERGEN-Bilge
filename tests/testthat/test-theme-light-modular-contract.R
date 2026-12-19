@@ -108,7 +108,6 @@
 # Bunlar dışında her tema kuralı html[data-theme="light"] kapsamında olmalı.
 .theme_light_unscoped_allowlist_patterns <- c(
   "^\\.highcharts-grid-line",
-  "^\\.stt-modal(-header)? \\.modal-title",
   "^\\.(month-group|gallery-month-group|saved-chats-month-group|image-gallery-month-group)",
   "^\\.(saved-chats-month-count|month-count-badge)"
 )
@@ -279,7 +278,7 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
   #   .modern-welcome-motif    -> R/welcome_screen_modern.R
   #   .input-wrapper           -> chat giriş alanı
   #   .message-actions         -> R mesaj eylem butonları
-  #   .tag-like                -> geri bildirim modal etiketleri
+  #   .tag-like                -> geri bildirim modalı (feedback_modal.css)
   #   .cc-tool-block           -> Bilge Yolaç araç blokları (claude_code.js)
   #   .mode-card               -> deneyim modu kartları
   #   .destek-nps-btn          -> R/module_destek_geri_bildirim.R (NPS 0-10)
@@ -307,14 +306,26 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
   expect_true(grepl("#chat_content_container", chat_txt, fixed = TRUE),
               info = "Söyleşi konteyneri kuralı chat dosyasında olmalı.")
 
+  # Geri bildirim ve sesli giriş pencereleri iki temada kendi dosyalarında
+  # belirteçlerle çizilir; açık tema dosyası onlar için geçersiz kılma taşımaz.
   modals_txt <- .read_repo_text_theme_light("www/css/theme_light_modals.css")
-  expect_true(grepl(".tag-like.active", modals_txt, fixed = TRUE),
-              info = "tag-like.active kuralı (pozitif feedback) olmalı.")
-  expect_true(
-    grepl("22, 163, 74", modals_txt, fixed = TRUE) ||
-      grepl("#15803d", modals_txt, fixed = TRUE),
-    info = "Pozitif feedback aktif etiketi yeşil ton kullanmalı."
+  expect_false(grepl(".feedback-modal", modals_txt, fixed = TRUE))
+  expect_false(grepl(".stt-", modals_txt, fixed = TRUE))
+  feedback_txt <- .read_repo_text_theme_light("www/css/feedback_modal.css")
+  like_rule <- regmatches(
+    feedback_txt,
+    regexpr("\\.tag-like\\.active \\{[^}]*\\}", feedback_txt)
   )
+  dislike_rule <- regmatches(
+    feedback_txt,
+    regexpr("\\.tag-dislike\\.active \\{[^}]*\\}", feedback_txt)
+  )
+  expect_length(like_rule, 1L)
+  expect_length(dislike_rule, 1L)
+  expect_true(grepl("var(--color-success", like_rule, fixed = TRUE),
+              info = "Olumlu etiket yeşil başarı belirtecini kullanmalı.")
+  expect_true(grepl("var(--color-danger", dislike_rule, fixed = TRUE),
+              info = "Olumsuz etiket kırmızı tehlike belirtecini kullanmalı.")
 
   bilge_txt <- .read_repo_text_theme_light("www/css/theme_light_bilge_yolac.css")
   # Araç satırları iki temada belirteçlerle çizilir; açık tema dosyası cam

@@ -39,7 +39,7 @@ feedbackUI <- function(id) {
           h4("Ek yorumunuz"),
           tags$textarea(
             id = ns("feedback_comment"),
-            class = "feedback-textarea",
+            class = "form-control feedback-textarea",
             placeholder = "Düşüncelerinizi buraya yazabilirsiniz...",
             rows = 4
           )

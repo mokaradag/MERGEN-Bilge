@@ -304,10 +304,6 @@ html:not([data-theme="light"]) .highcharts-grid-line {
   stroke-opacity: 0.40 !important;
 }
 
-html[data-theme="light"] #stt_status {
-  color: var(--color-text-soft, #1f2a44) !important;
-}
-
 html[data-theme="light"] [data-health-tooltip]::before {
   border-top-color: var(--color-border, #d8dde7) !important;
   background: rgba(15, 28, 51, 0.96) !important;
@@ -356,11 +352,6 @@ html[data-theme="light"] .panel-card {
   background: #ffffff !important;
   color: var(--color-text, #0f1c33) !important;
   border: 1px solid rgba(0, 48, 135, 0.10) !important;
-}
-
-html[data-theme="light"] #file_preview_modal .close {
-  color: #ffffff !important;
-  opacity: 0.85;
 }
 
 html[data-theme="light"] .analysis-detail-select {
@@ -477,44 +468,6 @@ html[data-theme="light"] .cm-builtin {
 
 html[data-theme="light"] .CodeMirror-selected {
   background: rgba(0, 48, 135, 0.12) !important;
-}
-
-html[data-theme="light"] .btn-feedback-cancel {
-  background: rgba(255, 255, 255, 0.96) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1px solid rgba(15, 28, 51, 0.18) !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.06);
-  font-weight: 500;
-}
-
-html[data-theme="light"] .btn-feedback-cancel:hover {
-  background: rgba(15, 28, 51, 0.06) !important;
-  border-color: rgba(15, 28, 51, 0.36) !important;
-}
-
-html[data-theme="light"] .btn-feedback-submit {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid var(--mb-brand-primary, #003087) !important;
-  font-weight: 600 !important;
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.22);
-}
-
-html[data-theme="light"] .btn-feedback-submit:hover {
-  background: linear-gradient(135deg, var(--mb-brand-primary-alt, #002D7A) 0%, var(--mb-brand-accent, #FF5620) 100%) !important;
-  box-shadow: 0 6px 18px rgba(0, 48, 135, 0.30);
-}
-
-html[data-theme="light"] #file_preview_modal {
-  color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] #stt_modal .close {
-  color: #ffffff !important;
-  background: rgba(255, 255, 255, 0.12) !important;
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
-  border-radius: 8px;
-  padding: 4px 10px;
 }
 
 html[data-theme="light"] .tooltip::before {

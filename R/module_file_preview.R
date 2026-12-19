@@ -167,12 +167,12 @@ filePreviewServer <- function(id) {
           nesli = as.integer(session$userData$kimlik_nesli %||% 0L)[1]
         )
 
-        # Dosya adındaki && ayırıcısını " - " ile değiştir ve başlık stili uygula
+        # Dosya adındaki && ayırıcısını " - " ile değiştir; renkler temadan gelir
         display_name <- gsub("\\s*&&\\s*", " - ", file_storage$preview_file$name)
         modalTitle <- tags$span(
-          tags$span("Dosya Önizleme:", style = "color: #a5b4fc; font-weight: 600;"),
-          " ",
-          tags$span(display_name, style = "color: #e5e7eb; font-weight: 400;")
+          class = "file-preview-title",
+          tags$span(class = "file-preview-title-label", "Dosya Önizleme"),
+          tags$span(class = "file-preview-title-name", display_name)
         )
 
         # Modal alt bilgi (footer) tasarımı
@@ -222,43 +222,30 @@ filePreviewServer <- function(id) {
             )
 
             pdf_url <- paste0(pdf_url, "&preview_token=", veri_jetonlari[[pdf_obj_name]])
-            # Bilgi modalı göster (İndir butonu devre dışı — dosya zaten yeni sekmede)
+            # Bilgi modalı göster (dosya zaten yeni sekmede açık)
             showModal(modalDialog(
               title = modalTitle,
               div(
-                style = "text-align: center; padding: 30px;",
-                tags$i(class = "fas fa-external-link-alt fa-3x",
-                       style = "color: #a5b4fc; margin-bottom: 15px; display: block;"),
-                tags$h4(
-                  "PDF yeni sekmede açıldı",
-                  style = "color: #e5e7eb;"
-                ),
+                class = "file-preview-state",
+                tags$i(class = "fas fa-up-right-from-square", `aria-hidden` = "true"),
+                tags$h4("PDF yeni sekmede açıldı"),
                 tags$p(
                   sprintf(
                     "Bu dosya (%.1f MB) boyutu nedeniyle tarayıcınızın PDF görüntüleyicisinde açıldı.",
                     fsize / (1024 * 1024)
-                  ),
-                  style = "color: #9ca3af; font-size: 14px;"
+                  )
                 ),
                 tags$p(
                   tags$a(
-                    href = pdf_url, target = "_blank",
-                    style = "color: #a5b4fc; text-decoration: underline;",
+                    href = pdf_url, target = "_blank", rel = "noopener noreferrer",
+                    class = "file-preview-link",
                     "Sekme açılmadıysa buraya tıklayın"
-                  ),
-                  style = "margin-top: 10px; font-size: 13px;"
+                  )
                 )
               ),
               size = "m", easyClose = TRUE,
-              footer = tagList(
-                tags$button(
-                  class = "btn btn-modern btn-primary",
-                  disabled = "disabled",
-                  style = "opacity: 0.5; cursor: not-allowed;",
-                  tags$i(class = "fas fa-download"), " İndir"
-                ),
-                modalButton("Kapat")
-              )
+              # Dosya yeni sekmede açık olduğundan burada yalnız kapatma vardır
+              footer = modalButton("Kapat")
             ))
 
             # Yeni sekmede aç
@@ -483,16 +470,15 @@ filePreviewServer <- function(id) {
             tags$pre(paste(content, collapse = "\n"), class = "file-preview-text")
           } else {
             tags$div(
-              class = "file-preview-empty",
-              style = "text-align:center; padding: 30px; color:#9ca3af;",
-              tags$i(class = "fas fa-file-alt fa-2x", style = "margin-bottom:10px; display:block;"),
+              class = "file-preview-state",
+              tags$i(class = "fas fa-file-lines", `aria-hidden` = "true"),
               tags$p("Dosya içeriği boş veya görüntülenemiyor.")
             )
           }
 
           showModal(modalDialog(
             title = modalTitle,
-            div(style = "max-height: 500px; overflow-y: auto;", preview_body),
+            div(class = "file-preview-scroll", preview_body),
             size = "l", easyClose = TRUE, footer = footer
           ))
 
@@ -543,12 +529,8 @@ filePreviewServer <- function(id) {
           showModal(modalDialog(
             title = modalTitle,
             div(
-              style = "text-align: center; max-height: 520px; overflow: auto;",
-              tags$img(
-                src = img_url,
-                alt = display_name,
-                style = "max-width: 100%; max-height: 500px; height: auto; border-radius: 8px;"
-              )
+              class = "file-preview-image",
+              tags$img(src = img_url, alt = display_name)
             ),
             size = "l", easyClose = TRUE, footer = footer
           ))
@@ -557,11 +539,10 @@ filePreviewServer <- function(id) {
           # Desteklenmeyen Dosya Türleri İçin Uyarı
           showModal(modalDialog(
             title = modalTitle,
-            div(class = "unsupported-preview",
-                tags$div(style = "text-align: center; padding: 40px;",
-                         tags$i(class = "fas fa-file fa-4x", style = "color: #666; margin-bottom: 20px;"),
-                         tags$h4("Desteklenmeyen Dosya Türü"),
-                         tags$p("Bu dosya türü için önizleme desteklenmiyor."))),
+            div(class = "file-preview-state",
+                tags$i(class = "fas fa-file", `aria-hidden` = "true"),
+                tags$h4("Desteklenmeyen Dosya Türü"),
+                tags$p("Bu dosya türü için önizleme desteklenmiyor.")),
             size = "m", easyClose = TRUE, footer = footer
           ))
         }

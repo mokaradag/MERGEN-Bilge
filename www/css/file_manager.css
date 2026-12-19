@@ -136,39 +136,91 @@
   color: #ff416c !important;
 }
 
-/* Dosya Önizleme Stilleri */
+/* Dosya önizleme penceresi: başlık, metin, görsel ve durum iletileri.
+   Renkler iki temada belirteçlerden gelir. */
+.file-preview-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.file-preview-title-label {
+  flex: 0 0 auto;
+  color: var(--color-text-dim);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.file-preview-title-name {
+  overflow: hidden;
+  color: var(--color-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file-preview-scroll {
+  max-height: 500px;
+  overflow-y: auto;
+}
+
 .file-preview-text {
-  background: var(--background-dark);
-  color: var(--text-secondary);
-  padding: 20px;
-  border-radius: 8px;
-  max-height: none;
-  overflow: visible;
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-code-bg);
+  color: var(--color-code-fg);
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
-
-
-
-
-
-.excel-preview {
-  max-height: 60vh;
+.file-preview-image {
+  max-height: 520px;
   overflow: auto;
-}
-
-
-.unsupported-preview {
   text-align: center;
-  padding: 40px;
-  color: var(--text-muted);
 }
 
-.unsupported-preview i {
-  color: var(--text-muted);
-  margin-bottom: 16px;
+.file-preview-image img {
+  max-width: 100%;
+  max-height: 500px;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+/* Boş, desteklenmeyen ve yeni sekmede açılan dosya durumları */
+.file-preview-state {
+  padding: 32px 16px;
+  color: var(--color-text-soft);
+  text-align: center;
+}
+
+.file-preview-state i {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--color-text-dim);
+  font-size: 28px;
+}
+
+.file-preview-state h4 {
+  margin: 0 0 6px;
+  color: var(--color-text);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.file-preview-state p {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+}
+
+.file-preview-link {
+  color: var(--color-selection-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Dosya indirme butonu stili */

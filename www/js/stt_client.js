@@ -26,7 +26,6 @@ window.STT_Client = (function() {
     let dbElement = null;
     let startTime = 0;
     let timerInterval = null;
-    let accentColor = '#7C4DFF';
     
     // Config
     const CHUNK_INTERVAL_MS = 3000;
@@ -96,10 +95,11 @@ window.STT_Client = (function() {
         LISTENING: 'LISTENING'
     };
     
-    // Modern colors (Blue/Purple/Pink gradients) independent of character theme
+    // Sakin kurumsal tonlar: dinlerken mavi/turkuaz, beklerken gri; parıltı
+    // ve parçacık yoktur. Persona renginden bağımsızdır.
     const VIS_CONFIGS = {
-        LISTENING:  { colors: ['#22d3ee', '#3b82f6', '#06b6d4'], speed: 1.2, ampMult: 1.0, tension: 0.8, glow: 15, particleRate: 0.2 },
-        IDLE:       { colors: ['#475569', '#64748b', '#94a3b8'], speed: 0.4, ampMult: 0.2, tension: 0.5, glow: 0, particleRate: 0 }
+        LISTENING:  { colors: ['#3f6fc4', '#5b8def', '#2a97a0'], speed: 1.0, ampMult: 1.0, tension: 0.8 },
+        IDLE:       { colors: ['#64748b', '#7c8aa0', '#94a3b8'], speed: 0.4, ampMult: 0.2, tension: 0.5 }
     };
 
     let currentMode = MODES.IDLE;
@@ -107,7 +107,6 @@ window.STT_Client = (function() {
     let height = 0;
     let time = 0;
     let strands = [];
-    let particles = [];
     let smoothedVolume = 0;
     let smoothedFreqs = new Array(64).fill(0);
     
@@ -134,14 +133,7 @@ window.STT_Client = (function() {
 		canvasElement = document.getElementById(canvasId);
 		timerElement = timerId ? document.getElementById(timerId) : null;
         dbElement = dbId ? document.getElementById(dbId) : null;
-        accentColor = config.accentColor || '#7C4DFF';
-        
-        // 1. Set Avatar Border Color Dynamically
-        const avatarEl = document.querySelector('.stt-avatar');
-        if (avatarEl) {
-            avatarEl.style.borderColor = accentColor;
-        }
-        
+
         if(!canvasElement) {
             restoreMusicAfterSTT();
             return;
@@ -157,7 +149,6 @@ window.STT_Client = (function() {
         
         // Initialize Visualizer Elements
         strands = generateStrands(40);
-        particles = [];
         
         // Start Microphone
         navigator.mediaDevices.getUserMedia({ audio: true })
@@ -277,13 +268,13 @@ window.STT_Client = (function() {
         
         // --- DRAWING ---
         canvasCtx.clearRect(0, 0, width, height);
-        canvasCtx.globalCompositeOperation = 'lighter';
+        canvasCtx.globalCompositeOperation = 'source-over';
         canvasCtx.lineCap = 'round';
         canvasCtx.lineJoin = 'round';
         
         const centerY = height / 2;
         
-        // 1. Draw Strands
+        // Dalga iplikleri
         strands.forEach((strand, idx) => {
              const freqIndex = idx % 20;
              const freqVal = (smoothedFreqs[freqIndex] || 0) / 255;
@@ -324,39 +315,7 @@ window.STT_Client = (function() {
              canvasCtx.strokeStyle = baseColor;
              canvasCtx.lineWidth = 1.5;
              canvasCtx.globalAlpha = opacity;
-             canvasCtx.shadowBlur = config.glow;
-             canvasCtx.shadowColor = baseColor;
              canvasCtx.stroke();
-             canvasCtx.globalAlpha = 1.0;
-             canvasCtx.shadowBlur = 0;
-        });
-        
-        // 2. Particles
-        if (Math.random() < config.particleRate * renderVol * 2) {
-            particles.push({
-               x: width / 2 + (Math.random() - 0.5) * width * 0.5,
-               y: centerY + (Math.random() - 0.5) * 50,
-               vx: (Math.random() - 0.5) * 2,
-               vy: (Math.random() - 0.5) * 2,
-               life: 1.0,
-               size: Math.random() * 2 + 1,
-               color: config.colors[Math.floor(Math.random() * config.colors.length)]
-            });
-        }
-        
-        particles.forEach((p, i) => {
-            p.x += p.vx;
-            p.y += p.vy;
-            p.life -= 0.02;
-            p.size *= 0.95;
-            
-            if(p.life <= 0) { particles.splice(i, 1); return; }
-            
-            canvasCtx.beginPath();
-            canvasCtx.arc(p.x, p.y, p.size, 0, Math.PI*2);
-            canvasCtx.fillStyle = p.color;
-            canvasCtx.globalAlpha = p.life * renderVol;
-            canvasCtx.fill();
         });
         canvasCtx.globalAlpha = 1.0;
     }

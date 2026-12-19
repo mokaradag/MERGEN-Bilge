@@ -1,243 +1,275 @@
-/* www/css/stt.css */
+/* ============================================================
+ * Başlık: Sesli İletişim penceresi
+ * Dosya: www/css/stt.css
+ * Açıklama: Ortak modal yüzeyi üzerinde sade düzen; renkler iki temada
+ *           tema belirteçlerinden gelir, sabit renk ve parıltı yoktur.
+ * ============================================================ */
 
-.stt-modal-dialog .modal-content {
-    background-color: #1a1a1a; 
-    border: 1px solid #333;
-    border-radius: 16px;
-    box-shadow: 0 15px 40px rgba(0,0,0,0.6);
-    color: #f0f0f0;
-    /* Font ailesi düzeltildi: Segoe UI, sans-serif */
-    font-family: var(--font-sans);
+/* Başlık ortak modal biçimini kullanır; simge sakin vurgu tonundadır. */
+.stt-modal-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
 }
 
-.stt-modal-header {
-    font-size: 1.4rem;
-    font-weight: 600;
-    color: #fff;
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid #333;
-    padding-bottom: 12px;
-    margin-bottom: 8px;
+.stt-modal-header i {
+    color: var(--color-selection-ink);
+    font-size: 16px;
 }
 
 .stt-modal-body {
-    padding: 5px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
 }
 
-/* --- YENİ GÖRSELLEŞTİRİCİ DÜZENİ --- */
+/* --- Görselleştirici: dalga solda, persona ve sayaçlar sağda --- */
 .stt-visualizer-wrapper {
     display: flex;
-    height: 130px;
-    background: #111;
-    border: 1px solid #333;
-    border-radius: 12px;
+    height: 112px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-2);
     overflow: hidden;
-    transition: border-color 0.3s;
+    transition: opacity 0.2s ease;
 }
 
 .stt-visualizer-wrapper.paused-mode {
-    opacity: 0.7;
-    filter: grayscale(0.5);
+    opacity: 0.72;
 }
 
 .stt-vis-canvas-container {
-    flex-grow: 1;
     position: relative;
-    width: 100%; /* Tam genişlik */
-    background: #09090b; /* SonicPulse arka planıyla uyumlu */
+    flex: 1 1 auto;
+    min-width: 0;
     overflow: hidden;
 }
 
 .stt-vis-canvas-container canvas {
+    display: block;
     width: 100%;
     height: 100%;
-    display: block;
 }
 
-/* Sağdaki Panel (Karakter & Stats) */
 .stt-vis-info-panel {
-    width: 240px;
-    min-width: 240px;
-    background: #181818;
-    border-left: 1px solid #2a2a2a;
     display: flex;
+    flex: 0 0 236px;
     flex-direction: column;
     justify-content: center;
-    padding: 15px;
-    box-shadow: -5px 0 15px rgba(0,0,0,0.2);
+    gap: 12px;
+    padding: 14px 16px;
+    border-left: 1px solid var(--color-border);
+    background: var(--color-surface);
 }
 
 .stt-char-badge {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 12px;
+    gap: 10px;
+    min-width: 0;
 }
 
 .stt-avatar {
-    width: 54px; /* Biraz daha büyük */
-    height: 54px;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
     border-radius: 50%;
-    /* Kenarlık rengi JS ile dinamik ayarlanır */
-    border: 3px solid #7C4DFF; 
+    border: 1px solid var(--color-border);
     object-fit: cover;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.4);
 }
 
 .stt-char-text {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    justify-content: center;
+    gap: 3px;
+    min-width: 0;
 }
 
 .stt-char-name {
-    font-size: 20px; /* 22px'den düşürüldü */
-    font-weight: 700;
-    /* Renk satır içi stil (inline style) ile R tarafından yönetiliyor */
-    margin-bottom: 4px;
-    font-family: var(--font-sans);
+    overflow: hidden;
+    color: var(--color-text);
+    font-size: 14px;
+    font-weight: 650;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
-.stt-char-status {
-    font-size: 14px; /* 16px'den düşürüldü */
-    color: #aaa;
-    font-weight: 400;
+/* Durum satırı: kayıtta kırmızı nokta, duraklatınca gri nokta. */
+.stt-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--color-text-soft);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.stt-status::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--color-text-dim);
+}
+
+.stt-status.recording::before {
+    background: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .stt-status.recording::before {
+        animation: sttNokta 1.6s ease-in-out infinite;
+    }
+}
+
+@keyframes sttNokta {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
 }
 
 .stt-tech-stats {
     display: flex;
-    justify-content: space-between;
-    margin-top: auto;
-    background: rgba(0,0,0,0.3);
-    padding: 8px 12px;
-    border-radius: 8px;
-    font-size: 14px; 
-    color: #888;
+    gap: 14px;
+    color: var(--color-text-dim);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
 }
 
 .stt-stat-item i {
     margin-right: 5px;
-    color: #444;
+    opacity: 0.8;
 }
 
-/* --- DURUM METNİ --- */
-#stt_status {
-    text-align: center;
-    font-weight: 600;
-    font-size: 0.9rem;
-    padding: 6px;
-    border-radius: 6px;
-    background: #222;
-    margin-top: -8px;
-    letter-spacing: 0.5px;
-}
-
-.stt-status.recording { color: #ff4d4d; animation: pulse-red 2s infinite; }
-.stt-status.paused { color: #ffa500; }
-
-@keyframes pulse-red {
-    0% { text-shadow: 0 0 0 rgba(255, 77, 77, 0); }
-    50% { text-shadow: 0 0 8px rgba(255, 77, 77, 0.4); }
-    100% { text-shadow: 0 0 0 rgba(255, 77, 77, 0); }
-}
-
-/* --- EDİTÖR --- */
+/* --- Metin alanı: ortak .form-control görünümü, yalnız ölçü --- */
 .stt-editor-container textarea {
-    background-color: #252525 !important;
-    color: #e0e0e0 !important;
-    border: 1px solid #444 !important;
-    border-radius: 8px;
+    min-height: 140px;
+    padding: 10px 12px !important;
     line-height: 1.6;
-    padding: 12px;
     font-family: var(--font-sans) !important;
 }
 
-.stt-editor-container textarea:focus {
-    border-color: #7C4DFF !important;
-    box-shadow: 0 0 0 2px rgba(124, 77, 255, 0.2);
-}
-
-/* Font Boyutu Sınıfları (Ayarlardan gelen) */
+/* Yazı boyutu sınıfları (Ayarlardan gelir) */
 .stt-font-small textarea { font-size: 13px !important; }
 .stt-font-medium textarea { font-size: 15px !important; }
 .stt-font-large textarea { font-size: 17px !important; }
 .stt-font-xlarge textarea { font-size: 19px !important; }
 
-/* --- KONTROLLER --- */
+/* --- Kontroller --- */
 .stt-controls {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
     align-items: center;
-    padding-top: 15px;
-    border-top: 1px solid #333;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-divider);
 }
 
-.stt-controls-left, .stt-controls-right {
+.stt-controls-left,
+.stt-controls-right {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
-/* BUTONLAR - Header Stili Flat Butonlar */
-
-/* Temel Buton Stili */
-.btn-stt-clear, .btn-stt-record, .btn-stt-cancel, .btn-stt-confirm {
-    border: none !important;
-    border-radius: 4px;
-    padding: 6px 16px;
-    font-size: 14px;
-    font-weight: 600;
-    transition: background-color 0.2s ease-in-out;
-    /* Remove all shine effects */
-    box-shadow: none !important;
-    background-image: none !important;
-    text-shadow: none !important;
-    color: #fff !important;
-}
-
-/* Temizle - Gri */
-.btn-stt-clear {
-    background-color: #6c757d !important;
-}
-.btn-stt-clear:hover {
-    background-color: #5a6268 !important;
-}
-
-/* Durdur / Devam Et Genel */
-.btn-stt-record { width: 130px; }
-
-/* Durdur - Turuncu */
-.btn-stt-record.recording { 
-    background-color: #fd7e14 !important; 
-}
-.btn-stt-record.recording:hover {
-    background-color: #e37213 !important;
-}
-
-/* Devam Et - Mavi */
-.btn-stt-record.paused { 
-    background-color: #0d6efd !important; 
-}
-.btn-stt-record.paused:hover {
-    background-color: #0b5ed7 !important;
-}
-
-/* İptal - Kırmızı */
-.btn-stt-cancel {
-    background-color: #dc3545 !important;
-}
-.btn-stt-cancel:hover {
-    background-color: #bb2d3b !important;
-}
-
-/* Onayla ve Gönder - Yeşil */
+.btn-stt-clear,
+.btn-stt-record,
+.btn-stt-cancel,
 .btn-stt-confirm {
-    background-color: #198754 !important;
+    min-height: 34px;
+    padding: 0 14px !important;
+    border-radius: var(--radius-md) !important;
+    font-size: 13.5px;
+    font-weight: 600 !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
-.btn-stt-confirm:hover { 
-    background-color: #157347 !important; 
+
+/* Temizle ve Önceki metin: çerçevesiz sakin düğmeler */
+.btn-stt-clear {
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    color: var(--color-text-soft) !important;
+}
+
+.btn-stt-clear:hover,
+.btn-stt-clear:focus {
+    background: var(--color-hover) !important;
+    color: var(--color-text) !important;
+}
+
+/* Durdur / Devam Et ve İptal: nötr ikincil düğmeler */
+.btn-stt-record,
+.btn-stt-cancel {
+    border: 1px solid var(--color-border-strong) !important;
+    background: var(--color-surface) !important;
+    color: var(--color-text) !important;
+}
+
+.btn-stt-record:hover,
+.btn-stt-record:focus,
+.btn-stt-cancel:hover,
+.btn-stt-cancel:focus {
+    border-color: var(--color-control-border-hover) !important;
+    background: var(--color-hover) !important;
+}
+
+.btn-stt-record {
+    min-width: 112px;
+}
+
+.btn-stt-record.recording i {
+    color: var(--color-danger-ink);
+}
+
+/* Onayla ve Gönder: tek birincil eylem */
+.btn-stt-confirm {
+    border: 1px solid transparent !important;
+    background: var(--color-accent-fill) !important;
+    color: var(--color-accent-fg) !important;
+}
+
+.btn-stt-confirm:hover,
+.btn-stt-confirm:focus {
+    background: color-mix(in oklab, var(--color-accent-fill) 88%, black) !important;
+}
+
+.btn-stt-clear:focus-visible,
+.btn-stt-record:focus-visible,
+.btn-stt-cancel:focus-visible,
+.btn-stt-confirm:focus-visible {
+    outline: 2px solid var(--color-focus) !important;
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+    .stt-visualizer-wrapper {
+        flex-direction: column;
+        height: auto;
+    }
+
+    .stt-vis-canvas-container {
+        height: 72px;
+    }
+
+    .stt-vis-info-panel {
+        flex-basis: auto;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 1px solid var(--color-border);
+        border-left: 0;
+    }
+
+    .stt-controls,
+    .stt-controls-right {
+        width: 100%;
+    }
+
+    .stt-controls-right {
+        justify-content: flex-end;
+    }
 }

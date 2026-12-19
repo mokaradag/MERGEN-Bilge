@@ -16,9 +16,35 @@
   overflow: auto !important;
 }
 
-/* Klavye kısayolları modal stili */
-.shortcuts-modal {
+/* Klavye kısayolları penceresi: ortak modal yüzeyi, sakin tuş etiketleri */
+.shortcuts-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: oklch(18% 0.03 262 / 0.5);
   backdrop-filter: blur(4px);
+}
+
+.shortcuts-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 10000;
+  width: min(440px, calc(100vw - 32px));
+  padding: 20px 22px 18px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+  color: var(--color-text);
+}
+
+.shortcuts-title {
+  margin: 0 0 12px;
+  color: var(--color-text);
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .shortcuts-table {
@@ -27,23 +53,55 @@
 }
 
 .shortcuts-table td {
-  padding: 10px;
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-secondary);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-divider);
+  color: var(--color-text-soft);
+  font-size: 13.5px;
+}
+
+.shortcuts-table tr:last-child td {
+  border-bottom: 0;
 }
 
 .shortcuts-table td:first-child {
-  width: 40%;
+  width: 46%;
 }
 
 .shortcuts-table kbd {
-  background: var(--background-dark);
-  padding: 4px 8px;
-  border-radius: 4px;
-  border: 1px solid var(--border-color);
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-surface-2);
+  box-shadow: none;
+  color: var(--color-text);
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--text-primary);
-  display: inline-block;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.shortcuts-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.shortcuts-close {
+  min-height: 34px;
+  padding: 0 16px !important;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: var(--radius-md) !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  font-weight: 600;
+}
+
+.shortcuts-close:hover,
+.shortcuts-close:focus {
+  border-color: var(--color-control-border-hover) !important;
+  background: var(--color-hover) !important;
+}
+
+.shortcuts-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }

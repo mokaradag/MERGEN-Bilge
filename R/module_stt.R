@@ -257,8 +257,7 @@ sttServer <- function(id, parent_session, settings) {
         # Yedek: varsayılan persona (Emre) bilgisi
         char_info <- list(
           display_name = "EMRE ONAT",
-          image = "characters/avatar/emre/avatar.png",
-          accent = "#7C4DFF"
+          image = "characters/avatar/emre/avatar.png"
         )
       }
 
@@ -273,11 +272,11 @@ sttServer <- function(id, parent_session, settings) {
 
       showModal(modalDialog(
         id = ns("stt_modal"),
-        # Başlık revizyonu: Daha sade, font uyumlu
-        title = tags$div(
+        # Sade başlık: renk ve yazı tipi ortak modal biçiminden gelir
+        title = tags$span(
           class = "stt-modal-header",
-          tags$i(class = "fas fa-microphone-lines", style = "color: #7C4DFF;"),
-          span("Sesli İletişim", style = "margin-left: 12px; font-family: var(--font-sans); letter-spacing: 0.5px;")
+          tags$i(class = "fas fa-microphone-lines", `aria-hidden` = "true"),
+          "Sesli İletişim"
         ),
         footer = NULL,
         size = "l",
@@ -303,11 +302,14 @@ sttServer <- function(id, parent_session, settings) {
               class = "stt-vis-info-panel",
               div(
                 class = "stt-char-badge",
-                tags$img(src = char_info$image, class = "stt-avatar"),
+                # Persona görseli yoksa kırık resim yerine yalnız ad görünür
+                tags$img(src = char_info$image, class = "stt-avatar", alt = "",
+                         onerror = "this.hidden = true;"),
                 div(
                   class = "stt-char-text",
-                  div(class = "stt-char-name", style = paste0("color: ", char_info$accent, ";"), char_info$display_name),
-                  div(class = "stt-char-status", "Dinliyorum...")
+                  div(class = "stt-char-name", char_info$display_name),
+                  # Tek durum satırı: kayıt sırasında kırmızı nokta, duraklatınca gri
+                  div(id = ns("stt_status"), class = "stt-status recording", role = "status", "Mikrofon Açık")
                 )
               ),
               # Teknik veriler
@@ -318,8 +320,6 @@ sttServer <- function(id, parent_session, settings) {
               )
             )
           ),
-
-          div(id = ns("stt_status"), class = "stt-status recording", "Mikrofon Açık"),
 
           # --- METİN ALANI ---
           div(
@@ -343,13 +343,13 @@ sttServer <- function(id, parent_session, settings) {
             div(
               class = "stt-controls-left",
               if (!is.null(onceki_ret)) actionButton(ns("onceki_btn"), "Önceki metni getir", class = "btn-stt-clear"),
-              actionButton(ns("clear_btn"), "Temizle", icon = icon("trash-can"), class = "btn-stt-clear"),
+              actionButton(ns("clear_btn"), "Temizle", class = "btn-stt-clear"),
               actionButton(ns("toggle_record_btn"), "Durdur", icon = icon("stop"), class = "btn-stt-record recording")
             ),
             div(
               class = "stt-controls-right",
-              actionButton(ns("dismiss_btn"), "İptal", icon = icon("xmark"), class = "btn-stt-cancel"),
-              actionButton(ns("accept_btn"), "Onayla ve Gönder", icon = icon("paper-plane"), class = "btn-stt-confirm")
+              actionButton(ns("dismiss_btn"), "İptal", class = "btn-stt-cancel"),
+              actionButton(ns("accept_btn"), "Onayla ve Gönder", class = "btn-stt-confirm")
             )
           )
         )
@@ -366,8 +366,7 @@ sttServer <- function(id, parent_session, settings) {
             canvasId = ns("visualizer_canvas"),
             timerId = ns("stt_timer"),
             dbId = ns("stt_db_indicator"),
-            nsPrefix = id,
-            accentColor = char_info$accent %||% "#7C4DFF"
+            nsPrefix = id
           ))
         }
       })
@@ -420,7 +419,6 @@ sttServer <- function(id, parent_session, settings) {
         shinyjs::runjs(sprintf("$('#%s').removeClass('recording').addClass('paused');", ns("toggle_record_btn")))
         shinyjs::runjs(sprintf("window.STT_Client.stopRecording('%s');", id))
         shinyjs::runjs(sprintf("$('#%s').text('Duraklatıldı').removeClass('recording').addClass('paused');", ns("stt_status")))
-        shinyjs::runjs(sprintf("$('.stt-char-status').text('Bekliyor');"))
         shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').addClass('paused-mode');"))
       } else {
         # --- BAŞLATMA İŞLEMİ (Devam Et) ---
@@ -447,7 +445,6 @@ sttServer <- function(id, parent_session, settings) {
         shinyjs::runjs(sprintf("$('#%s').removeClass('paused').addClass('recording');", ns("toggle_record_btn")))
         shinyjs::runjs(sprintf("window.STT_Client.startRecording('%s');", id))
         shinyjs::runjs(sprintf("$('#%s').text('Mikrofon Açık').removeClass('paused').addClass('recording');", ns("stt_status")))
-        shinyjs::runjs(sprintf("$('.stt-char-status').text('Dinliyorum...');"))
         shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').removeClass('paused-mode');"))
       }
     })
@@ -475,7 +472,10 @@ sttServer <- function(id, parent_session, settings) {
       if (!nzchar(api_key)) {
         api_key <- session$userData$ai_api_key
       }
-      if (!nzchar(api_key)) return(NULL)
+      # Kurum anahtarıyla girişte yuva NULL olabilir; NULL/skaler olmayan değer
+      # if() içinde oturumu düşürmemeli, boş anahtar gibi ele alınır.
+      if (!is.character(api_key) || length(api_key) != 1L ||
+          is.na(api_key) || !nzchar(api_key)) return(NULL)
       api_key <- trimws(api_key)
 
       # Çeviri, gönderim anındaki üretim jetonu ile ilişkilendirilir; böylece

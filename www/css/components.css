@@ -234,6 +234,30 @@
   margin-left: 0;
 }
 
+/* Kapat/İptal (Bootstrap btn-default) iki temada nötr ikincil düğmedir;
+   koyu temada beyaz Bootstrap düğmesi olarak kalmaz. */
+.modal-footer .btn-default {
+  min-height: 32px;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: var(--radius-md) !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  font-weight: 550;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.modal-footer .btn-default:hover,
+.modal-footer .btn-default:focus {
+  border-color: var(--color-control-border-hover) !important;
+  background: var(--color-hover) !important;
+}
+
+.modal-footer .btn-default:focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 2px;
+}
+
 /* Yan eylem (ör. yeniden dene) solda, ana eylemlerden ayrı durur. */
 .modal-footer > .modal-footer-aside {
   margin-right: auto;

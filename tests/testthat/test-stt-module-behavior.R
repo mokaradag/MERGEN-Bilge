@@ -599,6 +599,56 @@ test_that("audio_chunk: kabul açık olsa bile API anahtarı yoksa STT çağrıs
   )
 })
 
+test_that("audio_chunk: kurum anahtarıyla girişte (anahtar yuvası NULL) oturum çökmez ve STT çağrısı yapılmaz", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("httr")
+
+  kayit <- new.env()
+  kayit$post <- 0L
+
+  withr::local_envvar(c(
+    LOCAL_STT_ENDPOINT = "",
+    LOCAL_STT_MODEL = "",
+    LOCAL_STT_API_KEY = ""
+  ))
+
+  shiny::testServer(
+    .stt_env$sttServer,
+    args = list(id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()),
+    {
+      # Kişisel anahtar girilmedi: yuva hiç atanmaz (NULL).
+      expect_null(session$userData$ai_api_key)
+
+      testthat::local_mocked_bindings(
+        runjs = function(code, ...) invisible(NULL),
+        delay = function(ms, expr) expr,
+        .package = "shinyjs"
+      )
+      testthat::local_mocked_bindings(
+        showModal = function(...) invisible(NULL),
+        .package = "shiny"
+      )
+      testthat::local_mocked_bindings(
+        POST = function(...) {
+          kayit$post <- kayit$post + 1L
+          structure(list(), class = "response")
+        },
+        .package = "httr"
+      )
+
+      hatalar <- character()
+      session$onUnhandledError(function(e) hatalar <<- c(hatalar, conditionMessage(e)))
+
+      session$returned$start_session()
+      # Eskiden burada "argument is of length zero" ile oturum düşüyordu.
+      expect_no_error(session$setInputs(audio_chunk = "ZHVtbXk="))
+      expect_identical(hatalar, character())
+      expect_false(session$isClosed())
+      expect_identical(kayit$post, 0L)
+    }
+  )
+})
+
 # ------------------------------------------------------------------------------
 # Kabul sınırları: parça boyutu ve uçuştaki iş sayısı
 # ------------------------------------------------------------------------------
