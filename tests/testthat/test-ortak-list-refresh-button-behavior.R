@@ -14,6 +14,8 @@ testthat::test_that("Ortak Söyleşiler 'Yenile' düğmesi önbelleği atlayıp 
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
   kok <- resolve_repo_root_for_tests()
   source(file.path(kok, "R", "module_ortak_calismalar.R"), encoding = "UTF-8", local = env)
+  # Liste satırı rol adı ve zaman etiketi için saf sunum yardımcıları.
+  source(file.path(kok, "R", "helpers_ortak_oturum_sunum.R"), encoding = "UTF-8", local = env)
   kayit <- new.env()
   kayit$okuma <- 0L
   # Üretimdeki önbellek yardımcısı; yalnızca DB liste okuması taklittir ve her
@@ -66,6 +68,8 @@ testthat::test_that("Ortak Söyleşiler okuma hatası boş liste gibi gösterilm
   kok <- resolve_repo_root_for_tests()
   # Gerçek modül ve gerçek önbellek yardımcısı; yalnızca DB liste okuması taklittir.
   source(file.path(kok, "R", "module_ortak_calismalar.R"), encoding = "UTF-8", local = env)
+  # Liste satırı rol adı ve zaman etiketi için saf sunum yardımcıları.
+  source(file.path(kok, "R", "helpers_ortak_oturum_sunum.R"), encoding = "UTF-8", local = env)
   env$ortak_db_sohbet_listesi_onbellekten <- local({
     yardimci_env <- new.env(parent = env)
     source(file.path(kok, "R", "helpers_ortak_oturum_db.R"), encoding = "UTF-8", local = yardimci_env)
@@ -119,6 +123,8 @@ testthat::test_that("MB_Ortak* tabloları kurulmamışken listeler okuma hatası
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
   kok <- resolve_repo_root_for_tests()
   source(file.path(kok, "R", "module_ortak_calismalar.R"), encoding = "UTF-8", local = env)
+  # Liste satırı rol adı ve zaman etiketi için saf sunum yardımcıları.
+  source(file.path(kok, "R", "helpers_ortak_oturum_sunum.R"), encoding = "UTF-8", local = env)
   kayit <- new.env()
   kayit$okuma <- 0L
   kayit$hazir <- FALSE
@@ -160,6 +166,8 @@ testthat::test_that("olumsuz tablo sonucu önbellekteyken Yenile tabloları yeni
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
   kok <- resolve_repo_root_for_tests()
   source(file.path(kok, "R", "module_ortak_calismalar.R"), encoding = "UTF-8", local = env)
+  # Liste satırı rol adı ve zaman etiketi için saf sunum yardımcıları.
+  source(file.path(kok, "R", "helpers_ortak_oturum_sunum.R"), encoding = "UTF-8", local = env)
   # Üretimdeki tablo yoklaması ve olumsuz önbelleği; yalnızca bağlantı ve tablo varlığı taklittir.
   yardimci <- new.env(parent = env)
   source(file.path(kok, "R", "helpers_ortak_oturum_db.R"), encoding = "UTF-8", local = yardimci)
@@ -229,6 +237,8 @@ testthat::test_that("Ortak Söyleşiler önbelleği oturum sahibi değişince (k
   kok <- resolve_repo_root_for_tests()
   source(file.path(kok, "R", "helpers_user_session_identity.R"), encoding = "UTF-8", local = env)
   source(file.path(kok, "R", "module_ortak_calismalar.R"), encoding = "UTF-8", local = env)
+  # Liste satırı rol adı ve zaman etiketi için saf sunum yardımcıları.
+  source(file.path(kok, "R", "helpers_ortak_oturum_sunum.R"), encoding = "UTF-8", local = env)
   kayit <- new.env(); kayit$okuma <- 0L
   env$ortak_db_sohbet_listesi_onbellekten <- function(onbellek, kullanici_id, ttl_sn = 60) {
     if (!is.null(onbellek$df) && identical(onbellek$uid, kullanici_id)) return(onbellek$df)

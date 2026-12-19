@@ -31,8 +31,8 @@ ortakCalismalarUI <- function(id, sayfa = "hub") {
       class = "ortak-calismalar-container",
       `data-oo-sayfa` = sayfa,
 
-      # Sayfa başlığı standart uygulama başlık desenini izler (ikon YOK; diğer
-      # sayfalarla aynı hizalama). ORTAK rozeti Yönetici/AJAN pill diliyle stillenir.
+      # Sayfa başlığı standart uygulama başlık desenini izler (Bilge Yolaç
+      # Oturumları ile aynı: başlık + sessiz Yenile + birincil eylem).
       div(
         class = "chat-header settings-header-fixed oo-page-header",
         div(
@@ -41,38 +41,40 @@ ortakCalismalarUI <- function(id, sayfa = "hub") {
         ),
         div(
           class = "chat-header-right oo-header-aksiyonlar",
+          actionButton(
+            ns(paste0("yenile_", sayfa)),
+            label = tagList(icon("arrows-rotate"), span(class = "btn-text", "Yenile")),
+            class = "btn-modern chat-icon-btn oo-btn-yenile",
+            title = "Listeyi yenile",
+            `aria-label` = "Ortak oturum listesini yenile"
+          ),
           if (identical(sayfa, "hub")) {
             actionButton(
               ns("yeni_ortak_oturum"),
-              label = tagList(icon("plus"), span("Yeni Ortak Oturum")),
+              label = tagList(icon("plus"), span("Yeni ortak oturum")),
               class = "btn-modern btn-primary oo-btn-yeni",
               `aria-label` = "Yeni ortak oturum oluştur"
             )
-          } else {
-            NULL
-          },
-          actionButton(
-            ns(paste0("yenile_", sayfa)),
-            label = tagList(icon("sync"), span("Yenile")),
-            class = "btn-modern oo-btn-yenile",
-            `aria-label` = "Ortak oturum listesini yenile"
-          )
+          }
         )
       ),
 
       if (identical(sayfa, "hub")) {
         tagList(
-          # Filtre butonları ve liste yalnızca oda KAPALIYKEN görünür; oda
-          # açıkken CSS (.oo-oda-acik) bunları gizler, böylece aktif oda
-          # dikeyde tüm alanı kullanır (bkz. hub_oda_acik observer).
+          # Süzgeç ve liste yalnızca oda KAPALIYKEN görünür; oda açıkken CSS
+          # (.oo-oda-acik) bunları gizler (bkz. hub_oda_acik observer).
           div(
             class = "oo-hub-liste-alani",
             div(
-              class = "oo-hub-filtreler",
+              class = "mb-segmented oo-hub-filtreler",
               radioButtons(
                 ns("hub_filtre"),
-                label = NULL,
-                choices = c("Tümü", "Davetlerim", "Arşivlenmiş Ortak Oturumlar"),
+                label = "Görünüm",
+                choices = c(
+                  "Tümü" = "Tümü",
+                  "Davetlerim" = "Davetlerim",
+                  "Arşiv" = "Arşivlenmiş Ortak Oturumlar"
+                ),
                 selected = "Tümü",
                 inline = TRUE
               )
@@ -82,18 +84,34 @@ ortakCalismalarUI <- function(id, sayfa = "hub") {
           uiOutput(ns("oda_alani"), class = "oo-oda-alani")
         )
       } else if (identical(sayfa, "sohbet")) {
-        div(class = "oo-oturum-listesi", uiOutput(ns("liste_sohbet")))
+        div(class = "oo-hub-liste-alani", div(class = "oo-oturum-listesi", uiOutput(ns("liste_sohbet"))))
       } else {
-        div(class = "oo-oturum-listesi", uiOutput(ns("liste_bilge_yolac")))
+        div(class = "oo-hub-liste-alani", div(class = "oo-oturum-listesi", uiOutput(ns("liste_bilge_yolac"))))
       }
     )
   )
 }
 
-# --- SAF liste kartı üreticileri ---------------------------------------------------
+# --- SAF liste satırı üreticileri ---------------------------------------------------
 
-# Ortak oturum liste kartı. Eylem butonları JS delegasyonuyla (data-oo-*)
-# namespaceli Shiny inputlarına bağlanır; tüm metinler escape edilir.
+# Tek çerçeveli liste kabuğu + sütun başlığı (Bilge Yolaç Oturumları deseni).
+oo_liste_kabugu <- function(satirlar, davet = FALSE) {
+  div(
+    class = paste("oo-liste", if (isTRUE(davet)) "oo-liste-davet" else NULL),
+    if (!isTRUE(davet)) {
+      div(
+        class = "oo-liste-baslik",
+        `aria-hidden` = "true",
+        tags$span("Oturum"), tags$span("Tür"), tags$span("Katılımcı"), tags$span("Son etkinlik"), tags$span()
+      )
+    },
+    div(class = "oo-liste-govde", role = "list", satirlar)
+  )
+}
+
+# Ortak oturum liste satırı. Satıra tıklamak odayı açar; eylem düğmeleri JS
+# delegasyonuyla (data-oo-*) namespaceli Shiny inputlarına bağlanır; tüm
+# metinler escape edilir.
 oo_liste_karti <- function(satir, ac_input_id, arsiv_input_id, arsivde = FALSE) {
   oturum_id <- suppressWarnings(as.integer(satir$OrtakOturumID %||% NA_integer_)[1])
   baslik <- as.character(satir$Baslik %||% "Ortak Oturum")[1]
@@ -103,66 +121,56 @@ oo_liste_karti <- function(satir, ac_input_id, arsiv_input_id, arsivde = FALSE) 
   katilimci_sayisi <- suppressWarnings(as.integer(satir$KatilimciSayisi %||% 0L)[1])
   belge_sayisi <- suppressWarnings(as.integer(satir$BelgeSayisi %||% 0L)[1])
   son_etkinlik <- as.character(satir$SonEtkinlikZamani %||% "")[1]
+  if (is.na(son_etkinlik)) son_etkinlik <- ""
 
-  kaynak_etiketi <- if (identical(kaynak, "BilgeYolaç")) "Bilge Yolaç" else "Söyleşi"
-  tur_sinifi <- if (identical(kaynak, "BilgeYolaç")) "oo-kart-tur-by" else "oo-kart-tur-sohbet"
+  alt_metin <- paste(Filter(nzchar, c(
+    ortak_rol_gorunen_ad(rol),
+    if (!identical(durum, "Aktif")) durum else "",
+    if (!is.na(belge_sayisi) && belge_sayisi > 0L) sprintf("%d belge", belge_sayisi) else ""
+  )), collapse = " · ")
 
   div(
-    class = paste(
-      "oo-oturum-karti", tur_sinifi,
-      if (isTRUE(arsivde)) "oo-kart-arsiv" else ""
-    ),
+    class = paste("oo-liste-satir", if (isTRUE(arsivde)) "oo-liste-arsiv" else NULL),
+    role = "listitem",
     `data-oo-oturum-id` = as.character(oturum_id),
+    `data-oo-hedef-input` = ac_input_id,
     div(
-      class = "oo-kart-baslik",
-      div(
-        class = "oo-kart-ikon-kutu",
-        icon(if (identical(kaynak, "BilgeYolaç")) "robot" else "comments", class = "oo-kart-ikon")
-      ),
-      div(
-        class = "oo-kart-baslik-govde",
-        tags$span(class = "oo-kart-baslik-metin", HTML(htmltools::htmlEscape(baslik))),
-        tags$span(class = "oo-kart-tur-etiketi", kaynak_etiketi)
-      )
+      class = "oo-liste-ana",
+      tags$span(class = "oo-liste-ad", title = baslik, HTML(htmltools::htmlEscape(baslik))),
+      if (nzchar(alt_metin)) tags$span(class = "oo-liste-alt", HTML(htmltools::htmlEscape(alt_metin))) else NULL
+    ),
+    tags$span(class = "oo-liste-hucre", if (identical(kaynak, "BilgeYolaç")) "Bilge Yolaç" else "Söyleşi"),
+    tags$span(class = "oo-liste-hucre", sprintf("%d kişi", if (is.na(katilimci_sayisi)) 0L else katilimci_sayisi)),
+    tags$span(
+      class = "oo-liste-hucre oo-liste-zaman",
+      title = son_etkinlik,
+      if (nzchar(son_etkinlik)) oo_mesaj_zaman_etiketi(son_etkinlik) else "—"
     ),
     div(
-      class = "oo-kart-rozetler",
-      tags$span(class = "oo-rozet oo-rozet-durum", HTML(htmltools::htmlEscape(durum))),
-      if (nzchar(rol)) tags$span(class = "oo-rozet oo-rozet-rol", HTML(htmltools::htmlEscape(rol))) else NULL
-    ),
-    div(
-      class = "oo-kart-meta",
-      tags$span(class = "oo-meta-oge", tagList(icon("users"), span(sprintf(" %d katılımcı", katilimci_sayisi)))),
-      tags$span(class = "oo-meta-oge", tagList(icon("file-lines"), span(sprintf(" %d belge", belge_sayisi)))),
-      if (nzchar(son_etkinlik)) {
-        tags$span(class = "oo-meta-oge", tagList(icon("clock"), span(paste0(" ", son_etkinlik))))
-      } else {
-        NULL
-      }
-    ),
-    div(
-      class = "oo-kart-aksiyonlar",
+      class = "oo-liste-eylemler",
       tags$button(
         type = "button",
-        class = "btn-modern btn-primary oo-btn-oturum-ac",
+        class = "oo-oda-ikon-btn oo-btn-oturum-ac",
         `data-oo-oturum-id` = as.character(oturum_id),
         `data-oo-hedef-input` = ac_input_id,
+        title = "Aç",
         `aria-label` = paste("Ortak oturumu aç:", baslik),
-        tagList(icon("door-open"), span("Aç"))
+        icon("arrow-right")
       ),
       tags$button(
         type = "button",
-        class = "btn-modern oo-btn-oturum-arsiv",
+        class = "oo-oda-ikon-btn oo-btn-oturum-arsiv",
         `data-oo-oturum-id` = as.character(oturum_id),
         `data-oo-hedef-input` = arsiv_input_id,
+        title = if (arsivde) "Listeye geri yükle" else "Kendi listemde arşivle",
         `aria-label` = if (arsivde) "Ortak oturumu listeye geri yükle" else "Ortak oturumu kendi listemde arşivle",
-        if (arsivde) tagList(icon("rotate-left"), span("Geri Yükle")) else tagList(icon("box-archive"), span("Arşivle"))
+        icon(if (arsivde) "box-open" else "box-archive")
       )
     )
   )
 }
 
-# Davet kartı: yalnızca davet metadata'sı (içerik erişimi YOK).
+# Davet satırı: yalnızca davet metadata'sı (içerik erişimi YOK).
 oo_davet_karti <- function(satir, kabul_input_id, red_input_id) {
   davet_id <- suppressWarnings(as.integer(satir$DavetID %||% NA_integer_)[1])
   baslik <- as.character(satir$Baslik %||% "Ortak Oturum")[1]
@@ -172,43 +180,35 @@ oo_davet_karti <- function(satir, kabul_input_id, red_input_id) {
   katilimci_sayisi <- suppressWarnings(as.integer(satir$KatilimciSayisi %||% 0L)[1])
 
   div(
-    class = "oo-oturum-karti oo-davet-karti",
+    class = "oo-liste-satir oo-davet-karti",
+    role = "listitem",
     `data-oo-davet-id` = as.character(davet_id),
     div(
-      class = "oo-kart-baslik",
-      div(
-        class = "oo-kart-ikon-kutu",
-        icon("envelope-open-text", class = "oo-kart-ikon")
-      ),
-      div(
-        class = "oo-kart-baslik-govde",
-        tags$span(class = "oo-kart-baslik-metin", HTML(htmltools::htmlEscape(baslik))),
-        tags$span(class = "oo-kart-tur-etiketi", "Davet")
-      )
+      class = "oo-liste-ana",
+      tags$span(class = "oo-liste-ad", HTML(htmltools::htmlEscape(baslik))),
+      tags$span(class = "oo-liste-alt", HTML(htmltools::htmlEscape(sprintf(
+        "%s sizi davet ediyor · %s · %d kişi · %s",
+        davet_eden, ortak_rol_gorunen_ad(rol), katilimci_sayisi,
+        if (identical(kaynak, "BilgeYolaç")) "Bilge Yolaç" else "Söyleşi"
+      ))))
     ),
     div(
-      class = "oo-kart-meta",
-      tags$span(HTML(htmltools::htmlEscape(sprintf("%s sizi bu ortak çalışmaya davet ediyor.", davet_eden)))),
-      tags$span(HTML(htmltools::htmlEscape(sprintf("Rol: %s · %d katılımcı · %s", rol, katilimci_sayisi,
-                                                   if (identical(kaynak, "BilgeYolaç")) "Bilge Yolaç" else "Söyleşi"))))
-    ),
-    div(
-      class = "oo-kart-aksiyonlar",
+      class = "oo-liste-eylemler",
       tags$button(
         type = "button",
-        class = "btn-modern btn-primary oo-btn-davet-kabul",
-        `data-oo-davet-id` = as.character(davet_id),
-        `data-oo-hedef-input` = kabul_input_id,
-        `aria-label` = paste("Daveti kabul et:", baslik),
-        tagList(icon("check"), span("Katıl"))
-      ),
-      tags$button(
-        type = "button",
-        class = "btn-modern oo-btn-davet-red",
+        class = "oo-oda-btn oo-btn-davet-red",
         `data-oo-davet-id` = as.character(davet_id),
         `data-oo-hedef-input` = red_input_id,
         `aria-label` = paste("Daveti reddet:", baslik),
-        tagList(icon("xmark"), span("Reddet"))
+        "Reddet"
+      ),
+      tags$button(
+        type = "button",
+        class = "oo-oda-btn oo-oda-btn-birincil oo-btn-davet-kabul",
+        `data-oo-davet-id` = as.character(davet_id),
+        `data-oo-hedef-input` = kabul_input_id,
+        `aria-label` = paste("Daveti kabul et:", baslik),
+        "Katıl"
       )
     )
   )
@@ -324,7 +324,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
       gosterilen_bildirimler(c(gosterilenler, as.integer(ilk$BildirimID[1])))
 
       showModal(modalDialog(
-        title = "Ortak Oturum Çağrısı",
+        title = "Ortak oturum çağrısı",
         div(
           class = "oo-bildirim-modal",
           p(class = "oo-bildirim-baslik", HTML(htmltools::htmlEscape(as.character(ilk$Baslik[1])))),
@@ -333,10 +333,10 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
           )))
         ),
         footer = tagList(
-          actionButton(ns("bildirim_katil"), "Katıl", class = "btn-primary",
-                       `data-oo-bildirim-id` = as.character(ilk$BildirimID[1])),
-          actionButton(ns("bildirim_sonra"), "Daha Sonra"),
-          actionButton(ns("bildirim_reddet"), "Reddet", class = "btn-danger")
+          actionButton(ns("bildirim_reddet"), "Reddet", class = "oo-oda-btn oo-oda-btn-tehlike"),
+          actionButton(ns("bildirim_sonra"), "Daha sonra", class = "oo-oda-btn"),
+          actionButton(ns("bildirim_katil"), "Katıl", class = "oo-oda-btn oo-oda-btn-birincil",
+                       `data-oo-bildirim-id` = as.character(ilk$BildirimID[1]))
         )
       ))
 
@@ -420,7 +420,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
         return(div(class = "oo-bos-durum oo-bos-liste", icon("users"), p(bos_mesaj)))
       }
 
-      tagList(lapply(seq_len(nrow(df)), function(i) {
+      oo_liste_kabugu(lapply(seq_len(nrow(df)), function(i) {
         oo_liste_karti(
           df[i, , drop = FALSE],
           ac_input_id = ns("oturum_ac"),
@@ -449,13 +449,13 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
         if (!is.data.frame(davetler) || nrow(davetler) == 0L) {
           return(div(class = "oo-bos-durum", icon("envelope"), p("Bekleyen davetiniz yok.")))
         }
-        return(tagList(lapply(seq_len(nrow(davetler)), function(i) {
+        return(oo_liste_kabugu(lapply(seq_len(nrow(davetler)), function(i) {
           oo_davet_karti(
             davetler[i, , drop = FALSE],
             kabul_input_id = ns("davet_kabul"),
             red_input_id = ns("davet_red")
           )
-        })))
+        }), davet = TRUE))
       }
 
       arsivde <- identical(filtre, "Arşivlenmiş Ortak Oturumlar")
@@ -463,7 +463,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
       liste_olustur(
         ortak_db_oturum_listesi(uid, arsiv_gorunumu = arsivde),
         arsivde = arsivde,
-        bos_mesaj = if (arsivde) "Arşivlenmiş ortak oturum yok." else "Henüz ortak oturum yok. “Yeni Ortak Oturum” ile başlayın."
+        bos_mesaj = if (arsivde) "Arşivlenmiş ortak oturum yok." else "Henüz ortak oturum yok. “Yeni ortak oturum” ile başlayın."
       )
     })
 
@@ -620,22 +620,20 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
 
     observeEvent(input$yeni_ortak_oturum, {
       showModal(modalDialog(
-        title = "Yeni Ortak Oturum",
-        size = "l",
+        title = "Yeni ortak oturum",
         div(
           class = "oo-yeni-oturum-modal",
-          radioButtons(
-            ns("yeni_kaynak_turu"),
-            label = "Oturum Türü",
-            choices = c("Ortak Söyleşi" = "NormalSohbet", "Ortak Bilge Yolaç" = "BilgeYolaç"),
-            selected = "NormalSohbet"
-          ),
-          textInput(ns("yeni_baslik"), label = "Başlık", placeholder = "Ortak çalışma başlığı..."),
+          div(class = "oo-alan-etiket", `aria-hidden` = "true", "Oturum türü"),
+          div(class = "mb-segmented", radioButtons(
+            ns("yeni_kaynak_turu"), label = "Oturum türü", inline = TRUE, selected = "NormalSohbet",
+            choices = c("Ortak söyleşi" = "NormalSohbet", "Ortak Bilge Yolaç" = "BilgeYolaç")
+          )),
+          textInput(ns("yeni_baslik"), label = "Başlık", placeholder = "Örn. Çeyrek bütçe değerlendirmesi"),
           uiOutput(ns("yeni_paylasim_alani"))
         ),
         footer = tagList(
-          actionButton(ns("yeni_olustur"), tagList(icon("plus"), span("Oluştur")), class = "oo-oda-btn oo-oda-btn-birincil"),
-          modalButton("Vazgeç")
+          modalButton("Vazgeç"),
+          actionButton(ns("yeni_olustur"), "Oluştur", class = "oo-oda-btn oo-oda-btn-birincil")
         )
       ))
     })
@@ -660,7 +658,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
 
       radioButtons(
         ns("yeni_paylasim_tipi"),
-        label = "Paylaşım Başlangıcı",
+        label = "Paylaşım başlangıcı",
         choices = stats::setNames(tipler, etiketler),
         selected = tipler[1]
       )
@@ -740,7 +738,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
       }
 
       showModal(modalDialog(
-        title = "Kişisel Söyleşi Geçmişini Kopyala",
+        title = "Kişisel söyleşi geçmişini kopyala",
         if (length(secenekler) == 0L) {
           p("Kopyalanabilir kişisel söyleşiniz bulunamadı. Odaya boş başlayabilirsiniz.")
         } else {
@@ -756,13 +754,10 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
           )
         },
         footer = tagList(
+          actionButton(ns("gecmis_kopya_atla"), "Boş başla", class = "oo-oda-btn"),
           if (length(secenekler) > 0L) {
-            actionButton(ns("gecmis_kopya_onayla"), tagList(icon("copy"), span("Kopyala ve Odaya Gir")),
-                         class = "btn-primary")
-          } else {
-            NULL
-          },
-          actionButton(ns("gecmis_kopya_atla"), "Boş Başla")
+            actionButton(ns("gecmis_kopya_onayla"), "Kopyala ve odaya gir", class = "oo-oda-btn oo-oda-btn-birincil")
+          }
         )
       ))
     }

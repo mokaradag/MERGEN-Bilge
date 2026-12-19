@@ -210,87 +210,70 @@ ortak_by_dosya_goruntusu_yollari <- function(goruntu) {
 # tüm kullanıcı metinleri escape edilir)
 # ------------------------------------------------------------------------------
 
-# Panel iskeleti: statik başlık (aç/kapa + başlık + CLI rozet yuvası) + kart
-# ızgarası. VARSAYILAN KAPALI (oo-by-panel-kapali) gelir; aç/kapa tercihi JS
-# köprüsünde saklanır ve yoklama yalnızca iç kart çıktılarını tazelediği için
-# tercih yeniden render'da korunur. Dinamik içerikler uiOutput yuvalarındadır.
+# Çalışma alanı bölümü (oda çekmecesinin ilk bölümü): başlık + CLI rozet
+# yuvası ve alt alt dizilen sade alt bölümler. Model katmanı yazma alanındadır
+# (yinelenmez). Dinamik içerikler uiOutput yuvalarındadır; yoklama yalnızca iç
+# çıktıları tazeler, iskelet yeniden çizilmez.
 oo_by_panel_iskeleti_html <- function(ns, senaryolar = list()) {
   div(
-    class = "oo-by-panel oo-by-panel-kapali",
+    class = "oo-cekmece-bolum oo-by-panel",
     `data-oo-by-panel` = "1",
     div(
       class = "oo-by-baslik",
-      tags$button(
-        type = "button",
-        class = "oo-by-toggle",
-        `data-oo-toggle-by` = "1",
-        `aria-label` = "Bilge Yolaç çalışma alanı panelini aç/kapat",
-        icon("chevron-down", class = "oo-by-toggle-ikon")
-      ),
-      icon("robot", class = "oo-by-baslik-ikon"),
-      span(class = "oo-by-baslik-metin", "Bilge Yolaç Çalışma Alanı"),
-      uiOutput(ns("by_durum_rozeti"), inline = TRUE),
-      tags$span(
-        class = "oo-by-baslik-ipucu",
-        "Proje dizini, model ve senaryolar için paneli açın"
-      )
+      h5(class = "oo-bolum-baslik", "Bilge Yolaç çalışma alanı"),
+      uiOutput(ns("by_durum_rozeti"), inline = TRUE)
     ),
     div(
       class = "oo-by-govde",
-      div(
-        class = "oo-by-kart-grid",
-        uiOutput(ns("by_proje_dizini_karti"), class = "oo-by-kart-yuva oo-by-yuva-genis"),
-        uiOutput(ns("by_model_karti"), class = "oo-by-kart-yuva"),
-        oo_by_kart_html(
-          "Hazır Senaryolar", "bolt",
-          div(
-            class = "oo-by-senaryo-grid",
-            lapply(senaryolar, function(senaryo) {
-              actionButton(
-                ns(paste0("by_senaryo_", senaryo$id)),
-                label = tagList(icon(senaryo$ikon), span(senaryo$baslik)),
-                class = "oo-by-senaryo-btn",
-                title = senaryo$aciklama
-              )
-            })
+      uiOutput(ns("by_proje_dizini_karti"), class = "oo-by-kart-yuva"),
+      oo_by_kart_html(
+        "Dizin içeriği",
+        div(
+          class = "oo-by-dizin-baslik",
+          uiOutput(ns("by_dizin_yolu_alani"), inline = TRUE),
+          actionButton(
+            ns("by_dizin_yenile"),
+            label = NULL,
+            icon = icon("rotate"),
+            class = "oo-by-mini-btn",
+            `aria-label` = "Dizin içeriğini yenile"
           )
         ),
-        oo_by_kart_html(
-          "Dizin İçeriği", "folder-tree",
-          div(
-            class = "oo-by-dizin-baslik",
-            uiOutput(ns("by_dizin_yolu_alani"), inline = TRUE),
+        div(class = "oo-by-dizin-listesi", uiOutput(ns("by_dizin_icerigi")))
+      ),
+      uiOutput(ns("by_dosya_eylem_karti"), class = "oo-by-kart-yuva"),
+      oo_by_kart_html(
+        "Hazır senaryolar",
+        div(
+          class = "oo-by-senaryo-grid",
+          lapply(senaryolar, function(senaryo) {
             actionButton(
-              ns("by_dizin_yenile"),
-              label = NULL,
-              icon = icon("sync"),
-              class = "oo-by-mini-btn",
-              `aria-label` = "Dizin içeriğini yenile"
+              ns(paste0("by_senaryo_", senaryo$id)),
+              label = tagList(icon(senaryo$ikon), span(senaryo$baslik)),
+              class = "oo-by-senaryo-btn",
+              title = senaryo$aciklama
             )
-          ),
-          div(class = "oo-by-dizin-listesi", uiOutput(ns("by_dizin_icerigi")))
-        ),
-        uiOutput(ns("by_dosya_eylem_karti"), class = "oo-by-kart-yuva oo-by-yuva-genis"),
-        oo_by_kart_html(
-          "Eklentiler", "puzzle-piece",
-          div(class = "oo-by-eklenti-listesi", uiOutput(ns("by_eklentiler")))
-        ),
-        oo_by_kart_html(
-          "Çalıştırma Geçmişi", "clock-rotate-left",
-          div(class = "oo-by-gecmis-listesi", uiOutput(ns("by_calistirma_gecmisi")))
+          })
         )
+      ),
+      oo_by_kart_html(
+        "Eklentiler",
+        div(class = "oo-by-eklenti-listesi", uiOutput(ns("by_eklentiler")))
+      ),
+      oo_by_kart_html(
+        "Çalıştırma geçmişi",
+        div(class = "oo-by-gecmis-listesi", uiOutput(ns("by_calistirma_gecmisi")))
       )
     )
   )
 }
 
-# Genel çalışma alanı kartı: başlık şeridi + içerik gövdesi.
-oo_by_kart_html <- function(baslik, ikon, ..., sinif = NULL) {
+# Çalışma alanı alt bölümü: küçük başlık + içerik.
+oo_by_kart_html <- function(baslik, ..., sinif = NULL) {
   div(
     class = paste("oo-by-kart", sinif),
     div(
       class = "oo-by-kart-baslik",
-      icon(ikon, class = "oo-by-kart-ikon"),
       tags$span(HTML(htmltools::htmlEscape(baslik)))
     ),
     div(class = "oo-by-kart-icerik", ...)

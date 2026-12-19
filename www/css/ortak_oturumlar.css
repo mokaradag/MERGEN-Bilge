@@ -1,19 +1,16 @@
 /* ==========================================================================
  * Dosya: www/css/ortak_oturumlar.css
- * Açıklama: Ortak Oturumlar (işbirlikçi çalışma odaları) yüzeyleri.
- *   - Koyu tema varsayılandır; tüm renkler tema token'larından gelir.
- *   - Açık tema iyileştirmeleri html[data-theme="light"] kapsamındadır.
- *   - Oda mesajı ile yapay zekâ soru/yanıtı görsel olarak AYRIŞIR (renk +
- *     rozet metni + avatar; yalnızca renge dayanılmaz).
- *   - Aktif oda görünür yükseklikte kalır: iç akış kaydırılır, mesaj yazma
- *     alanı ve butonlar HER ZAMAN görünür (tarayıcı yakınlaştırmasına
- *     bağımlı değildir).
- *   - 900px altında yan panel dikey akışa iner (responsive).
+ * Açıklama: Ortak Oturumlar yüzeyleri (Odak oda düzeni).
+ *   - Hub: tek çerçeveli oturum listesi (Bilge Yolaç Oturumları deseni).
+ *   - Oda: başlık şeridi + ortalanmış okuma sütunu + Ana Söyleşi yazma alanı;
+ *     katılımcılar, belgeler ve Bilge Yolaç çalışma alanı sağ çekmecededir.
+ *   - Tüm renkler tema token'larından gelir; koyu tema varsayılandır, açık tema
+ *     yalnızca html[data-theme="light"] kapsamında küçük ayarlar alır.
+ *   - Çekmece ve menü visibility ile gizlenir (display:none DEĞİL): içlerindeki
+ *     Shiny çıktıları askıya alınmaz.
  * ========================================================================== */
 
-/* --- Sayfa kabuğu ve liste ------------------------------------------------ */
-/* Shinydashboard ebeveynleri normalde flex değildir; oda açıkken yalnızca
- * Ortak Çalışmalar sekmesini flex zincirine alırız ki % yükseklik boşa düşmesin. */
+/* --- Yükseklik zinciri: oda açıkken sekme içeriği görünür alanı doldurur ---- */
 .content-wrapper.oo-oda-acik-kok {
   display: flex;
   flex-direction: column;
@@ -35,26 +32,11 @@
 }
 
 .ortak-calismalar-container {
-  /* Ortak aksanı Rota seçim dilidir: kurumsal mavi dolgu, beyaz metin
-   * (iki temada AA kontrast). Turuncu yalnız birincil eylemlerde kalır. */
-  --oo-accent: var(--color-selection-fill);
-  --oo-accent-strong: color-mix(in oklab, var(--color-selection-fill) 86%, black);
-  --oo-accent-soft: var(--color-selection-soft);
   display: flex;
   flex-direction: column;
-  gap: 0;
-  padding: 0 18px 16px;
-  color: var(--color-text);
   min-height: var(--mb-viewport-h);
   min-width: 0;
-}
-
-/* Başlık diğer sayfalarla aynı hizada olsun diye kabuk yatay dolgusunun DIŞINA
- * taşar (sağ/sol boşluk giderilir); iç dolgu chat-header'ın kendisinden gelir. */
-.oo-page-header {
-  margin-left: -18px;
-  margin-right: -18px;
-  margin-bottom: 16px;
+  color: var(--color-text);
 }
 
 .oo-page-header .oo-header-aksiyonlar {
@@ -63,31 +45,259 @@
   gap: 8px;
 }
 
+/* --- Hub: süzgeç + liste ---------------------------------------------------- */
 .oo-hub-liste-alani {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 4px 24px 40px;
   min-height: 0;
 }
 
-/* DIŞ kapsayıcı ızgara DEĞİLDİR: dış da ızgara olursa uiOutput sarmalayıcısı
- * tek ızgara hücresine (≈340px) sıkışır ve kartlar tek sütunda dizilir. */
 .oo-oturum-listesi {
-  display: block;
+  align-self: stretch;
   min-width: 0;
-  padding-bottom: 24px;
 }
 
+/* Liste tek çerçevedir; sarmalayıcı ızgara tek sütundur (boş durum da tam
+ * genişlik alır). */
 .oo-oturum-listesi > .shiny-html-output {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
-  align-items: stretch;
 }
 
-/* Oda açık: kabuk viewport'u doldurur, oda alt boşluk bırakmadan yayılır
- * (alttaki ölü boşluğu önlemek için alt dolgu minimumdur). */
+.oo-liste {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.oo-liste-baslik,
+.oo-liste-satir {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px 96px 132px 76px;
+  column-gap: 16px;
+  align-items: center;
+  padding: 0 12px 0 18px;
+}
+
+.oo-liste-baslik {
+  height: 36px;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-surface-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.oo-liste-satir {
+  min-height: 60px;
+  padding-block: 10px;
+  border-top: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.oo-liste-govde > .oo-liste-satir:first-child {
+  border-top: 0;
+}
+
+.oo-liste-govde > .oo-liste-satir:last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.oo-liste-davet .oo-liste-govde > .oo-liste-satir:first-child {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.oo-liste-davet .oo-liste-govde > .oo-liste-satir:only-child {
+  border-radius: var(--radius-lg);
+}
+
+.oo-liste-satir:hover {
+  background: var(--color-surface-2);
+}
+
+.oo-liste-ana {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.oo-liste-ad {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oo-liste-alt {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--color-text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oo-liste-hucre,
+.oo-liste-zaman {
+  font-size: 13px;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.oo-liste-arsiv .oo-liste-ad {
+  color: var(--color-text-soft);
+}
+
+.oo-liste-eylemler {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* Davet satırı: ad + açıklama solda, Reddet / Katıl sağda. */
+.oo-liste-davet .oo-liste-satir {
+  grid-template-columns: minmax(0, 1fr) auto;
+  cursor: default;
+}
+
+.oo-liste-davet .oo-liste-eylemler {
+  gap: 8px;
+}
+
+/* --- Düğme ailesi ----------------------------------------------------------- */
+.oo-oda-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  text-decoration: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.oo-oda-btn:hover,
+.oo-oda-btn:focus {
+  border-color: var(--color-control-border-hover, var(--color-border-strong));
+  background: var(--color-hover);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.oo-oda-btn:disabled,
+.oo-oda-btn.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.oo-oda-btn-birincil {
+  border-color: var(--color-selection-fill);
+  background: var(--color-selection-fill);
+  color: var(--color-selection-fg);
+}
+
+.oo-oda-btn-birincil:hover,
+.oo-oda-btn-birincil:focus {
+  border-color: color-mix(in oklab, var(--color-selection-fill) 86%, black);
+  background: color-mix(in oklab, var(--color-selection-fill) 86%, black);
+  color: var(--color-selection-fg);
+}
+
+.oo-oda-btn-tehlike {
+  color: var(--color-danger-ink);
+}
+
+.oo-oda-btn-tehlike:hover,
+.oo-oda-btn-tehlike:focus {
+  border-color: var(--color-danger-ink);
+  color: var(--color-danger-ink);
+}
+
+.oo-oda-btn-sessiz {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-soft);
+}
+
+.oo-btn-sayi {
+  min-width: 18px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--color-surface-3);
+  color: var(--color-text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.oo-oda-ikon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-soft);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.oo-oda-ikon-btn:hover,
+.oo-oda-ikon-btn:focus {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.oo-oda-btn:focus-visible,
+.oo-oda-ikon-btn:focus-visible,
+.oo-gonder-btn:focus-visible,
+.oo-avatar-yigini:focus-visible,
+.oo-mesaj-eylem:focus-visible,
+.oo-oda-menu-oge:focus-visible,
+.oo-liste-satir:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* actionButton işareti: ikon tek başına ortalanır. */
+.oo-oda-ikon-btn .action-label,
+.oo-gonder-btn .action-label {
+  display: inline-flex;
+}
+
+/* --- Oda yerleşimi ------------------------------------------------------------ */
 .ortak-calismalar-container.oo-oda-acik {
   flex: 1 1 auto;
   min-height: 0;
@@ -95,727 +305,449 @@
   width: 100%;
   max-width: none;
   align-self: stretch;
-  padding-bottom: 6px;
 }
 
-.ortak-calismalar-container.oo-oda-acik .oo-oda-alani {
+/* Oda açıkken sayfa içi başlık şeridi ve liste gizlenir; oda başlığı sayfanın
+ * başıdır (üst çubuk yerinde kalır). Açık temadaki genel chat-header
+ * display:flex !important kuralı nedeniyle !important gerekir. */
+.ortak-calismalar-container.oo-oda-acik .oo-page-header,
+.ortak-calismalar-container.oo-oda-acik .oo-hub-liste-alani {
+  display: none !important;
+}
+
+.ortak-calismalar-container.oo-oda-acik .oo-oda-alani,
+.ortak-calismalar-container.oo-oda-acik .oo-oda-alani.shiny-html-output {
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
   width: 100%;
-  max-width: none;
   display: flex;
   flex-direction: column;
 }
 
-.ortak-calismalar-container.oo-oda-acik .oo-oda-yerlesim {
-  width: 100%;
-  max-width: none;
-  align-self: stretch;
-}
-
-/* Oda açıkken üst filtre butonları ve liste gizlenir; aktif oda dikeyde tüm
- * alanı kullanır (tarayıcı yakınlaştırmasına gerek kalmaz). */
-.ortak-calismalar-container.oo-oda-acik .oo-hub-liste-alani {
-  display: none;
-}
-
-.oo-oturum-karti {
+.oo-oda-yerlesim {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 13px;
-  padding: 18px 18px 16px;
-  border-radius: 18px;
-  background: var(--color-surface);
-  background: linear-gradient(160deg,
-    color-mix(in srgb, var(--oo-kart-aksan, var(--oo-accent, #3b82f6)) 9%, var(--color-surface)) 0%,
-    var(--color-surface) 42%);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-card);
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
-  overflow: hidden;
-}
-
-/* İnce üst aksan şeridi (kart türüne göre renklenir). */
-.oo-oturum-karti::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg,
-    var(--oo-kart-aksan, var(--oo-accent, #3b82f6)), transparent 78%);
-  opacity: 0.95;
-}
-
-
-/* Tür bazlı aksan: Söyleşi odaları mavi, Bilge Yolaç odaları menekşe. */
-.oo-kart-tur-sohbet { --oo-kart-aksan: var(--color-info, #3b82f6); }
-.oo-kart-tur-by     { --oo-kart-aksan: #8b5cf6; }
-.oo-davet-karti     { --oo-kart-aksan: #10b981; }
-.oo-kart-arsiv      { opacity: 0.78; filter: saturate(0.75); }
-
-.oo-oturum-karti:hover {
-  transform: translateY(-3px);
-  border-color: var(--oo-kart-aksan, var(--oo-accent, #3b82f6));
-  border-color: color-mix(in srgb, var(--oo-kart-aksan, var(--oo-accent, #3b82f6)) 55%, var(--color-border));
-  box-shadow: var(--shadow-card-hover, 0 12px 30px rgba(0, 0, 0, 0.28));
-}
-
-.oo-kart-baslik {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.oo-kart-ikon-kutu {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  min-width: 42px;
-  border-radius: 12px;
-  background: rgba(110, 130, 200, 0.14);
-  background: color-mix(in srgb, var(--oo-kart-aksan, var(--oo-accent, #3b82f6)) 16%, transparent);
-  border: 1px solid var(--color-border);
-  border-color: color-mix(in srgb, var(--oo-kart-aksan, var(--oo-accent, #3b82f6)) 32%, transparent);
-}
-
-.oo-kart-ikon {
-  color: var(--oo-kart-aksan, var(--oo-accent, var(--color-info)));
-  font-size: 17px;
-}
-
-.oo-kart-baslik-govde { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-
-.oo-kart-baslik-metin {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 1.06em;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.oo-kart-tur-etiketi {
-  font-size: 0.74em;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--oo-kart-aksan, var(--oo-accent, var(--color-info)));
-}
-
-.oo-kart-rozetler { display: flex; flex-wrap: wrap; gap: 6px; }
-
-.oo-kart-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  font-size: 0.85em;
-  color: var(--color-muted);
-}
-
-.oo-meta-oge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(140, 150, 175, 0.1);
-  background: color-mix(in srgb, var(--color-text, #fff) 5%, transparent);
-  border: 1px solid var(--color-border);
-  white-space: nowrap;
-}
-
-.oo-kart-aksiyonlar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 4px;
-  border-top: 1px dashed var(--color-border);
-  border-top-color: color-mix(in srgb, var(--color-border) 70%, transparent);
-}
-
-/* --- Kart eylem butonları (liste kartları) --------------------------------- */
-.oo-oturum-karti .oo-kart-aksiyonlar button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: 9px;
-  font-size: 0.86em;
-  font-weight: 600;
-  border: 1px solid var(--color-border);
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.oo-btn-oturum-ac,
-.oo-btn-davet-kabul {
-  background: var(--oo-accent, var(--color-info));
-  border-color: var(--oo-accent, var(--color-info));
-  color: #ffffff;
-}
-
-.oo-btn-oturum-ac:hover,
-.oo-btn-davet-kabul:hover {
-  background: var(--oo-accent-strong, var(--color-info-strong, var(--color-info)));
-  filter: brightness(1.04);
-}
-
-.oo-btn-oturum-arsiv,
-.oo-btn-davet-red {
-  background: var(--color-surface-2, var(--color-bg-elevated));
-  color: var(--color-text);
-}
-
-.oo-btn-oturum-arsiv:hover,
-.oo-btn-davet-red:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-/* --- Rozetler --------------------------------------------------------------- */
-.oo-rozet {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 0.74em;
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: 0.02em;
-  background: var(--color-surface-2, var(--color-bg-elevated));
-  border: 1px solid var(--color-border-soft);
-  color: var(--color-text-soft);
-  white-space: nowrap;
-}
-
-.oo-rozet-kaynak {
-  color: var(--color-info);
-  border-color: var(--color-info);
-}
-
-.oo-rozet-durum {
-  color: var(--color-success);
-  border-color: var(--color-success);
-}
-
-.oo-rozet-rol {
-  color: var(--mb-brand-support-teal, #077780);
-  border-color: var(--mb-brand-support-teal, #077780);
-}
-
-.oo-rozet-bekliyor {
-  color: var(--color-warning);
-  border-color: var(--color-warning);
-}
-
-.oo-rozet-yz-soru {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-.oo-rozet-yz-yanit {
-  color: var(--color-accent, var(--color-primary));
-  border-color: var(--color-accent, var(--color-primary));
-}
-
-.oo-rozet-oda {
-  color: var(--color-muted);
-}
-
-.oo-rozet-sistem {
-  color: var(--color-info);
-  border-color: var(--color-info);
-}
-
-.oo-rozet-belge {
-  color: var(--color-warning);
-  border-color: var(--color-warning);
-}
-
-.oo-rozet-kopyalandi {
-  color: var(--color-success);
-  border-color: var(--color-success);
-}
-
-.oo-rozet-cli-bagli {
-  color: var(--color-success);
-  border-color: var(--color-success);
-}
-
-.oo-rozet-cli-yok {
-  color: var(--color-warning);
-  border-color: var(--color-warning);
-}
-
-/* --- Oda düğmeleri: tutarlı paylaşılan buton dili (koyu + açık tema) -------- */
-.oo-oda-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: 9px;
-  font-size: 0.88em;
-  font-weight: 600;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-2, var(--color-bg-elevated));
-  color: var(--color-text);
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease,
-    color 0.15s ease, filter 0.15s ease;
-  text-decoration: none;
-}
-
-.oo-oda-btn:hover {
-  filter: brightness(1.08);
-  text-decoration: none;
-}
-
-.oo-oda-btn:focus-visible {
-  outline: 2px solid var(--color-focus, var(--color-primary));
-  outline-offset: 2px;
-}
-
-.oo-oda-btn:disabled,
-.oo-oda-btn.disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  filter: none;
-}
-
-/* Birincil: dolgulu, sakin indigo (turuncu değil), güçlü kontrast her iki temada. */
-.oo-oda-btn-birincil {
-  background: var(--oo-accent, var(--color-info));
-  border-color: var(--oo-accent, var(--color-info));
-  color: #ffffff;
-}
-
-.oo-oda-btn-birincil:hover {
-  background: var(--oo-accent-strong, var(--color-info-strong, var(--color-info)));
-  filter: none;
-}
-
-/* Nötr: yüzey dolgulu, çerçeveli (koyu temada beyaz-üstü sert görünmez). */
-.oo-oda-btn-notr {
-  background: var(--color-surface-2, var(--color-bg-elevated));
-  border-color: var(--color-border);
-  color: var(--color-text);
-}
-
-.oo-oda-btn-notr:hover {
-  border-color: var(--oo-accent, var(--color-info));
-  color: var(--oo-accent, var(--color-info));
-}
-
-/* İkincil: hafif vurgulu çerçeve. */
-.oo-oda-btn-ikincil {
-  background: transparent;
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.oo-oda-btn-ikincil:hover {
-  background: var(--color-primary-soft);
-}
-
-/* Uyarı: turuncu. */
-.oo-oda-btn-uyari {
-  background: transparent;
-  border-color: var(--color-warning);
-  color: var(--color-warning);
-}
-
-.oo-oda-btn-uyari:hover {
-  background: var(--color-warning);
-  color: #1a1205;
-}
-
-/* Tehlike: kırmızı. */
-.oo-oda-btn-tehlike {
-  background: transparent;
-  border-color: var(--color-danger, #e05555);
-  color: var(--color-danger, #e05555);
-}
-
-.oo-oda-btn-tehlike:hover {
-  background: var(--color-danger, #e05555);
-  color: #ffffff;
-}
-
-/* --- Oda yerleşimi: görünür yükseklikte kalan dikey akış -------------------- */
-.oo-oda-yerlesim {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  border-radius: 14px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  padding: 14px 16px;
-}
-
-/* Oda hub yüzeyinde açıkken flex ebeveyni doldurur (alt boşluk bırakmaz);
- * iç akış kaydırılır, composer her zaman görünür kalır. */
-.ortak-calismalar-container.oo-oda-acik .oo-oda-yerlesim {
   flex: 1 1 auto;
-  min-height: 0;
   height: 100%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--color-bg);
 }
 
+/* --- Oda başlığı ------------------------------------------------------------- */
 .oo-oda-baslik {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--color-divider, var(--color-border-soft));
-  padding-bottom: 10px;
+  gap: 10px;
   flex: 0 0 auto;
+  min-height: 60px;
+  padding: 10px 20px 10px 14px;
+  border-bottom: 1px solid var(--color-divider);
 }
 
 .oo-oda-baslik-sol {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .oo-oda-baslik-metin {
   margin: 0;
-  font-size: 1.15em;
-  font-weight: 700;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
   color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oo-oda-meta {
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--color-text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .oo-oda-baslik-aksiyonlar {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
 }
 
-.oo-oda-govde {
-  display: flex;
-  gap: 16px;
-  align-items: stretch;
-  flex: 1 1 auto;
-  min-height: 0;
+/* Katılımcı yığını: üst üste binen baş harfler + canlı durum noktası. */
+.oo-avatar-yigini {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
 }
 
-.oo-oda-ana-panel {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.oo-avatar-yigini:hover {
+  background: var(--color-hover);
 }
 
-.oo-oda-yan-panel {
-  flex: 0 0 300px;
-  border-left: 1px solid var(--color-divider, var(--color-border-soft));
-  padding-left: 14px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+.oo-avatar-yigini > .shiny-html-output {
+  display: inline-flex;
+  align-items: center;
+}
+
+.oo-yigin-avatar {
   position: relative;
-  transition: flex-basis 0.2s ease;
-}
-
-/* Daraltılmış yan panel: yalnızca ince genişletme şeridi kalır. */
-.oo-oda-yan-panel.oo-yan-panel-kapali {
-  flex-basis: 34px;
-}
-
-.oo-oda-yan-panel.oo-yan-panel-kapali .oo-yan-panel-icerik {
-  display: none;
-}
-
-.oo-yan-panel-toggle {
-  position: absolute;
-  top: 0;
-  left: -1px;
-  width: 26px;
-  height: 26px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-2, var(--color-bg-elevated));
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-surface-3);
+  box-shadow: 0 0 0 2px var(--color-bg);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.oo-yigin-avatar + .oo-yigin-avatar {
+  margin-left: -4px;
+}
+
+.oo-yigin-avatar .oo-canli-nokta {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-bg);
+}
+
+.oo-yigin-fazla {
   color: var(--color-text-soft);
-  cursor: pointer;
-  z-index: 2;
+  font-size: 10.5px;
 }
 
-.oo-yan-panel-toggle:hover {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
+/* "⋯" menüsü. */
+.oo-oda-menu {
+  position: relative;
 }
 
-.oo-oda-yan-panel.oo-yan-panel-kapali .oo-yan-panel-toggle-ikon {
-  transform: rotate(180deg);
-}
-
-.oo-yan-panel-icerik {
+.oo-oda-menu-liste {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 90;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 2px;
+  min-width: 220px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0.12s;
+}
+
+.oo-oda-menu.oo-menu-acik .oo-oda-menu-liste {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.oo-oda-menu-liste .oo-oda-menu-oge {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+}
+
+.oo-oda-menu-liste .oo-oda-menu-oge:hover,
+.oo-oda-menu-liste .oo-oda-menu-oge:focus {
+  background: var(--color-hover);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.oo-oda-menu-liste .oo-oda-menu-tehlike,
+.oo-oda-menu-liste .oo-oda-menu-tehlike:hover,
+.oo-oda-menu-liste .oo-oda-menu-tehlike:focus {
+  color: var(--color-danger-ink);
+}
+
+/* --- Gövde: okuma sütunu + çekmece ------------------------------------------ */
+.oo-oda-govde {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
   min-height: 0;
-  padding-top: 30px;
   overflow: hidden;
 }
 
-.oo-yan-bolum {
+.oo-oda-ana-panel {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
 }
 
-/* Katılımcılar paneli varsayılan olarak belirgin şekilde daha yüksek: normal
- * katılımcı sayısında gereksiz dikey kaydırma olmaz. Kullanıcı ayarladıysa
- * (--oo-katilimci-h) o yükseklik uygulanır; min/max sınırlarıyla düzen bozulmaz. */
-.oo-yan-katilimcilar {
-  flex: 0 0 auto;
-  height: var(--oo-katilimci-h, 42%);
-  min-height: 120px;
-  max-height: 82%;
-}
-
-.oo-yan-belgeler {
-  flex: 1 1 auto;
-  min-height: 220px;
-  padding-top: 6px;
-}
-
-/* Sürüklenebilir ayraç: ince, tıklanabilir tutamaçlı; erişilebilir odak. */
-.oo-yan-resizer {
-  flex: 0 0 auto;
-  height: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: row-resize;
-  border-top: 1px solid var(--color-divider, var(--color-border-soft));
-  margin: 2px 0;
-  touch-action: none;
-}
-
-.oo-yan-resizer-tutamac {
-  width: 42px;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--color-border);
-  transition: background 0.15s ease, width 0.15s ease;
-}
-
-.oo-yan-resizer:hover .oo-yan-resizer-tutamac,
-.oo-yan-resizer:focus-visible .oo-yan-resizer-tutamac,
-.oo-yan-resizer.oo-yan-resizer-aktif .oo-yan-resizer-tutamac {
-  background: var(--oo-accent, var(--color-info));
-  width: 56px;
-}
-
-.oo-yan-resizer:focus-visible {
-  outline: 2px solid var(--oo-accent, var(--color-info));
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.oo-bolum-baslik {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.95em;
-  font-weight: 700;
-  color: var(--color-text-soft);
-  margin: 4px 0;
-  flex: 0 0 auto;
-}
-
-/* --- Mesaj akışı: iç kaydırma (composer her zaman görünür) ------------------ */
-/* Programatik kaydırma JS'te ANLIK yapılır (scroll-behavior: smooth ile
- * yarışan "takılan" kaydırma hissini önlemek için burada smooth YOKTUR). */
 .oo-mesaj-akisi {
-  display: flex;
-  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 6px 4px;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  padding: 28px 24px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.oo-oda-alt {
+  flex: 0 0 auto;
+  padding: 0 24px 18px;
 }
 
 .oo-mesaj-akisi > .shiny-html-output,
+.oo-oda-alt > * {
+  max-width: var(--mb-reading-col, 860px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
 .oo-mesaj-listesi {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  min-height: 0;
 }
 
+/* --- Mesajlar ---------------------------------------------------------------- */
 .oo-mesaj {
   display: flex;
-  gap: 10px;
   align-items: flex-start;
-  max-width: 88%;
-}
-
-.oo-mesaj-benim {
-  align-self: flex-end;
-  flex-direction: row-reverse;
+  gap: 12px;
+  min-width: 0;
 }
 
 .oo-mesaj-avatar {
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: inline-flex;
+  position: relative;
+  display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
-  font-size: 0.85em;
-  color: #ffffff;
-  border: 1px solid var(--color-border-soft);
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--color-surface-3);
+  color: var(--color-text-soft);
+  font-size: 13px;
+  font-weight: 650;
 }
 
-.oo-mesaj-avatar-kullanici {
-  background: linear-gradient(135deg, var(--oo-accent, var(--color-info)), var(--color-primary));
+.oo-mesaj-avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-/* YZ avatarı normalde persona aksan rengiyle inline boyanır; bu yalnızca
- * persona çözülemezse devreye giren güvenli varsayılandır (sakin indigo). */
+/* Yapay zekâ avatarı: Bilge Yolaç ile aynı marka zemini (iki temada). */
 .oo-mesaj-avatar-yz {
-  background: linear-gradient(135deg, #5c7cfa, #3b5bdb);
+  background: var(--mb-brand-primary);
 }
 
-.oo-mesaj-avatar-sistem {
-  background: var(--color-muted);
+.oo-mesaj-avatar-isaret,
+.oo-mesaj-avatar-isaret svg {
+  display: block;
+  width: 20px;
+  height: 20px;
 }
 
-.oo-mesaj-avatar-belge {
-  background: var(--color-warning);
-  color: #1a1205;
-}
+.oo-mesaj-avatar-isaret .mb-bm-ring { fill: none; stroke: #ffffff; stroke-width: 1.6; }
+.oo-mesaj-avatar-isaret .mb-bm-star { fill: #ffffff; }
+.oo-mesaj-avatar-isaret .mb-bm-dot { fill: var(--mb-brand-accent-2); }
 
 .oo-mesaj-govde {
   flex: 1 1 auto;
   min-width: 0;
-  border-radius: 14px;
-  padding: 10px 15px;
-  background: var(--color-bg-elevated, var(--color-surface));
-  border: 1px solid var(--color-border-soft);
-}
-
-.oo-mesaj-oda .oo-mesaj-govde {
-  border-left: 3px solid var(--color-muted);
-}
-
-/* Kullanıcının kendi yapay zekâ sorusu: sakin aksan tonu (turuncu değil);
- * kendi mesajı sağa hizalı ve hafif aksan dolgusuyla ayrışır. */
-.oo-mesaj-yz-soru .oo-mesaj-govde {
-  border-left: 3px solid var(--oo-accent, var(--color-info));
-  background: var(--color-bg-elevated, var(--color-surface));
-}
-
-.oo-mesaj-benim .oo-mesaj-govde {
-  background: var(--oo-accent-soft, rgba(59, 130, 246, 0.14));
-  border-color: var(--oo-accent, var(--color-info));
-}
-
-.oo-mesaj-yz-yanit {
-  max-width: 94%;
-}
-
-/* Yapay zekâ yanıtı: kart benzeri belirgin ama sakin yüzey (persona kimliğiyle). */
-.oo-mesaj-yz-yanit .oo-mesaj-govde {
-  border-left: 3px solid var(--color-success);
-  background: var(--color-surface);
-}
-
-.oo-mesaj-sistem .oo-mesaj-govde,
-.oo-mesaj-belge .oo-mesaj-govde {
-  border-left: 3px solid var(--color-warning);
-  font-style: italic;
 }
 
 .oo-mesaj-ust {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
   flex-wrap: wrap;
-  margin-bottom: 6px;
+  gap: 2px 8px;
+  margin-bottom: 3px;
+  line-height: 1.35;
 }
 
 .oo-mesaj-gonderen {
-  font-weight: 700;
-  font-size: 0.88em;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--color-text);
 }
 
+.oo-mesaj-tur,
 .oo-mesaj-zaman {
-  margin-left: auto;
-  font-size: 0.76em;
-  color: var(--color-muted);
+  font-size: 12.5px;
+  color: var(--color-text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .oo-mesaj-metin {
-  font-size: 0.94em;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.68;
   color: var(--color-text);
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
-.oo-mesaj-metin p:last-child {
+.oo-mesaj-metin > :first-child {
+  margin-top: 0;
+}
+
+.oo-mesaj-metin > :last-child {
   margin-bottom: 0;
 }
 
-/* --- Üretim durumu + kısmi yanıt + kuyruk ----------------------------------- */
-.oo-uretim-durumu {
+.oo-mesaj-metin .code-container {
+  max-width: 100%;
+}
+
+/* Yapay zekâya sorulan soru: yanıtla eşleşen sakin vurgu yüzeyi. */
+.oo-mesaj-yz-soru .oo-mesaj-metin {
+  display: inline-block;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--color-selection-soft);
+}
+
+/* Sistem ve belge bildirimleri: ortalanmış tek satırlık sessiz not. */
+.oo-mesaj-sistem,
+.oo-mesaj-belge {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-text-dim);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.oo-mesaj-sistem .oo-mesaj-metin,
+.oo-mesaj-belge .oo-mesaj-metin {
+  font-size: inherit;
+  line-height: 1.4;
+  color: inherit;
+}
+
+.oo-mesaj-eylemler {
+  display: flex;
+  gap: 2px;
+  margin: 6px 0 0 -8px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.oo-mesaj:hover .oo-mesaj-eylemler,
+.oo-mesaj:focus-within .oo-mesaj-eylemler {
+  opacity: 1;
+}
+
+/* Ana Söyleşi gibi: son yapay zekâ yanıtının eylemleri her zaman görünür. */
+@supports selector(:has(~ .oo-mesaj-yz-yanit)) {
+  .oo-mesaj-yz-yanit:not(:has(~ .oo-mesaj-yz-yanit)) .oo-mesaj-eylemler {
+    opacity: 1;
+  }
+}
+
+.oo-mesaj-eylem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-dim);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.oo-mesaj-eylem:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* --- Üretim durumu, canlı ön izleme ve sıra --------------------------------- */
+.oo-uretim-durumu:not(:empty) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px dashed var(--color-primary);
-  color: var(--color-text);
-  font-size: 0.9em;
-  flex: 0 0 auto;
+  margin-bottom: 10px;
 }
 
 .oo-uretim-ust {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--color-primary);
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-text-soft);
+}
+
+.oo-uretim-ust .fa-spin {
+  color: var(--color-text-dim);
+}
+
+.oo-uretim-sure {
+  font-size: 12.5px;
+  color: var(--color-text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .oo-kismi-yanit {
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--color-bg-elevated, var(--color-surface));
-  border: 1px solid var(--color-border-soft);
-  line-height: 1.5;
-  max-height: 120px;
+  max-height: 180px;
   overflow-y: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-soft);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .oo-kismi-imlec {
-  display: inline-block;
-  color: var(--color-primary);
-  animation: oo-imlec-yanip 1s steps(2) infinite;
+  color: var(--color-text-dim);
+  animation: oo-imlec 1s steps(1) infinite;
 }
 
-@keyframes oo-imlec-yanip {
+@keyframes oo-imlec {
   50% { opacity: 0; }
 }
 
@@ -823,424 +755,462 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-top: 4px;
-  border-top: 1px dashed var(--color-border-soft);
-}
-
-.oo-kuyruk-baslik {
-  font-weight: 600;
-  font-size: 0.84em;
-  color: var(--color-warning);
+  font-size: 12.5px;
+  color: var(--color-text-dim);
 }
 
 .oo-kuyruk-satiri {
   display: flex;
-  align-items: baseline;
   gap: 6px;
-  font-size: 0.82em;
-}
-
-.oo-kuyruk-sira {
-  color: var(--color-muted);
-  font-weight: 700;
+  min-width: 0;
 }
 
 .oo-kuyruk-soran {
-  font-weight: 600;
+  flex: 0 0 auto;
   color: var(--color-text-soft);
+  font-weight: 600;
 }
 
 .oo-kuyruk-soru {
-  color: var(--color-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* --- Mesaj yazma alanı: her zaman görünür (flex-shrink:0) ------------------- */
+/* --- Yazma alanı (Ana Söyleşi cam yüzeyi) ----------------------------------- */
 .oo-composer {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  border-top: 1px solid var(--color-divider, var(--color-border-soft));
-  padding-top: 10px;
-  flex: 0 0 auto;
+  gap: 0;
+  padding: 10px 10px 8px 16px;
+  border: 1px solid color-mix(in oklab, var(--color-border-strong) 80%, transparent);
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--color-surface-2) 88%, transparent);
+  box-shadow: 0 14px 36px -18px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.oo-composer-girdi {
+.oo-composer:focus-within {
+  border-color: var(--color-selection-line);
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--color-selection-line) 22%, transparent),
+    0 14px 36px -18px rgb(0 0 0 / 0.7);
+}
+
+/* Genel form alanı kuralları (açık temadaki textarea dahil) burada çerçeve
+ * çizmez: Ana Söyleşi .chat-input ile aynı !important sözleşmesi. */
+.oo-composer .oo-composer-girdi,
+html[data-theme="light"] .oo-composer .oo-composer-girdi {
   width: 100%;
-  resize: vertical;
-  border-radius: 10px;
-  background: var(--color-bg, transparent);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  min-height: 54px;
+  min-height: 48px;
+  max-height: 220px;
+  padding: 6px 4px 2px 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+  color: var(--color-text) !important;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  resize: none;
 }
 
-.oo-composer-girdi:focus-visible {
-  outline: 2px solid var(--color-focus, var(--oo-accent, var(--color-info)));
-  outline-offset: 1px;
-}
-
-/* Aksiyon satırı: model + persona seçimleri SOLDA, Odaya Yaz / Yapay Zekâya Sor
- * butonları SAĞDA; girdi kutusunun ALTINDA tek satır (dikey alan tasarrufu). */
-.oo-composer-aksiyonlar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.oo-composer-secimler {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.oo-composer-butonlar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-left: auto;
-}
-
-/* Model/persona seçici stilleri www/css/ortak_oturumlar_room.css içindedir
- * ("Model Değiştir" bileşeni); salt-okunur persona rozeti burada kalır. */
-.oo-composer-persona-rozet {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 9px;
-  font-size: 0.82em;
-  color: var(--color-text-soft);
-  background: var(--color-surface-2, var(--color-bg-elevated));
-  border: 1px solid var(--color-border-soft);
-}
-.oo-composer-persona-nokta {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-}
-.oo-composer-model-yok {
-  font-size: 0.82em;
-  color: var(--color-muted);
+.oo-composer .oo-composer-girdi::placeholder {
+  color: var(--color-text-dim);
 }
 
 .oo-composer-uyari {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--color-warning);
-  color: var(--color-warning);
-  font-size: 0.86em;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--color-text-soft);
 }
 
-/* --- Katılımcılar ------------------------------------------------------------------ */
-.oo-katilimci-listesi {
+.oo-composer-aksiyonlar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.oo-composer-secimler {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-width: 0;
+}
+
+.oo-composer-butonlar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* Gönderim türü bölümlü seçicisi (küçük boy). */
+.oo-gonderim-modu .shiny-options-group {
+  padding: 2px;
+}
+
+.oo-gonderim-modu input[type="radio"] + span {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+/* Gönder düğmesi: görünür olan yalnızca seçili gönderim türününkidir. */
+.oo-gonder-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-selection-fill);
+  box-shadow: none;
+  color: var(--color-selection-fg);
+  font-size: 14px;
+  line-height: 1;
+  transition: background-color 0.15s ease;
+}
+
+.oo-gonder-btn:hover,
+.oo-gonder-btn:focus {
+  background: color-mix(in oklab, var(--color-selection-fill) 86%, black);
+  color: var(--color-selection-fg);
+}
+
+.oo-composer[data-oo-mod="yz"] .oo-btn-odaya-yaz,
+.oo-composer[data-oo-mod="oda"] .oo-btn-yz-sor {
+  display: none;
+}
+
+/* --- Çekmece: oda ayrıntıları ---------------------------------------------- */
+.oo-cekmece {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  overflow-y: auto;
-  min-height: 0;
+  width: min(380px, 100%);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+  visibility: hidden;
+  transform: translateX(100%);
+  transition: transform 0.2s ease, visibility 0s linear 0.2s;
+}
+
+.oo-oda-yerlesim.oo-cekmece-acik .oo-cekmece {
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.oo-cekmece-baslik {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: 8px 10px 8px 18px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.oo-cekmece-baslik h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.oo-cekmece-icerik {
   flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 18px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.oo-cekmece-bolum {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.oo-cekmece-bolum:last-child {
+  border-bottom: 0;
+}
+
+.oo-bolum-baslik {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+/* --- Katılımcılar ----------------------------------------------------------- */
+.oo-katilimci-listesi > .shiny-html-output {
+  display: flex;
+  flex-direction: column;
 }
 
 .oo-katilimci-satir {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  min-height: 44px;
 }
 
 .oo-katilimci {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex: 1 1 auto;
   min-width: 0;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: var(--color-bg-elevated, transparent);
 }
 
 .oo-katilimci-bekliyor {
-  opacity: 0.75;
+  opacity: 0.72;
+}
+
+.oo-katilimci-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.oo-katilimci-avatar .oo-canli-nokta {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-surface);
+}
+
+.oo-katilimci-kimlik {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .oo-katilimci-ad {
   overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text);
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.9em;
 }
 
-.oo-btn-katilimci-yonet {
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-2, var(--color-bg-elevated));
-  color: var(--color-text-soft);
-  cursor: pointer;
+.oo-katilimci-durum {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--color-text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.oo-btn-katilimci-yonet:hover {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-/* --- Canlı durum göstergeleri: renk + title/aria (yalnızca renge dayanmaz) --- */
+/* Canlı durum noktası: anlam her zaman title/aria ve görünür metinle taşınır. */
 .oo-canli-nokta {
+  display: inline-block;
   flex: 0 0 auto;
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  border: 1px solid var(--color-border);
+  background: var(--color-text-dim);
 }
 
-/* Bu odada çevrim içi: yeşil (parlak halka). */
 .oo-canli-odada {
   background: var(--color-success);
-  box-shadow: 0 0 6px var(--color-success);
 }
 
-/* Uygulamada çevrim içi (başka sayfa): mavi. */
 .oo-canli-cevrimici {
   background: var(--color-info);
-  box-shadow: 0 0 5px var(--color-info);
 }
 
-/* Boşta: turuncu. */
 .oo-canli-bosta {
   background: var(--color-warning);
 }
 
-/* Davet bekliyor: sarı (kesikli halka). */
 .oo-canli-davetli {
-  background: var(--color-warning);
-  border-style: dashed;
-  opacity: 0.9;
-}
-
-/* Çevrim dışı: gri. */
-.oo-canli-cevrimdisi {
-  background: var(--color-muted);
-  opacity: 0.55;
-}
-
-/* --- Ortak belgeler --------------------------------------------------------- */
-.oo-belgeler-listesi {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-  min-height: 0;
-  flex: 1 1 auto;
-  max-height: none;
-}
-
-.oo-belge-karti {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--color-bg-elevated, var(--color-surface));
-  border: 1px solid var(--color-border-soft);
-}
-
-.oo-belge-ust {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.oo-belge-ikon {
-  color: var(--color-info);
-}
-
-.oo-belge-ad {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.oo-belge-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 0.78em;
-  color: var(--color-muted);
-}
-
-.oo-belge-aksiyonlar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.oo-btn-belge-kopyala {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  font-size: 0.8em;
-  font-weight: 600;
-  border: 1px solid var(--color-primary);
   background: transparent;
-  color: var(--color-primary);
-  cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px var(--color-warning);
 }
 
-.oo-btn-belge-kopyala:hover {
-  background: var(--color-primary-soft);
+.oo-canli-cevrimdisi {
+  background: var(--color-text-dim);
 }
 
-/* --- Davet paneli ---------------------------------------------------------------------- */
+/* --- Davet penceresi ---------------------------------------------------------- */
 .oo-davet-paneli {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-/* Davet paneli filtresi de sekme çubuğu diliyle (Çevrim İçi / Tüm / Davet). */
-.oo-davet-paneli .shiny-options-group {
-  display: inline-flex;
+.oo-davet-arac-satiri {
+  display: flex;
+  align-items: flex-end;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 12px;
-  background: var(--color-surface-2, var(--color-bg-elevated));
-  border: 1px solid var(--color-border);
+  gap: 12px;
 }
-.oo-davet-paneli .radio-inline {
-  margin: 0 !important;
-  padding: 7px 14px;
-  border-radius: 8px;
-  color: var(--color-text-soft);
-  font-weight: 500;
-  font-size: 0.88em;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.18s ease, color 0.18s ease;
-}
-.oo-davet-paneli .radio-inline > input[type="radio"] {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.oo-davet-paneli .radio-inline:hover {
-  background: var(--oo-accent-soft, rgba(59, 130, 246, 0.12));
-  color: var(--color-text);
-}
-.oo-davet-paneli .radio-inline:has(> input[type="radio"]:checked) {
-  background: var(--oo-accent, var(--color-info));
-  color: #ffffff;
+
+.oo-davet-arac-satiri .form-group {
+  margin-bottom: 0;
 }
 
 .oo-davet-listesi {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   max-height: 46vh;
   overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 .oo-davet-satiri {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--color-bg-elevated, var(--color-surface));
-  border: 1px solid var(--color-border-soft);
+  min-height: 52px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.oo-davet-satiri:first-child {
+  border-top: 0;
 }
 
 .oo-davet-kimlik {
   display: flex;
   flex-direction: column;
-  min-width: 0;
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 .oo-davet-ad {
-  font-weight: 600;
   overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .oo-davet-detay {
-  font-size: 0.78em;
-  color: var(--color-muted);
   overflow: hidden;
+  font-size: 12px;
+  color: var(--color-text-dim);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .oo-davet-aksiyonlar {
   display: flex;
-  gap: 6px;
   flex-wrap: wrap;
+  gap: 6px;
 }
 
 .oo-eposta-notu,
 .oo-kopya-notu {
-  font-size: 0.86em;
-  color: var(--color-warning);
+  font-size: 13px;
+  color: var(--color-text-soft);
 }
 
 .oo-eposta-taslagi {
-  white-space: pre-wrap;
-  font-size: 0.86em;
-  background: var(--color-bg-elevated, var(--color-surface));
-  color: var(--color-text);
-  border: 1px solid var(--color-border-soft);
-  border-radius: 8px;
-  padding: 12px;
   max-height: 40vh;
   overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: 13px;
+  white-space: pre-wrap;
 }
 
-/* --- Katılımcı yönet modalı ------------------------------------------------- */
+/* --- Modallar ve boş durumlar ---------------------------------------------- */
+.oo-yeni-oturum-modal,
 .oo-katilimci-yonet-modal {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 4px 0 30px;
+  gap: 14px;
 }
 
+.oo-yeni-oturum-modal .form-group,
 .oo-katilimci-yonet-modal .form-group {
   margin-bottom: 0;
 }
 
+.oo-yeni-oturum-modal .shiny-input-container:not(.shiny-input-container-inline) {
+  width: 100%;
+}
+
+.oo-alan-etiket {
+  margin-bottom: -6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Paylaşım başlangıcı: hairline ayrılmış radyo satırları. */
+.oo-yeni-oturum-modal .radio {
+  margin: 0;
+  padding: 9px 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.oo-yeni-oturum-modal .radio label {
+  font-size: 13.5px;
+  color: var(--color-text);
+}
+
+.oo-yeni-oturum-modal .radio input[type="radio"] {
+  accent-color: var(--color-selection-fill);
+}
+
 .oo-yonet-hedef {
   margin: 0;
-  font-size: 1em;
+  font-size: 14px;
 }
 
 .oo-yonet-notu {
   margin: 0;
-  font-size: 0.82em;
-  color: var(--color-muted);
+  font-size: 12.5px;
+  color: var(--color-text-dim);
 }
 
-/* --- Bildirim modalı ve boş durumlar ------------------------------------------------------ */
 .oo-bildirim-modal .oo-bildirim-baslik {
-  font-weight: 700;
-  font-size: 1.02em;
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 650;
 }
 
 .oo-bildirim-modal .oo-bildirim-detay {
@@ -1252,207 +1222,119 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 24px 16px;
-  border-radius: 12px;
-  border: 1px dashed var(--color-border-soft);
-  color: var(--color-muted);
+  padding: 40px 16px;
+  color: var(--color-text-dim);
+  font-size: 13.5px;
   text-align: center;
 }
 
-.oo-bos-liste,
-.oo-tablo-yok {
-  grid-column: 1 / -1;
-}
-
-.oo-bos-belge {
-  padding: 14px;
-}
-
-/* --- Hub başlık butonları: ortak düğme ailesi (components.css) -------------- */
-/* "Yeni Ortak Oturum" birincil eylemdir (Yeni Söyleşi ile aynı dolgu);
-   "Yenile" nötr düğmedir, ikonu seçim mavisiyle ayrışır. */
-.oo-page-header .oo-btn-yenile.btn-modern i {
-  color: var(--color-selection-ink);
-}
-
-/* --- Hub filtre sekme çubuğu (radio yerine şık sekme; item 9) --------------- */
-
-.oo-hub-filtreler {
-  padding: 2px 0 4px;
-}
-/* Rota bölümlü sekme seçicisi */
-.oo-hub-filtreler .shiny-options-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 9px;
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-control-border);
-}
-.oo-hub-filtreler .radio-inline {
-  margin: 0 !important;
-  padding: 6px 12px;
-  border-radius: 7px;
-  color: var(--color-text-soft);
-  font-weight: 550;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-  white-space: nowrap;
-}
-.oo-hub-filtreler .radio-inline > input[type="radio"] {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.oo-hub-filtreler .radio-inline:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
-}
-/* Seçili sekme yalnız renge dayanmaz: dolgu içinde alt çizgi. */
-.oo-hub-filtreler .radio-inline:has(> input[type="radio"]:checked) {
-  background: var(--color-selection-fill);
-  color: var(--color-selection-fg);
-  font-weight: 650;
-  box-shadow: inset 0 -2px currentColor;
-}
-.oo-hub-filtreler .radio-inline:has(> input[type="radio"]:focus-visible) {
-  outline: 2px solid var(--oo-accent, var(--color-info));
-  outline-offset: 2px;
-}
-
-/* --- Yeni Ortak Oturum modalı: Başlangıç Deneyimi kartıyla uyumlu radyolar --- */
-.oo-yeni-oturum-modal {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 4px 2px 8px;
-}
-.oo-yeni-oturum-modal .control-label {
-  font-weight: 600;
-  color: var(--color-text);
-  margin-bottom: 8px;
-}
-/* Geniş modalda yatay alanı kullan (sağda büyük boşluk kalmasın); uzun etiket
- * yeterli genişlik bulunca tek satırda kalır. */
-.oo-yeni-oturum-modal .shiny-options-group {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 10px;
-}
-.oo-yeni-oturum-modal .radio {
+.oo-bos-durum p {
   margin: 0;
 }
-.oo-yeni-oturum-modal .radio label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  padding-left: 14px;
-  border-radius: 10px;
+
+.oo-bos-durum > .fa,
+.oo-bos-durum > .fas,
+.oo-bos-durum > svg {
+  font-size: 18px;
+}
+
+.oo-oturum-listesi .oo-bos-durum {
   border: 1px solid var(--color-border);
-  background: var(--color-surface-2, var(--color-bg-elevated));
-  color: var(--color-text);
-  font-weight: 500;
-  cursor: pointer;
-  line-height: 1.35;
-  transition: border-color 0.16s ease, background 0.16s ease;
-}
-.oo-yeni-oturum-modal .radio label:hover {
-  border-color: var(--oo-accent, var(--color-info));
-  background: var(--oo-accent-soft, rgba(59, 130, 246, 0.1));
-}
-/* "Başlangıç Deneyimi" (startup-lane) diliyle aynı özel radyo noktası. */
-.oo-yeni-oturum-modal .radio input[type="radio"] {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  position: static;
-  margin: 0;
-  width: 20px;
-  height: 20px;
-  min-width: 20px;
-  border: 2px solid var(--color-border);
-  border-radius: 50%;
-  background: transparent;
-  flex: 0 0 auto;
-  cursor: pointer;
-  transition: all 0.16s ease;
-}
-.oo-yeni-oturum-modal .radio input[type="radio"]:hover {
-  border-color: var(--oo-accent, var(--color-info));
-}
-.oo-yeni-oturum-modal .radio input[type="radio"]:checked {
-  border-color: var(--oo-accent, var(--color-info));
-  background: radial-gradient(
-    circle,
-    var(--oo-accent, var(--color-info)) 0%,
-    var(--oo-accent, var(--color-info)) 45%,
-    transparent 52%,
-    transparent 100%
-  );
-}
-.oo-yeni-oturum-modal .radio input[type="radio"]:focus-visible {
-  outline: 2px solid var(--oo-accent, var(--color-info));
-  outline-offset: 2px;
-}
-.oo-yeni-oturum-modal .radio:has(input[type="radio"]:checked) label {
-  border-color: var(--oo-accent, var(--color-info));
-  background: var(--oo-accent-soft, rgba(59, 130, 246, 0.14));
-  box-shadow: inset 0 0 0 1px var(--oo-accent, var(--color-info));
-}
-.oo-yeni-oturum-modal .form-control {
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
-/* --- Yoklama sırasında ekran donma/griye dönme hissini gider (item 2) ------- */
-/* Oda 4 sn'de bir DB'den tazelenirken Shiny çıktıları "recalculating" ile
- * soluklaşır; ortak oda yüzeylerinde bu soluklaşma kapatılır. Böylece bir
- * katılımcının soru göndermesi tüm katılımcılarda genel donma hissi yaratmaz.
- * Gerçek üretim geri bildirimi ayrı "Yanıt üretiliyor" paneliyle verilir. */
+/* Yoklama tazelemesi oda yüzeylerini soluklaştırmaz (genel donma hissi yok). */
 .oo-oda-yerlesim .shiny-html-output.recalculating,
-.oo-oda-yerlesim .shiny-text-output.recalculating,
 .oo-oda-yerlesim .recalculating {
   opacity: 1 !important;
 }
 
-/* --- Responsive: dar ekranda yan panel dikey akışa iner ----------------------------------- */
+/* --- Açık tema --------------------------------------------------------------- */
+html[data-theme="light"] .oo-composer {
+  border-color: transparent;
+  background: color-mix(in oklab, #ffffff 92%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-border-strong) 70%, transparent),
+    0 14px 36px -18px rgb(8 24 64 / 0.38);
+}
+
+html[data-theme="light"] .oo-composer:focus-within {
+  box-shadow:
+    0 0 0 1px var(--color-selection-line),
+    0 0 0 4px color-mix(in oklab, var(--color-selection-line) 16%, transparent),
+    0 14px 36px -18px rgb(8 24 64 / 0.38);
+}
+
+/* --- Dar ekran ------------------------------------------------------------------ */
 @media (max-width: 900px) {
-  .ortak-calismalar-container.oo-oda-acik .oo-oda-yerlesim {
-    height: auto;
-    min-height: 0;
+  .oo-hub-liste-alani {
+    padding: 4px 14px 32px;
   }
 
-  .oo-oda-govde {
-    flex-direction: column;
-  }
-
-  .oo-oda-yan-panel {
-    flex: 1 1 auto;
-    border-left: none;
-    border-top: 1px solid var(--color-divider, var(--color-border-soft));
-    padding-left: 0;
-    padding-top: 10px;
-  }
-
-  .oo-yan-panel-toggle {
+  .oo-liste-baslik {
     display: none;
   }
 
-  .oo-yan-panel-icerik {
-    padding-top: 8px;
+  .oo-liste-satir {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+
+  .oo-liste-satir > .oo-liste-hucre,
+  .oo-liste-satir > .oo-liste-zaman {
+    display: none;
+  }
+
+  .oo-oda-baslik {
+    padding: 8px 10px 8px 6px;
+  }
+
+  /* Dar ekranda "Davet et" yalnız ikonla kalır (erişilebilir ad aria-label'da). */
+  .oo-avatar-yigini,
+  .oo-btn-cagir .action-label > span {
+    display: none;
+  }
+
+  .oo-oda-btn.oo-btn-cagir {
+    width: 32px;
+    padding: 0;
   }
 
   .oo-mesaj-akisi {
-    max-height: 46vh;
+    padding: 20px 14px 12px;
   }
 
-  .oo-oturum-listesi,
-  .oo-oturum-listesi > .shiny-html-output {
-    grid-template-columns: 1fr;
+  .oo-oda-alt {
+    padding: 0 10px 12px;
+  }
+
+  .oo-composer-aksiyonlar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .oo-composer-butonlar {
+    justify-content: flex-end;
+  }
+
+  .oo-cekmece {
+    width: 100%;
+  }
+}
+
+/* Telefon: çekmece düğmesi ikon + sayıya iner; başlığa yer kalır. */
+@media (max-width: 600px) {
+  .oo-btn-cekmece > span:not(.oo-btn-sayi) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oo-cekmece,
+  .oo-oda-menu-liste,
+  .oo-kismi-imlec {
+    transition: none;
+    animation: none;
   }
 }

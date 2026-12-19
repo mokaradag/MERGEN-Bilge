@@ -184,7 +184,7 @@ ortakOturumBilgeYolacBind <- function(input, output, session, ctx, motor) {
     yol <- as.character(bilgi$yol %||% "")[1]
 
     oo_by_kart_html(
-      "Proje Dizini", "folder-open",
+      "Proje dizini",
       oo_by_proje_dizini_govde_html(
         girdi_id = ns("by_workdir_girdisi"),
         uygula_id = ns("by_workdir_uygula"),
@@ -276,26 +276,6 @@ ortakOturumBilgeYolacBind <- function(input, output, session, ctx, motor) {
     ctx$yenile()
   })
 
-  # --- Model kartı -----------------------------------------------------------------
-
-  output$by_model_karti <- renderUI({
-    req(by_odasi_sinyali())
-
-    secili <- as.character(by_model() %||% "")[1]
-    if (!nzchar(secili)) {
-      secili <- by_kayit_model_rv()
-    }
-
-    oo_by_kart_html(
-      "Model", "microchip",
-      oo_by_model_govde_html(
-        katmanlar = model_katmanlari(),
-        secili = secili,
-        hedef_input_id = ns("by_model_sec")
-      )
-    )
-  })
-
   # --- Dizin içeriği -------------------------------------------------------------
 
   output$by_dizin_yolu_alani <- renderUI({
@@ -360,16 +340,13 @@ ortakOturumBilgeYolacBind <- function(input, output, session, ctx, motor) {
     req(by_odasi_sinyali(), by_yazabilir_sinyali())
 
     oo_by_kart_html(
-      "Dosya Aktarımı", "file-import",
+      "Dosya aktarımı",
       div(
         class = "oo-by-dosya-eylemleri",
         actionButton(
           ns("by_dosyalarimi_kopyala"),
-          label = tagList(
-            icon("copy"),
-            span("Yükleme Klasörümü Çalışma Alanına Kopyala")
-          ),
-          class = "oo-oda-btn oo-oda-btn-ikincil oo-by-kopyala-btn",
+          label = "Yükleme klasörümü çalışma alanına kopyala",
+          class = "oo-oda-btn oo-by-kopyala-btn",
           title = paste(
             "Dosya Yönetimi klasörünüzdeki dosyaları odanın",
             "çalışma alanına kopyalar",
@@ -382,10 +359,7 @@ ortakOturumBilgeYolacBind <- function(input, output, session, ctx, motor) {
             ns("by_yerel_dosyalar"),
             label = NULL,
             multiple = TRUE,
-            buttonLabel = tagList(
-              icon("upload"),
-              span("Yerel Klasörünü Çalışma Alanına Kopyala")
-            ),
+            buttonLabel = "Yerel dosyaları çalışma alanına yükle",
             placeholder = "Dosya seçilmedi"
           )
         )
@@ -393,17 +367,11 @@ ortakOturumBilgeYolacBind <- function(input, output, session, ctx, motor) {
     )
   })
 
-  # Bu kartların uiOutput yuvaları başlangıçta boştur ve CSS tarafından
-  # gizlenir. Shiny gizli çıktıları askıya alırsa kartlar hiç üretilemez.
-  # İlk değerlerini gizliyken de hesaplamalarını sağla.
+  # Bu kartlar oda çekmecesindedir; dar ekranda çekmece kapalıyken de
+  # ilk değerleri hesaplansın diye gizliyken askıya alınmazlar.
   shiny::outputOptions(
     output,
     "by_proje_dizini_karti",
-    suspendWhenHidden = FALSE
-  )
-  shiny::outputOptions(
-    output,
-    "by_model_karti",
     suspendWhenHidden = FALSE
   )
   shiny::outputOptions(

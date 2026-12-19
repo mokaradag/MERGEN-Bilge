@@ -53,41 +53,54 @@ Kullanıcının zihinsel modeli nettir:
 modülü deseni). Oda UI'si yalnızca hub yüzeyine gömülür; diğer sekmelerden "Aç"
 hub sekmesine yönlendirir.
 
-### Arayüz / UX sözleşmesi
+### Arayüz / UX sözleşmesi ("Odak oda")
 
-Ortak yüzeyler ana uygulamayla aynı sakin, profesyonel dili paylaşır (tema
-token'ları; koyu + açık tema):
+Ortak yüzeyler ana uygulamayla aynı sakin, kurumsal dili paylaşır (tema
+token'ları; koyu + açık tema). Üst çubuk, marka işareti, yedigen motifleri,
+sağdaki ikon düğmeleri ve kenar çubuğu her sayfada aynen kalır; yalnızca sayfa
+gövdesi sadeleştirilmiştir.
 
-- **Başlık**: standart uygulama başlık deseni (`chat-header settings-header-fixed`),
-  ikonsuz; `ORTAK` rozeti Yönetici (`ADMIN`) / Bilge Yolaç (`AJAN`) rozetleriyle
-  aynı dolgulu pill dilinde. Başlık, kabuğun yatay dolgusunun dışına taşarak
-  diğer sayfalarla aynı hizada durur (sağ/sol boşluk yoktur).
-- **Filtreler** (Tümü / Davetlerim / Arşivlenmiş) radio yerine **sekme çubuğu**
-  görünümündedir; davet paneli filtresi de aynı dili kullanır.
-- **Butonlar** sakin, kompakt uygulama dilinde (aşırı turuncu değil): birincil
-  eylemler dingin indigo (`--oo-accent`), "Yenile" Söyleşi Geçmişi ile aynı teal.
-- **Oturum kartları** ince üst aksan şeridi + hover yükselmesiyle profesyoneldir.
-- **Composer**: model ve persona açılır menüleri girdi kutusunun ALTINDA,
-  "Odaya Yaz" / "Yapay Zekâya Sor" ile aynı satırdadır (dikey alan tasarrufu;
-  ana söyleşi "Model Değiştir" dili). "Yeni bağlam başlat" ve kalıcı
-  "Sohbeti Temizle" düğmeleri doğrudan yan yanadır; temizleme yalnızca
-  `katilimci_yonet` yetkisinde çizilir. Oda açıkken shinydashboard
+- **Liste (hub)**: sayfa başlığının altında bölümlü filtre (`hub_filtre`:
+  Tümü / Davetlerim / Arşivlenmiş) ve tek çerçeveli liste. Satır: oturum adı +
+  tür, rol, durum, son etkinlik ve sessiz ikon eylemleri; bekleyen davetler aynı
+  dilde ayrı liste satırlarıdır. Renkli kart şeridi, gradyan veya istatistik
+  kutusu yoktur. Dar ekranda sütun başlıkları ve ikincil hücreler gizlenir.
+- **Oda başlığı**: geri oku (`oda_kapat`), oda adı + tek satır meta
+  ("Ortak söyleşi · N katılımcı · N belge · durum"), örtüşen katılımcı avatarları
+  (çevrim içi noktalarıyla; tıklanınca çekmeceyi açar), "Belgeler N" /
+  "Çalışma alanı N" çekmece düğmesi, tek "Davet et" düğmesi ve "⋯" menüsü
+  (Tutanağı indir, Herkes için arşivle — yetkiye bağlı, Odadan ayrıl). Oda
+  açıkken hub başlığı/filtre/liste gizlenir (açık temadaki `chat-header`
+  `!important` kuralı nedeniyle gizleme de `!important`'tır).
+- **Mesaj akışı**: Ana Söyleşi ile aynı okuma sütunu (`--mb-reading-col`);
+  32 px avatar, gönderen + tür + saat (bugün yalnız saat, önceki günler tarih;
+  `oo_mesaj_zaman_etiketi`), sistem/belge notları ortalanmış tek satır. Yapay
+  zekâ avatarı görsel yoksa marka işaretine düşer. Yapay zekâ yanıtlarında
+  üzerine gelince görünen "Kopyala" eylemi vardır (`data-oo-kopyala`).
+- **Composer**: Ana Söyleşi cam composer'ı; bölümlü "Yapay zekâya sor | Odaya
+  yaz" anahtarı yalnızca istemci tarafıdır (sunucuya bağlanmaz) ve hangi gönder
+  düğmesinin görüneceğini seçer. `odaya_yaz` ve `yapay_zekaya_sor` AYRI
+  `actionButton`'lar olarak kalır (§3). Enter yalnızca dolu metinde seçili türün
+  düğmesine tıklar (Shift+Enter yeni satır; Shiny metin gecikmesi için 320 ms
+  sonra). Model/persona/araç seçicileri composer altında sessiz düğmelerdir;
+  "Yeni bağlam başlat" ve kalıcı "Sohbeti temizle" (yalnızca `katilimci_yonet`)
+  ikon düğmelerdir.
+- **Çekmece ("Oda ayrıntıları")**: sağdan açılan panel; Katılımcılar ve Ortak
+  Belgeler bölümleri, BY odalarında en üstte çalışma alanı bölümü. Çekmece ve
+  "⋯" menüsü `display:none` yerine `visibility` ile gizlenir: gizli Shiny
+  çıktıları askıya alınmaz, yoklama sonrası açık/kapalı tercihi korunur. Esc
+  kapatır ve odak açan düğmeye döner.
+- **Yerleşim**: oda açıkken shinydashboard
   `content-wrapper.oo-oda-acik-kok > content > tab-content > active tab-pane`
-  zinciri de flex hâline getirilir; oda parent flex/min-height zinciriyle dikeyde alt boşluk
-  bırakmadan yayılır.
-- **Yan panel**: Katılımcılar paneli varsayılan olarak daha yüksektir; Katılımcılar
-  ile Ortak Belgeler arasında **sürüklenebilir ayraç** vardır (yükseklik oturum
-  boyunca `sessionStorage`'da korunur; klavye ok tuşlarıyla da ayarlanabilir).
-- **Mesaj balonları** ana söyleşiyle uyumlu: aralarındaki dikey boşluk Shiny
-  `uiOutput` sarmalayıcısına değil, gerçek balon kapsayıcısı `.oo-mesaj-listesi`
-  üzerine uygulanır;
-  sakin renk paleti, persona kimlikli yapay zekâ balonu.
-- **Akıcılık**: bir katılımcının soru göndermesi tüm ekranı dondurmaz. LLM
-  çağrısı worker'da async koşar; 4 sn'lik yoklama sırasında Shiny "recalculating"
-  soluklaşması ortak oda yüzeylerinde kapatılır (genel griye-dönme/donma hissi
-  giderilir). Model/persona açılır menüleri yalnızca ROL değişince yeniden çizilir
-  (yoklamada seçim/odak bozulmaz). Yeni mesajlar geldiğinde kullanıcı diptedeyse
-  akış otomatik en alta kayar.
+  zinciri flex hâline getirilir; akış içten kayar, composer görünür kalır.
+- **Akıcılık**: LLM çağrısı worker'da async koşar; yoklama sırasında Shiny
+  "recalculating" soluklaşması ortak oda yüzeylerinde kapatılır. Model/persona
+  menüleri yalnızca ROL değişince yeniden çizilir. Yeni mesajlar geldiğinde
+  kullanıcı diptedeyse akış en alta kayar; içerik sonradan büyürse (kod bloğu,
+  görsel) `ResizeObserver` dibi korur. Shiny olayları (`shiny:value`,
+  `shiny:connected`, `shiny:disconnected`) jQuery ile yayıldığı için
+  `ortak_oturumlar.js` bunları `jQuery(document).on(...)` ile dinler; yerel
+  `addEventListener` bu olayları hiç almaz.
 
 ## 3. Oda İçi Mesajlaşma / Yapay Zekâ Ayrımı
 
@@ -189,7 +202,7 @@ her yazma/okuma DB katmanında yeniden doğrulanır.
 
 ## 5. Davet ve Canlı Durum Modeli
 
-### Davet paneli ("Katılımcı Çağır")
+### Davet paneli ("Davet et")
 
 `MB_Users` üzerinden tüm bilinen kullanıcılar listelenir: görünen ad
 (`KaynakAdi`), kullanıcı adı, e-posta, departman + canlı durum + mevcut
@@ -491,7 +504,8 @@ Kolon özetleri için [`database-schema.md`](database-schema.md).
 | `tests/testthat/test-ortak-oturum-db-behavior.R` | Gerçek SQLite ile: tablo-yok güvenli düşüş, oturum oluşturma + Türkçe gidiş-dönüş, İzleyici/yabancı yazamaz-okuyamaz, davet kabul/red akışı, oda başına tek üretim kilidi, kullanıcı-arşivi kişiselliği, Sahip'e özel oda arşivi, sahiplik devri, ortak belge + kişisel kopya + idempotentlik, kaynak türü liste ayrımı, kalp atışı upsert, bakım temizliği, istatistik/tutanak. |
 | `tests/testthat/test-ortak-oturum-sql-contract.R` | SQL betiği: tablolar, idempotent guard'lar, Türkçe `N'...'` değerleri, ana betikte yıkıcı ifade yok, rollback yalnızca yeni tabloları düşürür, betik açılışa bağlı değil. |
 | `tests/testthat/test-ortak-oturum-ui-contract.R` | "Odaya Yaz"/"Yapay Zekâya Sor" ayrımı, davet paneli eylem metinleri, XSS escape davranışı, JS seçici güvenliği + kalp atışı sözleşmesi, tema token/açık tema/responsive CSS, manifest+bölge üyeliği, navigasyon sekmeleri, kaynak manifesti bölüm sırası. |
-| `tests/testthat/test-ortak-oturum-davet-online-behavior.R` | "Katılımcı Çağır" çevrim içi listeleme regresyonu: canlı durum sınıflandırmasının POSIXct/kesirli-saniye/ISO biçimlerine dayanıklılığı ve saf `ortak_davet_aday_kullanicilar()` süzme kararı (çevrim içi listelenir, çevrim dışı/kendisi/katılmış elenir, Davet Edilenler ve Tüm Kullanıcılar filtreleri). |
+| `tests/testthat/test-ortak-oturum-odak-oda-behavior.R` | Odak oda: mesaj zaman etiketi, baş harfler, katılımcı yığını escape/+N, ayrı "Odaya Yaz"/"Yapay Zekâya Sor" düğmeleri ve sunucuya bağlanmayan bölümlü seçici, başlık/menü/çekmece yuvaları, visibility tabanlı çekmece/menü gizleme, Enter ile gönderim kuralları, Shiny olaylarının jQuery kanalından dinlenmesi, mesaj escape + kopyalama eylemi. |
+| `tests/testthat/test-ortak-oturum-davet-online-behavior.R` | Davet paneli ("Davet et") çevrim içi listeleme regresyonu: canlı durum sınıflandırmasının POSIXct/kesirli-saniye/ISO biçimlerine dayanıklılığı ve saf `ortak_davet_aday_kullanicilar()` süzme kararı (çevrim içi listelenir, çevrim dışı/kendisi/katılmış elenir, Davet Edilenler ve Tüm Kullanıcılar filtreleri). |
 | `tests/testthat/test-ortak-oturum-canli-durum-behavior.R` | `ortak_db_canli_durumlar()` DB-saat tazeliği regresyonu (gerçek SQLite): sunucu-tarafı yaş (`julianday`/`DATEDIFF`) ile taze→Çevrimİçi, 3 dk→Boşta, 10 dk→ÇevrimDışı; kullanıcı başına en güncel (en küçük yaş) satır; negatif yaş (saat kayması) taze sayılır; çıktı sözleşmesi (`YasSaniye` sızdırılmaz); boş tablo güvenli boş çerçeve. |
 | `tests/testthat/test-ortak-oturum-yz-reactive-context-behavior.R` | Yapay zekâ üretiminin reaktif-bağlam güvenliği regresyonu (çıplak `MockShinySession` + `withReactiveDomain`, testServer maskelemesini atlar): reaktif bağlam DIŞINDA reactiveVal okuma hatası belgelenir, `motor$uret` ertelenmiş (onFlushed benzeri) yolda patlamaz, "başlatılamadı" toast'ı çıkmaz ve `YapayZekaYanıtı` kalıcılaşır. |
 
@@ -533,12 +547,12 @@ encoding preflight kapılarıyla doğrulanmalıdır (RUNBOOK).
    mesajı düşer, kilit bırakılır ve komut sohbette yeniden gönderilebilir
    biçimde kalır.
 
-   **Çalışma alanı paneli (yeniden tasarım).** Panel, tek kullanıcılı Bilge
-   Yolaç ayar kartlarının oda sürümüdür ve VARSAYILAN KAPALI açılır: sohbet
-   birincil yüzeydir, panel gövdesi kendi içinde kayar ve yoklama/üretim
-   döngüsü yalnızca iç kartları tazelediği için kullanıcının aç/kapa tercihi
-   korunur (tercih `sessionStorage`'da saklanır; iskelet yalnızca oda/erişim
-   değişince yeniden çizilir). **Proje Dizini** yazma yetkili roller
+   **Çalışma alanı bölümü (çekmece).** Tek kullanıcılı Bilge Yolaç ayar
+   kartlarının oda sürümü, oda çekmecesinin en üst bölümüdür: sohbet birincil
+   yüzeydir; çekmece kapalı açılır ve yoklama/üretim döngüsü yalnızca iç
+   kartları tazelediği için açık/kapalı durumu korunur (iskelet yalnızca
+   oda/erişim değişince yeniden çizilir). Model katmanı composer'daki bölümlü
+   seçicidedir; ayrı model kartı yoktur. **Proje Dizini** yazma yetkili roller
    (Sahip/Oturum Yöneticisi) için DÜZENLENEBİLİR yol girdisidir: yazılan yol
    merkezi Bilge Yolaç çalışma dizini politikası (`cc_policy_validate_workdir`)
    ARTI oda izolasyon kapısından (`ortak_by_ozel_dizin_dogrula`) geçer —

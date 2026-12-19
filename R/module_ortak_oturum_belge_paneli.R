@@ -122,7 +122,7 @@ oo_dosya_karti_html <- function(satir,
       if (!is.null(onizle_input_id)) {
         tags$button(
           type = "button",
-          class = "btn-modern oo-btn-belge-onizle",
+          class = "oo-btn-belge-onizle",
           `data-oo-dosya-id` = as.character(dosya_id),
           `data-oo-hedef-input` = onizle_input_id,
           `aria-label` = paste("Belgeyi ön izle:", ad),
@@ -137,7 +137,7 @@ oo_dosya_karti_html <- function(satir,
       } else {
         tags$button(
           type = "button",
-          class = "btn-modern oo-btn-belge-kopyala",
+          class = "oo-btn-belge-kopyala",
           `data-oo-dosya-id` = as.character(dosya_id),
           `data-oo-hedef-input` = kopyala_input_id,
           `aria-label` = paste("Belgeyi kendi dosyalarına kaydet:", ad),
@@ -487,7 +487,7 @@ ortakOturumSohbetTemizleBind <- function(input, output, session, ctx) {
     actionButton(
       ns("oda_sohbet_temizle"),
       label = icon("trash-can"),
-      class = "oo-oda-btn oo-oda-btn-tehlike oo-btn-sohbet-temizle oo-btn-ikon",
+      class = "oo-oda-ikon-btn oo-btn-sohbet-temizle",
       title = "Sohbeti kalıcı olarak temizle: TÜM mesajlar silinir (bağlam temizlemekten farklıdır)",
       `aria-label` = "Ortak sohbeti kalıcı olarak temizle"
     )
@@ -497,7 +497,7 @@ ortakOturumSohbetTemizleBind <- function(input, output, session, ctx) {
     req(ctx$aktif_oturum())
 
     showModal(modalDialog(
-      title = tagList(icon("triangle-exclamation"), span("Sohbeti Kalıcı Olarak Temizle")),
+      title = "Sohbeti kalıcı olarak temizle",
       size = "m",
       easyClose = TRUE,
       div(

@@ -81,29 +81,39 @@ ortakOturumInvitesBind <- function(input, output, session, ctx) {
     ctx$yenile()
 
     showModal(modalDialog(
-      title = "Katılımcı Çağır",
+      title = "Katılımcı davet et",
       size = "l",
       easyClose = TRUE,
       div(
         class = "oo-davet-paneli",
-        radioButtons(
-          ns("davet_filtre"),
-          label = NULL,
-          choices = c("Çevrim İçi Kullanıcılar", "Tüm Kullanıcılar", "Davet Edilenler"),
-          selected = "Çevrim İçi Kullanıcılar",
-          inline = TRUE
+        div(
+          class = "oo-davet-arac-satiri",
+          div(
+            class = "mb-segmented",
+            radioButtons(
+              ns("davet_filtre"),
+              label = "Kullanıcı süzgeci",
+              choices = c(
+                "Çevrim içi" = "Çevrim İçi Kullanıcılar",
+                "Tümü" = "Tüm Kullanıcılar",
+                "Davet edilenler" = "Davet Edilenler"
+              ),
+              selected = "Çevrim İçi Kullanıcılar",
+              inline = TRUE
+            )
+          ),
+          selectInput(
+            ns("davet_rol"),
+            label = "Rol",
+            choices = ortak_rol_secenekleri(),
+            selected = "Katılımcı",
+            selectize = FALSE
+          )
         ),
         textInput(
           ns("davet_arama"),
           label = NULL,
-          placeholder = "Ad, kullanıcı adı, e-posta veya departman ara..."
-        ),
-        selectInput(
-          ns("davet_rol"),
-          label = "Atanacak Rol",
-          choices = ortak_rol_secenekleri(),
-          selected = "Katılımcı",
-          selectize = FALSE
+          placeholder = "Ad, kullanıcı adı, e-posta veya departman ara…"
         ),
         div(class = "oo-davet-listesi", uiOutput(ns("davet_kullanici_listesi")))
       ),

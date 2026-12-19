@@ -207,21 +207,72 @@ ortakOturumRoomServer <- function(id,
       bilgi <- oturum_bilgisi()
       req(bilgi)
 
-      kaynak_etiketi <- if (identical(bilgi$KaynakTuru[1], "BilgeYolaç")) {
-        "Bilge Yolaç"
+      by_odasi <- identical(bilgi$KaynakTuru[1], "BilgeYolaç")
+      durum <- as.character(bilgi$OturumDurumu[1] %||% "")
+      kisiler <- katilimcilar()
+      kisi_sayisi <- if (is.data.frame(kisiler)) {
+        if ("KatilimDurumu" %in% names(kisiler)) sum(kisiler$KatilimDurumu == "Katıldı") else nrow(kisiler)
       } else {
-        "Söyleşi"
+        0L
       }
+      belge_df <- belgeler()
+      belge_sayisi <- if (is.data.frame(belge_df)) nrow(belge_df) else 0L
+
+      # Kısa meta satırı: tür · katılımcı · belge (etkin değilse durum da).
+      meta <- c(
+        if (by_odasi) "Ortak Bilge Yolaç" else "Ortak söyleşi",
+        sprintf("%d katılımcı", kisi_sayisi),
+        if (!by_odasi) sprintf("%d belge", belge_sayisi) else NULL,
+        if (nzchar(durum) && !identical(durum, "Aktif")) durum else NULL
+      )
 
       tagList(
         h3(class = "oo-oda-baslik-metin", HTML(htmltools::htmlEscape(
           as.character(bilgi$Baslik[1] %||% "Ortak Oturum")
         ))),
-        tags$span(class = "oo-rozet oo-rozet-kaynak", kaynak_etiketi),
-        tags$span(class = "oo-rozet oo-rozet-durum", HTML(htmltools::htmlEscape(
-          as.character(bilgi$OturumDurumu[1])
-        )))
+        tags$p(class = "oo-oda-meta", HTML(htmltools::htmlEscape(paste(meta, collapse = " · "))))
       )
+    })
+
+    # Çekmece düğmesi: söyleşi odasında "Belgeler N", Bilge Yolaç odasında
+    # "Çalışma alanı" (aynı çekmeceyi açar).
+    output$oda_cekmece_dugmesi_alani <- renderUI({
+      bilgi <- oturum_bilgisi()
+      req(bilgi)
+      by_odasi <- identical(bilgi$KaynakTuru[1], "BilgeYolaç")
+      belge_df <- belgeler()
+      sayi <- if (is.data.frame(belge_df)) nrow(belge_df) else 0L
+
+      tags$button(
+        type = "button",
+        class = "oo-oda-btn oo-oda-btn-sessiz oo-btn-cekmece",
+        `data-oo-cekmece-ac` = "1",
+        `aria-label` = if (by_odasi) "Çalışma alanını ve katılımcıları göster" else "Ortak belgeleri ve katılımcıları göster",
+        icon(if (by_odasi) "folder-tree" else "file-lines"),
+        span(if (by_odasi) "Çalışma alanı" else "Belgeler"),
+        if (!by_odasi) tags$span(class = "oo-btn-sayi", sayi) else NULL
+      )
+    })
+
+    output$oda_katilimci_yigini <- renderUI({
+      df <- katilimcilar()
+      if (!is.data.frame(df) || nrow(df) == 0L) {
+        return(NULL)
+      }
+      kisiler <- lapply(seq_len(nrow(df)), function(i) {
+        kid <- as.integer(df$KullaniciID[i])
+        rozet <- ortak_sunum_rozeti(
+          kullanici_canli_durumu(kid),
+          ayni_odada = kullanici_bu_odada_mi(kid),
+          davet_bekliyor = identical(as.character(df$KatilimDurumu[i] %||% ""), "DavetEdildi")
+        )
+        list(
+          ad = as.character(df$KaynakAdi[i] %||% df$KullaniciAdi[i] %||% "Kullanıcı"),
+          sinif = rozet$sinif,
+          etiket = rozet$etiket
+        )
+      })
+      oo_katilimci_yigini_html(kisiler)
     })
 
     # --- Mesaj akışı / katılımcılar / belgeler -------------------------------
@@ -306,11 +357,12 @@ ortakOturumRoomServer <- function(id,
             ortak_katilimci_yonetilebilir_mi(katilim$Rol[1], satir$Rol[1])) {
           yonet_dugmesi <- tags$button(
             type = "button",
-            class = "btn-modern oo-btn-katilimci-yonet",
+            class = "oo-oda-ikon-btn oo-btn-katilimci-yonet",
             `data-oo-kullanici-id` = as.character(satir$KullaniciID[1]),
             `data-oo-hedef-input` = ns("katilimci_yonet"),
             `aria-label` = "Katılımcıyı yönet",
-            icon("user-gear")
+            title = "Katılımcıyı yönet",
+            icon("ellipsis")
           )
         }
 
@@ -567,8 +619,8 @@ ortakOturumRoomServer <- function(id,
 
       actionButton(
         ns("oda_arsivle_herkes"),
-        label = tagList(icon("box-archive"), span("Herkes İçin Arşivle")),
-        class = "oo-oda-btn oo-oda-btn-notr oo-btn-arsivle-herkes",
+        label = "Herkes için arşivle",
+        class = "oo-oda-menu-oge oo-btn-arsivle-herkes",
         `aria-label` = "Ortak oturumu tüm katılımcılar için arşivle"
       )
     })
@@ -612,8 +664,7 @@ ortakOturumRoomServer <- function(id,
         div(
           class = "oo-katilimci-yonet-modal",
           if (nzchar(hedef_ad)) {
-            p(class = "oo-yonet-hedef",
-              tagList(icon("user"), tags$strong(HTML(htmltools::htmlEscape(hedef_ad)))))
+            p(class = "oo-yonet-hedef", tags$strong(HTML(htmltools::htmlEscape(hedef_ad))))
           } else {
             NULL
           },
@@ -627,17 +678,14 @@ ortakOturumRoomServer <- function(id,
             "Rol değişikliği veya çıkarma işlemi anında uygulanır.")
         ),
         footer = tagList(
-          actionButton(ns("rol_kaydet"), tagList(icon("save"), span("Rol Değiştir")),
-                       class = "oo-oda-btn oo-oda-btn-birincil"),
+          actionButton(ns("katilimci_cikar"), "Odadan çıkar", class = "oo-oda-btn oo-oda-btn-tehlike"),
           if (sahibim) {
-            actionButton(ns("sahiplik_devret"), tagList(icon("crown"), span("Sahipliği Devret")),
-                         class = "oo-oda-btn oo-oda-btn-uyari")
+            actionButton(ns("sahiplik_devret"), "Sahipliği devret", class = "oo-oda-btn")
           } else {
             NULL
           },
-          actionButton(ns("katilimci_cikar"), tagList(icon("user-minus"), span("Çıkar")),
-                       class = "oo-oda-btn oo-oda-btn-tehlike"),
-          modalButton("Vazgeç")
+          modalButton("Vazgeç"),
+          actionButton(ns("rol_kaydet"), "Rolü kaydet", class = "oo-oda-btn oo-oda-btn-birincil")
         )
       ))
     })

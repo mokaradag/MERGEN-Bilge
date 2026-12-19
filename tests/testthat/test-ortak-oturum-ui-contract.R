@@ -57,7 +57,8 @@ test_that("davet paneli ve belge eylemleri sözleşmeli metinleri taşır", {
   davetler <- .oo_ui_oku(file.path(repo_root, "R", "module_ortak_oturum_invites.R"))
   belge_paneli <- .oo_ui_oku(file.path(repo_root, "R", "module_ortak_oturum_belge_paneli.R"))
 
-  expect_true(grepl(enc2utf8("Katılımcı Çağır"), oda_ui, fixed = TRUE, useBytes = TRUE))
+  # Odak oda başlığında katılımcı çağırma eylemi tek "Davet et" düğmesidir.
+  expect_true(grepl(enc2utf8("Davet et"), oda_ui, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl(enc2utf8("Mergen İçinden Çağır"), oda_ui, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl(enc2utf8("E-posta Taslağı Hazırla"), oda_ui, fixed = TRUE, useBytes = TRUE))
   # Belge kartı üreticisi (Kendi Dosyalarıma Kaydet + bağlam seçimi + kaldırma)
