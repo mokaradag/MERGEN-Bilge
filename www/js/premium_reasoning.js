@@ -494,6 +494,15 @@
       return;
     }
 
+    // Gerçek düşünce metni hiç gelmediyse arşivlenecek içerik yoktur: boş
+    // "Tamamlandı" paneli yanıtın üstünde bırakılmaz (test kayışı modeliyle aynı).
+    if (!String(reasoningBuffer || "").trim()) {
+      fadeOutAndRemove(panel);
+      cleanup(false);
+      state = "idle";
+      return;
+    }
+
     if (state === "streaming" || state === "live" || state === "preparing") {
       if (state === "streaming") {
         markCompleted(panel);

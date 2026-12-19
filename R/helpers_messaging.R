@@ -361,28 +361,27 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
           class = "user-message",
           div(
             class = "message-header",
-            # Avatar adresi yoksa boş src ile istek üretilmez; simge doğrudan çizilir.
+            # Küçük kullanıcı fotoğrafı; adres yoksa ya da görsel yüklenemezse
+            # baş harfler görünür (boş src ile istek üretilmez).
             local({
               avatar_url <- if (exists("mb_sidebar_user_avatar_url", mode = "function")) {
                 mb_sidebar_user_avatar_url(uc$userId)
               } else {
                 ""
               }
-              if (!nzchar(avatar_url %||% "")) {
-                div(class = "user-avatar gradient-user", style = "overflow: hidden; width: 40px; height: 40px;",
-                    icon("user"))
+              bas_harf <- if (exists("mb_sidebar_user_initials", mode = "function")) {
+                mb_sidebar_user_initials(full_name = uc$name)
               } else {
-                div(
-                  class = "user-avatar",
-                  style = "overflow: hidden; width: 40px; height: 40px;",
-                  tags$img(
-                    src = avatar_url,
-                    alt = uc$name,
-                    style = "width: 100%; height: 100%; object-fit: cover;",
-                    onerror = "this.style.display='none'; this.parentElement.classList.add('gradient-user'); this.parentElement.innerHTML='<i class=\"fas fa-user\"></i>';"
-                  )
-                )
+                ""
               }
+              div(
+                class = "user-avatar",
+                `aria-hidden` = "true",
+                if (nzchar(avatar_url %||% "")) {
+                  tags$img(src = avatar_url, alt = "", onerror = "this.remove();")
+                },
+                span(class = "user-avatar-initials", bas_harf)
+              )
             }),
             div(
               class = "message-info",
@@ -394,16 +393,16 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
               if (is_last_user_message && !is_streaming) {
                 tags$button(
                   id = paste0("edit_user_", msg$id),
-                  class = "btn btn-default message-action-btn", title = "Düzenle",
+                  class = "btn btn-default message-action-btn", title = "Düzenle", `aria-label` = "Düzenle",
                   onclick = sprintf("Shiny.setInputValue('edit_message_request', '%s', {priority: 'event'})", msg$id),
-                  icon("pencil-alt")
+                  tags$i(class = "far fa-pen-to-square", `aria-hidden` = "true")
                 )
               },
               tags$button(
                 id = paste0("copy_user_", msg$id),
-                class = "btn btn-default message-action-btn", title = "Kopyala",
+                class = "btn btn-default message-action-btn", title = "Kopyala", `aria-label` = "Kopyala",
                 onclick = sprintf("copyRenderedMessageById('%s', this)", msg$id),
-                icon("copy")
+                tags$i(class = "far fa-copy", `aria-hidden` = "true")
               )
             )
           ),
@@ -451,24 +450,23 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
           class = if(is_streaming) "ai-message streaming-message" else "ai-message",
           div(
             class = "message-header",
+            # Karakter görseli; yoksa ya da yüklenemezse statik marka işareti.
             div(
               class = "ai-avatar",
-              style = "overflow: hidden; width: 40px; height: 40px;",
-              tags$img(
-                src = if (!is.null(character_data)) character_data$avatar else "characters/avatar/emre/avatar.png",
-                alt = if (!is.null(character_data)) character_data$display_name else "MERGEN Bilge",
-                style = "width: 100%; height: 100%; object-fit: cover;",
-                onerror = "this.style.display='none'; this.parentElement.classList.add('gradient-ai'); this.parentElement.innerHTML='<i class=\"fas fa-magic\"></i>';"
-              )
+              `aria-hidden` = "true",
+              if (nzchar(character_data$avatar %||% "")) {
+                tags$img(src = character_data$avatar, alt = "", onerror = "this.remove();")
+              },
+              if (exists("mb_brand_mark_svg", mode = "function")) {
+                span(class = "ai-avatar-mark", mb_brand_mark_svg())
+              }
             ),
             div(
               class = "message-info",
               div(
                 class = "message-author",
                 if (!is.null(character_data)) {
-                  span(character_data$display_name,
-                       class = "brand-text-primary",
-                       style = paste0("color: ", character_data$accent, " !important;"))
+                  span(character_data$display_name, class = "message-author-name")
                 } else {
                   tagList(span("MERGEN", class = "brand-text-primary"), span("Bilge"))
                 }
@@ -485,9 +483,9 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
                   if (is_streaming) "streaming-hidden" else "",
                   if (isTRUE(as.character(msg$db_id) %in% as.character(liked_ids))) "active liked" else ""
                 ),
-                title = "Beğen",
+                title = "Beğen", `aria-label` = "Beğen",
                 onclick = sprintf("Shiny.setInputValue('like_message', '%s', {priority: 'event'})", msg$id),
-                icon("thumbs-up")
+                tags$i(class = "far fa-thumbs-up", `aria-hidden` = "true")
               ),
               if (!isTRUE(msg$tarayicidan_geri_yuklendi)) tags$button(
                 id = paste0("dislike_", msg$id),
@@ -496,16 +494,16 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
                   if (is_streaming) "streaming-hidden" else "",
                   if (isTRUE(as.character(msg$db_id) %in% as.character(disliked_ids))) "active disliked" else ""
                 ),
-                title = "Beğenme",
+                title = "Beğenme", `aria-label` = "Beğenme",
                 onclick = sprintf("Shiny.setInputValue('dislike_message', '%s', {priority: 'event'})", msg$id),
-                icon("thumbs-down")
+                tags$i(class = "far fa-thumbs-down", `aria-hidden` = "true")
               ),
               tags$button(
                 id = paste0("copy_ai_", msg$id),
                 class = paste("btn btn-default message-action-btn", if(is_streaming) "streaming-hidden" else ""),
-                title = "Kopyala",
+                title = "Kopyala", `aria-label` = "Kopyala",
                 onclick = sprintf("copyRenderedMessageById('%s', this)", msg$id),
-                icon("copy")
+                tags$i(class = "far fa-copy", `aria-hidden` = "true")
               ),
               tags$button(
                 id = paste0("regenerate_", msg$id),
@@ -514,7 +512,7 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
                 title = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
                 `aria-label` = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
                 onclick = sprintf("Shiny.setInputValue('regenerate_message', '%s', {priority: 'event'})", msg$id),
-                icon("sync-alt")
+                tags$i(class = "fas fa-arrows-rotate", `aria-hidden` = "true")
               )
             )
           ),
@@ -554,8 +552,8 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
             ),
             tags$button(
               class = "message-action-btn",
-              title = "Copy Text",
-              icon("copy"),
+              title = "Kopyala", `aria-label` = "Kopyala",
+              tags$i(class = "far fa-copy", `aria-hidden` = "true"),
               onclick = sprintf("copyRenderedMessageById('%s', this)", msg$id)
             )
           ),

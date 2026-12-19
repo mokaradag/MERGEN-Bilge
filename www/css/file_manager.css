@@ -3,7 +3,7 @@
 
 
 .content-container {
-  height: calc(var(--mb-viewport-h) - 50px);
+  height: var(--mb-viewport-h);
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -31,7 +31,7 @@
 .scrollable-content {
   overflow-y: auto;
   flex-grow: 1;
-  height: calc(var(--mb-viewport-h) - 90px);
+  height: calc(var(--mb-viewport-h) - 40px);
   padding: 0 25px 10px 25px;
 }
 

@@ -84,7 +84,7 @@
   flex-shrink: 0;
 }
 
-/* Şerit düğmeleri: kompakt nötr düğme ailesi; birincil vurgu korunur. */
+/* Şerit düğmeleri: kompakt nötr düğme ailesi (Rota araç şeridi). */
 .chat-header-right .btn-modern {
   min-height: 32px;
   padding: 5px 11px !important;
@@ -95,9 +95,34 @@
   font-size: 12.5px;
 }
 
-/* Mobil Uyumluluk */
+/* Kopyala / dışa aktar yalnız simgedir; etiket erişilebilir ad olarak kalır. */
+.chat-header-right .chat-icon-btn {
+  width: 32px;
+  padding: 0 !important;
+}
+
+.chat-header-right .chat-icon-btn .btn-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Söyleşi başlığı uzun olabilir: tek satırda kısaltılır. */
+.chat-header .page-title {
+  min-width: 0;
+  max-width: 42ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mobil Uyumluluk: yalnız Ana Söyleşi şeridi iki satıra iner; sabit 50px
+   sayfa şeritleri (settings-header-fixed) her genişlikte tek satırdır. */
 @media (max-width: 1200px) {
-  .chat-header {
+  .chat-header:not(.settings-header-fixed) {
     flex-direction: column;
     gap: 16px;
     align-items: flex-start;
@@ -166,8 +191,7 @@ html[data-theme="light"] .settings-header-fixed .page-title {
   line-height: 50px !important;
 }
 
-/* Rozetleri kompakt tut: AJAN, Bağlı ve ADMIN 50px line-height mirası almaz. */
-html[data-theme="light"] .chat-header .cc-badge,
+/* Rozetleri kompakt tut: Bağlı ve ADMIN 50px line-height mirası almaz. */
 html[data-theme="light"] .chat-header .cc-status-badge,
 html[data-theme="light"] .chat-header .admin-badge,
 html[data-theme="light"] .admin-header-fixed .admin-badge,

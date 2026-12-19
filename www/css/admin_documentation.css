@@ -173,7 +173,7 @@
    * (admin_documentation.js --mb-doc-head-offset yazar). JS gelene kadar makul
    * bir geri-dönüş değeri kullanılır; sabit "sihirli sayı" değildir. */
   top: calc(var(--mb-doc-head-offset, 140px) + 12px);
-  max-height: calc(var(--mb-viewport-h) - 220px);
+  max-height: calc(var(--mb-viewport-h) - 170px);
   overflow-y: auto;
   border: 1px solid var(--border-color, #333);
   border-radius: 12px;

@@ -36,13 +36,13 @@
   transition: background-color 0.2s ease, color 0.2s ease !important;
 }
 
-/* İkon: komşu düğmelerle aynı gri/sönük ton */
+/* İkon: komşu düğmelerle (.action-btn) aynı ton ve boyut */
 #chat_model_dropdown_container i,
 #chat_model_dropdown_container .fa,
 #chat_model_dropdown_container .fas,
 #chat_model_dropdown_container .fa-microchip {
   color: var(--text-muted) !important;
-  font-size: 13px !important;
+  font-size: 15px !important;
   line-height: 1 !important;
   background: transparent !important;
 }
@@ -91,17 +91,14 @@
   padding: 0 !important;
 }
 
-/* Panel başlığı ("Model Kataloğu") */
+/* Panel başlığı: sade, küçük ve sönük etiket. */
 #sw-content-chat_model_dropdown_container .dropdown-menu-header {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
+  padding: 6px 10px 8px !important;
+  margin: 0 0 4px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--color-text-dim) !important;
   border-bottom: 1px solid var(--color-border) !important;
-}
-
-#sw-content-chat_model_dropdown_container .dropdown-menu-header i,
-#sw-content-chat_model_dropdown_container .dropdown-menu-header span {
-  color: var(--secondary-color, #ff6b35) !important;
 }
 
 /* Özel liste sınıfı */
@@ -116,8 +113,8 @@
 #sw-content-chat_model_dropdown_container .dropdown-item.model-option {
   color: var(--color-text-soft) !important;
   background-color: transparent !important;
-  padding: 10px 12px !important;
-  border-radius: 6px !important;
+  padding: 8px 10px !important;
+  border-radius: 7px !important;
   cursor: pointer !important;
   text-decoration: none !important;
   display: block;
@@ -127,6 +124,23 @@
 
 #sw-content-chat_model_dropdown_container .dropdown-item.model-option .model-name {
   color: inherit !important;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+/* Ad altındaki kısa açıklama */
+.model-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#sw-content-chat_model_dropdown_container .model-desc {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--color-text-dim);
 }
 
 /* Üzerine gelme / odak */
@@ -142,10 +156,9 @@
   outline-offset: -2px !important;
 }
 
-/* Aktif (seçili) eleman */
+/* Aktif (seçili) eleman: sade yüzey + onay işareti */
 #sw-content-chat_model_dropdown_container .dropdown-item.model-option.active {
-  background-color: var(--color-primary-soft) !important;
-  font-weight: 600 !important;
+  background-color: var(--color-surface-2) !important;
   color: var(--color-text) !important;
 }
 
@@ -154,11 +167,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   width: 100%;
 }
 
 /* Seçili olduğunu gösteren ikon */
 .selected-icon {
-  color: var(--color-success) !important;
-  font-size: 14px;
+  flex: 0 0 auto;
+  color: var(--color-selection-ink) !important;
+  font-size: 13px;
 }

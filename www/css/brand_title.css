@@ -16,8 +16,7 @@
 
 :root {
   /* Marka tipografisi tokenları
-   * Ana Söyleşi modern welcome başlığı (.modern-welcome-title-group h1)
-   * tek doğru görsel kaynaktır:
+   * Üst çubuk marka adı (.brand-text) tek doğru görsel kaynaktır:
    *   font-family: --font-display (Segoe UI Variable / Segoe UI / system-ui)
    *   font-weight: 700
    *   letter-spacing: -0.015em (sıkı, harf aralıkları yakın)
@@ -36,7 +35,7 @@
   --mergen-brand-shadow-strong: 0 2px 4px rgba(0, 0, 0, 0.5);
   --mergen-brand-shadow-soft: 0 1px 0 rgba(0, 0, 0, 0.15);
 
-  /* "Bilge" vurgu gradyanı: modern-welcome-title-accent ile aynı */
+  /* "Bilge" vurgu gradyanı (açılış ve giriş ekranları) */
   --mergen-brand-accent-gradient:
     linear-gradient(90deg, #00f2ff 0%, #0066ff 100%);
 }

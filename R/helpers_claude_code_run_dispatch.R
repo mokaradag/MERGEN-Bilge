@@ -26,6 +26,12 @@ claude_code_run_stages <- list(
   zaman_asimi = list(metin = "Zaman Aşımı", ikon = "clock", renk = "#FFB74D")
 )
 
+# Süreç başlatılamadığında kullanıcıya gösterilen sade ileti; ayrıntı logdadır.
+CC_RUN_START_FAILED_MESSAGE <- paste(
+  "Bilge Yolaç çalıştırması başlatılamadı. Ayrıntılar sistem günlüğüne kaydedildi.",
+  "Lütfen yeniden deneyin; sorun sürerse sistem yöneticinize başvurun."
+)
+
 #' Çalıştırma aşaması durum çubuğunu güncelle
 #'
 #' @param session Shiny oturumu
@@ -660,10 +666,9 @@ cc_start_streaming_run <- function(ctx, prep) {
       )
     }
 
-    cc_fail_run_preparation(
-      ctx,
-      paste0("Beklenmeyen hata: ", hata_metni)
-    )
+    # Ham süreç hatası (iç yollar dâhil) yalnızca loga yazılır; kullanıcıya
+    # sade ve yönlendirici bir ileti gösterilir.
+    cc_fail_run_preparation(ctx, CC_RUN_START_FAILED_MESSAGE)
 
     FALSE
   })

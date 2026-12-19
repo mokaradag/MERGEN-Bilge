@@ -48,11 +48,29 @@
     await wait(600);
   }
 
+  // Hesaplanan renk rgb() değilse (ör. oklch belirteçleri) 1×1 tuvalde sRGB'ye
+  // çevrilir; çözülemeyen renk eskisi gibi null döner.
+  var colorCtx = null;
   function rgb(str) {
-    var m = String(str || '').match(/rgba?\(([^)]+)\)/);
-    if (!m) return null;
-    var p = m[1].split(',').map(function (x) { return parseFloat(x); });
-    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+    var s = String(str || '');
+    var m = s.match(/rgba?\(([^)]+)\)/);
+    if (m) {
+      var p = m[1].split(',').map(function (x) { return parseFloat(x); });
+      return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+    }
+    if (!s) return null;
+    if (!colorCtx) {
+      var cv = document.createElement('canvas');
+      cv.width = cv.height = 1;
+      colorCtx = cv.getContext('2d', { willReadFrequently: true });
+    }
+    colorCtx.fillStyle = '#010203';
+    colorCtx.fillStyle = s;
+    if (colorCtx.fillStyle === '#010203') return null;
+    colorCtx.clearRect(0, 0, 1, 1);
+    colorCtx.fillRect(0, 0, 1, 1);
+    var d = colorCtx.getImageData(0, 0, 1, 1).data;
+    return { r: d[0], g: d[1], b: d[2], a: d[3] / 255 };
   }
   function luminance(c) {
     function ch(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }

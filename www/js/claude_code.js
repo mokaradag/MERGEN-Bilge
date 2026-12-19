@@ -1,103 +1,61 @@
 // =============================================================================
 // Dosya Yolu: www/js/claude_code.js
 // Açıklama: Claude Code entegrasyon sayfasının istemci tarafı mantığı.
-//           Mesaj gösterimi, araç kullanımı görüntüleme, küçültülmüş 16x16
-//           piksel animasyonu, düşünme mesajı döngüsü, karakter teması
-//           güncelleme, klavye kısayolları ve prompt değeri yönetimini sağlar.
+//           Mesaj gösterimi, araç kullanımı görüntüleme, düşünme durumu
+//           göstergesi ve mesaj döngüsü, klavye kısayolları ve prompt
+//           değeri yönetimini sağlar.
 // =============================================================================
 
 (function() {
   'use strict';
 
   // -------------------------------------------------------------------------
-  // 16x16 PİKSEL KARAKTER VERİLERİ
-  // Statik frame verileri www/js/claude_code_pixel_chars.js içinde tutulur.
-  // Bu dosya yalnızca çalışma zamanı animasyon ve UI davranışını yönetir.
+  // DURUM ÇUBUĞU: sunucunun renk ipucu anlamsal tona çevrilir; renk iki
+  // temada da okunur kalsın diye CSS belirteçlerinden gelir. Metin DOM
+  // düğümüyle yazılır (innerHTML yok).
   // -------------------------------------------------------------------------
-  var PIXEL_CHARS_MINI = window.MergenClaudeCodePixelCharsMini || {};
+  // Sınıf adları tam yazılır: kaynakta aranabilir kalır, öneki birleştirilmez.
+  var DURUM_TONLARI = {
+    '#64b5f6': 'cc-status-ton-info', '#81c784': 'cc-status-ton-success',
+    '#ffb74d': 'cc-status-ton-warning', '#e57373': 'cc-status-ton-danger'
+  };
 
-  // -------------------------------------------------------------------------
-  // KÜÇÜLTÜLMÜŞ ANİMASYON MOTORU (16x16 piksel)
-  // -------------------------------------------------------------------------
-  var miniAnimFrameId = null;
-  var miniFrame = 0;
-  var miniParticles = [];
+  function durumuYaz(el, ikonSinifi, metin, renk) {
+    if (!el) return;
+    var tonSinifi = DURUM_TONLARI[String(renk || '').toLowerCase()] || '';
+    var ikon = document.createElement('i');
+    ikon.className = 'fas fa-' + ikonSinifi + (tonSinifi ? ' ' + tonSinifi : '');
+    ikon.setAttribute('aria-hidden', 'true');
+    var yazi = document.createElement('span');
+    yazi.textContent = metin || '';
+    el.textContent = '';
+    el.appendChild(ikon);
+    el.appendChild(yazi);
+  }
 
-  function drawMiniCharacter(canvas, characterId, frame) {
-    if (!canvas) return;
-    var ctx = canvas.getContext('2d');
-    var charData = PIXEL_CHARS_MINI[characterId] || PIXEL_CHARS_MINI.emre;
-    // Düşünme döngüsü zenginleştirilmiş kareler arasında yavaşça döner.
-    var frameIdx = Math.floor(frame / 20) % charData.frames.length;
-    var pixelSize = 3;
+  // Yanıt avatarı: güvenilir, sabit marka işareti tanımı (kullanıcı verisi yok).
+  var MARKA_AVATARI = '<span class="cc-avatar cc-avatar-ai" aria-hidden="true">' +
+    '<svg viewBox="0 0 32 32" focusable="false">' +
+    '<circle class="mb-bm-ring" cx="16" cy="16" r="13.5"></circle>' +
+    '<path class="mb-bm-star" d="M16 7.5c.9 4.6 3.4 7.1 8 8-4.6.9-7.1 3.4-8 8-.9-4.6-3.4-7.1-8-8 4.6-.9 7.1-3.4 8-8Z"></path>' +
+    '<circle class="mb-bm-dot" cx="23.2" cy="8.8" r="2.2"></circle></svg></span>';
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Zıplama efekti
-    var bounceY = Math.sin(frame * 0.08) * 1.5;
-
-    // Genişletilmiş palet + açık/koyu temaya duyarlı kontur ortak yardımcıdadır.
-    if (window.MergenPixelSprite) {
-      window.MergenPixelSprite.ciz(ctx, charData, frameIdx, {
-        pixelSize: pixelSize, offsetX: 0, offsetY: bounceY
-      });
+  // Kullanıcı avatarı kenar çubuğundaki fotoğraftan ya da baş harflerden üretilir.
+  function kullaniciAvatari() {
+    var el = document.createElement('span');
+    el.className = 'cc-avatar cc-avatar-user';
+    el.setAttribute('aria-hidden', 'true');
+    var foto = document.querySelector('.mb-sidebar-user-avatar img');
+    if (foto && foto.style.display !== 'none' && foto.naturalWidth > 0) {
+      var img = document.createElement('img');
+      img.src = foto.src;
+      img.alt = '';
+      el.appendChild(img);
     } else {
-      // Yardımcı yüklenmediyse basit geriye uyumlu çizim.
-      var pixels = charData.frames[frameIdx];
-      for (var y = 0; y < pixels.length; y++) {
-        for (var x = 0; x < pixels[y].length; x++) {
-          var val = pixels[y][x];
-          if (val === 0) continue;
-          if (val === 1) ctx.fillStyle = charData.color;
-          else if (val === 2) ctx.fillStyle = charData.darkColor;
-          else ctx.fillStyle = charData.lightColor || charData.color;
-          ctx.fillRect(x * pixelSize, y * pixelSize + bounceY, pixelSize - 1, pixelSize - 1);
-        }
-      }
+      var basHarf = document.querySelector('.mb-sidebar-user-avatar-fallback');
+      el.textContent = basHarf ? basHarf.textContent.trim() : '';
     }
-
-    // Parçacıklar
-    if (frame % 20 === 0) {
-      miniParticles.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        size: Math.random() * 2 + 1,
-        life: 0, maxLife: 25 + Math.random() * 20
-      });
-    }
-    for (var i = miniParticles.length - 1; i >= 0; i--) {
-      var p = miniParticles[i];
-      p.life++;
-      if (p.life > p.maxLife) { miniParticles.splice(i, 1); continue; }
-      var alpha = 1 - (p.life / p.maxLife);
-      ctx.globalAlpha = alpha * 0.5;
-      ctx.fillStyle = charData.color;
-      ctx.fillRect(p.x, p.y, p.size, p.size);
-    }
-    ctx.globalAlpha = 1;
-    if (miniParticles.length > 10) miniParticles = miniParticles.slice(-8);
-  }
-
-  function startMiniAnimation(canvasId, characterId) {
-    var canvas = document.getElementById(canvasId);
-    if (!canvas) return;
-    miniFrame = 0;
-    miniParticles = [];
-
-    function animate() {
-      drawMiniCharacter(canvas, characterId, miniFrame);
-      miniFrame++;
-      miniAnimFrameId = requestAnimationFrame(animate);
-    }
-    animate();
-  }
-
-  function stopMiniAnimation() {
-    if (miniAnimFrameId) {
-      cancelAnimationFrame(miniAnimFrameId);
-      miniAnimFrameId = null;
-    }
-    miniParticles = [];
+    return el;
   }
 
   // -------------------------------------------------------------------------
@@ -172,28 +130,25 @@
     var typeClass = 'cc-message-' + (data.type || 'assistant');
     msgDiv.className = 'cc-message ' + typeClass;
 
-    if (data.accentColor) {
-      msgDiv.style.setProperty('--cc-accent', data.accentColor);
-    }
-
     // Başlık
     var headerHtml = '<div class="cc-message-header">';
     if (data.type === 'user') {
       var senderName = data.senderName || 'Siz';
       headerHtml += '<span class="cc-message-sender">' + senderName + '</span>';
     } else if (data.type === 'error') {
-      headerHtml += '<span class="cc-message-sender" style="color:#E57373;">Hata</span>';
+      headerHtml += '<span class="cc-message-sender">Hata</span>';
     } else {
+      // Gönderen adı nötr metin rengindedir (persona rengi açık zeminde okunmaz).
       var charName = data.characterName || 'Claude Code';
-      headerHtml += '<span class="cc-message-sender" style="color:' +
-                    (data.accentColor || '#7C4DFF') + ';">' + charName + '</span>';
+      headerHtml += '<span class="cc-message-sender">' + charName + '</span>';
     }
 
     if (data.timestamp) {
       headerHtml += '<span class="cc-message-time">' + data.timestamp + '</span>';
     }
     if (data.duration) {
-      headerHtml += '<span class="cc-message-duration">' + data.duration + ' sn</span>';
+      // Türkçe ondalık ayırıcı: 2.1 -> 2,1
+      headerHtml += '<span class="cc-message-duration">' + String(data.duration).replace('.', ',') + ' sn</span>';
     }
     headerHtml += '</div>';
 
@@ -236,6 +191,13 @@
 
     msgDiv.innerHTML = headerHtml + toolHtml + bodyHtml;
 
+    if (data.type === 'user') {
+      msgDiv.appendChild(kullaniciAvatari());
+    } else if (data.type !== 'error') {
+      var baslikEl = msgDiv.querySelector('.cc-message-header');
+      if (baslikEl) baslikEl.insertAdjacentHTML('afterbegin', MARKA_AVATARI);
+    }
+
     // Araç sonuçlarını varsayılan olarak GÖSTER (kullanıcı kapatabilir)
     var toolResults = msgDiv.querySelectorAll('.cc-tool-result');
     // Sonuçlar açık başlar, kullanıcı tıklayarak kapatabilir
@@ -265,6 +227,7 @@
   // tüketicisi yoktur; mesaj görünümü tek kaynaktan (addMessage) üretilir.
   window.MergenClaudeCode = window.MergenClaudeCode || {};
   window.MergenClaudeCode.addMessage = addMessage;
+  window.MergenClaudeCode.markaAvatari = MARKA_AVATARI;
 
   // -------------------------------------------------------------------------
   // PROMPT DEĞER OKUMA YARDIMCISI
@@ -307,7 +270,7 @@
     }
   });
 
-  // Düşünme animasyonunu başlat (küçültülmüş)
+  // Düşünme göstergesini başlat
   Shiny.addCustomMessageHandler('cc-thinking-start', function(data) {
     var overlay = document.getElementById(data.overlayId);
     var textEl = document.getElementById(data.textId);
@@ -318,12 +281,9 @@
 
     if (textEl) {
       textEl.textContent = data.message || 'Düşünüyor...';
-      if (data.accentColor) textEl.style.color = data.accentColor;
     }
 
-    if (statusEl) {
-      statusEl.innerHTML = '<i class="fas fa-spinner fa-spin" style="color:#64B5F6;"></i> <span style="color:#64B5F6;">Çalışıyor...</span>';
-    }
+    durumuYaz(statusEl, 'spinner fa-spin', 'Çalışıyor...', '#64B5F6');
 
     // Canlı süre sayacını başlat
     if (window.ccDurationInterval) {
@@ -345,8 +305,6 @@
       currentDurationEl.textContent = elapsedSec + ' sn';
     }, 1000);
 
-    startMiniAnimation(data.canvasId, data.characterId || 'emre');
-
     // Düşünme mesajını periyodik değiştir (3 saniyede bir)
     // Sunucu tarafına istek göndererek yeni mesaj al
     if (window.ccThinkingInterval) clearInterval(window.ccThinkingInterval);
@@ -365,12 +323,10 @@
     }, 3000);
   });
 
-  // Düşünme animasyonunu durdur
+  // Düşünme göstergesini durdur
   Shiny.addCustomMessageHandler('cc-thinking-stop', function(data) {
     var overlay = document.getElementById(data.overlayId);
     if (overlay) overlay.classList.add('cc-hidden');
-
-    stopMiniAnimation();
 
     if (window.ccThinkingInterval) {
       clearInterval(window.ccThinkingInterval);
@@ -401,12 +357,7 @@
     var statusEl = document.getElementById(data.statusId);
     var durationEl = document.getElementById(data.durationId);
 
-    if (statusEl) {
-      var iconClass = data.statusIcon || 'circle';
-      var color = data.statusColor || '#81C784';
-      statusEl.innerHTML = '<i class="fas fa-' + iconClass + '" style="color:' + color + ';"></i> ' +
-                          '<span style="color:' + color + ';">' + (data.status || '') + '</span>';
-    }
+    durumuYaz(statusEl, data.statusIcon || 'circle', data.status || '', data.statusColor || '#81C784');
 
     if (durationEl) {
       durationEl.textContent = data.duration || '';
@@ -423,26 +374,6 @@
     wrapper.classList.add('font-' + (data.size || 'medium'));
   });
 
-  // Karakter teması güncelleme
-  Shiny.addCustomMessageHandler('cc-update-theme', function(data) {
-    var container = document.querySelector('.claude-code-container');
-    if (!container) return;
-
-    container.setAttribute('data-character', data.characterId || 'emre');
-
-    // CSS değişkenlerini güncelle
-    var accent = data.accentColor || '#7C4DFF';
-    var hover = data.accentHover || accent;
-    container.style.setProperty('--cc-theme-accent', accent);
-    container.style.setProperty('--cc-theme-hover', hover);
-
-    // Rozet rengini güncelle
-    var badge = container.querySelector('.cc-badge');
-    if (badge) {
-      badge.style.background = 'linear-gradient(135deg, ' + accent + ' 0%, ' + hover + ' 100%)';
-    }
-
-  });
 
   // -------------------------------------------------------------------------
   // ARAYÜZ DURUMU GÜNCELLEME (later::later bağlamından güvenli çağrı)
@@ -499,9 +430,7 @@
           // bağlamı hazırlama gibi işlemleri synchronous yaptığı için
           // cc-thinking-start mesajı bu işlemler bittiğinde gelir. Bu boşluk
           // UNC ağ paylaşımında birkaç yüz ms tutabilir.
-          statusEl.innerHTML =
-            '<i class="fas fa-spinner fa-spin" style="color:#64B5F6;"></i> ' +
-            '<span style="color:#64B5F6;">Hazırlanıyor...</span>';
+          durumuYaz(statusEl, 'spinner fa-spin', 'Hazırlanıyor...', '#64B5F6');
         }
 
         var durationEl = container.querySelector('.cc-duration-text');
@@ -520,6 +449,13 @@
 
   // Ctrl+Enter veya Shift+Enter ile gönder
   document.addEventListener('keydown', function(e) {
+    // Araç satırları ve başlık düğmeleri klavyeyle de açılır/kapanır.
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches &&
+        e.target.matches('.cc-tool-section [role="button"]')) {
+      e.preventDefault();
+      e.target.click();
+      return;
+    }
     if ((e.ctrlKey || e.shiftKey) && e.key === 'Enter') {
       var textarea = e.target;
       if (textarea && textarea.classList.contains('cc-prompt-input')) {
@@ -567,7 +503,7 @@
       }
 
       // En yakın panel içindeki dizin içeriği alanını bul (multi-instance güvenli)
-      var panel = refreshBtn.closest('.cc-folder-panel, .cc-folder-section, .cc-sidebar-panel, .cc-side-panel') ||
+      var panel = refreshBtn.closest('.cc-folder-panel') ||
                   refreshBtn.closest('.claude-code-container') ||
                   document;
       var dirContents = panel.querySelector('[id$="dir_contents_ui"]');

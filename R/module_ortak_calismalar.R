@@ -37,8 +37,7 @@ ortakCalismalarUI <- function(id, sayfa = "hub") {
         class = "chat-header settings-header-fixed oo-page-header",
         div(
           class = "chat-header-left",
-          h4(baslik, class = "page-title"),
-          tags$span(class = "oo-rozet oo-rozet-ortak", "ORTAK")
+          h4(baslik, class = "page-title")
         ),
         div(
           class = "chat-header-right oo-header-aksiyonlar",

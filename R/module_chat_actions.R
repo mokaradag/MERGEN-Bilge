@@ -143,16 +143,20 @@ chatActionsInit <- function(input, session, values,
     edit_target(list(chat = chat_id, message = db_id, id = msg_id, owner = uid, content = msg$content))
     modal <- shiny::modalDialog(
       title = shiny::tags$span(id = "edit-message-dialog-title", "Mesajı Düzenle"),
-      shiny::tags$p("Düzenlenen istem yeni bir söyleşide açılır. Özgün söyleşi ve geri bildirimler korunur."),
+      shiny::tags$p(class = "modal-lead", "Düzenlenen istem yeni bir söyleşide açılır. Özgün söyleşi ve geri bildirimler korunur."),
       shiny::textAreaInput("edited_message_text", label = "İstem", value = msg$content, width = "100%", rows = 6),
+      # Rota düzeni: yan eylem solda; İptal ve birincil eylem sağda.
       footer = shiny::tagList(
         if (identical(utils::tail(values$messages, 1L)[[1L]]$id, msg_id) && !isTRUE(values$is_sending)) {
-          shiny::tags$button("Kayıtlı İstemi Yeniden Dene", type = "button", class = "btn-modern btn-secondary",
+          shiny::tags$button(shiny::tags$i(class = "fas fa-arrows-rotate", `aria-hidden` = "true"),
+            "Kayıtlı İstemi Yeniden Dene", type = "button", class = "btn-modern btn-secondary modal-footer-aside",
             onclick = sprintf("Shiny.setInputValue('regenerate_message', %s, {priority: 'event'})",
                               jsonlite::toJSON(msg_id, auto_unbox = TRUE)))
         },
-        shiny::actionButton("save_edited_message", "Yeni Söyleşide Gönder", class = "btn-modern btn-primary"),
-        shiny::tags$button("İptal", class = "btn-modern btn-secondary", `data-dismiss` = "modal")
+        shiny::tags$button("İptal", type = "button", class = "btn-modern btn-secondary", `data-dismiss` = "modal"),
+        shiny::actionButton("save_edited_message", "Yeni Söyleşide Gönder",
+          icon = shiny::tags$i(class = "fas fa-paper-plane", `aria-hidden` = "true"),
+          class = "btn-modern btn-primary")
       ),
       easyClose = TRUE
     )

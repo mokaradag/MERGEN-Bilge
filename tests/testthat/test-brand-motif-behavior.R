@@ -20,7 +20,7 @@ source(
 test_that("her yedigen kesiti dekoratif ve odaklanamaz olarak işaretlenir", {
   skip_if_not_installed("htmltools")
 
-  for (kesit in c("masthead", "card", "sidebar", "assistant")) {
+  for (kesit in c("masthead", "sidebar")) {
     html <- .bm_html(.bm_env$mb_hept_contour(kesit))
     expect_true(grepl("aria-hidden=\"true\"", html, fixed = TRUE), info = kesit)
     expect_true(grepl("focusable=\"false\"", html, fixed = TRUE), info = kesit)
@@ -28,7 +28,7 @@ test_that("her yedigen kesiti dekoratif ve odaklanamaz olarak işaretlenir", {
   }
 })
 
-test_that("kart kesiti yalnız üç dış konturu, diğer kesitler beşini çizer", {
+test_that("her kesit beş konturun tamamını çizer", {
   skip_if_not_installed("htmltools")
 
   yol_say <- function(kesit) {
@@ -37,10 +37,8 @@ test_that("kart kesiti yalnız üç dış konturu, diğer kesitler beşini çize
       gregexpr("<path ", .bm_html(.bm_env$mb_hept_contour(kesit)), fixed = TRUE)
     ))
   }
-  expect_identical(yol_say("card"), 3L)
   expect_identical(yol_say("masthead"), 5L)
   expect_identical(yol_say("sidebar"), 5L)
-  expect_identical(yol_say("assistant"), 5L)
 })
 
 test_that("ton sınıfları kaynakta sabit metin olarak bulunur (hayalet seçici olmaz)", {
@@ -55,7 +53,7 @@ test_that("ton sınıfları kaynakta sabit metin olarak bulunur (hayalet seçici
     encoding = "UTF-8", warn = FALSE
   ), collapse = "\n")
   for (sinif in c("mb-hept-teal", "mb-hept-orange", "mb-hept-masthead",
-                  "mb-hept-card", "mb-hept-sidebar", "mb-hept-assistant")) {
+                  "mb-hept-sidebar")) {
     expect_true(grepl(paste0("\"", sinif, "\""), kaynak, fixed = TRUE), info = sinif)
   }
   # Ham HTML enjeksiyonu yoktur (yorum satırları hariç kod taranır).
@@ -68,6 +66,9 @@ test_that("tanımsız yedigen kesiti istenirse hata verir", {
 
   expect_error(.bm_env$mb_hept_contour("tam"))
   expect_error(.bm_env$mb_hept_contour("<script>"))
+  # Tüketicisi kalmayan kart ve asistan kesitleri kaldırıldı.
+  expect_error(.bm_env$mb_hept_contour("card"))
+  expect_error(.bm_env$mb_hept_contour("assistant"))
 })
 
 test_that("kesit görünüm kutusu kırpılmış köşe tanımını kullanır", {
@@ -75,8 +76,8 @@ test_that("kesit görünüm kutusu kırpılmış köşe tanımını kullanır", 
 
   html <- .bm_html(.bm_env$mb_hept_contour("sidebar"))
   expect_true(grepl("viewBox=\"-147.15 5.9 266.39 264.03\"", html, fixed = TRUE))
-  html <- .bm_html(.bm_env$mb_hept_contour("card"))
-  expect_true(grepl("preserveAspectRatio=\"xMaxYMax meet\"", html, fixed = TRUE))
+  html <- .bm_html(.bm_env$mb_hept_contour("masthead"))
+  expect_true(grepl("preserveAspectRatio=\"xMinYMid slice\"", html, fixed = TRUE))
 })
 
 test_that("marka işareti dekoratif SVG olarak halka, yıldız ve nokta çizer", {

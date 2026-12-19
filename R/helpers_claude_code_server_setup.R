@@ -133,21 +133,6 @@ cc_bind_server_setup <- function(input,
   # --- Aktif karakter bilgisini al ---
   get_active_character <- cc_create_active_character_reactive(settings_data)
 
-  # --- Karakter değiştiğinde temayı güncelle ---
-  observe({
-    karakter <- get_active_character()
-
-    session$sendCustomMessage(
-      type = "cc-update-theme",
-      message = list(
-        characterId = karakter$id,
-        accentColor = karakter$accent,
-        accentHover = karakter$accent_hover %||% karakter$accent,
-        displayName = karakter$display_name
-      )
-    )
-  })
-
   # --- Yazı tipi boyutu değiştiğinde Claude Code sayfasına uygula ---
   observe({
     req(!is.null(settings_data))
@@ -190,17 +175,6 @@ cc_bind_server_setup <- function(input,
         "Bağlantı Yok"
       )
     }
-  })
-
-  # --- Aktif Karakter Göstergesi ---
-  output$active_character_indicator <- renderUI({
-    karakter <- get_active_character()
-
-    tags$span(
-      class = "cc-character-badge",
-      style = paste0("background-color: ", karakter$accent, ";"),
-      karakter$display_name
-    )
   })
 
   # --- Kullanıcının yükleme klasörüne yönlendirme ---

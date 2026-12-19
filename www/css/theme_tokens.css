@@ -48,7 +48,9 @@
   --radius-xl: 16px;
   --radius-pill: 999px;
   --shell-topbar-h: 50px;
-  --shell-sidebar-w: 250px;
+  /* Kenar çubuğu: sabitli genişlik ve daraltılmış ray (layout.css). */
+  --shell-sidebar-full-w: 250px;
+  --shell-sidebar-w: var(--shell-sidebar-full-w);
   --shell-rail-w: 64px;
   /* Üst çubuk altında kalan görünür yükseklik; sayfa yükseklikleri buradan. */
   --mb-viewport-h: calc(100vh - var(--shell-topbar-h));

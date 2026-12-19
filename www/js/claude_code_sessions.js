@@ -114,14 +114,15 @@
     if (data.statusId) {
       var statusEl = document.getElementById(data.statusId);
       if (statusEl) {
-        var renk = data.resumeOk ? '#81C784' : '#FFB74D';
+        // Ton sınıfı renkleri iki temada okunur belirteçlerden alır.
+        var ton = data.resumeOk ? 'cc-status-ton-success' : 'cc-status-ton-warning';
         var ikon = data.resumeOk ? 'rotate-right' : 'clock-rotate-left';
         var metin = data.resumeOk
           ? 'Oturum yüklendi - devam edilebilir'
           : 'Oturum geçmişi yüklendi';
         statusEl.innerHTML =
-          '<i class="fas fa-' + ikon + '" style="color:' + renk + ';"></i> ' +
-          '<span style="color:' + renk + ';">' + metin + '</span>';
+          '<i class="fas fa-' + ikon + ' ' + ton + '" aria-hidden="true"></i> ' +
+          '<span>' + metin + '</span>';
       }
     }
 
@@ -135,6 +136,28 @@
     if (wrapper) {
       wrapper.scrollTop = wrapper.scrollHeight;
     }
+  });
+
+  // Oturum satırı "Diğer eylemler" menüsü (yerel <details>): dışarı tıklama
+  // veya Escape ile kapanır; aynı anda tek menü açık kalır.
+  function satirMenuleriniKapat(haric) {
+    document.querySelectorAll('.ccs-row-more[open]').forEach(function(menu) {
+      if (menu !== haric) menu.removeAttribute('open');
+    });
+  }
+
+  document.addEventListener('click', function(e) {
+    var menu = e.target && e.target.closest ? e.target.closest('.ccs-row-more') : null;
+    satirMenuleriniKapat(menu);
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    var acik = document.querySelector('.ccs-row-more[open]');
+    if (!acik) return;
+    acik.removeAttribute('open');
+    var ozet = acik.querySelector('summary');
+    if (ozet) ozet.focus();
   });
 
 })();

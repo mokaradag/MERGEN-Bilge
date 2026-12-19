@@ -120,23 +120,21 @@ test_that("UI varlık manifesti dosyaları, sırası ve çevrimdışı sözleşm
     .ui_asset_contract_position(js_paths, "js/audio_lifecycle_guard.js")
   )
 
-  expect_true("js/claude_code_pixel_chars.js" %in% deferred_paths)
-  expect_lt(
-    .ui_asset_contract_position(js_paths, "js/claude_code_pixel_chars.js"),
-    .ui_asset_contract_position(js_paths, "js/claude_code.js")
-  )
+  # Piksel persona/karşılama varlıkları kaldırıldı; geri gelmemeli.
+  expect_false(any(c("js/claude_code_pixel_chars.js", "js/pixel_sprite_render.js",
+                     "js/bilge_yolac_karsilama.js") %in% js_paths))
+  expect_true("js/claude_code.js" %in% deferred_paths)
   expect_lt(
     .ui_asset_contract_position(js_paths, "js/claude_code.js"),
     .ui_asset_contract_position(js_paths, "js/claude_code_streaming.js")
   )
 
-  expect_true("js/welcome_tooltip_manager.js" %in% asset_env$ui_asset_js_groups$critical)
   expect_lt(
     .ui_asset_contract_position(js_paths, "js/app_core.js"),
-    .ui_asset_contract_position(js_paths, "js/welcome_tooltip_manager.js")
+    .ui_asset_contract_position(js_paths, "js/streaming_markdown_safety.js")
   )
   expect_lt(
-    .ui_asset_contract_position(js_paths, "js/welcome_tooltip_manager.js"),
+    .ui_asset_contract_position(js_paths, "js/streaming_markdown_safety.js"),
     .ui_asset_contract_position(js_paths, "js/streaming_manager.js")
   )
 
@@ -260,7 +258,6 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/sidebar_user_panel.css",
     "css/tool_backgrounds.css",
     "css/code_highlighting.css",
-    "css/welcome_screen.css",
     "css/datatables.css",
     "css/chat_messages.css",
     "css/chat_input.css",
@@ -284,7 +281,6 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/layout_overrides.css",
     "css/pagination_custom.css",
     "css/modals_custom.css",
-    "css/welcome_styles.css",
     "css/empty_state.css",
     "css/animations_extra.css",
     "css/message_actions.css",
@@ -327,8 +323,9 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/claude_code_streaming.css",
     "css/claude_code_plugins.css",
     # Bilinçli güncelleme: Bilge Yolaç Oturumları sayfası stilleri eklendi.
-    "css/claude_code_sessions.css",
-    "css/bilge_yolac_welcome.css"
+    "css/claude_code_sessions.css"
+    # Bilinçli güncelleme: bilge_yolac_welcome.css, Bilge Yolaç karşılama
+    # animasyonuyla birlikte kaldırıldı (sade karşılama claude_code.css'te).
   )
 
   expected_deferred_js <- c(
@@ -348,11 +345,6 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "js/speech_controller.js",
     "js/stt_client.js",
     "js/intro_animation.js",
-    "js/neural_welcome.js",
-    "js/welcome_video_player.js",
-    "js/welcome_neural_modern.js",
-    "js/welcome_greeting.js",
-    "js/welcome_greeting_personal.js",
     "js/tts_manager.js",
     "js/character_manager.js",
     "js/shortcuts_manager.js",
@@ -385,13 +377,8 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "js/explore_character_video.js",
     "js/explore_character_step.js",
     "js/surum_bilgilendirme.js",
-    "js/claude_code_pixel_chars.js",
-    # Bilinçli güncelleme: ortak piksel çizim yardımcısı (açık/koyu temaya
-    # duyarlı kontur) persona verisinden SONRA, tüketicilerden ÖNCE yüklenir.
-    "js/pixel_sprite_render.js",
-    # Bilinçli güncelleme: retro (8-bit) Çalışma Alanı karşılama sahnesi;
-    # piksel persona verisinden SONRA yüklenir.
-    "js/bilge_yolac_karsilama.js",
+    # Bilinçli güncelleme: piksel persona animasyonu ve retro karşılama
+    # sahnesi kaldırıldı; Bilge Yolaç grubu claude_code.js ile başlar.
     "js/claude_code.js",
     "js/claude_code_streaming.js",
     "js/claude_code_plugins.js",

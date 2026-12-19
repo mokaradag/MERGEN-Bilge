@@ -304,12 +304,12 @@ testthat::test_that("kayıtlı sohbet açılış yüklemesi şerit çözümüne 
   testthat::expect_true(.startup_lane_has(lane_txt, "legacy_no_api"))
 })
 
-testthat::test_that("hızlı şeritte karşılama hazır-olma kontrolü video beklemez", {
+testthat::test_that("karşılama hazır-olma kontrolü yalnız çizilmiş DOM'u bekler", {
   txt <- .read_repo_text_startup_lane("R/server_welcome_handlers.R")
   testthat::expect_true(.startup_lane_has(txt, "mergen-fast-lane"))
-  testthat::expect_true(.startup_lane_has(txt, "(fastLane || bgPlaying)"))
-  # Zengin şeritte video-oynuyor koşulu korunur
-  testthat::expect_true(.startup_lane_has(txt, "bgPlaying"))
+  # Arka plan videosu kaldırıldı: iki şerit de selamlama + son söyleşiler bekler.
+  testthat::expect_true(.startup_lane_has(txt, "if ((greetingReady && recentReady) || attempts >= 120)"))
+  testthat::expect_false(.startup_lane_has(txt, "bgPlaying"))
   testthat::expect_true(.startup_lane_has(txt, "welcome_client_ready"))
 
   # Şerit seçici açıkken 12 sn backstop welcome_client_ready'yi erken
@@ -320,23 +320,11 @@ testthat::test_that("hızlı şeritte karşılama hazır-olma kontrolü video be
   testthat::expect_true(guard_pos > 0 && attempts_pos > 0 && guard_pos < attempts_pos)
 })
 
-testthat::test_that("hızlı şeritte modern karşılama video/neural başlatmaz ama selamlamayı korur", {
-  txt <- .read_repo_text_startup_lane("www/js/modern_welcome_handler.js")
-  testthat::expect_true(.startup_lane_has(txt, "mergen-fast-lane"))
-  testthat::expect_true(.startup_lane_has(txt, "fastLaneWelcome"))
-
-  # Şerit seçici açıkken (çözülmemiş şerit) ağır karşılama medyası
-  # başlatılmaz; boot şerit çözüldüğünde yeniden denenir (Codex P2).
-  testthat::expect_true(.startup_lane_has(txt, "needsSelection"))
-  testthat::expect_true(.startup_lane_has(txt, "whenResolved"))
-  testthat::expect_true(.startup_lane_has(txt, "laneDeferredBootPending"))
-  # Hızlı dalda selamlama yine başlatılır (karşılama + hızlı eylemler kalır)
-  testthat::expect_true(.startup_lane_has(txt, "window.WelcomeGreeting.init(greetingText)"))
-
-  # CSS: statik premium koyu zemin + gizlenen video/neural
+testthat::test_that("karşılama iki şeritte de statiktir; derin uzay hızlı şeritte görünmez", {
+  # Karşılamada ağır medya yoktur; şeride özel karşılama kuralı gerekmez.
   css <- .read_repo_text_startup_lane("www/css/welcome_modern.css")
-  testthat::expect_true(.startup_lane_has(css, "html.mergen-fast-lane .modern-welcome-video-container video"))
-  testthat::expect_true(.startup_lane_has(css, "html.mergen-fast-lane .modern-welcome-neural-canvas"))
+  testthat::expect_false(.startup_lane_has(css, "mergen-fast-lane"))
+  testthat::expect_false(.startup_lane_has(css, "video"))
 
   # Derin uzay sahnesi hızlı şeritte hiç görünmez
   loading_css <- .read_repo_text_startup_lane("www/css/app_loading.css")

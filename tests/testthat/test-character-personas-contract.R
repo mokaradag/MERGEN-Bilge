@@ -204,18 +204,6 @@ test_that("explore_character_step.js varsayılan persona olarak emre kullanır",
   expect_true(grepl("_selectedCharId = 'emre'", js, fixed = TRUE))
 })
 
-test_that("claude_code pixel persona verisi yeni kimlikleri kullanır", {
-  pixel_js <- .read_file_bytes_safe(
-    file.path(.personas_repo_root, "www", "js", "claude_code_pixel_chars.js")
-  )
-  for (id in .new_persona_ids) {
-    expect_true(grepl(paste0(id, ":"), pixel_js, fixed = TRUE))
-  }
-  for (old_id in .old_character_ids) {
-    expect_false(grepl(paste0(old_id, ":"), pixel_js, fixed = TRUE))
-  }
-})
-
 # --- Dokümantasyon ---
 
 test_that("README mitolojik karakter çerçevesini içermez", {

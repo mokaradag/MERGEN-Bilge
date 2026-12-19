@@ -248,7 +248,7 @@ test_that("runtime files keep saved chat, history and gallery race contracts wir
     "identical(chat_id, last_deleted_chat_id())",
     "load_chat_in_progress()",
     "values$show_welcome <- TRUE",
-    "createWelcomeScreen(values$saved_chats)",
+    "createWelcomeScreen(values$saved_chats, resolve_user_first_name(default = \"\"))",
     "saved_chats_data$refresh()"
   )
 

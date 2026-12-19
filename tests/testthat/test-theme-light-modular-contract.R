@@ -110,9 +110,7 @@
   "^\\.highcharts-grid-line",
   "^\\.stt-modal(-header)? \\.modal-title",
   "^\\.(month-group|gallery-month-group|saved-chats-month-group|image-gallery-month-group)",
-  "^\\.(saved-chats-month-count|month-count-badge)",
-  "^\\.modern-welcome-bg-grid",
-  "^\\.modern-welcome-action-btn"
+  "^\\.(saved-chats-month-count|month-count-badge)"
 )
 
 .theme_light_selector_is_allowed_unscoped <- function(selector) {
@@ -278,11 +276,11 @@ test_that("açık tema kuralları light kapsamındadır; tema-bağımsız istisn
 
 test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını taşır", {
   # Çapalar runtime kaynaklarıyla doğrulanmış GERÇEK sınıflardır:
-  #   .modern-welcome-card     -> R/welcome_screen_modern.R
+  #   .modern-welcome-motif    -> R/welcome_screen_modern.R
   #   .input-wrapper           -> chat giriş alanı
   #   .message-actions         -> R mesaj eylem butonları
   #   .tag-like                -> geri bildirim modal etiketleri
-  #   .cc-badge / .cc-character-badge -> R/module_claude_code_ui.R + server setup
+  #   .cc-tool-block           -> Bilge Yolaç araç blokları (claude_code.js)
   #   .mode-card               -> deneyim modu kartları
   #   .destek-nps-btn          -> R/module_destek_geri_bildirim.R (NPS 0-10)
   #   .month-group             -> kayıtlı söyleşi/galeri ay grupları
@@ -291,18 +289,11 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
               info = "core kenar çubuğu kurallarını taşımalı.")
 
   welcome_txt <- .read_repo_text_theme_light("www/css/theme_light_welcome.css")
-  expect_true(grepl(".modern-welcome-card", welcome_txt, fixed = TRUE),
-              info = "welcome cam karşılama kartı kuralını taşımalı.")
-  expect_true(
-    grepl("rgba(255, 255, 255, 0.22)", welcome_txt, fixed = TRUE) ||
-      grepl("rgba(255,255,255,0.22)", welcome_txt, fixed = TRUE),
-    info = "Welcome cam yüzeyi şeffaflığı (~0.22 alpha) korunmalı."
-  )
-  # Not: Eski testteki blur(18px) çapası ölü metindi; kaskadın gerçek
-  # kazananı blur(10px) saturate(132%) idi (sonraki polish katmanı ezmişti).
-  # Konsolide dosya yalnızca etkin değeri taşır.
-  expect_true(grepl("backdrop-filter: blur(10px) saturate(132%)", welcome_txt, fixed = TRUE),
-              info = "Welcome cam yüzeyi etkin blur değeri korunmalı.")
+  expect_true(grepl(".modern-welcome-motif", welcome_txt, fixed = TRUE),
+              info = "welcome yedigen kesitinin açık tema görünürlüğünü taşımalı.")
+  # Sade karşılamada cam kart yoktur; kaldırılan kural geri gelmemeli.
+  expect_false(grepl(".modern-welcome-card", welcome_txt, fixed = TRUE))
+  expect_false(grepl("backdrop-filter", welcome_txt, fixed = TRUE))
 
   chat_txt <- .read_repo_text_theme_light("www/css/theme_light_chat.css")
   expect_true(grepl(".input-wrapper", chat_txt, fixed = TRUE),
@@ -326,14 +317,17 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
   )
 
   bilge_txt <- .read_repo_text_theme_light("www/css/theme_light_bilge_yolac.css")
-  expect_true(grepl(".cc-badge", bilge_txt, fixed = TRUE),
-              info = "AJAN rozeti (.cc-badge) kuralı olmalı.")
-  expect_true(grepl(".cc-character-badge", bilge_txt, fixed = TRUE),
-              info = "Karakter rozeti kuralı olmalı.")
-  expect_true(grepl("--char-accent", bilge_txt, fixed = TRUE),
-              info = "Karakter rozeti --char-accent kimliğini taşımalı.")
-  expect_true(grepl(".cc-tool-block", bilge_txt, fixed = TRUE),
-              info = "Bilge Yolaç tool blok kuralı olmalı.")
+  # Araç satırları iki temada belirteçlerle çizilir; açık tema dosyası cam
+  # komut kutusunu ve genel koyu pre kuralına karşı araç çıktısı korumasını taşır.
+  expect_true(grepl(".cc-input-wrapper", bilge_txt, fixed = TRUE),
+              info = "Bilge Yolaç cam komut kutusu açık tema kuralı olmalı.")
+  expect_true(grepl(".cc-tool-result pre", bilge_txt, fixed = TRUE),
+              info = "Araç çıktısı koyu pre kutusuna dönmemeli.")
+  expect_false(grepl(".cc-tool-block", bilge_txt, fixed = TRUE))
+  # Çalışma alanı kabuğu iki temada belirteçlerle çizilir; AJAN rozeti ve
+  # persona renkli kabuk geçersiz kılmaları geri gelmemeli.
+  expect_false(grepl(".cc-badge", bilge_txt, fixed = TRUE))
+  expect_false(grepl(".cc-model-tier-btn", bilge_txt, fixed = TRUE))
 
   personal_txt <- .read_repo_text_theme_light("www/css/theme_light_personalization.css")
   expect_true(grepl("--char-accent", personal_txt, fixed = TRUE),

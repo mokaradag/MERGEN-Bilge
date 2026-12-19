@@ -483,20 +483,6 @@
         isLight ? 'Koyu temaya geç' : 'Açık temaya geç');
       btn.setAttribute('title',
         isLight ? 'Koyu temaya geç' : 'Açık temaya geç');
-
-      var sunIcon = btn.querySelector('.theme-switch-sun');
-      var moonIcon = btn.querySelector('.theme-switch-moon');
-      if (sunIcon && moonIcon) {
-        // Anahtar görseli aktif simgeyi vurgular
-        sunIcon.classList.toggle('is-active', isLight);
-        moonIcon.classList.toggle('is-active', !isLight);
-      }
-
-      var label = btn.querySelector('.theme-switch-label');
-      if (label) {
-        // Açık temadayken sonraki adım "Koyu Tema"; koyu temadayken "Açık Tema".
-        label.textContent = isLight ? 'Açık Tema' : 'Koyu Tema';
-      }
     });
   }
 })();

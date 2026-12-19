@@ -155,14 +155,18 @@ testthat::test_that("current_model_display Excel Derin Düşünme aktifse runtim
 # ------------------------------------------------------------------------------
 # chat_model_selector_ui
 # ------------------------------------------------------------------------------
-testthat::test_that("chat_model_selector_ui model kataloğunu ve seçili modeli işaretler", {
+testthat::test_that("chat_model_selector_ui model listesini sade başlıkla verir ve seçili modeli işaretler", {
   testthat::skip_if_not_installed("shinyWidgets")
   suppressMessages(library(shinyWidgets))
   env <- .source_chat_outputs_for_test()
   out <- .render_chat_output(env, list(model_selection = "m-a"), "chat_model_selector_ui")
-  testthat::expect_true(grepl("Model Kataloğu", out, fixed = TRUE))
+  testthat::expect_true(grepl('<div class="dropdown-menu-header">Model</div>', out, fixed = TRUE))
+  testthat::expect_false(grepl("Model Kataloğu", out, fixed = TRUE))
   testthat::expect_true(grepl("Model A", out, fixed = TRUE))
   testthat::expect_true(grepl("Model B", out, fixed = TRUE))
-  # Seçili model (m-a) 'active' sınıfı almalı.
+  # Kısa açıklama adın altında görünür metindir.
+  testthat::expect_true(grepl('<span class="model-desc">A modeli açıklaması</span>', out, fixed = TRUE))
+  # Seçili model (m-a) 'active' sınıfı ve aria-current almalı.
   testthat::expect_true(grepl("model-option active", out, fixed = TRUE))
+  testthat::expect_true(grepl('aria-current="true"', out, fixed = TRUE))
 })

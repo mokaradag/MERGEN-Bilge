@@ -34,15 +34,14 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
     deger %||% ""
   }
   
-  # Hoş geldin ekranını render et
-  # Bu fonksiyon welcome ekranını oluşturur ve animasyonları başlatır
+  # Hoş geldin ekranını render et (statik; başlatılacak animasyon yoktur).
 	render_welcome_screen <- function(saved_chats, replace_existing = FALSE) {
 	  if (!isTRUE(shiny::isolate(values$show_welcome))) {
 		return(invisible(NULL))
 	  }
 
 	  # Welcome ekranı zaten bağlıysa ve tam yenileme istenmiyorsa
-	  # sadece Son Konuşmalar bölümünü güncelle.
+	  # sadece Son söyleşiler bölümünü güncelle.
 	  if (isTRUE(session$userData$welcome_screen_attached) && !isTRUE(replace_existing)) {
 		shinyjs::runjs("
 		  $('#welcome_fullscreen_container').removeClass('hidden').show();
@@ -51,42 +50,11 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
 
         refresh_recent_chats(saved_chats)
 
-		# Hafif yeniden gösterme yolunda da modern welcome animasyonlarını yeniden bağla.
-		# Karakter seçimi Kişiselleştirme sayfasında gizli welcome canvas'ını etkilemiş
-		# olabilir; Ana Söyleşi'ye dönünce video, neural canvas ve greeting tekrar
-		# görünür DOM ölçüleriyle başlatılmalıdır. Mesajlar ANINDA gönderilir:
-		# istemci tarafı (modern_welcome_handler.js) DOM hazır olana dek kendi
-		# içinde yeniden dener; sunucu tarafı shinyjs::delay tur atlatması video
-		# ve neural animasyonun başlamasını gereksiz geciktiriyordu.
-		session$sendCustomMessage("initModernWelcome", list())
-		session$sendCustomMessage("initPersonalGreeting", list(
-		  first_name = resolve_user_first_name()
-		))
-
 		return(invisible(NULL))
 	  }
 
 	  # Mevcut welcome içeriğini ve chat içeriğini tamamen temizle
 	  shiny::removeUI(selector = "#welcome_fullscreen_container > *", multiple = TRUE, immediate = TRUE)
-
-	  # Animasyonları önce temizle
-	  # NOT: DeepSpaceIntro'yu burada yok etme! Giriş ekranı kendi yaşam
-	  # döngüsünü module_startup_screen.R ve mode_selection.js ile yönetir.
-	  # Burada yok etmek, aktif giriş animasyonunu sonlandırır.
-	  shinyjs::runjs("
-		if(window.WelcomeVideoPlayer && window.WelcomeVideoPlayer.destroy) {
-		  window.WelcomeVideoPlayer.destroy();
-		}
-		if(window.WelcomeNeuralNetwork && window.WelcomeNeuralNetwork.destroy) {
-		  window.WelcomeNeuralNetwork.destroy();
-		}
-		if(window.WelcomeGreeting && window.WelcomeGreeting.destroy) {
-		  window.WelcomeGreeting.destroy();
-		}
-		if(window.WelcomePersonalGreeting && window.WelcomePersonalGreeting.destroy) {
-		  window.WelcomePersonalGreeting.destroy();
-		}
-	  ")
 
 	  # Konteyneri göster ve UI ekle
 	  shinyjs::runjs("
@@ -97,39 +65,22 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
 	  shiny::insertUI(
 		selector = "#welcome_fullscreen_container",
 		where = "beforeEnd",
-		ui = createWelcomeScreen(saved_chats),
+		ui = createWelcomeScreen(saved_chats, resolve_user_first_name()),
 		immediate = TRUE
 	  )
 
 	  session$userData$welcome_screen_attached <- TRUE
 
-		# Animasyonları başlat (yalnızca gerçek full render'da çağrılmalı).
-		# insertUI(immediate=TRUE) DOM mesajı websocket'te bu mesajlardan önce
-		# gider; istemci tarafı ayrıca DOM hazır olana dek kendi içinde yeniden
-		# dener. Sunucu tarafı gecikme turları video/neural başlangıcını
-		# geciktirdiği için kaldırıldı.
-		session$sendCustomMessage("initModernWelcome", list())
-		session$sendCustomMessage("initPersonalGreeting", list(
-		  first_name = resolve_user_first_name()
-		))
-
 		shinyjs::delay(40, {
-		  # Açılış yükleme ekranı, welcome istemci bileşenleri GERÇEKTEN hazır
-		  # olmadan kapanmasın: sol arka plan videosunun OYNUYOR olması, dinamik
-		  # karşılama ve Son Konuşmalar bölümünün varlığı kontrol edilir.
-		  # Arka plan videoları açılışta app_loading_media.js tarafından HTTP
-		  # önbelleğine tam ısıtıldığı için bgPlaying normalde ~1 sn içinde true
-		  # olur. Backstop bilinçli olarak uzun tutulur (eski 3 sn yerine ~12 sn):
-		  # böylece checkpoint, video gerçekten oynamadan erken/yanıltıcı biçimde
-		  # gönderilmez. Açılış çubuğu stall gözcüsü ilerleme oldukça beklemeyi
-		  # sürdürdüğü için bu uzun pencere erken kapanışa yol açmaz.
+		  # Açılış yükleme ekranı, karşılama DOM'u gerçekten çizilmeden kapanmasın:
+		  # selamlama ve Son söyleşiler bölümünün varlığı kontrol edilir. Şerit
+		  # seçici açıkken sayaç ilerlemez; backstop ~12 sn'dir.
 		  shinyjs::delay(220, {
 			shinyjs::runjs("
 			  (function() {
 				var attempts = 0;
 				var timer = setInterval(function() {
-				  // Serit secici acikken karsilama boot'u bilinçli olarak
-				  // ertelenmistir; sayaç ilerletilmez ve 12 sn backstop
+				  // Serit secici acikken sayaç ilerletilmez ve 12 sn backstop
 				  // welcome_client_ready'yi ERKEN gonderemez. Kontrol, serit
 				  // cozuldukten sonra kaldigi yerden devam eder.
 				  if (window.MergenStartupLane &&
@@ -140,25 +91,13 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
 
 				  attempts += 1;
 
-				  // Hizli Baslangic seridinde arka plan videosu bilinçli olarak
-				  // oynatilmaz; hazir-olma kontrolu video kosulunu beklemez.
 				  var fastLane = document.documentElement.classList.contains('mergen-fast-lane');
-
-				  var videos = Array.prototype.slice.call(
-					document.querySelectorAll('.modern-welcome-video')
-				  );
-
-				  var bgPlaying = videos.some(function(v) {
-					return v.readyState >= 2 && !v.paused;
-				  });
-
-				  var greetingReady = !!document.getElementById('dynamic-greeting-text');
+				  var greetingReady = !!document.querySelector('.modern-welcome-greeting');
 				  var recentReady = !!document.querySelector('.modern-welcome-footer-section');
 
-				  if (((fastLane || bgPlaying) && greetingReady && recentReady) || attempts >= 120) {
+				  if ((greetingReady && recentReady) || attempts >= 120) {
 					clearInterval(timer);
 					Shiny.setInputValue('welcome_client_ready', {
-					  bg_playing: bgPlaying,
 					  fast_lane: fastLane,
 					  greeting_ready: greetingReady,
 					  recent_ready: recentReady,
@@ -184,7 +123,7 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
     )
 
     shiny::insertUI(
-      selector = "#welcome_fullscreen_container .modern-welcome-left-panel",
+      selector = "#welcome_fullscreen_container .modern-welcome-recent-slot",
       session = session,
       where = "beforeEnd",
       ui = createModernRecentChatsSection(saved_chats),

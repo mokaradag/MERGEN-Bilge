@@ -124,7 +124,9 @@ testthat::test_that("miscObserversInit USER yetkisinde yönetici modüllerini ba
     testthat::expect_identical(rec$adminGeriBildirimServer, 0L)
 
     # Mesaj sayısı çıktısı (renderText) mevcut mesaj sayısını yansıtmalı.
-    testthat::expect_identical(output$message_count, "2")
+    testthat::expect_identical(output$message_count, "2 ileti")
+    # Açık söyleşi yoksa araç şeridi nötr başlık gösterir.
+    testthat::expect_identical(output$current_chat_title, "Yeni söyleşi")
   })
 })
 
@@ -165,7 +167,7 @@ testthat::test_that("miscObserversInit ADMIN yetkisinde yönetici modüllerini b
     testthat::expect_identical(rec$adminHataAnaliziServer, 1L)
     testthat::expect_identical(rec$adminYanitAnaliziServer, 1L)
 
-    # Boş mesaj listesi "0" üretmeli.
-    testthat::expect_identical(output$message_count, "0")
+    # Boş mesaj listesi "0 ileti" üretmeli.
+    testthat::expect_identical(output$message_count, "0 ileti")
   })
 })

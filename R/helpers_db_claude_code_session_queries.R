@@ -78,6 +78,46 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
   )
 }
 
+# Arama metni ve model süzgecini liste ile sayım sorgularında ortak üretir.
+.cc_db_sessions_search_where <- function(query, model) {
+  where <- character(0)
+  params <- list()
+
+  if (!is.null(query) && nzchar(trimws(as.character(query)[1]))) {
+    aranan <- paste0("%", trimws(as.character(query)[1]), "%")
+    where <- c(where, "(s.SessionTitle LIKE ? OR s.Workdir LIKE ? OR s.SourceWorkdir LIKE ?)")
+    params <- c(params, list(aranan, aranan, aranan))
+  }
+
+  if (!is.null(model) && nzchar(as.character(model)[1])) {
+    where <- c(where, "(s.ModelUsed = ? OR s.RuntimeModel = ?)")
+    params <- c(params, list(as.character(model)[1], as.character(model)[1]))
+  }
+
+  list(where = where, params = params)
+}
+
+# Durum sekmelerinin sayılarını tek toplu sorguyla üretir. Sekme anlamları
+# liste süzgeçleriyle aynıdır: Tümü arşivi de kapsar; devam edilebilir ve
+# başarısız yalnız arşivlenmemiş oturumları sayar.
+.cc_db_sessions_count_query <- function(user_id, query, model) {
+  arama <- .cc_db_sessions_search_where(query, model)
+  where <- c("s.UserID = ?", arama$where)
+
+  sql <- paste(
+    "SELECT",
+    "  COUNT(*) AS Tumu,",
+    "  SUM(CASE WHEN s.IsDeleted = 0 AND s.ClaudeCliSessionID IS NOT NULL",
+    "           AND s.ClaudeCliSessionID <> '' THEN 1 ELSE 0 END) AS DevamEdilebilir,",
+    "  SUM(CASE WHEN s.IsDeleted = 0 AND s.Status = 'failed' THEN 1 ELSE 0 END) AS Basarisiz,",
+    "  SUM(CASE WHEN s.IsDeleted = 1 THEN 1 ELSE 0 END) AS Arsiv",
+    "FROM MB_ClaudeCode_Sessions s",
+    "WHERE", paste(where, collapse = " AND ")
+  )
+
+  list(sql = sql, params = c(list(user_id), arama$params))
+}
+
 # Kullanıcı bazlı oturum listeleme sorgusunu ve parametrelerini üretir.
 # Güvenlik filtresi (UserID + IsDeleted) burada tek noktadan uygulanır.
 # sqlite_yolu YALNIZCA çevrimdışı testlerde TRUE olur; üretim T-SQL kalır.
@@ -104,11 +144,9 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
     where <- c(where, "s.IsDeleted = 0")
   }
 
-  if (!is.null(query) && nzchar(trimws(as.character(query)[1]))) {
-    aranan <- paste0("%", trimws(as.character(query)[1]), "%")
-    where <- c(where, "(s.SessionTitle LIKE ? OR s.Workdir LIKE ? OR s.SourceWorkdir LIKE ?)")
-    params <- c(params, list(aranan, aranan, aranan))
-  }
+  arama <- .cc_db_sessions_search_where(query, model)
+  where <- c(where, arama$where)
+  params <- c(params, arama$params)
 
   if (!is.null(status) && nzchar(as.character(status)[1])) {
     if (identical(as.character(status)[1], "resumable")) {
@@ -117,11 +155,6 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
       where <- c(where, "s.Status = ?")
       params <- c(params, list(as.character(status)[1]))
     }
-  }
-
-  if (!is.null(model) && nzchar(as.character(model)[1])) {
-    where <- c(where, "(s.ModelUsed = ? OR s.RuntimeModel = ?)")
-    params <- c(params, list(as.character(model)[1], as.character(model)[1]))
   }
 
   if (!is.null(workdir) && nzchar(as.character(workdir)[1])) {

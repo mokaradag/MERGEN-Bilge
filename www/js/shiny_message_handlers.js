@@ -321,18 +321,6 @@ $(document).ready(function() {
   // NOT: playAudioMessage işleyicisi tts_manager.js'deki kuyruk sistemi tarafından yönetilir.
   // Burada tekrar tanımlamıyoruz, çünkü Shiny her mesaj tipi için yalnızca bir işleyici destekler.
 
-  Shiny.addCustomMessageHandler('showNeuralAnimation', function(message) {
-    if (typeof window.startNeuralWelcomeAnimation === 'function') {
-      window.startNeuralWelcomeAnimation(message || {});
-      return;
-    }
-    setTimeout(function() {
-      if (window.NeuralWelcomeAnimation && typeof window.NeuralWelcomeAnimation.init === 'function') {
-        window.NeuralWelcomeAnimation.init();
-      }
-    }, 120);
-  });
-
   // NOT: Müzik işleyicileri (initMusicManager, toggleMusic, setMusicPlaylist, setMusicCharacter, setMusicVolume)
   // music_manager.js tarafından yönetilir. Burada tekrar tanımlamıyoruz.
 
@@ -454,14 +442,12 @@ $(document).ready(function() {
     if (!btn) return false;
 
     if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') {
-      $('.custom-tooltip').remove();
       return false;
     }
 
     if (typeof Shiny === 'undefined' ||
         typeof Shiny.setInputValue !== 'function') {
       console.warn('[QUICK_ACTION] Shiny bağlantısı hazır değil; hızlı işlem gönderilmedi.');
-      $('.custom-tooltip').remove();
       return false;
     }
 
@@ -477,7 +463,6 @@ $(document).ready(function() {
 
     if (lastQuickActionSignature === signature &&
         (now - lastQuickActionAt) < QUICK_ACTION_DEBOUNCE_MS) {
-      $('.custom-tooltip').remove();
       return false;
     }
 
@@ -497,7 +482,6 @@ $(document).ready(function() {
       resetQuickActionButton(btn);
     }, QUICK_ACTION_DEBOUNCE_MS);
 
-    $('.custom-tooltip').remove();
     $('#welcome_fullscreen_container').fadeOut(300);
 
     return false;

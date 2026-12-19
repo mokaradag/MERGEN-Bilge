@@ -322,6 +322,9 @@ frontend_orphan_vendor_patterns <- c(
   "^js-irs", "^slider", "^noUi-", "^leaflet", "^html-?widget", "^htmlwidget_container$",
   "^hidden", "^visible", "^affix", "^carousel", "^jumbotron", "^media$",
   "^action-button$", "^stripe$", "^hover$", "^compact$", "^cell-border$",
+  # Shiny actionButton() simgeyi span.action-icon, etiketi span.action-label
+  # içinde üretir (kaynakta geçmez, çalışma zamanında DOM'dadır).
+  "^action-icon$", "^action-label$",
   "^hljs", "^language-", "^MathJax", "^katex",
   "^selected$", "^focus$", "^error$", "^success$", "^warning$", "^info$",
   "^ui-", "^clearfix$", "^lead$", "^small$", "^mark$",

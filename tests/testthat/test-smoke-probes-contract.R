@@ -68,7 +68,7 @@ testthat::test_that("UX smoke probe script is loaded and called by browser harne
   )
 })
 
-testthat::test_that("UX smoke probes cover navigation, video lifecycle and file display names", {
+testthat::test_that("UX smoke probes cover navigation, welcome reuse and file display names", {
   probes_js <- .smoke_probes_read_text("tests", "smoke", "ux-smoke-probes.js")
 
   .smoke_probes_expect_all(
@@ -89,7 +89,7 @@ testthat::test_that("UX smoke probes cover navigation, video lifecycle and file 
       "Ana Söyleşi dönüşü stale Bilge Yolaç tool paneli aktif kalmaz",
       "Ana Söyleşi dönüşü URL hash stale Bilge Yolaç state taşımaz",
       "Ana Söyleşi dönüşü stale tool modal/backdrop kalmaz",
-      "MergenWelcomeVideoSmoke",
+      "Ana Söyleşi dönüşü karşılamayı gereksiz yeniden çizmez",
       "MergenAudioLifecycleSmoke",
       "backgroundMusicSourceCount",
       "duckOwners.length === 0",
@@ -102,23 +102,8 @@ testthat::test_that("UX smoke probes cover navigation, video lifecycle and file 
   )
 })
 
-testthat::test_that("welcome video and audio lifecycle expose smoke-only state seams", {
-  welcome_js <- .smoke_probes_read_text("www", "js", "welcome_video_player.js")
+testthat::test_that("audio lifecycle exposes smoke-only state seams", {
   audio_guard_js <- .smoke_probes_read_text("www", "js", "audio_lifecycle_guard.js")
-
-  .smoke_probes_expect_all(
-    welcome_js,
-    c(
-      "smokeInitCount",
-      "smokeDestroyCount",
-      "getSmokeState",
-      "window.MergenWelcomeVideoSmoke",
-      "initCount: smokeInitCount",
-      "destroyCount: smokeDestroyCount",
-      "hasContainer: !!(container && document.contains(container))"
-    ),
-    "WelcomeVideoPlayer smoke seam eksik:"
-  )
 
   .smoke_probes_expect_all(
     audio_guard_js,

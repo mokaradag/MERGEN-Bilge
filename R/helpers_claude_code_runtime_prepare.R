@@ -38,7 +38,14 @@ cc_log_warn <- function(message) {
   invisible(NULL)
 }
 
+# Hazırlık tek kullanımlık bir işçi sürecinde koşar ve o sürecin tempdir()'i
+# süreç bitince silinir. Bu yüzden kök, ana (sahip) süreçten istekle taşınır;
+# işçi görevi süresince bu seçenek ana sürecin kökünü gösterir.
+CC_RUNTIME_OWNER_BASE_OPTION <- "mergen.cc_runtime_owner_base"
+
 cc_runtime_base_dir <- function() {
+  devralinan <- as.character(getOption(CC_RUNTIME_OWNER_BASE_OPTION, "") %||% "")[1]
+  if (!is.na(devralinan) && nzchar(devralinan)) return(devralinan)
   file.path(tempdir(), "claude_code_runtime")
 }
 

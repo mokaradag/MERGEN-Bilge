@@ -1,8 +1,8 @@
 /* ==========================================================================
  * Dosya: www/css/ortak_oturumlar_bilge_yolac.css
  * Açıklama: Ortak Bilge Yolaç çalışma alanı paneli yüzeyleri (.oo-by-*).
- *   Tek kullanıcılı Bilge Yolaç ayar kartlarının (cc-settings-card dili)
- *   ortak oda sürümü: panel varsayılan KAPALI açılır; açıldığında kartlar
+ *   Tek kullanıcılı Bilge Yolaç bağlam seçimlerinin (klasör, model,
+ *   eklentiler) ortak oda sürümü: panel varsayılan KAPALI açılır; açıldığında kartlar
  *   duyarlı bir ızgarada dizilir ve gövde kendi içinde kayar — sohbet her
  *   zaman birincil yüzey kalır. Ana Ortak Oturumlar stilinden AYRI dosyadır
  *   (frontend maintainability ratchet: tek dosya satır bütçesi). Koyu tema

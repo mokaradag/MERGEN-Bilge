@@ -78,14 +78,7 @@ startupScreenObserversInit <- function(input, session, settings_data, boot_ready
           character = char_id,
           accent = char$accent,
           accent_active = char$accent_active,
-          accent_hover = char$accent_hover,
-          committed = TRUE
-        ))
-
-        # Giriş atlandığında da seçili/varsayılan persona renginin neural
-        # animasyona uygulanması için (deneyim-modu akışıyla tutarlı olsun).
-        session$sendCustomMessage("updateNeuralColor", list(
-          accent = char$accent
+          accent_hover = char$accent_hover
         ))
 	  }
 
@@ -214,14 +207,8 @@ startupScreenObserversInit <- function(input, session, settings_data, boot_ready
             character = char_id,
             accent = char$accent,
             accent_active = char$accent_active,
-            accent_hover = char$accent_hover,
-            committed = TRUE
+            accent_hover = char$accent_hover
           ))
-
-		  # Hoşgeldin ekranındaki neural network rengini güncelle
-		  session$sendCustomMessage("updateNeuralColor", list(
-			accent = char$accent
-		  ))
 
 		# Müzik karakterini güncelle (modun müzik ayarına göre)
 		# Deep-space intro müziği fade-out tamamlandıktan sonra ana müzik yöneticisini

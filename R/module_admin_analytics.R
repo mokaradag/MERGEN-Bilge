@@ -76,7 +76,7 @@ adminAnalyticsUI <- function(id) {
       tabPanel(
         title = tags$span(
           title = "Bilge Yolaç ajan oturumları ve çalıştırma istatistikleri",
-          tagList(icon("robot"), " Bilge Yolaç")
+          tagList(icon("route"), " Bilge Yolaç")
         ),
         value = "bilge_yolac"
       )

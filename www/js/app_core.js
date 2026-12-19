@@ -232,41 +232,6 @@ $(document).ready(function() {
 	  }
 	};
   
-	window.showModernTooltip = function(tooltipId, buttonElement) {
-	  let tooltip = document.getElementById(tooltipId);
-	  if (!tooltip) return;
-	  
-	  // Tooltip metnini data attribute'dan al
-	  const tooltipText = tooltip.getAttribute('data-tooltip-text') || '';
-	  if (!tooltipText) return;
-	  
-	  const rect = buttonElement.getBoundingClientRect();
-	  const escaped = String(tooltipText).replace(/</g, '&lt;').replace(/>/g, '&gt;');
-	  
-	  // Tooltip içeriğini oluştur
-	  const contentDiv = tooltip.querySelector('.modern-tooltip-content');
-	  if (contentDiv) {
-		contentDiv.innerHTML = escaped;
-	  }
-	  
-	  tooltip.style.display = 'block';
-	  tooltip.style.left = (rect.left + rect.width / 2) + 'px';
-	  tooltip.style.top = (rect.bottom + 12) + 'px';
-	  tooltip.style.transform = 'translateX(-50%)';
-	  
-	  setTimeout(() => tooltip.style.opacity = '1', 10);
-	};
-
-	window.hideModernTooltip = function(tooltipId) {
-	  const tooltip = document.getElementById(tooltipId);
-	  if (!tooltip) return;
-	  
-	  tooltip.style.opacity = '0';
-	  setTimeout(() => {
-		tooltip.style.display = 'none';
-	  }, 200);
-	};
-
   // Alt tarafa yakınlık bayrağını global yap
   window.isNearBottom = isNearBottom;
 });

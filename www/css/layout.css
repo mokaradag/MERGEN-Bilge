@@ -14,9 +14,7 @@
 h1, h2, h3, h4, h5, h6,
 .page-title,
 .chat-title,
-.chat-title-small,
-.modern-welcome-actions-title,
-.modern-welcome-recent-title {
+.chat-title-small {
   font-family: var(--font-sans) !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -82,15 +80,19 @@ body {
   border: 0;
 }
 
+/* Marka alanı kenar çubuğu genişliğini izler; rayda yalnız işaret kalır.
+ * İşaret rayın ortasındadır ve genişlemede yerinden kaymaz. */
 .skin-blue .main-header .logo {
   position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   height: 50px;
-  padding: 0 16px;
+  padding: 0 12px 0 calc((var(--shell-rail-w) - 32px) / 2);
   overflow: visible;
   color: var(--tb-text);
   text-align: left;
+  transition: width 0.32s var(--shell-ease), box-shadow 0.32s ease;
 }
 
 .main-header .navbar-brand {
@@ -101,40 +103,73 @@ body {
   padding: 0;
   float: none;
   min-width: 0;
+  overflow: hidden;
 }
 
-/* Marka işareti: kurum görseli varsa üstte, yoksa statik SVG işaret görünür. */
+.main-header .brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  white-space: nowrap;
+  transition: opacity 0.2s ease 0.06s;
+}
+
+.main-header .brand-sub {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--tb-muted);
+}
+
+/* Marka işareti (R/helpers_brand_motif.R): kutusuz, doğrudan mavi zeminde.
+ * Ürün adından ince dikey ayraçla ayrılır (Rota imza düzeni). */
 .brand-logo {
-  position: relative;
   flex: 0 0 32px;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
-  overflow: hidden;
   display: grid;
   place-items: center;
-  background: rgb(255 255 255 / 0.1);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
 }
 
-.brand-logo img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.brand-logo + .brand-copy {
+  padding-left: 10px;
+  border-left: 1px solid rgb(255 255 255 / 0.28);
 }
 
-.mb-brand-mark-svg { width: 24px; height: 24px; display: block; }
+.mb-brand-mark-svg { width: 24px; height: 24px; display: block; overflow: visible; }
+.brand-logo .mb-brand-mark-svg { width: 30px; height: 30px; }
 .mb-bm-ring { fill: none; stroke: rgb(255 255 255 / 0.9); stroke-width: 1.6; }
-.mb-bm-star { fill: #ffffff; }
+.mb-bm-star { fill: #ffffff; transform-box: fill-box; transform-origin: center; }
 .mb-bm-dot { fill: var(--mb-brand-accent-2); }
+
+/* Yıldızın parlaması (Rota Bilgin işareti): ilk kez ~8 sn sonra, ardından
+ * 45 sn'de bir ~1,5 sn. Dört kollu yıldız 90° dönünce aynı biçimdedir.
+ * Yalnız üst çubuk ve karşılama işaretlerinde; sohbet avatarlarında yok. */
+@media (prefers-reduced-motion: no-preference) {
+  .brand-logo .mb-bm-star,
+  .modern-welcome-mark .mb-bm-star,
+  .cc-welcome-mark .mb-bm-star {
+    animation: mb-bm-spark-idle 45s 8s infinite both;
+  }
+}
+
+@keyframes mb-bm-spark-idle {
+  0% { transform: scale(1) rotate(0deg); }
+  1.1% { transform: scale(0.4) rotate(45deg); }
+  2.1% { transform: scale(1.25) rotate(90deg); }
+  3.3%, 100% { transform: scale(1) rotate(90deg); }
+}
+
+@media (forced-colors: active) {
+  .brand-logo + .brand-copy { border-left-color: CanvasText; }
+}
 
 .main-header .brand-text {
   display: flex;
   align-items: baseline;
   gap: 0.28em;
-  font-size: 19px;
+  font-size: 15.5px;
   line-height: 1;
   white-space: nowrap;
 }
@@ -236,9 +271,129 @@ body {
 .mb-topbar-title:empty,
 .mb-topbar-subtitle:empty { display: none; }
 
+/* Sağdaki simge düğmeleri (Ayarlar, Destek, Yönetim): çerçevesiz, 36px.
+ * Açılan menü .dropdown-menu ile tema yüzeyine döner (adanın dışında). */
+.main-header .navbar-nav > li.mb-topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  float: none;
+  flex: none;
+  padding: 0 6px;
+}
+
+.mb-topbar-tool { position: relative; }
+
+/* Açık araç menüsü bildirimlerin üstünde kalır; kapanınca katman geri döner. */
+.skin-blue .main-header:has(.mb-topbar-tool.open) { z-index: 10000; }
+.mb-topbar-tool[hidden],
+.main-header .navbar-nav > li.mb-topbar-company[hidden] { display: none !important; }
+
+.mb-topbar-tool-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 16px;
+  color: var(--tb-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.mb-topbar-tool-btn:hover,
+.mb-topbar-tool.open > .mb-topbar-tool-btn {
+  color: var(--tb-text);
+  background: var(--tb-hover);
+}
+
+.mb-topbar-tool.is-current > .mb-topbar-tool-btn { color: var(--tb-text); }
+
+.mb-topbar-tool-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+.main-header .mb-topbar-tool > .mb-topbar-tool-menu {
+  /* Bootstrap'in mobil .navbar-nav .open kuralı menüyü akışa alır; yüzer kalır. */
+  position: absolute;
+  float: none;
+  top: calc(100% + 6px);
+  right: 0;
+  left: auto;
+  min-width: 232px;
+  margin: 0;
+  padding: 6px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-elevated);
+}
+
+.main-header .mb-topbar-tool-menu > li > a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.main-header .mb-topbar-tool-menu > li > a > i {
+  flex: 0 0 16px;
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-dim);
+}
+
+.main-header .mb-topbar-tool-menu > li > a:hover,
+.main-header .mb-topbar-tool-menu > li > a:focus-visible {
+  color: var(--color-text);
+  background: var(--color-hover);
+  outline: none;
+}
+
+.main-header .mb-topbar-tool-menu > li > a[aria-current="page"] {
+  font-weight: 600;
+  background: var(--color-selection-soft);
+}
+
+.main-header .mb-topbar-tool-menu > li > a[aria-current="page"] > i { color: var(--color-selection-ink); }
+
+/* Kurum logosu: en sağda, ince bir ayraçla (MERGEN Rota üst çubuğu). */
+.main-header .navbar-nav > li.mb-topbar-company {
+  display: flex;
+  align-items: center;
+  float: none;
+  flex: none;
+  height: 34px;
+  margin-right: 16px;
+  padding-left: 14px;
+  border-left: 1px solid rgb(255 255 255 / 0.22);
+}
+
+.mb-topbar-company-logo {
+  display: block;
+  height: 30px;
+  width: auto;
+  max-width: 172px;
+  object-fit: contain;
+}
+
 @media (max-width: 900px) {
   .skin-blue .main-header { --tb-motif-w: 12px; }
   .mb-topbar-motif { display: none; }
+  .main-header .navbar-nav > li.mb-topbar-company { display: none; }
 }
 
 /* Kenar çubuğu */
@@ -254,16 +409,20 @@ body {
   color-scheme: dark;
   position: fixed;
   height: 100vh;
-  overflow-y: auto;
+  overflow: hidden auto;
   isolation: isolate;
   color: var(--sb-text);
   background: var(--color-sidebar-bg);
   border-right: 1px solid color-mix(in oklab, black 30%, var(--color-sidebar-bg));
-  transition: var(--transition-medium);
+  transition: width 0.32s var(--shell-ease), box-shadow 0.32s ease;
 }
 
 /* Alt kullanıcı paneli (sidebar_user_panel.css) menünün üstüne binmesin. */
-.main-sidebar .sidebar { padding: 10px 0 168px; }
+.main-sidebar .sidebar { padding: 10px 0 84px; }
+
+/* Ayarlar, Destek ve yönetici grubu üst çubuk simge menülerinden açılır;
+ * sekme yönlendirmesi için kenar çubuğunda gizli olarak durur. */
+.sidebar-menu > li.mb-nav-tool { display: none !important; }
 
 /* Kırpılmış yedigen köşesi: yalnız sağ üst çeyreğin bir kısmı görünür. */
 .mb-sidebar-emblem-clip {
@@ -285,16 +444,6 @@ body {
 
 .mb-sidebar-emblem-clip .mb-hept-p { stroke-width: 1.8; }
 
-.skin-blue .sidebar-menu > li.header {
-  padding: 14px 22px 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--sb-dim);
-  background: transparent;
-  text-transform: none;
-}
-
 .skin-blue .sidebar-menu > li > a {
   position: relative;
   display: flex;
@@ -302,7 +451,8 @@ body {
   gap: 12px;
   min-height: 38px;
   margin: 0 8px 2px;
-  padding: 8px 10px 8px 14px;
+  /* Simge rayın ortasına (64px rayda 32px) hizalanır. */
+  padding: 8px 10px 8px calc((var(--shell-rail-w) - 34px) / 2);
   border: 0;
   border-radius: var(--radius-sm);
   color: var(--sb-muted);
@@ -420,16 +570,83 @@ body {
   display: none !important;
 }
 
-/* Geniş Ekran (Widescreen) Modu Düzeni */
+/* ============================================================
+ * Kabuk genişliği ve daraltılabilir ray (MERGEN Rota)
+ * Kenar çubuğuna bağlı her sabit konum --shell-sidebar-w değişkenini
+ * izler; rayda değişken --shell-rail-w olur. Rayın üzerine gelince ya da
+ * klavye odağıyla kenar çubuğu içeriğin ÜSTÜNDE geçici olarak genişler
+ * (mb-sidebar-peek); içerik yerinden oynamaz. Sınıfları layout-manager.js
+ * yönetir. Dar ekranda AdminLTE kaydırmalı menüsü geçerlidir.
+ * ============================================================ */
 @media (min-width: 768px) {
-  .content-wrapper.widescreen-mode {
-    margin-left: 250px !important;
-    transition: margin-left 0.3s ease;
+  html.mb-sidebar-rail { --shell-sidebar-w: var(--shell-rail-w); }
+
+  .skin-blue .main-header .logo,
+  .skin-blue .main-sidebar { width: var(--shell-sidebar-w); }
+
+  /* Marka alanı akış dışında: genişlediğinde sayfa başlığını itmez,
+   * üstünü örter (gezinme çubuğu Bootstrap'ta z-index 1000 taşır). */
+  .skin-blue .main-header .logo {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1010;
   }
 
-  .sidebar-collapse .content-wrapper.widescreen-mode {
-    margin-left: 50px !important;
+  .skin-blue .main-header > .navbar,
+  .skin-blue .content-wrapper,
+  .skin-blue .main-footer {
+    margin-left: var(--shell-sidebar-w);
+    transition: margin-left 0.32s var(--shell-ease);
   }
+
+  .skin-blue .content-wrapper.widescreen-mode { margin-left: var(--shell-sidebar-w) !important; }
+
+  html.mb-sidebar-rail.mb-sidebar-peek .skin-blue .main-header .logo,
+  html.mb-sidebar-rail.mb-sidebar-peek .skin-blue .main-sidebar {
+    width: var(--shell-sidebar-full-w);
+  }
+
+  html.mb-sidebar-rail.mb-sidebar-peek .skin-blue .main-header .logo {
+    background: var(--color-topbar-bg);
+    box-shadow: 18px 0 36px -22px rgb(0 0 0 / 0.55);
+  }
+  html.mb-sidebar-rail.mb-sidebar-peek .skin-blue .main-sidebar { box-shadow: 18px 0 36px -22px rgb(0 0 0 / 0.55); }
+
+  /* Genişleyen marka alanının altında kalan sayfa başlığı yumuşakça çekilir. */
+  .mb-topbar-page-copy { transition: opacity 0.2s ease; }
+  html.mb-sidebar-rail.mb-sidebar-peek .mb-topbar-page-copy { opacity: 0; }
+
+  /* Dinlenen rayda etiketler ve alt menüler gizlenir;
+   * simgeler rayın dikey ekseninde ortalanır. */
+  html.mb-sidebar-rail:not(.mb-sidebar-peek) .main-header .brand-copy,
+  html.mb-sidebar-rail:not(.mb-sidebar-peek) .sidebar-menu > li > a > :not(:first-child) {
+    opacity: 0;
+    transition: none;
+  }
+
+  html.mb-sidebar-rail:not(.mb-sidebar-peek) .sidebar-menu > li > .treeview-menu,
+  html.mb-sidebar-rail:not(.mb-sidebar-peek) .mb-sidebar-user-info,
+  html.mb-sidebar-rail:not(.mb-sidebar-peek) .mb-sidebar-controls-slot {
+    display: none !important;
+  }
+
+  html.mb-sidebar-rail:not(.mb-sidebar-peek) .sidebar-footer {
+    flex-direction: column;
+    gap: 6px;
+    padding-inline: 0;
+  }
+
+  html.mb-sidebar-rail .main-sidebar .sidebar { padding-bottom: 116px; }
+
+  .skin-blue .sidebar-menu > li > a > :not(:first-child) { transition: opacity 0.2s ease 0.06s; }
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+  .skin-blue .main-header .logo,
+  .skin-blue .main-sidebar,
+  .skin-blue .main-header > .navbar,
+  .skin-blue .content-wrapper { transition: none; }
 }
 
 /* İçerik üst çubuğun altından başlar (sayfa şeritleri görünür kalır). */
@@ -486,7 +703,17 @@ body {
     background: transparent;
   }
 
-  .main-header .navbar-custom-menu { display: none; }
+  /* Dar ekranda sayfa başlığı gizlenir; simge düğmeleri sağda kalır. */
+  .main-header .navbar-custom-menu {
+    position: fixed;
+    top: 0;
+    right: 4px;
+    display: block;
+  }
+
+  .main-header .navbar-nav > li.mb-topbar-page,
+  .main-header .navbar-nav > li.mb-topbar-company,
+  .mb-sidebar-pin-btn { display: none !important; }
 
   .skin-blue .main-header .sidebar-toggle {
     display: flex !important;

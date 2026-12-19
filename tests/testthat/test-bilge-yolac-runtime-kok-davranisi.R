@@ -1,0 +1,163 @@
+# ==============================================================================
+# Dosya Yolu: tests/testthat/test-bilge-yolac-runtime-kok-davranisi.R
+# Açıklama: Bilge Yolaç hazırlığı tek kullanımlık işçide koşar; işçinin
+#           tempdir()'i süreç bitince silinir. Runtime çalışma alanı ana sürecin
+#           kökünde kurulmalı, aksi hâlde CLI silinmiş bir dizinde başlatılır
+#           ve "system error 2" ile düşer.
+# ==============================================================================
+
+.runtime_kok_dosyalari <- c(
+  "config_claude_code.R",
+  "helpers_claude_code_bounded_scan.R",
+  "helpers_claude_code_runtime_prepare.R",
+  "helpers_claude_code_runtime_lease.R",
+  "helpers_claude_code_output_sync.R",
+  "helpers_claude_code_runtime_resolver.R",
+  "helpers_claude_code_runtime_workdir.R",
+  "helpers_claude_code_run_prepare_task.R"
+)
+
+.runtime_kok_ortami <- function(repo_root) {
+  env <- new.env(parent = globalenv())
+  env$`%||%` <- function(x, y) if (is.null(x)) y else x
+  env$log_info <- env$log_warn <- env$log_error <- function(...) invisible(NULL)
+  env$CLAUDE_CODE_LOG_PREFIX <- "[TEST]"
+  for (dosya in .runtime_kok_dosyalari) {
+    source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
+  }
+  env
+}
+
+test_that("hazırlık isteği runtime kökünü ana süreçten taşır", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(stats::setNames(list(NULL), env$CC_RUNTIME_OWNER_BASE_OPTION))
+
+  istek <- env$cc_build_run_prepare_request(
+    prompt = "incele", workdir = "", user_id = 3L, request_id = "req-kok"
+  )
+
+  expect_identical(istek$runtime_base_dir, file.path(tempdir(), "claude_code_runtime"))
+  expect_identical(
+    env$cc_runtime_user_dir(3L),
+    file.path(tempdir(), "claude_code_runtime", "user_3")
+  )
+})
+
+test_that("devralınan kök yalnızca hazırlık görevi süresince geçerlidir", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  secenek <- env$CC_RUNTIME_OWNER_BASE_OPTION
+  withr::local_options(stats::setNames(list(NULL), secenek))
+  kok <- withr::local_tempdir()
+
+  gorev_sirasinda <- NULL
+  env$prepare_claude_runtime_workdir <- function(...) {
+    gorev_sirasinda <<- env$cc_runtime_base_dir()
+    stop("durdur", call. = FALSE)
+  }
+
+  expect_error(
+    env$cc_prepare_run_workspace(list(
+      workdir = "", user_id = 3L, request_id = "req-kapsam", runtime_base_dir = kok,
+      existing_runtime_workdir = "", prompt = "incele",
+      explicit_files = character(0), limits = list()
+    )),
+    "durdur",
+    fixed = TRUE
+  )
+
+  expect_identical(gorev_sirasinda, kok)
+  expect_null(getOption(secenek))
+  expect_identical(env$cc_runtime_base_dir(), file.path(tempdir(), "claude_code_runtime"))
+})
+
+test_that("tek kullanımlık işçide hazırlanan runtime işçi çıktıktan sonra da durur", {
+  skip_if_not_installed("callr")
+  repo_root <- resolve_repo_root_for_tests()
+  ana_kok <- withr::local_tempdir()
+  kaynak <- withr::local_tempdir()
+  writeLines("veri", file.path(kaynak, "girdi.txt"), useBytes = TRUE)
+
+  isci <- function(repo_root, dosyalar, istek) {
+    env <- globalenv()
+    env$`%||%` <- function(x, y) if (is.null(x)) y else x
+    env$log_info <- env$log_warn <- env$log_error <- function(...) invisible(NULL)
+    env$CLAUDE_CODE_LOG_PREFIX <- "[TEST]"
+    for (dosya in dosyalar) {
+      source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
+    }
+    # Kopyalama/tarama dışarıda bırakılır; dizin GERÇEK kök çözümüyle kurulur.
+    env$prepare_claude_runtime_workdir <- function(workdir, user_id = NULL,
+                                                   runtime_token = NULL, ...) {
+      kok <- file.path(cc_runtime_user_dir(user_id), paste0("run_", runtime_token))
+      duzen <- cc_runtime_ensure_layout(list(
+        root = kok,
+        input = file.path(kok, "input"),
+        output = file.path(kok, "output"),
+        metadata = file.path(kok, "metadata"),
+        document_support = file.path(kok, "document_support")
+      ))
+      list(
+        mirrored = TRUE, reused = FALSE, layout = duzen,
+        source_workdir = workdir, runtime_workdir = duzen$root,
+        selection = list(files = character(0), total_bytes = 0),
+        preflight = list(limited = FALSE, message = ""), scan_metrics = list()
+      )
+    }
+    env$prepare_claude_code_document_context <- function(...) list(
+      prompt = "incele", text_sidecars_ready = FALSE, support_dir = ""
+    )
+    env$cc_snapshot_run_output_area <- function(...) list()
+    env$cc_cleanup_stale_runtime_dirs <- function(...) invisible(0L)
+    env$cc_reclaim_orphaned_runtime_dirs <- function(...) invisible(0L)
+    env$cc_cleanup_stale_document_support_dirs <- function(...) invisible(0L)
+
+    sonuc <- cc_prepare_run_workspace(istek)
+    list(runtime = sonuc$runtime_workdir, isci_tempdir = tempdir())
+  }
+
+  istek <- list(
+    workdir = kaynak, user_id = 5L, request_id = "req-isci",
+    runtime_base_dir = ana_kok, existing_runtime_workdir = "",
+    prompt = "incele", explicit_files = character(0), limits = list()
+  )
+
+  sonuc <- callr::r(
+    isci,
+    # Test sürecinin yardımcıları alt süreçte yoktur; ortak yardımcılar da yüklenir.
+    args = list(
+      repo_root = repo_root,
+      dosyalar = c("utils_common.R", .runtime_kok_dosyalari),
+      istek = istek
+    ),
+    user_profile = FALSE, system_profile = FALSE
+  )
+
+  # İşçi çıktı: kendi geçici dizini silindi ama runtime ana kökte duruyor.
+  expect_false(dir.exists(sonuc$isci_tempdir))
+  expect_true(startsWith(
+    normalizePath(sonuc$runtime, winslash = "/", mustWork = TRUE),
+    normalizePath(ana_kok, winslash = "/", mustWork = TRUE)
+  ))
+  expect_true(dir.exists(file.path(sonuc$runtime, "input")))
+  expect_true(dir.exists(file.path(sonuc$runtime, "output")))
+})
+
+test_that("başlatma hatası kullanıcıya ham süreç iletisi ve iç yol göstermez", {
+  repo_root <- resolve_repo_root_for_tests()
+  kaynak <- paste(
+    readLines(file.path(repo_root, "R", "helpers_claude_code_run_dispatch.R"),
+              encoding = "UTF-8", warn = FALSE),
+    collapse = "\n"
+  )
+
+  expect_false(grepl('paste0("Beklenmeyen hata: ", hata_metni)', kaynak, fixed = TRUE))
+  expect_true(grepl("cc_fail_run_preparation(ctx, CC_RUN_START_FAILED_MESSAGE)", kaynak, fixed = TRUE))
+
+  env <- new.env(parent = globalenv())
+  sys.source(
+    file.path(repo_root, "R", "helpers_claude_code_run_dispatch.R"),
+    envir = env, keep.source = FALSE, toplevel.env = env
+  )
+  expect_match(env$CC_RUN_START_FAILED_MESSAGE, "başlatılamadı", fixed = TRUE)
+  expect_false(grepl("[/\\\\]", env$CC_RUN_START_FAILED_MESSAGE))
+})

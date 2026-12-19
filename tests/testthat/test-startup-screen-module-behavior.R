@@ -233,7 +233,7 @@ test_that("startup_skip_intro TRUE iken giriş ekranı atlanır ve initDeepSpace
 		expect_true(isTRUE(session$userData$deep_space_dismissed))
 		expect_false("initDeepSpace" %in% names(kayit$msgs))
 		# Varsayılan persona rengi/güncellemesi yayınlanmalı.
-		expect_true("updateNeuralColor" %in% names(kayit$msgs))
+		expect_true("updateCharacterButtons" %in% names(kayit$msgs))
 	  }
 	)
 })

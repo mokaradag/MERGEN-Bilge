@@ -69,18 +69,6 @@ $(document).ready(function() {
     document.head.appendChild(style);
   })();
 
-  // Uygulama markalaması (Başlık ve Favicon)
-  (function setBranding() {
-    document.title = 'MERGEN Bilge';
-    const linkId = 'app-favicon';
-    let link = document.getElementById(linkId);
-    if (!link) {
-      link = document.createElement('link');
-      link.id = linkId;
-      link.rel = 'icon';
-      link.type = 'image/png';
-      document.head.appendChild(link);
-    }
-    link.href = 'img/mergen_avatar.png';
-  })();
+  // Uygulama başlığı; sekme simgesi ui.R'deki statik marka işaretidir.
+  document.title = 'MERGEN Bilge';
 });

@@ -3,7 +3,7 @@
 #           statik SVG üreticileri. Yol verisi MERGEN Rota ürün ailesinin sabit
 #           tanımından gelir; kullanıcı girdisi kabul edilmez, HTML() kullanılmaz.
 #           Yedigen hiçbir yerde tam ya da büyük çizilmez: yalnızca kırpılmış
-#           köşe kesitleri (masthead, card, sidebar, assistant) kullanılır.
+#           köşe kesitleri (masthead, sidebar) kullanılır.
 #           Çıktılar dekoratiftir (aria-hidden, odaklanamaz, işaretçi almaz).
 
 # Sabit yedigen kontur yolları (teal x3, turuncu x2); değiştirilmez.
@@ -17,17 +17,15 @@
 
 # Kırpılmış kesitler: viewBox köşe kesitini, preserveAspectRatio hizalamayı seçer.
 .MB_HEPT_VARIANTS <- list(
-  masthead  = list(class = "mb-hept-masthead", view_box = "0 96 125 70", aspect = "xMinYMid slice", tones = 1:5),
-  card      = list(class = "mb-hept-card", view_box = "-125 200 100 74", aspect = "xMaxYMax meet", tones = 3:5),
-  sidebar   = list(class = "mb-hept-sidebar", view_box = "-147.15 5.9 266.39 264.03", aspect = "xMidYMid meet", tones = 1:5),
-  assistant = list(class = "mb-hept-assistant", view_box = "-150 120 150 155", aspect = "xMaxYMin meet", tones = 1:5)
+  masthead  = list(class = "mb-hept-masthead", view_box = "0 96 125 70", aspect = "xMinYMid slice"),
+  sidebar   = list(class = "mb-hept-sidebar", view_box = "-147.15 5.9 266.39 264.03", aspect = "xMidYMid meet")
 )
 
 # Kırpılmış yedigen kontur kesiti üretir (yalnız tanımlı kesitler).
-mb_hept_contour <- function(variant = c("masthead", "card", "sidebar", "assistant")) {
+mb_hept_contour <- function(variant = c("masthead", "sidebar")) {
   variant <- match.arg(variant)
   spec <- .MB_HEPT_VARIANTS[[variant]]
-  paths <- lapply(.MB_HEPT_PATHS[spec$tones], function(p) {
+  paths <- lapply(.MB_HEPT_PATHS, function(p) {
     htmltools::tags$path(class = paste("mb-hept-p", p$tone_class), d = p$d)
   })
   htmltools::tags$span(
@@ -44,7 +42,7 @@ mb_hept_contour <- function(variant = c("masthead", "card", "sidebar", "assistan
 }
 
 # MERGEN Bilge marka işareti: halka, dört köşeli yıldız ve turuncu nokta.
-# Kurum görseli (VM'de bulunan img/mergen_avatar.png) yüklenemezse görünür kalır.
+# Sekme simgesi (www/assets/brand/mergen-bilge-mark.svg) aynı geometriyi taşır.
 mb_brand_mark_svg <- function() {
   htmltools::tags$svg(
     class = "mb-brand-mark-svg",

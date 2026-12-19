@@ -1,7 +1,8 @@
 /* =============================================================================
    Dosya Yolu: www/js/claude_code_plugins.js
-   Açıklama: Claude Code Plugin paneli için JavaScript işleyicileri.
-             Shiny mesaj dinleyicileri ve plugin sayaç rozeti güncelleme.
+   Açıklama: Bilge Yolaç komut kutusu panelleri: klasör, model ve eklenti
+             çiplerinin açılır panelleri, çip etiketleri ve eklenti sayaç
+             rozeti güncellemesi.
    ============================================================================= */
 
 (function() {
@@ -19,5 +20,104 @@
       badge.classList.add('cc-hidden');
     }
   });
+
+  // -------------------------------------------------------------------------
+  // BAĞLAM ÇİPLERİ VE AÇILIR PANELLER
+  // Klasör, model ve eklenti panelleri komut kutusunun üstünde açılır. Paneller
+  // DOM'da kalır (Shiny çıktıları askıya alınmaz); görünürlük sınıfla yönetilir.
+  // -------------------------------------------------------------------------
+  function paneliKapat(panel, odakGeri) {
+    if (!panel || !panel.classList.contains('cc-popover-open')) return;
+    panel.classList.remove('cc-popover-open');
+    var cip = document.querySelector('[data-cc-popover="' + panel.id + '"]');
+    if (cip) {
+      cip.setAttribute('aria-expanded', 'false');
+      if (odakGeri) cip.focus();
+    }
+  }
+
+  function paneliAc(panel, cip) {
+    document.querySelectorAll('.cc-popover.cc-popover-open').forEach(function(p) {
+      if (p !== panel) paneliKapat(p, false);
+    });
+    // Panel çipin soluna hizalanır ve komut kutusunun içinde kalır.
+    var alan = panel.offsetParent;
+    if (alan) {
+      var sol = cip.getBoundingClientRect().left - alan.getBoundingClientRect().left;
+      var sinir = Math.max(8, alan.clientWidth - panel.offsetWidth - 8);
+      panel.style.left = Math.min(Math.max(8, sol), sinir) + 'px';
+    }
+    panel.classList.add('cc-popover-open');
+    cip.setAttribute('aria-expanded', 'true');
+    var ilk = panel.querySelector('input[type="text"], .cc-model-tier-btn.active, button');
+    if (ilk) ilk.focus({ preventScroll: true });
+  }
+
+  document.addEventListener('click', function(e) {
+    var cip = e.target.closest('[data-cc-popover]');
+    if (cip) {
+      var panel = document.getElementById(cip.getAttribute('data-cc-popover'));
+      if (!panel) return;
+      if (panel.classList.contains('cc-popover-open')) paneliKapat(panel, false);
+      else paneliAc(panel, cip);
+      return;
+    }
+    // Kademe seçimi paneli kapatır; diğer paneller dış tıklamayla kapanır.
+    var kademe = e.target.closest('.cc-model-popover .cc-model-tier-btn');
+    if (kademe) {
+      paneliKapat(kademe.closest('.cc-popover'), true);
+      return;
+    }
+    document.querySelectorAll('.cc-popover.cc-popover-open').forEach(function(p) {
+      if (!p.contains(e.target)) paneliKapat(p, false);
+    });
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    var acik = document.querySelector('.cc-popover.cc-popover-open');
+    if (acik) {
+      e.preventDefault();
+      paneliKapat(acik, true);
+    }
+  });
+
+  // Çip etiketleri: seçili klasörün adı ve etkin model kademesi.
+  function cipEtiketleriniGuncelle() {
+    document.querySelectorAll('.claude-code-container').forEach(function(kap) {
+      var giris = kap.querySelector('.cc-folder-popover input[type="text"]');
+      var klasorCip = kap.querySelector('[data-cc-chip="folder"]');
+      if (giris && klasorCip) {
+        var parcalar = String(giris.value || '').split(/[\\/]+/).filter(Boolean);
+        var ad = parcalar.length ? parcalar[parcalar.length - 1] : '';
+        klasorCip.querySelector('.cc-chip-label').textContent = ad || 'Proje klasörü seçin';
+        klasorCip.classList.toggle('cc-chip-set', !!ad);
+        klasorCip.title = ad ? 'Proje klasörü: ' + giris.value : 'Proje klasörü';
+      }
+      var aktif = kap.querySelector('.cc-model-tier-btn.active .cc-tier-label');
+      var modelEtiket = kap.querySelector('[data-cc-chip="model"] .cc-chip-label');
+      if (modelEtiket) modelEtiket.textContent = aktif ? aktif.textContent : 'Model';
+    });
+  }
+
+  function cipleriBagla() {
+    cipEtiketleriniGuncelle();
+    // Sunucu güncellemeleri (updateTextInput) jQuery "change" olayı tetikler.
+    if (window.jQuery) {
+      window.jQuery(document).on('input change', '.cc-folder-popover input[type="text"]', cipEtiketleriniGuncelle);
+    }
+    if (typeof MutationObserver === 'function') {
+      var gozlemci = new MutationObserver(cipEtiketleriniGuncelle);
+      document.querySelectorAll('.cc-model-tier-group').forEach(function(grup) {
+        gozlemci.observe(grup, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', cipleriBagla);
+  } else {
+    cipleriBagla();
+  }
 
 })();

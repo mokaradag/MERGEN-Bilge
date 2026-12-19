@@ -1,21 +1,19 @@
 # ============================================================
 # Başlık: Sidebar Kullanıcı Paneli Modülü
 # Dosya: R/module_sidebar_user_panel.R
-# Açıklama: Yan menünün alt kısmında kullanıcı kimliği, tema anahtarı ve
-#           sürüm bilgisini gösteren kompakt panel. Kimlik bilgisi mevcut
-#           SSO/yerel kimlik çözümünden alınır; tek bir resmi sürüm kaynağı
-#           olan get_current_version() üzerinden sürüm gösterilir. Bu modül
-#           uygulamada başka kimlik kopyası oluşturmaz.
+# Açıklama: Yan menünün alt kısmında kullanıcı kimliğini ve simge
+#           düğmelerini gösteren tek satırlık kompakt panel (MERGEN Rota
+#           kullanıcı satırı). Kimlik bilgisi mevcut SSO/yerel kimlik
+#           çözümünden alınır; bu modül başka kimlik kopyası oluşturmaz.
+#           Sürüm bilgisi Destek > Yenilikler ve Sistem Durumu'nda kalır.
 #
-# Düzen:
-#   1. Kullanıcı avatarı + tam ad + Departman (MB_Users) satırı
-#   2. Tema anahtarı (ikon + "Koyu Tema"/"Açık Tema" etiketi) ve
-#      yanında küçük çıkış butonu (yalnızca SSO + logout endpoint varsa)
-#   3. Sürüm satırı (tek doğru kaynak: get_current_version())
+# Düzen (tek satır):
+#   1. Kullanıcı avatarı + tam ad + Departman (MB_Users)
+#   2. Simge düğmeleri: tema, çıkış (yalnızca logout adresi varsa)
+#   3. Kenar çubuğu sabitleme düğmesi (layout-manager.js)
 #
-# Eski stil "switch track + thumb" görseli kaldırıldı; tek bir kompakt
-# buton korunur. Departman değeri MB_Users tablosundan gelir (user_cfg
-# üzerinden); "Mudurluk" görünür alan olarak gösterilmez.
+# Departman değeri MB_Users tablosundan gelir (user_cfg üzerinden);
+# "Mudurluk" görünür alan olarak gösterilmez.
 #
 # Saf görünüm/karar yardımcıları (baş harf, avatar URL, Departman seçimi,
 # tema anahtarı, kontrol satırı, kullanıcı rozeti) artık
@@ -27,7 +25,7 @@
 #' Sidebar kullanıcı paneli UI'sı
 #'
 #' @description Server tarafında dinamik render edilecek alanları içeren
-#'   sabit kabuğu üretir. Tema butonu, kullanıcı iskeleti ve sürüm satırı
+#'   sabit kabuğu üretir. Tema butonu, kullanıcı iskeleti ve sabitleme düğmesi
 #'   SAYFA İLK YÜKLENDİĞİNDE statik olarak gösterilir; reaktif renderUI
 #'   çıktısı geldikçe içerik güncellenir. Bu sayede oturum açıldığında
 #'   tema/kullanıcı/çıkış kontrolleri gecikmesiz görünür.
@@ -71,17 +69,7 @@ mb_sidebar_user_panel_ui <- function(output_id = "sidebar_user_panel") {
                }),
       tags$div(class = "mb-sidebar-controls-skeleton", initial_controls)
     ),
-    # Sürüm satırı (tek doğru kaynak: get_current_version)
-    tags$p(
-      class = "sidebar-version",
-      tags$span(class = "sidebar-version-prefix", "MERGEN Bilge"),
-      tags$span(class = "sidebar-version-value",
-                get_app_version_label())
-    ),
-    tags$p(
-      class = "sidebar-copyright",
-      sprintf("%s Tüm hakları saklıdır.", format(Sys.Date(), "%Y"))
-    )
+    mb_sidebar_pin_button()
   )
 }
 

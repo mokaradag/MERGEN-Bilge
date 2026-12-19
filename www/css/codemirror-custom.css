@@ -3,7 +3,8 @@
 /* CodeMirror ana konteyner */
 .CodeMirror {
   height: auto !important;
-  min-height: 100px !important;
+  /* Kısa kod tek satır yüksekliğinde kalır (boş blok alanı bırakılmaz). */
+  min-height: 0 !important;
   background: #1e1e1e !important;
   color: #abb2bf !important;
   font-family: var(--font-mono) !important;
@@ -26,6 +27,8 @@
   border: 0;
   border-radius: 0;
 }
+
+.code-container .CodeMirror-lines { padding: 10px 0; }
 
 /* Atom One Dark tema token renkleri. Değişken ve operatörler düz metinden
  * ayrışır (One Dark Pro); yorum rengi #1e1e1e zeminde okunur kontrasttadır. */

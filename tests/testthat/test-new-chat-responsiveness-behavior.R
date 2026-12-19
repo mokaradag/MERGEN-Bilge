@@ -25,7 +25,7 @@ test_that("Yeni Söyleşi etkin isteği durdurup yerel listeyi veritabanını be
   }
   env$load_chats_preview_from_db <- function(...) { kaydet("sorgu"); list() }
   env$session_user_data_reset_lists <- env$showToast <- function(...) NULL
-  env$createWelcomeScreen <- function(chats) {
+  env$createWelcomeScreen <- function(chats, first_name = "") {
     kaydet(chats[["7"]]$title)
     shiny::div()
   }

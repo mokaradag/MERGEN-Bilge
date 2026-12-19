@@ -5,25 +5,10 @@
  * Açıklama: Ana Söyleşi karşılama ekranının açık tema farkları.
  *           Taban görünüm welcome_modern.css'tedir ve renklerini
  *           theme_tokens.css belirteçlerinden aldığı için açık temada
- *           kendiliğinden doğru tonlara geçer. Burada yalnız açık
- *           temaya özgü üç fark tutulur: daha yumuşak kurumsal mavi
- *           zemin, cam (glass) karşılama sahnesi ve yedigen kesitinin
- *           açık zemindeki görünürlüğü.
+ *           kendiliğinden doğru tonlara geçer. Burada yalnız yedigen
+ *           kesitinin açık zemindeki görünürlüğü ayarlanır.
  * ============================================================ */
 
-html[data-theme="light"] .modern-welcome-root {
-  --welcome-wash: color-mix(in oklab, var(--mb-brand-primary) 9%, transparent);
-  --welcome-stage-border: rgba(255, 255, 255, 0.9);
-}
-
-/* Cam karşılama sahnesi: açık zeminde beyaz kartları hafifçe taşır. */
-html[data-theme="light"] .modern-welcome-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.22) 100%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 24px 48px -16px rgba(16, 20, 34, 0.12);
-  backdrop-filter: blur(10px) saturate(132%);
-  -webkit-backdrop-filter: blur(10px) saturate(132%);
-}
-
-html[data-theme="light"] .modern-welcome-motif {
-  opacity: 0.6;
+html[data-theme="light"] .modern-welcome-motif .mb-hept {
+  opacity: 0.42;
 }

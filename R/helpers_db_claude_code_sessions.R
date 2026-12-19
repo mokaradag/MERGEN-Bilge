@@ -529,6 +529,51 @@ cc_db_list_sessions <- function(user_id,
   uyari = "Bilge Yolaç oturum listesi okunamadı:")
 }
 
+#' Durum sekmeleri için oturum sayılarını döndürür (kullanıcı-izole, salt okunur).
+#'
+#' @return list(all, resumable, failed, archived) tamsayıları; kullanıcı
+#'   geçersizse, tablo yoksa veya hata olursa NULL (sayılar gösterilmez).
+cc_db_count_sessions <- function(user_id, query = NULL, model = NULL, conn = NULL) {
+  user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
+  if (is.na(user_id) || user_id <= 0L) {
+    return(NULL)
+  }
+
+  handle <- .cc_db_try(
+    .cc_db_sessions_acquire(conn),
+    fallback = NULL,
+    uyari = "Bilge Yolaç oturum sayıları için DB bağlantısı alınamadı:"
+  )
+  if (is.null(handle)) {
+    return(NULL)
+  }
+  on.exit(.cc_db_sessions_release(handle), add = TRUE)
+
+  .cc_db_try({
+    plan <- .cc_db_sessions_count_query(user_id, query, model)
+    sonuc <- DBI::dbGetQuery(
+      handle$conn,
+      plan$sql,
+      params = normalize_db_params(plan$params)
+    )
+
+    # Boş kümede SUM NULL döner; sayı yoksa sıfır kabul edilir.
+    sayi <- function(kolon) {
+      deger <- suppressWarnings(as.integer(sonuc[[kolon]][1]))
+      if (!length(deger) || is.na(deger)) 0L else deger
+    }
+
+    list(
+      all = sayi("Tumu"),
+      resumable = sayi("DevamEdilebilir"),
+      failed = sayi("Basarisiz"),
+      archived = sayi("Arsiv")
+    )
+  },
+  fallback = NULL,
+  uyari = "Bilge Yolaç oturum sayıları okunamadı:")
+}
+
 #' Tek bir oturumu ve çalıştırmalarını yükler (kullanıcı-izole).
 #'
 #' @return list(session = <tek satırlık liste>, runs = data.frame) veya NULL.

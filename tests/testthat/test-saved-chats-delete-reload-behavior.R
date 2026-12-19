@@ -322,11 +322,12 @@ testthat::test_that("sıfırlamanın gecikmeli karşılama adımları söyleşi 
     session$userData$.values$show_welcome <- FALSE
     shiny::isolate(eval(bekleyen[[1]]$ifade, envir = bekleyen[[1]]$ortam))
     testthat::expect_null(kayit$ekleme)
-    # Karşılama hâlâ etkinse aynı adım işaretlemeyi ekler ve sonraki adımı kurar.
+    # Karşılama hâlâ etkinse aynı adım işaretlemeyi ekler; karşılama statik
+    # olduğundan başlatılacak ek gecikmeli adım kurulmaz.
     session$userData$.values$show_welcome <- TRUE
     shiny::isolate(eval(bekleyen[[1]]$ifade, envir = bekleyen[[1]]$ortam))
     testthat::expect_identical(kayit$ekleme, 1L)
-    testthat::expect_length(bekleyen, 2L)
+    testthat::expect_length(bekleyen, 1L)
     # Yeni bir sıfırlama başladıysa eski sıfırlamanın adımı yine çalışmaz.
     session$userData$mergen_etkin_sohbeti_sifirla()
     eski_sayi <- kayit$ekleme

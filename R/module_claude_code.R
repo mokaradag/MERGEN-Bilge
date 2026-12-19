@@ -219,18 +219,15 @@ claudeCodeServer <- function(id, current_user_id, settings_data = NULL,
         )
       )
 
-      # Düşünme animasyonunu başlat
+      # Düşünme göstergesini başlat
       session$sendCustomMessage(
         type = "cc-thinking-start",
         message = list(
           overlayId = ns("thinking_overlay"),
           textId = ns("thinking_text"),
-          canvasId = ns("pixel_canvas"),
           statusId = ns("status_text"),
           durationId = ns("duration_text"),
-          message = dusunme_mesaji,
-          characterId = karakter_id,
-          accentColor = karakter_renk
+          message = dusunme_mesaji
         )
       )
 

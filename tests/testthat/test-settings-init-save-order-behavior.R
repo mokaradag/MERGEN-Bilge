@@ -78,7 +78,7 @@
         temp_selected_character = temp_selected_character,
         temp_experience_mode = temp_experience_mode,
         mode_was_clicked = mode_was_clicked,
-        update_character_display = function(character_id, committed = FALSE) invisible(NULL)
+        update_character_display = function(character_id) invisible(NULL)
       )
     })
   }

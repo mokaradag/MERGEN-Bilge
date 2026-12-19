@@ -13,7 +13,8 @@
 #      kullanmalıdır; tek seferlik direct binding regresyonları yakalanır.
 #   3. theme_manager.js Shiny.setInputValue('mergen_theme_changed', ...)
 #      gönderir.
-#   4. Etiket metni "Koyu Tema" / "Açık Tema" formunu içerir.
+#   4. Simge düğmesinin erişilebilir adı "Açık temaya geç" / "Koyu temaya
+#      geç" formunu izler.
 # ==============================================================================
 
 .find_repo_root_sidebar_theme_sync <- function() {
@@ -148,20 +149,17 @@ test_that("theme_manager.js Shiny.setInputValue mergen_theme_changed gonderir", 
   )
 })
 
-test_that("theme_manager.js etiket metni Koyu Tema/Acik Tema kullanir", {
+test_that("theme_manager.js tema düğmesinin erişilebilir adını günceller", {
   txt <- .read_repo_text_sidebar_theme_sync("www/js/theme_manager.js")
   expect_true(nzchar(txt), info = "www/js/theme_manager.js okunamadi.")
 
   expect_true(
-    grepl("'Koyu Tema'", txt, fixed = TRUE),
-    info = "theme_manager.js 'Koyu Tema' etiketini icermeli."
+    grepl("isLight ? 'Koyu temaya geç' : 'Açık temaya geç'", txt, fixed = TRUE),
+    info = "theme_manager.js simge düğmesinin aria-label/title değerini etkin temaya göre yazmalı."
   )
-
-  expect_true(
-    grepl("'Acik Tema'", txt, fixed = TRUE) ||
-      grepl("'Açık Tema'", txt, fixed = TRUE),
-    info = "theme_manager.js 'Acik Tema' / 'Acik Tema' etiketini icermeli."
-  )
+  # Kaldırılan etiket ve güneş/ay görseli için hayalet kod kalmamalı.
+  expect_false(grepl(".theme-switch-label", txt, fixed = TRUE))
+  expect_false(grepl(".theme-switch-sun", txt, fixed = TRUE))
 })
 
 test_that("sidebar tema butonu data attribute'unu tasir", {
@@ -179,7 +177,7 @@ test_that("sidebar tema butonu data attribute'unu tasir", {
   )
 
   expect_true(
-    grepl('class = "theme-switch-label"', txt, fixed = TRUE),
-    info = "Sidebar tema butonu .theme-switch-label icermelidir."
+    grepl("fa-circle-half-stroke", txt, fixed = TRUE),
+    info = "Sidebar tema butonu yalnız simgeli (yarım daire) olmalıdır."
   )
 })

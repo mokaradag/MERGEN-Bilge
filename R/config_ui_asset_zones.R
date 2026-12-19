@@ -166,7 +166,7 @@ ui_asset_ownership_zones <- list(
     css_groups = character(0),
     js_groups = character(0),
     css = character(0),
-    js = c("js/shiny_message_handlers.js", "js/modern_welcome_handler.js"),
+    js = c("js/shiny_message_handlers.js"),
     guard_tests = c(
       "tests/testthat/test-ui-asset-manifest-contract.R",
       "tests/testthat/test-frontend-selector-contract.R"
@@ -230,28 +230,19 @@ ui_asset_ownership_zones <- list(
     js_groups = character(0),
     css = c(
       "css/welcome_modern.css",
-      "css/welcome_greeting_personal.css",
       "css/character-selector.css",
       "css/character_video.css",
-      "css/welcome_screen.css",
       "css/cinematic_intro.css",
       "css/deep_space_intro.css",
       "css/mode_selection.css",
       "css/explore_cinematic.css",
       "css/quick_templates.css",
-      "css/welcome_styles.css",
       "css/explore_character_step.css"
     ),
     js = c(
-      "js/welcome_tooltip_manager.js",
       "js/cinematic_video.js",
       "js/character_typing.js",
       "js/intro_animation.js",
-      "js/neural_welcome.js",
-      "js/welcome_video_player.js",
-      "js/welcome_neural_modern.js",
-      "js/welcome_greeting.js",
-      "js/welcome_greeting_personal.js",
       "js/character_manager.js",
       "js/deep_space_intro_earth_shader.js",
       "js/deep_space_intro_solar.js",
@@ -449,13 +440,9 @@ ui_asset_ownership_zones <- list(
       "css/claude_code_generated_files.css",
       "css/claude_code_streaming.css",
       "css/claude_code_plugins.css",
-      "css/claude_code_sessions.css",
-      "css/bilge_yolac_welcome.css"
+      "css/claude_code_sessions.css"
     ),
     js = c(
-      "js/claude_code_pixel_chars.js",
-      "js/pixel_sprite_render.js",
-      "js/bilge_yolac_karsilama.js",
       "js/claude_code.js",
       "js/claude_code_streaming.js",
       "js/claude_code_plugins.js",
@@ -464,7 +451,6 @@ ui_asset_ownership_zones <- list(
     guard_tests = c(
       "tests/testthat/test-claude-code-stream-html-safety-contract.R",
       "tests/testthat/test-claude-code-sessions-module-contract.R",
-      "tests/testthat/test-persona-sprite-contract.R",
       "tests/testthat/test-frontend-maintainability-ratchet.R"
     )
   )

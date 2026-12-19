@@ -88,7 +88,7 @@ const welcome = body.appendChild(el('div', { id: 'welcome_fullscreen_container',
 welcome.appendChild(el('div', { class: 'welcome-card' }));
 const input = body.appendChild(el('textarea', { id: 'user_input', class: 'chat-input' }));
 const btn = body.appendChild(el('button', { id: 'send_stop_btn', title: 'Gönder', 'aria-label': 'Mesajı gönder' }));
-btn.appendChild(el('i', { class: 'fa-solid fa-paper-plane' }));
+btn.appendChild(el('i', { class: 'fa-solid fa-arrow-up' }));
 body.appendChild(el('div', { id: 'file_prompt_indicator_ui' }));
 
 const captureClick = [];
@@ -334,7 +334,7 @@ assert.equal(visibleUserBubbles().length, 1);
 assert.ok(isInside(visibleUserBubbles()[0], asil), 'kabulden sonra istem asıl balonda görünür kalmalı');
 assert.equal(liveText(), 'İstem gönderildi.', 'kabulde canlı bölge "gönderiliyor" durumunda kalmamalı');
 assert.ok(!btn.classList.contains('mergen-istem-bekliyor'));
-assert.equal(btn.querySelector('i').className, 'fa-solid fa-paper-plane');
+assert.equal(btn.querySelector('i').className, 'fa-solid fa-arrow-up');
 assert.equal(btn.getAttribute('aria-label'), 'Mesajı gönder', 'erişilebilir ad geri gelmeli');
 assert.equal(btn.getAttribute('title'), 'Gönder');
 assert.equal(btn.getAttribute('aria-disabled'), null);
@@ -346,7 +346,7 @@ assert.equal(pending().length, 1);
 result(lastId(), 'ret');
 assert.equal(pending().length, 0);
 assert.equal(input.value, 'reddedilecek istem');
-assert.equal(btn.querySelector('i').className, 'fa-solid fa-paper-plane');
+assert.equal(btn.querySelector('i').className, 'fa-solid fa-arrow-up');
 assert.match(liveText(), /gönderilemedi/);
 
 // 5) Bekleme sırasında yazılan taslak varken ret: iki metin de korunur.

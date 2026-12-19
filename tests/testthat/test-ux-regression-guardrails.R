@@ -138,24 +138,18 @@
 testthat::test_that("welcome UX bileşenleri ve top-gap sözleşmesi korunur", {
   welcome_css <- .ux_guard_read_text("www/css/welcome_modern.css")
   welcome_r <- .ux_guard_read_text("R/welcome_screen_modern.R")
-  video_js <- .ux_guard_read_text("www/js/welcome_video_player.js")
-  neural_js <- .ux_guard_read_text("www/js/welcome_neural_modern.js")
-  greeting_js <- .ux_guard_read_text("www/js/welcome_greeting_personal.js")
-  handlers_js <- .ux_guard_read_text("www/js/shiny_message_handlers.js")
-  modern_welcome_handler_js <- .ux_guard_read_text("www/js/modern_welcome_handler.js")
 
   .ux_guard_expect_all(
     welcome_css,
     c(
       ".welcome-fullscreen-wrapper",
       "top: 0 !important;",
-      "left: 250px !important;",
-      ".sidebar-collapse .welcome-fullscreen-wrapper",
-      "left: 50px !important;",
-      ".modern-welcome-video",
-      ".modern-welcome-neural-canvas",
+      # Konum kenar çubuğu değişkenini izler: sabitli ve daraltılmış rayda doğru.
+      "left: var(--shell-sidebar-w) !important;",
+      "padding: var(--shell-topbar-h) 24px 176px;",
       ".modern-welcome-action-btn",
-      ".modern-welcome-recent-list"
+      ".modern-welcome-recent-list",
+      "@media (prefers-reduced-motion: reduce)"
     ),
     "Welcome CSS UX sözleşmesi eksik:"
   )
@@ -164,9 +158,7 @@ testthat::test_that("welcome UX bileşenleri ve top-gap sözleşmesi korunur", {
     welcome_r,
     c(
       "modern-welcome-root",
-      "modern-welcome-video-container",
-      "modern-welcome-neural-canvas",
-      "dynamic-greeting-text",
+      "modern-welcome-greeting",
       "createModernRecentChatsSection",
       "max_preview <- min(3, length(recent_chats))",
       "for (i in seq_len(max_preview))",
@@ -177,54 +169,16 @@ testthat::test_that("welcome UX bileşenleri ve top-gap sözleşmesi korunur", {
     "Modern welcome HTML sözleşmesi eksik:"
   )
 
-  .ux_guard_expect_all(
-    modern_welcome_handler_js,
-    c(
-      "initModernWelcome",
-      "bootModernWelcome",
-      "WelcomeVideoPlayer.init(videoContainer)",
-      "WelcomeNeuralNetwork.init(neuralCanvas, accentColor)",
-      "WelcomeGreeting.init(greetingText)"
-    ),
-    "Modern welcome boot sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    video_js,
-    c(
-      "isInitialized && container === containerElement",
-      "document.contains(containerElement)",
-      "attemptPlay(0)"
-    ),
-    "Welcome video yeniden başlatma guard sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    neural_js,
-    c(
-      "width <= 0 || height <= 0",
-      "window.setTimeout(resize, 80)",
-      "requestAnimationFrame(animate)"
-    ),
-    "Welcome neural ölçüm/animasyon guard sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    greeting_js,
-    c(
-      "MERGEN_PERSONAL_GREETING_HANDLER_REGISTERED",
-      "registerShinyHandler(attempt + 1)",
-      "initPersonalGreeting",
-      "startGreetingSequence(firstName)"
-    ),
-    "Kişisel greeting handler sözleşmesi eksik:"
-  )
+  # Kaldırılan arka plan videosu, nöral tuval ve yazı animasyonu dönmemeli.
+  for (eski in c("modern-welcome-video", "neural-canvas", "dynamic-greeting-text", ".sidebar-collapse")) {
+    testthat::expect_false(.ux_guard_has_text(welcome_css, eski), info = eski)
+    testthat::expect_false(.ux_guard_has_text(welcome_r, eski), info = eski)
+  }
 })
 
 testthat::test_that("quick action model, tool, intro ve duplicate-event sözleşmesi korunur", {
   quick_r <- .ux_guard_read_text("R/module_quick_actions.R")
   handlers_js <- .ux_guard_read_text("www/js/shiny_message_handlers.js")
-  modern_welcome_handler_js <- .ux_guard_read_text("www/js/modern_welcome_handler.js")
 
   .ux_guard_expect_all(
     handlers_js,

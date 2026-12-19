@@ -454,7 +454,7 @@ format_tool_uses_html <- function(tool_uses) {
 
     paste0(
       '<div class="cc-tool-block">',
-      '<div class="cc-tool-header">',
+      '<div class="cc-tool-header" role="button" tabindex="0">',
       '<i class="fas fa-', ikon, '"></i> ',
       '<span class="cc-tool-title">', htmltools::htmlEscape(baslik), '</span>',
       '</div>',

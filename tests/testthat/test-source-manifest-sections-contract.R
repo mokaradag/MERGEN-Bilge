@@ -336,7 +336,9 @@
   # varlık defterinden SONRA, performans modülünden ÖNCE.
   # 16L -> 17L: R/helpers_brand_motif.R (kurumsal yedigen kesitleri ve marka
   # işareti) kenar çubuğu kullanıcı panelinden hemen önce yüklenir.
-  module_identity_startup = list(first = "R/module_sso.R", last = "R/module_quick_actions.R", n = 17L),
+  # 17L -> 18L: R/helpers_shell_chrome.R (üst çubuk simge menüleri, kurum logosu
+  # ve kenar çubuğu sabitleme düğmesi) ui.R satır bütçesi için ayrıldı.
+  module_identity_startup = list(first = "R/module_sso.R", last = "R/module_quick_actions.R", n = 18L),
   # 5 -> 7 bilinçli güncelleme: Bilge Yolaç Oturumları sayfası
   # (R/module_claude_code_sessions_ui.R + R/module_claude_code_sessions.R)
   # stream_poll'dan sonra, ana server modülünden önce eklendi.
@@ -779,7 +781,8 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # helpers_startup_chat_preview.R ve module_chat_history_background.R'den ayrıldı.
   # 528L -> 529L: R/helpers_db_chat_revisions.R, veritabanı yazma bütçesini korur.
   # 521L -> 522L: R/helpers_brand_motif.R (statik kurumsal marka geometrisi).
-  expect_equal(length(runtime), 522L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  # 522L -> 523L: R/helpers_shell_chrome.R (kabuk denetim düğmeleri; ui.R bütçesi).
+  expect_equal(length(runtime), 523L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

@@ -267,25 +267,16 @@
     var wait = helpers.wait;
     var waitFor = helpers.waitFor;
 
-    var videoApi = win.MergenWelcomeVideoSmoke || null;
-
-    assert(
-      !!videoApi && typeof videoApi.getState === "function",
-      "WelcomeVideoPlayer smoke state API var"
-    );
-
     // Sohbet probe'larından önce taze welcome kullanılır; Yeni Söyleşi
     // süreçteki diğer oturumların ortak dosya eşlemelerini temizleyebilir.
     if (!await waitFor(function() {
       var root = doc.querySelector(".modern-welcome-root");
-      var video = videoApi && videoApi.getState ? videoApi.getState() : null;
       return root && isVisible(root) &&
         !doc.querySelector("#chat_content_container .message-bubble") &&
-        video && video.isInitialized && video.hasContainer;
+        !!doc.querySelector(".modern-welcome-greeting");
     }, "Navigation önkoşulu: taze welcome hazır", 10000)) return;
 
     var welcomeRoot = doc.querySelector(".modern-welcome-root");
-    var beforeVideo = videoApi && videoApi.getState ? videoApi.getState() : null;
 
     assert(
       clickDashboardTab(doc, "claude_code"),
@@ -332,19 +323,10 @@
 
     await wait(250);
 
-    var afterVideo = videoApi && videoApi.getState ? videoApi.getState() : null;
-
-    if (beforeVideo && afterVideo) {
-      assert(
-        afterVideo.destroyCount === beforeVideo.destroyCount,
-        "Ana Söyleşi dönüşü welcome video gereksiz destroy etmez"
-      );
-
-      assert(
-        afterVideo.initCount === beforeVideo.initCount,
-        "Ana Söyleşi dönüşü welcome video gereksiz reinit etmez"
-      );
-    }
+    assert(
+      doc.querySelector(".modern-welcome-root") === welcomeRoot,
+      "Ana Söyleşi dönüşü karşılamayı gereksiz yeniden çizmez"
+    );
 
     var finalToolSnapshot = snapshotToolState(win);
 
@@ -412,11 +394,35 @@
     });
   }
 
-  function ccsSelectOptionTexts(select) {
-    if (!select || !select.options) return [];
-    return Array.prototype.map.call(select.options, function(opt) {
-      return String(opt.textContent || "").trim();
+  // Durum süzgeci yerel radyo grubudur (Oturumlar durum sekmeleri).
+  function ccsFindStatusGroup(doc) {
+    return doc.getElementById(CCS_MODULE_NS + "-filter_status");
+  }
+
+  function ccsStatusRadios(group) {
+    if (!group) return [];
+    return Array.prototype.slice.call(group.querySelectorAll("input[type='radio']"));
+  }
+
+  function ccsRadioValues(group) {
+    return ccsStatusRadios(group).map(function(radio) {
+      return radio.value;
     });
+  }
+
+  function ccsCheckedStatus(group) {
+    var secili = group ? group.querySelector("input[type='radio']:checked") : null;
+    return secili ? secili.value : null;
+  }
+
+  // Gerçek tıklama: radyo girdisinde click, Shiny'nin dinlediği change
+  // olayını da üretir; sunucu filtre observer'ı gerçek yolda çalışır.
+  function ccsClickStatusTab(group, value) {
+    var hedef = ccsStatusRadios(group).filter(function(radio) {
+      return radio.value === value;
+    })[0];
+    if (hedef) hedef.click();
+    return !!hedef;
   }
 
   function ccsSelectHasValue(select, value) {
@@ -487,38 +493,50 @@
     select.dispatchEvent(new win.Event("change", { bubbles: true }));
   }
 
-  function ccsBuildSessionCardMarkup(kind) {
+  function ccsBuildSessionRowMarkup(kind) {
     var acButonu =
-      '<button type="button" class="ccs-card-btn ccs-open-btn">' +
-      '<i class="fas fa-eye"></i><span>Aç</span></button>';
+      '<button type="button" class="ccs-icon-btn ccs-open-btn">' +
+      '<i class="fas fa-eye"></i><span class="sr-only">Aç</span></button>';
+    var digerMenu = function(ogeler) {
+      return (
+        '<details class="ccs-row-more">' +
+        '<summary class="ccs-icon-btn"><i class="fas fa-ellipsis"></i>' +
+        '<span class="sr-only">Diğer eylemler</span></summary>' +
+        '<div class="ccs-row-menu">' + ogeler + "</div></details>"
+      );
+    };
 
     if (kind === "archived") {
       return (
-        '<div class="ccs-card-top">' +
-        '<div class="ccs-card-title">Arşivlenmiş smoke oturumu</div>' +
-        '<span class="ccs-status-badge ccs-badge-archived">Arşivlendi</span>' +
-        "</div>" +
-        '<div class="ccs-card-actions">' +
+        '<div class="ccs-cell-main">' +
+        '<div class="ccs-row-title">Arşivlenmiş smoke oturumu</div></div>' +
+        '<div class="ccs-cell-status"><span class="ccs-status ccs-badge-archived">' +
+        '<span class="ccs-status-dot"></span>Arşivlendi</span></div>' +
+        '<div class="ccs-row-actions">' +
         acButonu +
-        '<button type="button" class="ccs-card-btn ccs-restore-btn">' +
-        '<i class="fas fa-box-open"></i><span>Geri Yükle</span></button>' +
-        '<button type="button" class="ccs-card-btn ccs-delete-btn">' +
-        '<i class="fas fa-trash"></i><span>Kalıcı Sil</span></button>' +
+        '<button type="button" class="ccs-icon-btn ccs-restore-btn">' +
+        '<i class="fas fa-box-open"></i><span class="sr-only">Geri Yükle</span></button>' +
+        digerMenu(
+          '<button type="button" class="ccs-row-menu-item ccs-delete-btn ccs-menu-danger">' +
+          '<i class="fas fa-trash"></i><span>Kalıcı Sil</span></button>'
+        ) +
         "</div>"
       );
     }
 
     return (
-      '<div class="ccs-card-top">' +
-      '<div class="ccs-card-title">Aktif smoke oturumu</div>' +
-      '<span class="ccs-status-badge ccs-badge-success">Tamamlandı</span>' +
-      "</div>" +
-      '<div class="ccs-card-actions">' +
+      '<div class="ccs-cell-main">' +
+      '<div class="ccs-row-title">Aktif smoke oturumu</div></div>' +
+      '<div class="ccs-cell-status"><span class="ccs-status ccs-badge-success">' +
+      '<span class="ccs-status-dot"></span>Tamamlandı</span></div>' +
+      '<div class="ccs-row-actions">' +
       acButonu +
-      '<button type="button" class="ccs-card-btn ccs-resume-btn">' +
-      '<i class="fas fa-play"></i><span>Devam Et</span></button>' +
-      '<button type="button" class="ccs-card-btn ccs-archive-btn">' +
-      '<i class="fas fa-box-archive"></i><span>Arşivle</span></button>' +
+      '<button type="button" class="ccs-icon-btn ccs-resume-btn">' +
+      '<i class="fas fa-play"></i><span class="sr-only">Devam Et</span></button>' +
+      digerMenu(
+        '<button type="button" class="ccs-row-menu-item ccs-archive-btn">' +
+        '<i class="fas fa-box-archive"></i><span>Arşivle</span></button>'
+      ) +
       "</div>"
     );
   }
@@ -530,22 +548,22 @@
         '<div class="ccs-run-item">' +
         '<div class="ccs-run-head">' +
         '<span class="ccs-run-order">#' + i + "</span>" +
-        '<span class="ccs-status-badge ccs-badge-success">Tamamlandı</span>' +
+        '<span class="ccs-status ccs-badge-success">' +
+        '<span class="ccs-status-dot"></span>Tamamlandı</span>' +
         "</div>" +
-        '<div class="ccs-run-prompt">' +
+        '<div class="ccs-run-block">' +
         '<span class="ccs-run-label">Komut</span>' +
-        '<pre class="ccs-run-pre">Uzun oturum geçmişi satırı ' + i +
+        '<div class="ccs-run-text">Uzun oturum geçmişi satırı ' + i +
         " - detay modalı kaydırma sözleşmesini zorlamak için yeterli metin." +
-        "\nSatir 2 icerigi.\nSatir 3 icerigi.</pre>" +
+        "\nSatir 2 icerigi.\nSatir 3 icerigi.</div>" +
         "</div>" +
         "</div>";
     }
 
     return (
-      '<div class="ccs-detail-resume-note">' +
-      '<span class="ccs-status-badge ccs-badge-warning">not</span></div>' +
-      '<div class="ccs-detail-meta"></div>' +
-      '<h5 class="ccs-detail-timeline-title">Çalıştırma Zaman Çizelgesi</h5>' +
+      '<div class="ccs-detail-note ccs-note-warn"><span>not</span></div>' +
+      '<dl class="ccs-detail-meta"></dl>' +
+      '<h5 class="ccs-detail-timeline-title">Çalıştırmalar</h5>' +
       '<div class="ccs-run-timeline">' + items + "</div>"
     );
   }
@@ -565,17 +583,17 @@
     host.setAttribute("data-ux-smoke", "bilge-yolac-sessions");
 
     var grid = doc.createElement("div");
-    grid.className = "ccs-sessions-grid";
+    grid.className = "ccs-session-list";
 
     var aktif = doc.createElement("div");
-    aktif.className = "ccs-session-card";
+    aktif.className = "ccs-session-row";
     aktif.setAttribute("data-ux-smoke-card", "active");
-    aktif.innerHTML = ccsBuildSessionCardMarkup("active");
+    aktif.innerHTML = ccsBuildSessionRowMarkup("active");
 
     var arsiv = doc.createElement("div");
-    arsiv.className = "ccs-session-card";
+    arsiv.className = "ccs-session-row ccs-row-archived";
     arsiv.setAttribute("data-ux-smoke-card", "archived");
-    arsiv.innerHTML = ccsBuildSessionCardMarkup("archived");
+    arsiv.innerHTML = ccsBuildSessionRowMarkup("archived");
 
     grid.appendChild(aktif);
     grid.appendChild(arsiv);
@@ -638,73 +656,72 @@
       "Oturumlar sekmesi aktivasyon sonrası görünür"
     );
 
-    // --- Gerçek filtre <select> öğeleri (yerel select => "Tümü" kalıcı) -------
+    // --- Durum sekmeleri (yerel radyo grubu) ve Model filtresi (yerel select) --
     await waitFor(function() {
-      return !!ccsFindFilterSelect(doc, "filter_status");
-    }, "Oturumlar Durum filtresi DOM'da", 10000);
+      return !!ccsFindStatusGroup(doc);
+    }, "Oturumlar Durum sekmeleri DOM'da", 10000);
 
-    var statusSelect = ccsFindFilterSelect(doc, "filter_status");
+    var statusGroup = ccsFindStatusGroup(doc);
     var modelSelect = ccsFindFilterSelect(doc, "filter_model");
 
-    assert(!!statusSelect, "Oturumlar Durum filtresi DOM'da bulunur");
+    assert(!!statusGroup, "Oturumlar Durum sekmeleri DOM'da bulunur");
     assert(!!modelSelect, "Oturumlar Model filtresi DOM'da bulunur");
 
-    if (!statusSelect || !modelSelect) {
+    if (!statusGroup || !modelSelect) {
       return;
     }
 
-    // Yerel select (selectize = FALSE): selectize placeholder davranışı yok;
-    // bu, "Tümü" seçeneğinin kaybolmasına yol açan asıl regresyonun panzehridir.
+    // Durum yerel radyo grubudur: her seçenek kalıcı bir radyo girdisidir, bu
+    // yüzden "Tümü" hiçbir seçimden sonra kaybolamaz ve klavye erişimi yereldir.
+    // Model yerel select'tir (selectize placeholder regresyonunun panzehri).
     assert(
-      ccsIsNativeSelect(statusSelect),
-      "Oturumlar Durum filtresi yerel <select> öğesidir (selectize değil)"
+      statusGroup.getAttribute("role") === "radiogroup" &&
+        ccsStatusRadios(statusGroup).length > 0,
+      "Oturumlar Durum sekmeleri yerel radyo grubudur"
     );
     assert(
       ccsIsNativeSelect(modelSelect),
       "Oturumlar Model filtresi yerel <select> öğesidir (selectize değil)"
     );
 
-    var statusValues = ccsSelectOptionValues(statusSelect);
-    var beklenenDurumlar = ["", "resumable", "completed", "failed", "stopped", "archived"];
+    var statusValues = ccsRadioValues(statusGroup);
+    var beklenenDurumlar = ["", "resumable", "failed", "archived"];
     var eksikDurum = beklenenDurumlar.filter(function(v) {
       return statusValues.indexOf(v) < 0;
     });
     assert(
       eksikDurum.length === 0,
-      "Oturumlar Durum filtresi tüm durum seçeneklerini içerir"
+      "Oturumlar Durum sekmeleri tüm durum seçeneklerini içerir"
     );
 
-    var statusTexts = ccsSelectOptionTexts(statusSelect).join(" | ");
-    var beklenenEtiketler = [
-      "Tümü", "Devam Edilebilir", "Tamamlandı", "Başarısız", "Durduruldu", "Arşivlenmiş"
-    ];
+    var statusTexts = String(statusGroup.textContent || "");
+    var beklenenEtiketler = ["Tümü", "Devam edilebilir", "Başarısız", "Arşiv"];
     var eksikEtiket = beklenenEtiketler.filter(function(t) {
       return statusTexts.indexOf(t) < 0;
     });
     assert(
       eksikEtiket.length === 0,
-      "Oturumlar Durum filtresi Türkçe etiketleri içerir"
+      "Oturumlar Durum sekmeleri Türkçe etiketleri içerir"
     );
 
-    // "Tümü" kalıcılığı: boş-olmayan bir durum GERÇEK bir change olayıyla
-    // seçildikten (sunucu debounce'lı filtre observer'ı çalıştıktan) sonra "Tümü"
-    // hâlâ erişilebilir VE yeniden seçilebilir olmalı (yerel select bunu garanti
-    // eder; selectize placeholder davranışı sessizce "Tümü"yü kaybediyordu).
-    ccsSetSelectValue(win, statusSelect, "completed");
-    await wait(600); // debounce (400ms) + olası sunucu round-trip payı
+    // "Tümü" kalıcılığı: boş-olmayan bir sekme GERÇEK tıklamayla seçildikten
+    // (sunucu filtre observer'ı çalıştıktan) sonra "Tümü" hâlâ mevcut VE
+    // yeniden seçilebilir olmalıdır.
+    ccsClickStatusTab(statusGroup, "failed");
+    await wait(600); // sunucu round-trip payı
     assert(
-      statusSelect.value === "completed",
-      "Oturumlar Durum filtresi boş-olmayan seçimi kabul eder"
+      ccsCheckedStatus(statusGroup) === "failed",
+      "Oturumlar Durum sekmesi boş-olmayan seçimi kabul eder"
     );
     assert(
-      ccsSelectHasValue(statusSelect, ""),
-      "Oturumlar Durum filtresinde seçim sonrası 'Tümü' seçeneği kaybolmaz"
+      ccsRadioValues(statusGroup).indexOf("") >= 0,
+      "Oturumlar Durum sekmelerinde seçim sonrası 'Tümü' seçeneği kaybolmaz"
     );
-    ccsSetSelectValue(win, statusSelect, "");
+    ccsClickStatusTab(statusGroup, "");
     await wait(600);
     assert(
-      statusSelect.value === "",
-      "Oturumlar Durum filtresinde seçim sonrası 'Tümü' yeniden seçilebilir"
+      ccsCheckedStatus(statusGroup) === "",
+      "Oturumlar Durum sekmelerinde seçim sonrası 'Tümü' yeniden seçilebilir"
     );
 
     // Model filtresi: "Tümü" her zaman mevcut; model seçimi sonrası da kalıcı.
@@ -772,7 +789,7 @@
       "Oturumlar modül id yüzeyinde çift DOM id üretilmez"
     );
 
-    // --- Sentetik kart eylem yüzeyi (aktif ↔ arşiv) ve detay modalı -----------
+    // --- Sentetik satır eylem yüzeyi (aktif ↔ arşiv) ve detay modalı ----------
     var fixture = renderSyntheticSessionsSurface(doc);
     var active = fixture.active;
     var archived = fixture.archived;
@@ -781,35 +798,35 @@
       !!active.querySelector(".ccs-open-btn") &&
         !!active.querySelector(".ccs-resume-btn") &&
         !!active.querySelector(".ccs-archive-btn"),
-      "Aktif oturum kartı Aç / Devam Et / Arşivle eylemlerini gösterir"
+      "Aktif oturum satırı Aç / Devam Et / Arşivle eylemlerini gösterir"
     );
     assert(
       active.textContent.indexOf("Aç") >= 0 &&
         active.textContent.indexOf("Devam Et") >= 0 &&
         active.textContent.indexOf("Arşivle") >= 0,
-      "Aktif oturum kartı eylem etiketleri Türkçe ve okunur"
+      "Aktif oturum satırı eylem etiketleri Türkçe ve okunur"
     );
     assert(
       !active.querySelector(".ccs-delete-btn") &&
         !active.querySelector(".ccs-restore-btn"),
-      "Aktif oturum kartı arşiv-özel (Geri Yükle / Kalıcı Sil) eylemleri göstermez"
+      "Aktif oturum satırı arşiv-özel (Geri Yükle / Kalıcı Sil) eylemleri göstermez"
     );
 
     assert(
       !!archived.querySelector(".ccs-open-btn") &&
         !!archived.querySelector(".ccs-restore-btn") &&
         !!archived.querySelector(".ccs-delete-btn"),
-      "Arşivlenmiş oturum kartı Aç / Geri Yükle / Kalıcı Sil eylemlerini gösterir"
+      "Arşivlenmiş oturum satırı Aç / Geri Yükle / Kalıcı Sil eylemlerini gösterir"
     );
     assert(
       archived.textContent.indexOf("Geri Yükle") >= 0 &&
         archived.textContent.indexOf("Kalıcı Sil") >= 0,
-      "Arşivlenmiş oturum kartı eylem etiketleri Türkçe ve okunur"
+      "Arşivlenmiş oturum satırı eylem etiketleri Türkçe ve okunur"
     );
     assert(
       !archived.querySelector(".ccs-resume-btn") &&
         !archived.querySelector(".ccs-archive-btn"),
-      "Arşivlenmiş oturum kartı aktif-özel (Devam Et / Arşivle) eylemleri göstermez"
+      "Arşivlenmiş oturum satırı aktif-özel (Devam Et / Arşivle) eylemleri göstermez"
     );
 
     // Detay modalı kaydırma / max-height sözleşmesi (uzun geçmiş taşmaz, kısa

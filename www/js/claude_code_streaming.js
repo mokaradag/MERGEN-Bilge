@@ -159,11 +159,11 @@
         '<div class="cc-tool-section-header">' +
         '<i class="fas fa-cogs"></i> Araç Kullanımları ' +
         '<span class="cc-tool-count">(0)</span>' +
-        '<span class="cc-tool-toggle-all" onclick="window.ccToggleAllTools(this)" ' +
-        'title="Tümünü gizle/göster"><i class="fas fa-eye"></i></span>' +
-        '<span class="cc-shell-visibility-toggle" ' +
+        '<span class="cc-tool-toggle-all" role="button" tabindex="0" onclick="window.ccToggleAllTools(this)" ' +
+        'title="Tümünü gizle/göster" aria-label="Tüm araç sonuçlarını gizle/göster"><i class="fas fa-eye"></i></span>' +
+        '<span class="cc-shell-visibility-toggle" role="button" tabindex="0" ' +
         'onclick="window.ccToggleShellVisibility(this)" ' +
-        'title="Kabuk komutlarını gizle/göster">' +
+        'title="Kabuk komutlarını gizle/göster" aria-label="Kabuk komutlarını gizle/göster">' +
         '<i class="fas fa-terminal"></i></span>' +
         '</div>';
       // Araç bölümünü mesaj gövdesinin önüne ekle
@@ -231,7 +231,7 @@
     // Durum ikonunu güncelle (çalışıyor -> tamamlandı)
     var statusEl = block.querySelector('.cc-tool-status');
     if (statusEl) {
-      statusEl.innerHTML = '<i class="fas fa-check" style="color:#81C784;"></i>';
+      statusEl.innerHTML = '<i class="fas fa-check cc-status-ton-success" aria-hidden="true"></i>';
       statusEl.classList.remove('cc-tool-running');
       statusEl.classList.add('cc-tool-done');
     }
@@ -436,6 +436,11 @@
   // AKIŞ MESAJ KONTEYNERİ
   // Aktif akış mesajını bulur veya yeni bir tane oluşturur.
   // ---------------------------------------------------------------------------
+  // Yanıt başlığındaki sabit marka avatarı (claude_code.js tanımlar).
+  function markaAvatari() {
+    return (window.MergenClaudeCode && window.MergenClaudeCode.markaAvatari) || '';
+  }
+
   function getOrCreateStreamingMessage(target, data) {
     var streamingId = 'cc-streaming-msg';
     var existing = target.querySelector('#' + streamingId);
@@ -446,16 +451,11 @@
     msgDiv.id = streamingId;
     msgDiv.className = 'cc-message cc-message-assistant cc-message-streaming';
 
-    if (data.accentColor) {
-      msgDiv.style.setProperty('--cc-accent', data.accentColor);
-    }
-
     // Başlık
     var charName = normalizeMojibakeText(data.characterName || 'Claude Code');
     var timestamp = normalizeMojibakeText(data.timestamp || '');
-    var headerHtml = '<div class="cc-message-header">' +
-      '<span class="cc-message-sender" style="color:' +
-      (data.accentColor || '#7C4DFF') + ';">' + charName + '</span>' +
+    var headerHtml = '<div class="cc-message-header">' + markaAvatari() +
+      '<span class="cc-message-sender">' + charName + '</span>' +
       '<span class="cc-message-time">' + timestamp + '</span>' +
       '<span class="cc-streaming-indicator"><i class="fas fa-circle-notch fa-spin"></i></span>' +
       '</div>';
@@ -484,13 +484,9 @@
     if (!streamingMsg && data.finalContent) {
       streamingMsg = document.createElement('div');
       streamingMsg.className = 'cc-message cc-message-assistant';
-      if (data.accentColor) {
-        streamingMsg.style.setProperty('--cc-accent', data.accentColor);
-      }
       var charName = data.characterName || 'Claude Code';
-      var headerHtml = '<div class="cc-message-header">' +
-        '<span class="cc-message-sender" style="color:' +
-        (data.accentColor || '#7C4DFF') + ';">' + charName + '</span>' +
+      var headerHtml = '<div class="cc-message-header">' + markaAvatari() +
+        '<span class="cc-message-sender">' + charName + '</span>' +
         '</div>';
       streamingMsg.innerHTML = headerHtml + '<div class="cc-message-body"></div>';
       target.appendChild(streamingMsg);
@@ -511,7 +507,7 @@
         if (header) {
           var durationSpan = document.createElement('span');
           durationSpan.className = 'cc-message-duration';
-          durationSpan.textContent = data.duration + ' sn';
+          durationSpan.textContent = String(data.duration).replace('.', ',') + ' sn';
           header.appendChild(durationSpan);
         }
       }
@@ -578,7 +574,7 @@
       // Çalışıyor ikonlarını güncelle
       var runningStatuses = streamingMsg.querySelectorAll('.cc-tool-running');
       runningStatuses.forEach(function(s) {
-        s.innerHTML = '<i class="fas fa-check" style="color:#81C784;"></i>';
+        s.innerHTML = '<i class="fas fa-check cc-status-ton-success" aria-hidden="true"></i>';
         s.classList.remove('cc-tool-running');
         s.classList.add('cc-tool-done');
       });

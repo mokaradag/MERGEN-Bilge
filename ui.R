@@ -11,15 +11,15 @@ ui <- dashboardPage(
     titleWidth = 250,
     title = tags$span(
       class = "navbar-brand",
-      # Statik marka işareti; kurum görseli (VM) yüklenirse üstünü örter.
-      # Görsel dekoratiftir: ad, yanındaki "MERGEN Bilge" yazısından okunur.
-      span(class = "brand-logo",
-        mb_brand_mark_svg(),
-        tags$img(src = "img/mergen_avatar.png", alt = "")
-      ),
-      span(class = "brand-text",
-        span("MERGEN", class = "brand-text-primary"),
-        span("Bilge", class = "brand-text-secondary")
+      # Statik marka işareti (dekoratif); ad yanındaki yazıdan okunur.
+      # Daraltılmış rayda yalnız işaret görünür.
+      span(class = "brand-logo", mb_brand_mark_svg()),
+      span(class = "brand-copy",
+        span(class = "brand-text",
+          span("MERGEN", class = "brand-text-primary"),
+          span("Bilge", class = "brand-text-secondary")
+        ),
+        span(class = "brand-sub", "Kurumsal Yapay Zekâ")
       ),
       span(class = "mb-topbar-motif", mb_hept_contour("masthead"))
     ),
@@ -32,7 +32,11 @@ ui <- dashboardPage(
         tags$span(class = "mb-topbar-subtitle", id = "mb_topbar_subtitle",
           "Kurumsal yapay zekâ ile söyleşi ve analiz")
       )
-    )
+    ),
+    # Ayarlar, Destek ve Yönetici Paneli simge menüleri ile kurum logosu
+    # (R/helpers_shell_chrome.R).
+    mb_topbar_tools_ui(),
+    mb_topbar_company_logo_ui()
   ),
   
   # --- Yan Menü (Sidebar) ---
@@ -41,8 +45,6 @@ ui <- dashboardPage(
     sidebarMenu(
       id = "tabs",
       # Her bir menuItem, ana gövdedeki bir sekmeye (tab) karşılık gelir.
-      # Grup başlıkları yalnız görsel ayraçtır; sekme kimliklerini etkilemez.
-      tags$li(class = "header", "Çalışma alanı"),
       menuItem("Ana Söyleşi", tabName = "chat", icon = icon("comments")),
       menuItem("Söyleşi Yönetimi", icon = icon("folder-open"), startExpanded = FALSE,
         menuSubItem("Söyleşi Geçmişi", tabName = "history", icon = icon("history")),
@@ -50,7 +52,7 @@ ui <- dashboardPage(
         menuSubItem("Ortak Söyleşiler", tabName = "ortak_sohbetler", icon = icon("users")),
         menuSubItem("Görsel Galerisi", tabName = "image_gallery", icon = icon("images"))
       ),
-      menuItem("Bilge Yolaç", icon = icon("robot"), startExpanded = FALSE,
+      menuItem("Bilge Yolaç", icon = icon("route"), startExpanded = FALSE,
         menuSubItem("Çalışma Alanı", tabName = "claude_code", icon = icon("terminal")),
         menuSubItem("Oturumlar", tabName = "claude_code_sessions", icon = icon("clock-rotate-left")),
         menuSubItem("Ortak Bilge Yolaç Oturumları", tabName = "ortak_bilge_yolac", icon = icon("users"))
@@ -59,22 +61,28 @@ ui <- dashboardPage(
       # Kişisel geçmişten (Söyleşi Geçmişim / Bilge Yolaç Oturumlarım) ayrıdır.
       menuItem("Ortak Çalışmalarım", tabName = "ortak_calismalar", icon = icon("users")),
       menuItem("Dosya Yönetimi", tabName = "files", icon = icon("folder")),
-      tags$li(class = "header", "Hesap ve destek"),
-      menuItem("Ayarlar", icon = icon("cog"), startExpanded = FALSE,
-        menuSubItem("Kişiselleştirme", tabName = "settings_kisisel", icon = icon("palette")),
-        menuSubItem("Yapılandırma", tabName = "settings_yapilandirma", icon = icon("sliders-h"))
+      # Ayarlar, Destek ve yönetici grubu kenar çubuğunda görünmez; sekme
+      # yönlendirmesi için burada kalır, üst çubuk simge menüleri bunları açar.
+      tagAppendAttributes(
+        menuItem("Ayarlar", icon = icon("cog"), startExpanded = FALSE,
+          menuSubItem("Kişiselleştirme", tabName = "settings_kisisel", icon = icon("palette")),
+          menuSubItem("Yapılandırma", tabName = "settings_yapilandirma", icon = icon("sliders-h"))
+        ),
+        class = "mb-nav-tool mb-nav-tool-ayarlar"
       ),
-      menuItem("Destek", icon = icon("life-ring"), startExpanded = FALSE,
-        menuSubItem("Yardım Merkezi", tabName = "destek_yardim", icon = icon("circle-question")),
-        menuSubItem("Geri Bildirim & Hata", tabName = "destek_geri_bildirim", icon = icon("comment-dots")),
-        menuSubItem("Yenilikler", tabName = "destek_surum", icon = icon("rocket")),
-        menuSubItem("Hakkında", tabName = "destek_hakkinda", icon = icon("info-circle"))
+      tagAppendAttributes(
+        menuItem("Destek", icon = icon("life-ring"), startExpanded = FALSE,
+          menuSubItem("Yardım Merkezi", tabName = "destek_yardim", icon = icon("circle-question")),
+          menuSubItem("Geri Bildirim & Hata", tabName = "destek_geri_bildirim", icon = icon("comment-dots")),
+          menuSubItem("Yenilikler", tabName = "destek_surum", icon = icon("rocket")),
+          menuSubItem("Hakkında", tabName = "destek_hakkinda", icon = icon("info-circle"))
+        ),
+        class = "mb-nav-tool mb-nav-tool-destek"
       ),
       menuItemOutput("admin_menu_item")
     ),
-    # Yan menünün alt kısmındaki kullanıcı paneli + tema anahtarı + sürüm.
-    # Görünür sürüm etiketi ve kullanıcı bilgileri merkezi helper'lardan gelir;
-    # buraya doğrudan sabit sürüm/kullanıcı bilgisi yazılmamalıdır.
+    # Yan menünün alt kısmındaki tek satırlık kullanıcı paneli (avatar, ad,
+    # tema ve sabitleme düğmeleri); kullanıcı bilgisi merkezi helper'lardan gelir.
     mb_sidebar_user_panel_ui("sidebar_user_panel"),
     # Dekoratif, kırpılmış yedigen köşesi (yalnız bir çeyrek kesiti görünür).
     tags$div(class = "mb-sidebar-emblem-clip", mb_hept_contour("sidebar"))
@@ -121,7 +129,7 @@ ui <- dashboardPage(
     ))),
     tags$meta(charset = "UTF-8"),
     tags$meta(name = "viewport", content = "width=device-width, initial-scale=1.0"),
-	tags$link(rel = "icon", type = "image/png", href = "img/mergen_avatar.png"),
+	tags$link(rel = "icon", type = "image/svg+xml", href = "assets/brand/mergen-bilge-mark.svg"),
 
 	# SSO ön kapısı: Geçerli token yoksa Shiny istemcisi ve açılış yükleme
 	# katmanı başlamadan önce Keycloak'a gider. Bu, SSO dönüşünde 0% -> 6%
@@ -171,7 +179,8 @@ ui <- dashboardPage(
             class = "chat-header",
             div(
               class = "chat-header-left",
-              h4("Söyleşi", class = "page-title"),
+              # Açık söyleşinin başlığı (server_observers_misc.R).
+              h4(class = "page-title", textOutput("current_chat_title", inline = TRUE)),
               # MCP modu göstergesi (Excel veya RData aktifse gösterilir) - sola taşındı
               uiOutput("mcp_mode_indicator"),
               conditionalPanel(
@@ -183,11 +192,7 @@ ui <- dashboardPage(
                 condition = "!output.show_welcome_screen",
                 div(
                   class = "chat-stats",
-                  tags$span(
-                    class = "stat-item",
-                    tags$i(class = "fas fa-comment-dots"),
-                    textOutput("message_count", inline = TRUE)
-                  )
+                  tags$span(class = "stat-item", textOutput("message_count", inline = TRUE))
                 )
               )
             ),
@@ -197,19 +202,20 @@ ui <- dashboardPage(
               actionButton(
                 "new_chat_btn",
                 label = tagList(icon("plus"), span("Yeni Söyleşi", class = "btn-text")), `aria-label` = "Yeni Söyleşi",
-                class = "btn-modern btn-primary"
+                class = "btn-modern btn-secondary"
               ),
               conditionalPanel(
                 condition = "!output.show_welcome_screen",
                 actionButton(
                   "copy_chat_btn",
                   label = tagList(icon("clipboard"), span("Sohbeti Kopyala", class = "btn-text")),
-                  class = "btn-modern btn-info"
+                  class = "btn-modern btn-info chat-icon-btn", title = "Sohbeti Kopyala"
                 )
               ),
               conditionalPanel(
                 condition = "!output.show_welcome_screen",
-                downloadButton("export_current_chat_txt", "Sohbeti Dışa Aktar", class = "btn-modern btn-success")
+                downloadButton("export_current_chat_txt", span("Sohbeti Dışa Aktar", class = "btn-text"),
+                               class = "btn-modern btn-success chat-icon-btn", title = "Sohbeti Dışa Aktar")
               )
             )
           ),
@@ -224,7 +230,7 @@ ui <- dashboardPage(
                 id = "chat_input_wrapper",
                 class = "input-wrapper",
                 div(id = "drop_zone", class = "drop-zone hidden", role = "status", `aria-live` = "polite", `aria-label` = "Dosya bırakma alanı", tags$i(class = "fas fa-cloud-upload-alt fa-3x", `aria-hidden` = "true"), p("Dosyaları buraya sürükleyin")),
-                tags$textarea(id = "user_input", class = "chat-input", `aria-label` = "Mesaj giriş alanı", placeholder = "MERGEN'e bir mesaj yazın... (Dosya yüklemek için sürükleyip bırakın veya ataç simgesine tıklayın.)", rows = 1, autofocus = "autofocus"),
+                tags$textarea(id = "user_input", class = "chat-input", `aria-label` = "Mesaj giriş alanı", placeholder = "MERGEN Bilge'ye bir mesaj yazın…", rows = 1, autofocus = "autofocus"),
                 div(
                   class = "input-actions",
                   # Görsel oluşturma kontrolleri (Görsel Uzmanı aktifken görünür)
@@ -414,7 +420,7 @@ ui <- dashboardPage(
                   actionButton(
                     inputId = "send_stop_btn",
                     label = "",
-                    icon = icon("paper-plane"),
+                    icon = icon("arrow-up"),
                     class = "send-button",
                     title = "Gönder (Enter)",
                     `aria-label` = "Mesajı gönder"
@@ -425,6 +431,7 @@ ui <- dashboardPage(
             ),
             div(
               class = "char-counter-wrapper",
+              tags$span(class = "composer-note", "Yanıtlar hatalı olabilir; önemli bilgileri doğrulayın."),
               tags$span(id = "char_counter", "0 / 10000")
             )
           )

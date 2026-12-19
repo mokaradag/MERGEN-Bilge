@@ -2,7 +2,7 @@
 # Dosya Yolu: R/module_claude_code_sessions.R
 # Açıklama: Bilge Yolaç Oturumları sayfasının sunucu modülü. Kalıcı oturum
 #           listesini (MB_ClaudeCode_Sessions) kullanıcı-izole olarak yükler,
-#           özet metrikleri/filtreleri yönetir, detay modali gösterir ve
+#           durum sekmesi sayılarını/filtreleri yönetir, detay modali gösterir ve
 #           "Devam Et" akışında çalışma alanı modülüne hidrasyon delege eder.
 #
 # Sözleşmeler:
@@ -27,6 +27,7 @@ claudeCodeSessionsServer <- function(id,
       limit = 24L,              # Sayfalama: kart sayısı sınırı
       pending_archive_id = NULL,# Onay bekleyen arşivleme kaydı
       pending_delete_id = NULL, # Onay bekleyen kalıcı silme kaydı
+      counts = NULL,            # Durum sekmesi sayıları (NULL: gösterilmez)
       known_models = character(0) # Model filtresi için birikimli kararlı liste
     )
 
@@ -63,6 +64,7 @@ claudeCodeSessionsServer <- function(id,
       rv$tables_available <- mevcut
       if (!mevcut) {
         rv$sessions <- data.frame()
+        rv$counts <- NULL
         return(invisible(FALSE))
       }
 
@@ -92,13 +94,21 @@ claudeCodeSessionsServer <- function(id,
         liste <- liste[silinmis, , drop = FALSE]
       }
 
+      # Sekme sayıları aynı arama/model süzgeciyle tek toplu sorgudan gelir.
+      sayilar <- cc_db_count_sessions(
+        user_id = user_check$user_id,
+        query = input$filter_query,
+        model = input$filter_model
+      )
+
       if (!refresh_guard$is_latest(refresh_id)) return(invisible(FALSE))
 
       rv$sessions <- liste
+      rv$counts <- sayilar
 
       # Model filtresi seçenekleri BİRİKİMLİ tutulur: liste bir modele göre
       # filtrelendiğinde sonuç kümesi daralsa bile daha önce görülen modeller
-      # açılır listede kalır ve "Tümü" her zaman erişilebilir olur. Böylece
+      # açılır listede kalır ve "Tüm modeller" her zaman erişilebilir olur. Böylece
       # kullanıcı filtresiz duruma veya başka bir modele dönmek için sayfayı
       # yenilemek/tekrar giriş yapmak zorunda kalmaz.
       if (is.data.frame(liste) && nrow(liste) > 0L) {
@@ -116,7 +126,7 @@ claudeCodeSessionsServer <- function(id,
           updateSelectInput(
             session,
             "filter_model",
-            choices = c("Tümü" = "", birlesik),
+            choices = c("Tüm modeller" = "", birlesik),
             selected = secili
           )
         }
@@ -155,18 +165,17 @@ claudeCodeSessionsServer <- function(id,
       }
     })
 
-    # --- Filtre değişimlerinde yenile (arama debounce'lı) ---------------------
-    filtre_reaktif <- reactive({
-      list(
-        query = input$filter_query,
-        status = input$filter_status,
-        model = input$filter_model,
-        sort = input$filter_sort
-      )
-    })
-    filtre_debounced <- debounce(filtre_reaktif, 400)
+    # --- Filtre değişimlerinde yenile ------------------------------------------
+    # Yalnız serbest metin araması debounce'lıdır; sekme ve seçim değişimleri
+    # gecikmesiz yenilenir (sekme tıklaması anında yanıt verir).
+    arama_debounced <- debounce(reactive(input$filter_query), 400)
 
-    observeEvent(filtre_debounced(), {
+    observeEvent(list(
+      arama_debounced(),
+      input$filter_status,
+      input$filter_model,
+      input$filter_sort
+    ), {
       refresh_sessions("filter")
     }, ignoreInit = TRUE)
 
@@ -176,34 +185,24 @@ claudeCodeSessionsServer <- function(id,
       refresh_sessions("load_more")
     })
 
-    # --- Özet metrikler ---------------------------------------------------------
-    output$summary_metrics <- renderUI({
-      df <- rv$sessions
-      if (!is.data.frame(df) || nrow(df) == 0L) return(NULL)
+    # --- Durum sekmesi sayıları -------------------------------------------------
+    # Sayı yoksa (tablo yok / hata) boş metin döner; sekmede sayı gösterilmez.
+    sayi_ciktisi <- function(anahtar) {
+      renderText({
+        sayi <- rv$counts[[anahtar]]
+        if (is.null(sayi) || is.na(sayi)) "" else as.character(sayi)
+      })
+    }
+    output$count_all <- sayi_ciktisi("all")
+    output$count_resumable <- sayi_ciktisi("resumable")
+    output$count_failed <- sayi_ciktisi("failed")
+    output$count_archived <- sayi_ciktisi("archived")
+    # Boş sayı CSS ile gizlenir; gizli çıktı askıya alınırsa hiç dolmaz.
+    for (sayi_id in c("count_all", "count_resumable", "count_failed", "count_archived")) {
+      outputOptions(output, sayi_id, suspendWhenHidden = FALSE)
+    }
 
-      cli <- as.character(df$ClaudeCliSessionID %||% "")
-      devam <- sum(!is.na(cli) & nzchar(cli))
-      basarisiz <- sum(suppressWarnings(as.integer(df$FailedRunCount)) > 0L, na.rm = TRUE)
-      dosyali <- sum(suppressWarnings(as.integer(df$RunsWithFiles)), na.rm = TRUE)
-
-      son <- suppressWarnings(max(
-        as.POSIXct(
-          c(as.character(df$LastRunAt), as.character(df$CreatedAt)),
-          tz = "Europe/Istanbul"
-        ),
-        na.rm = TRUE
-      ))
-
-      tagList(
-        ccs_metric_card("layer-group", nrow(df), "Toplam Oturum", "primary"),
-        ccs_metric_card("rotate-right", devam, "Devam Edilebilir", "success"),
-        ccs_metric_card("triangle-exclamation", basarisiz, "Hatalı Oturum", "danger"),
-        ccs_metric_card("file-arrow-down", dosyali, "Dosyalı Çalıştırma", "info"),
-        ccs_metric_card("clock", ccs_time_label(son), "Son Etkinlik", "muted")
-      )
-    })
-
-    # --- Oturum kartları --------------------------------------------------------
+    # --- Oturum listesi ---------------------------------------------------------
     output$sessions_list <- renderUI({
       if (isTRUE(rv$auth_pending)) {
         return(ccs_sessions_empty_state("auth"))
@@ -226,13 +225,26 @@ claudeCodeSessionsServer <- function(id,
         return(ccs_sessions_empty_state("empty"))
       }
 
+      # Sütun başlıkları görseldir (aria-hidden); her satır kendi metnini taşır.
       div(
-        class = "ccs-sessions-grid",
-        role = "list",
-        `aria-label` = "Bilge Yolaç oturum listesi",
-        lapply(seq_len(nrow(df)), function(i) {
-          ccs_session_card(as.list(df[i, , drop = FALSE]), ns = ns)
-        })
+        class = "ccs-session-table",
+        div(
+          class = "ccs-list-head",
+          `aria-hidden` = "true",
+          tags$span("Oturum"),
+          tags$span("Durum"),
+          tags$span("Çalıştırma"),
+          tags$span("Son etkinlik"),
+          tags$span()
+        ),
+        div(
+          class = "ccs-session-list",
+          role = "list",
+          `aria-label` = "Bilge Yolaç oturum listesi",
+          lapply(seq_len(nrow(df)), function(i) {
+            ccs_session_row(as.list(df[i, , drop = FALSE]), ns = ns)
+          })
+        )
       )
     })
 
@@ -242,7 +254,7 @@ claudeCodeSessionsServer <- function(id,
 
       actionButton(
         ns("load_more"),
-        label = tagList(icon("angles-down"), span("Daha Fazla Yükle")),
+        label = span("Daha fazla göster"),
         class = "btn-modern ccs-load-more-btn"
       )
     })
@@ -278,7 +290,7 @@ claudeCodeSessionsServer <- function(id,
       baslik <- as.character(kayit$session$SessionTitle %||% "Bilge Yolaç Oturumu")[1]
 
       showModal(modalDialog(
-        title = tagList(icon("clock-rotate-left"), baslik),
+        title = baslik,
         div(
           class = "ccs-detail-modal-content",
           ccs_session_detail_content(kayit, resume_ok = isTRUE(plan$resume$ok))
@@ -339,7 +351,7 @@ claudeCodeSessionsServer <- function(id,
         title = tagList(icon("box-archive"), "Oturumu Arşivle"),
         p(paste(
           "Bu oturum arşivlenecek. Kalıcı geçmiş silinmez; oturum",
-          "'Arşivlenmiş' filtresi altında görünmeye devam eder."
+          "'Arşiv' sekmesinde görünmeye devam eder."
         )),
         size = "s",
         easyClose = TRUE,

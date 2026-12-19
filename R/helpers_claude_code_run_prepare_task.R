@@ -30,6 +30,7 @@ cc_run_prepare_worker_globals <- function(refresh = FALSE,
   wanted <- c(
     "cc_prepare_run_workspace",
     "cc_prepare_run_prompt_note",
+    "CC_RUNTIME_OWNER_BASE_OPTION",
     "cc_runtime_owner_file",
     "cc_claim_runtime_ownership",
     "cc_runtime_ownership_is",
@@ -95,6 +96,8 @@ cc_build_run_prepare_request <- function(prompt,
     request_id = as.character(request_id %||% "")[1],
     existing_runtime_workdir = as.character(existing_runtime_workdir %||% "")[1],
     explicit_files = as.character(explicit_files %||% character(0)),
+    # Runtime kökü ana süreçte çözülür; işçinin geçici dizini kalıcı değildir.
+    runtime_base_dir = as.character(cc_runtime_base_dir())[1],
     limits = limits %||% tryCatch(
       get("claude_code_runtime_limits", inherits = TRUE),
       error = function(e) list()
@@ -257,6 +260,12 @@ cc_acquire_reused_runtime_lease <- function(existing_runtime_workdir,
 #' @return Düz veri hazırlık sonucu
 cc_prepare_run_workspace <- function(request) {
   baslangic <- Sys.time()
+  # Çalışma alanı ana sürecin kökünde kurulur; işçi çıkınca silinmez.
+  runtime_kok <- as.character(request$runtime_base_dir %||% "")[1]
+  if (!is.na(runtime_kok) && nzchar(runtime_kok)) {
+    eski_kok <- options(stats::setNames(list(runtime_kok), CC_RUNTIME_OWNER_BASE_OPTION))
+    on.exit(options(eski_kok), add = TRUE)
+  }
   runtime_lease <- cc_acquire_reused_runtime_lease(
     existing_runtime_workdir = request$existing_runtime_workdir %||% "",
     user_id = request$user_id,

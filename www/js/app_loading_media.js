@@ -1,7 +1,7 @@
 // www/js/app_loading_media.js
 // Dosya Yolu: www/js/app_loading_media.js
-// Açıklama: Açılış yükleme ekranı sırasında karşılama arka plan videolarını ve
-//   TÜM personaların intro videolarını tarayıcı HTTP önbelleğine TAM olarak
+// Açıklama: Açılış yükleme ekranı sırasında TÜM personaların intro videolarını
+//   tarayıcı HTTP önbelleğine TAM olarak
 //   ısıtan tek yetkili medya ön yükleyici. Daha önce bu sorumluluk hem bu
 //   dosyada (yalnızca metadata) hem de www/js/explore_media_preload.js içinde
 //   (tam tampon) ayrı ayrı vardı; iki ayrı Shiny mesaj işleyicisi aynı
@@ -15,8 +15,8 @@
 //     - Her video için "canplaythrough" beklenir (kesintisiz oynatılabilir);
 //       ardından gizli <video> elemanı KALDIRILIR. İndirilen baytlar tarayıcı
 //       HTTP önbelleğinde kalır, ancak bellekte canlı bir decoder bırakılmaz.
-//       Böylece gerçek oynatma anında (karşılama arka planı veya Bütünleşik
-//       karakter adımı) video önbellekten anında başlar.
+//       Böylece gerçek oynatma anında (Bütünleşik karakter adımı) video
+//       önbellekten anında başlar.
 //     - İlerleme, app_loading.js'deki ilerleme çubuğuna GERÇEK olarak yansıtılır
 //       (window.MergenAppLoading.reportMediaProgress). Sahte/yapay animasyon yok.
 //     - character_media_ready kontrol noktası YALNIZCA tüm bilinen videolar
@@ -28,22 +28,6 @@
 
 (function () {
   "use strict";
-
-  // Karşılama ekranı sinematik arka plan videoları. www/js/welcome_video_player.js
-  // içindeki VIDEO_URLS ile aynı liste olmalıdır; bu sayede karşılama arka planı
-  // %100'de önbellekten anında oynar.
-  var WELCOME_BG_URLS = [
-    "videos/cinematic/video1.mp4",
-    "videos/cinematic/video2.mp4",
-    "videos/cinematic/video3.mp4",
-    "videos/cinematic/video4.mp4",
-    "videos/cinematic/video5.mp4",
-    "videos/cinematic/video6.mp4",
-    "videos/cinematic/video7.mp4",
-    "videos/cinematic/video8.mp4",
-    "videos/cinematic/video9.mp4",
-    "videos/cinematic/video10.mp4"
-  ];
 
   var requested = false;
   var signaled = false;
@@ -74,8 +58,8 @@
   }
 
   // İlerleme çubuğuna gerçek medya ilerlemesini bildir (0..1). Karakter listesi
-  // henüz gelmeden yalnızca arka plan videoları sayıldığında bandın tamamını
-  // doldurup yanıltıcı erken %100 oluşturmamak için fraksiyon sınırlandırılır.
+  // henüz gelmeden bandın tamamını doldurup yanıltıcı erken %100 oluşturmamak
+  // için fraksiyon sınırlandırılır.
   // done/total sayaçları da iletilir; açılış ekranı uzun medya aşamasını
   // "4 / 12" biçiminde gerçek alt-ilerleme metniyle gösterir.
   function reportProgress() {
@@ -276,8 +260,8 @@
       );
     } catch (e) {}
 
-    // Karakter verisi hiç gelmezse boot ekranı takılmasın: arka plan videoları
-    // yine de tamponlanır ve emniyet süresi sonunda hazır bildirilir.
+    // Karakter verisi hiç gelmezse boot ekranı takılmasın: emniyet süresi
+    // sonunda hazır bildirilir.
     window.setTimeout(function () {
       if (!charDataReceived) {
         charDataReceived = true;
@@ -309,11 +293,6 @@
       signalReady("fast_lane_deferred");
       return;
     }
-
-    // Bilinen karşılama arka plan videolarını sunucu yanıtını beklemeden hemen
-    // ısıtmaya başla. (Karakter intro URL'leri yalnızca sunucudan gelebildiği
-    // için onlar loadExploreAllCharVideos yanıtında kuyruğa eklenir.)
-    enqueue(WELCOME_BG_URLS);
 
     // Talep, ilk Shiny flush turundan SONRA gönderilmelidir. Server tarafındaki
     // observeEvent(input$explore_request_all_char_videos, ignoreInit = TRUE)

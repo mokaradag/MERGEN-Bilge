@@ -349,17 +349,11 @@ html[data-theme="light"] #stt_modal .modal-footer .btn {
   box-shadow: 0 1px 3px rgba(15, 28, 51, 0.06);
 }
 
-html[data-theme="light"] .modal-dialog .modal-content {
-  background: #ffffff !important;
-  color: var(--color-text, #0f1c33) !important;
-  border: 1px solid rgba(0, 48, 135, 0.14) !important;
-}
-
 html[data-theme="light"] .modal-dialog .modal-body {
   color: var(--color-text, #0f1c33) !important;
 }
 
-html[data-theme="light"] .modal-dialog .modal-body p,
+html[data-theme="light"] .modal-dialog .modal-body p:not(.modal-lead),
 html[data-theme="light"] .modal-dialog .modal-body li,
 html[data-theme="light"] .modal-dialog .modal-body label,
 html[data-theme="light"] .modal-dialog .modal-body span {

@@ -534,8 +534,67 @@ test_that("tablolar yokken tüm fonksiyonlar güvenli boş/NULL/FALSE döner", {
       expect_false(cc_db_soft_delete_session(user_id = 1L, session_record_id = 1L, conn = conn))
       expect_false(cc_db_restore_session(user_id = 1L, session_record_id = 1L, conn = conn))
       expect_false(cc_db_hard_delete_session(user_id = 1L, session_record_id = 1L, conn = conn))
+      expect_null(cc_db_count_sessions(user_id = 1L, conn = conn))
     })
   }, create_schema = FALSE)
+})
+
+test_that("durum sekmesi sayıları liste süzgeçleriyle aynı anlamı taşır ve kullanıcı-izoledir", {
+  .ccs_with_test_db(function(conn) {
+    a1 <- cc_db_create_session(user_id = 1L, title = "Satış özeti",
+                               workdir = "C:/satis", model = "model-x", conn = conn)
+    a2 <- cc_db_create_session(user_id = 1L, title = "Rapor hatası",
+                               workdir = "C:/rapor", model = "model-y", conn = conn)
+    a3 <- cc_db_create_session(user_id = 1L, title = "Eski çalışma",
+                               workdir = "C:/eski", model = "model-x", conn = conn)
+    cc_db_create_session(user_id = 2L, title = "Başkasının oturumu",
+                         workdir = "C:/gizli", conn = conn)
+
+    cc_db_update_session_resume_state(a1, cli_session_id = "cli-1", status = "completed",
+                                      user_id = 1L, conn = conn)
+    cc_db_update_session_resume_state(a2, status = "failed", user_id = 1L, conn = conn)
+    cc_db_update_session_resume_state(a3, cli_session_id = "cli-3", status = "failed",
+                                      user_id = 1L, conn = conn)
+    expect_true(cc_db_soft_delete_session(user_id = 1L, session_record_id = a3, conn = conn))
+
+    sayilar <- cc_db_count_sessions(user_id = 1L, conn = conn)
+    # Tümü arşivi de kapsar; arşivlenen oturum devam/başarısız sayısına girmez.
+    expect_identical(sayilar, list(all = 3L, resumable = 1L, failed = 1L, archived = 1L))
+
+    # Sayılar, aynı süzgeçli liste sorgularının satır sayısıyla örtüşür.
+    expect_identical(
+      nrow(cc_db_list_sessions(user_id = 1L, include_deleted = TRUE, conn = conn)),
+      sayilar$all
+    )
+    expect_identical(
+      nrow(cc_db_list_sessions(user_id = 1L, status = "resumable", conn = conn)),
+      sayilar$resumable
+    )
+    expect_identical(
+      nrow(cc_db_list_sessions(user_id = 1L, status = "failed", conn = conn)),
+      sayilar$failed
+    )
+    expect_identical(
+      nrow(cc_db_list_sessions(user_id = 1L, only_deleted = TRUE, conn = conn)),
+      sayilar$archived
+    )
+
+    # Arama ve model süzgeci sayılara da uygulanır (Türkçe metin dahil).
+    expect_identical(cc_db_count_sessions(user_id = 1L, query = "özeti", conn = conn)$all, 1L)
+    model_x <- cc_db_count_sessions(user_id = 1L, model = "model-x", conn = conn)
+    expect_identical(model_x$all, 2L)
+    expect_identical(model_x$archived, 1L)
+
+    # Başka kullanıcının oturumları sayılmaz; geçersiz kullanıcı NULL döner.
+    expect_identical(cc_db_count_sessions(user_id = 2L, conn = conn)$all, 1L)
+    expect_null(cc_db_count_sessions(user_id = 0L, conn = conn))
+
+    # Hiç oturumu olmayan kullanıcıda SUM boş kümede sıfıra çevrilir.
+    expect_identical(
+      cc_db_count_sessions(user_id = 9L, conn = conn),
+      list(all = 0L, resumable = 0L, failed = 0L, archived = 0L)
+    )
+  })
 })
 
 test_that("liste sorgusu üretici güvenlik filtrelerini ve sıralamayı içerir", {

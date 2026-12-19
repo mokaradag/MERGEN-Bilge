@@ -27,7 +27,6 @@ ui_asset_css_groups <- list(
   critical = c(
     "css/fonts.css",
     "css/welcome_modern.css",
-    "css/welcome_greeting_personal.css",
     "css/all.min.css",
     "css/model_selector.css",
     "css/codemirror-custom.css",
@@ -79,7 +78,6 @@ ui_asset_css_groups <- list(
       "css/sidebar_user_panel.css",
       "css/tool_backgrounds.css",
       "css/code_highlighting.css",
-      "css/welcome_screen.css",
       "css/datatables.css",
       "css/chat_messages.css",
       "css/chat_input.css",
@@ -105,7 +103,6 @@ ui_asset_css_groups <- list(
       "css/layout_overrides.css",
       "css/pagination_custom.css",
       "css/modals_custom.css",
-      "css/welcome_styles.css",
       "css/empty_state.css",
       "css/animations_extra.css",
       "css/message_actions.css"
@@ -147,8 +144,7 @@ ui_asset_css_groups <- list(
       "css/claude_code_generated_files.css",
       "css/claude_code_streaming.css",
       "css/claude_code_plugins.css",
-      "css/claude_code_sessions.css",
-      "css/bilge_yolac_welcome.css"
+      "css/claude_code_sessions.css"
     )
   )),
   # Gerçek CodeMirror 5 (çevrimdışı; www/codemirror/README.md); renkler codemirror-custom.css.
@@ -206,14 +202,12 @@ ui_asset_js_groups <- list(
     "js/encoding_utils.js",
     "js/theme_manager.js",
     "js/shiny_message_handlers.js",
-    "js/modern_welcome_handler.js",
     "js/ui_init.js",
     "js/chat_pending_message.js",
     "js/input_handlers.js",
     "js/button_busy_ack.js",
     "js/interaction_handlers.js",
     "js/app_core.js",
-    "js/welcome_tooltip_manager.js",
     "js/streaming_markdown_safety.js",
     "js/markdown-parser.js",
     "js/streaming_manager.js",
@@ -241,11 +235,6 @@ ui_asset_js_groups <- list(
       "js/speech_controller.js",
       "js/stt_client.js",
       "js/intro_animation.js",
-      "js/neural_welcome.js",
-      "js/welcome_video_player.js",
-      "js/welcome_neural_modern.js",
-      "js/welcome_greeting.js",
-      "js/welcome_greeting_personal.js",
       "js/tts_manager.js",
       "js/character_manager.js",
       "js/shortcuts_manager.js"
@@ -282,9 +271,6 @@ ui_asset_js_groups <- list(
       "js/explore_character_video.js",
       "js/explore_character_step.js",
       "js/surum_bilgilendirme.js",
-      "js/claude_code_pixel_chars.js",
-      "js/pixel_sprite_render.js",
-      "js/bilge_yolac_karsilama.js",
       "js/claude_code.js",
       "js/claude_code_streaming.js",
       "js/claude_code_plugins.js",
@@ -340,23 +326,13 @@ ui_asset_js_order_rules <- list(
   c("js/utils.js", "js/input_handlers.js"),
   c("js/chat_pending_message.js", "js/input_handlers.js"),
   c("js/input_handlers.js", "js/app_core.js"),
-  c("js/app_core.js", "js/welcome_tooltip_manager.js"),
-  c("js/welcome_tooltip_manager.js", "js/streaming_markdown_safety.js"),
+  c("js/app_core.js", "js/streaming_markdown_safety.js"),
   c("js/streaming_markdown_safety.js", "js/markdown-parser.js"),
   c("js/streaming_markdown_safety.js", "js/streaming_manager.js"),
   c("js/markdown-parser.js", "js/streaming_manager.js"),
-  c("js/welcome_tooltip_manager.js", "js/streaming_manager.js"),
   c("js/app_core.js", "js/tool_backgrounds.js"),
 
   c("js/shiny_message_handlers.js", "js/health_dashboard.js"),
-  c("js/shiny_message_handlers.js", "js/neural_welcome.js"),
-  c("js/shiny_message_handlers.js", "js/modern_welcome_handler.js"),
-  c("js/modern_welcome_handler.js", "js/neural_welcome.js"),
-  c("js/modern_welcome_handler.js", "js/welcome_video_player.js"),
-  c("js/welcome_video_player.js", "js/welcome_neural_modern.js"),
-  c("js/welcome_neural_modern.js", "js/welcome_greeting.js"),
-  c("js/welcome_greeting.js", "js/welcome_greeting_personal.js"),
-
   c("js/streaming_manager.js", "js/claude_code_streaming.js"),
 
   c("js/tts_visualizer.js", "js/music_manager.js"),
@@ -379,13 +355,6 @@ ui_asset_js_order_rules <- list(
   c("js/analysis_tools.js", "js/excel_coding_deep_thinking.js"),
   c("js/excel_coding_deep_thinking.js", "js/tools_model_lock.js"),
 
-  c("js/claude_code_pixel_chars.js", "js/claude_code.js"),
-  # Ortak piksel çizim yardımcısı persona verisinden sonra, tüketicilerden önce.
-  c("js/claude_code_pixel_chars.js", "js/pixel_sprite_render.js"),
-  c("js/pixel_sprite_render.js", "js/claude_code.js"),
-  c("js/pixel_sprite_render.js", "js/bilge_yolac_karsilama.js"),
-  # Retro karşılama sahnesi piksel persona verisine bağımlıdır.
-  c("js/claude_code_pixel_chars.js", "js/bilge_yolac_karsilama.js"),
   c("js/claude_code.js", "js/claude_code_streaming.js"),
   c("js/claude_code_streaming.js", "js/claude_code_plugins.js"),
   # Oturum hidrasyonu claude_code.js'in window.MergenClaudeCode köprüsüne bağlıdır.

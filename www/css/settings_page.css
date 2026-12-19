@@ -36,7 +36,7 @@
 
 /* Kaydırılabilir içerik alanı */
 .settings-scrollable-content {
-  height: calc(var(--mb-viewport-h) - 90px);
+  height: calc(var(--mb-viewport-h) - 40px);
   overflow-y: auto;
   padding: 20px;
   margin-top: 0;

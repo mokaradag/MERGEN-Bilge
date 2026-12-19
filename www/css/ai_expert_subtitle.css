@@ -9,7 +9,7 @@
 .ai-expert-subtitle-strip {
   position: fixed !important;
   bottom: 80px !important;
-  left: 250px !important;
+  left: var(--shell-sidebar-w) !important;
   right: 0 !important;
   z-index: 1100 !important;
   display: flex !important;
@@ -194,11 +194,6 @@
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4),
               0 0 24px rgba(124, 77, 255, 0.1),
               0 0 0 1px rgba(124, 77, 255, 0.08);
-}
-
-/* --- Sidebar kapatıldığında konum ayarı --- */
-.sidebar-collapse .ai-expert-subtitle-strip {
-  left: 50px !important;
 }
 
 /* --- Sayfa bazlı altyazı konumu ayarları --- */

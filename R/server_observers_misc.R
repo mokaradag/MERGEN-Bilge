@@ -102,16 +102,20 @@ miscObserversInit <- function(input, output, session, values,
   })
   outputOptions(output, "show_admin_menu", suspendWhenHidden = FALSE)
 
-  # Yönetici menü öğesi (alt menülerle gruplandırılmış)
+  # Yönetici menü öğesi (alt menülerle gruplandırılmış). Kenar çubuğunda
+  # gizli kalır; üst çubuktaki yönetim simgesi menüsünü bu gruptan üretir.
   output$admin_menu_item <- renderMenu({
     if (identical(mevcut_yetki(), "ADMIN")) {
-      menuItem("Yönetici Paneli", icon = icon("shield-alt"), startExpanded = FALSE,
-        menuSubItem("Genel Analiz", tabName = "admin_analytics", icon = icon("chart-line")),
-        menuSubItem("Geri Bildirim Analizi", tabName = "admin_geri_bildirim", icon = icon("comment-dots")),
-        menuSubItem("Hata Analizi", tabName = "admin_hata_analizi", icon = icon("bug")),
-        menuSubItem("Yanıt Geri Bildirimi", tabName = "admin_yanit_analizi", icon = icon("thumbs-up")),
-        menuSubItem("Dokümantasyon", tabName = "admin_dokumantasyon", icon = icon("book")),
-        menuSubItem("Sistem Durumu", tabName = "health", icon = icon("heartbeat"))
+      tagAppendAttributes(
+        menuItem("Yönetici Paneli", icon = icon("shield-alt"), startExpanded = FALSE,
+          menuSubItem("Genel Analiz", tabName = "admin_analytics", icon = icon("chart-line")),
+          menuSubItem("Geri Bildirim Analizi", tabName = "admin_geri_bildirim", icon = icon("comment-dots")),
+          menuSubItem("Hata Analizi", tabName = "admin_hata_analizi", icon = icon("bug")),
+          menuSubItem("Yanıt Geri Bildirimi", tabName = "admin_yanit_analizi", icon = icon("thumbs-up")),
+          menuSubItem("Dokümantasyon", tabName = "admin_dokumantasyon", icon = icon("book")),
+          menuSubItem("Sistem Durumu", tabName = "health", icon = icon("heartbeat"))
+        ),
+        class = "mb-nav-tool mb-nav-tool-yonetim"
       )
     }
   })
@@ -135,8 +139,14 @@ miscObserversInit <- function(input, output, session, values,
     adminDokumantasyonServer("admin_dokumantasyon_module")
   }, ignoreInit = FALSE)
 
-  # Mesaj sayısı çıktısı
-  output$message_count <- renderText({ length(values$messages) })
+  # Araç şeridi: ileti sayısı ve açık söyleşinin başlığı (renderText kaçışlıdır).
+  output$message_count <- renderText({ paste(length(values$messages), "ileti") })
+  output$current_chat_title <- renderText({
+    id <- values$current_chat_id
+    baslik <- if (is.null(id)) NULL else values$saved_chats[[as.character(id)]]$title
+    baslik <- as.character(baslik %||% "")[1]
+    if (is.na(baslik) || !nzchar(trimws(baslik))) "Yeni söyleşi" else baslik
+  })
 
   # Welcome ekranı görünürlük çıktısı
   output$show_welcome_screen <- reactive({ values$show_welcome })

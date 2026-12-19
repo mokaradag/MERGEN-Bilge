@@ -55,7 +55,11 @@ test_that("Oturumlar sayfası UI'si beklenen seçicileri üretir ve id çakışm
     "test_ccs-filter_status",
     "test_ccs-filter_model",
     "test_ccs-filter_sort",
-    "test_ccs-summary_metrics",
+    # Renkli özet kutuları yerine durum sekmeleri sayıları taşır.
+    "test_ccs-count_all",
+    "test_ccs-count_resumable",
+    "test_ccs-count_failed",
+    "test_ccs-count_archived",
     "test_ccs-sessions_list",
     "test_ccs-load_more_ui"
   )
@@ -71,12 +75,25 @@ test_that("Oturumlar sayfası UI'si beklenen seçicileri üretir ve id çakışm
 
   expect_true(grepl("claude-code-sessions-container", html, fixed = TRUE))
   expect_true(grepl("Bilge Yolaç Oturumları", html, fixed = TRUE))
-  expect_true(grepl("ccs-filter-bar", html, fixed = TRUE))
+  expect_true(grepl("ccs-toolbar", html, fixed = TRUE))
   # Erişilebilirlik: ana eylemler aria-label taşır.
   expect_true(grepl('aria-label="Yeni oturum başlat"', html, fixed = TRUE))
+  # Durum süzgeci yerel radyo grubudur ("Tümü" her zaman seçilebilir) ve
+  # sekmeler Türkçe etiketlerle dört görünümü sunar.
+  expect_true(grepl('role="radiogroup"', html, fixed = TRUE))
+  expect_true(grepl("mb-segmented ccs-status-tabs", html, fixed = TRUE))
+  for (etiket in c("Tümü", "Devam edilebilir", "Başarısız", "Arşiv")) {
+    expect_true(grepl(paste0("<span>", etiket, "</span>"), html, fixed = TRUE), info = etiket)
+  }
+  for (deger in c('value=""', 'value="resumable"', 'value="failed"', 'value="archived"')) {
+    expect_true(grepl(deger, html, fixed = TRUE), info = deger)
+  }
+  # Eski renkli özet kutuları ve "Claude Code tarzı" tanıtım satırı yoktur.
+  expect_false(grepl("ccs-metric", html, fixed = TRUE))
+  expect_false(grepl("ccs-hero", html, fixed = TRUE))
 })
 
-test_that("oturum kartı üreticisi XSS kaçışlaması ve eylem girişleri içerir", {
+test_that("oturum satırı üreticisi XSS kaçışlaması ve eylem girişleri içerir", {
   testthat::skip_if_not_installed("shiny")
 
   ui_env <- new.env(parent = globalenv())
@@ -90,8 +107,8 @@ test_that("oturum kartı üreticisi XSS kaçışlaması ve eylem girişleri içe
   satir <- list(
     ClaudeSessionRecordID = 12L,
     SessionTitle = "Başlık <script>alert(1)</script>",
-    Workdir = "C:/proje",
-    SourceWorkdir = "C:/proje",
+    Workdir = "C:\\kurum\\Satış <b>Analizi",
+    SourceWorkdir = "C:\\kurum\\Satış <b>Analizi",
     LastPrompt = "son komut <img src=x onerror=alert(1)>",
     ModelUsed = "m1",
     RuntimeModel = "m1-rt",
@@ -105,14 +122,26 @@ test_that("oturum kartı üreticisi XSS kaçışlaması ve eylem girişleri içe
     LastRunAt = "2026-07-01 11:00:00"
   )
 
-  kart <- as.character(ui_env$ccs_session_card(satir, ns = shiny::NS("test_ccs")))
+  kart <- as.character(ui_env$ccs_session_row(satir, ns = shiny::NS("test_ccs")))
 
   # XSS sınırı: kullanıcı-kontrollü metinler kaçışlanır (ham etiket kalmaz;
   # kaçışlanmış inert metin görünür kalabilir).
   expect_false(grepl("<script>", kart, fixed = TRUE))
-  expect_false(grepl("<img ", kart, fixed = TRUE))
+  expect_false(grepl("<b>", kart, fixed = TRUE))
   expect_true(grepl("&lt;script&gt;", kart, fixed = TRUE))
-  expect_true(grepl("&lt;img", kart, fixed = TRUE))
+  # Son komut önizlemesi satırda gösterilmez (sade satır); yalnız detayda.
+  expect_false(grepl("onerror", kart, fixed = TRUE))
+
+  # Satır klasörün yalnız son adını gösterir (Windows ayırıcısı dahil); tam yol
+  # kaçışlanmış ipucu olarak kalır.
+  expect_true(grepl("<span>Satış &lt;b&gt;Analizi</span>", kart, fixed = TRUE))
+  expect_identical(ui_env$ccs_folder_name("C:/a/b/Proje/"), "Proje")
+  expect_identical(ui_env$ccs_folder_name("/srv/veri"), "veri")
+  expect_identical(ui_env$ccs_folder_name(NA), "")
+
+  # Satır klavye odağı almaz (iç içe etkileşim yok); klavye yolu düğmelerdir.
+  expect_false(grepl("tabindex", kart, fixed = TRUE))
+  expect_true(grepl('role="listitem"', kart, fixed = TRUE))
 
   # Eylemler Shiny.setInputValue ile modül girişlerine bağlanır.
   expect_true(grepl("test_ccs-session_open", kart, fixed = TRUE))
@@ -120,9 +149,13 @@ test_that("oturum kartı üreticisi XSS kaçışlaması ve eylem girişleri içe
   expect_true(grepl("test_ccs-session_archive", kart, fixed = TRUE))
   expect_true(grepl('data-record-id="12"', kart, fixed = TRUE))
 
-  # Durum rozeti ve devam edilebilirlik çipi
-  expect_true(grepl("ccs-badge-success", kart, fixed = TRUE))
+  # Durum noktası + etiket; devam edilebilirlik devam düğmesinin ipucundadır.
+  expect_true(grepl("ccs-status ccs-badge-success", kart, fixed = TRUE))
+  expect_true(grepl("Tamamlandı", kart, fixed = TRUE))
   expect_true(grepl("Devam edilebilir", kart, fixed = TRUE))
+  # Arşivleme seyrek eylem olarak "Diğer eylemler" menüsündedir.
+  expect_true(grepl("ccs-row-more", kart, fixed = TRUE))
+  expect_true(grepl("Diğer eylemler", kart, fixed = TRUE))
 
   # Normal (arşivlenmemiş) kartta geri yükle / kalıcı sil eylemleri bulunmaz.
   expect_false(grepl("session_restore", kart, fixed = TRUE))
@@ -131,7 +164,7 @@ test_that("oturum kartı üreticisi XSS kaçışlaması ve eylem girişleri içe
   # Arşivlenmiş kart: devam/arşivle eylemleri gizlenir; geri yükle + kalıcı sil
   # eylemleri görünür olur.
   satir$IsDeleted <- 1L
-  arsiv_kart <- as.character(ui_env$ccs_session_card(satir, ns = shiny::NS("test_ccs")))
+  arsiv_kart <- as.character(ui_env$ccs_session_row(satir, ns = shiny::NS("test_ccs")))
   expect_true(grepl("Arşivlendi", arsiv_kart, fixed = TRUE))
   expect_false(grepl("session_resume", arsiv_kart, fixed = TRUE))
   expect_false(grepl("session_archive", arsiv_kart, fixed = TRUE))
@@ -274,7 +307,7 @@ test_that("Oturumlar CSS'i tema token'larını kullanır; koyu-sabit yüzey içe
     "var(--color-text)",
     "var(--color-muted)",
     "var(--color-border)",
-    "var(--color-primary)",
+    "var(--color-selection-ink)",
     "var(--color-success)",
     "var(--color-danger)",
     "var(--shadow-card)"
@@ -387,7 +420,7 @@ test_that("çalışma alanı runtime'ı kalıcı oturum köprüsünü doğru kul
   expect_true(grepl("workbench = claude_code_workbench", wiring, fixed = TRUE))
 })
 
-test_that("Oturumlar sunucu modülü stub DB ile liste/metrik render eder", {
+test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını render eder", {
   testthat::skip_if_not_installed("shiny")
 
   suppressMessages(library(shiny))
@@ -413,6 +446,9 @@ test_that("Oturumlar sunucu modülü stub DB ile liste/metrik render eder", {
   test_env$cc_db_claude_tables_available <- function(...) TRUE
   test_env$cc_db_load_session <- function(...) NULL
   test_env$cc_db_soft_delete_session <- function(...) TRUE
+  test_env$cc_db_count_sessions <- function(...) {
+    list(all = 1L, resumable = 1L, failed = 0L, archived = 0L)
+  }
   test_env$cc_session_hydration_plan <- function(...) list(resume = list(ok = FALSE))
   test_env$cc_db_list_sessions <- function(...) data.frame(
     ClaudeSessionRecordID = 1L, UserID = 7L, ClaudeCliSessionID = "cli-1",
@@ -452,16 +488,14 @@ test_that("Oturumlar sunucu modülü stub DB ile liste/metrik render eder", {
       } else {
         as.character(liste)
       }
-      testthat::expect_true(grepl("ccs-session-card", liste_html, fixed = TRUE))
+      testthat::expect_true(grepl("ccs-session-row", liste_html, fixed = TRUE))
+      testthat::expect_true(grepl("ccs-list-head", liste_html, fixed = TRUE))
       testthat::expect_true(grepl("Türkçe oturum başlığı", liste_html, fixed = TRUE))
 
-      metrik <- output$summary_metrics
-      metrik_html <- if (is.list(metrik) && !is.null(metrik$html)) {
-        as.character(metrik$html)
-      } else {
-        as.character(metrik)
-      }
-      testthat::expect_true(grepl("ccs-metric-card", metrik_html, fixed = TRUE))
+      # Durum sekmesi sayıları toplu sayım sonucundan gelir.
+      testthat::expect_identical(output$count_all, "1")
+      testthat::expect_identical(output$count_resumable, "1")
+      testthat::expect_identical(output$count_failed, "0")
     }
   )
 })
@@ -524,18 +558,19 @@ test_that("Oturumlar filtreleri 'Tümü' seçeneğini kalıcı kılar (yerel sel
   ui_metin <- .ccs_read_file_text(.ccs_repo_file("R", "module_claude_code_sessions_ui.R"))
   server_metin <- .ccs_read_file_text(.ccs_repo_file("R", "module_claude_code_sessions.R"))
 
-  # Durum ve Model filtreleri yerel <select> kullanır (selectize = FALSE): boş
-  # değerli "Tümü" seçeneği başka bir seçim yapıldıktan sonra da erişilebilir
-  # kalır (selectize placeholder davranışı devre dışı).
+  # Model ve Sıralama yerel <select> kullanır (selectize = FALSE); Durum ise
+  # yerel radyo grubudur. Boş değerli "Tümü" / "Tüm modeller" seçimi sonrası da
+  # erişilebilir kalır (selectize placeholder davranışı devre dışı).
   expect_gte(
     lengths(regmatches(ui_metin, gregexpr("selectize = FALSE", ui_metin, fixed = TRUE))),
     2L
   )
+  expect_true(grepl("radioButtons(", ui_metin, fixed = TRUE))
 
-  # Model açılır listesi birikimli (kararlı) tutulur; "Tümü" her yenilemede
-  # yeniden eklenir ve önceki modeller korunur.
+  # Model açılır listesi birikimli (kararlı) tutulur; "Tüm modeller" her
+  # yenilemede yeniden eklenir ve önceki modeller korunur.
   expect_true(grepl("known_models", server_metin, fixed = TRUE))
-  expect_true(grepl('"Tümü" = ""', server_metin, fixed = TRUE))
+  expect_true(grepl('"Tüm modeller" = ""', server_metin, fixed = TRUE))
 })
 
 test_that("Oturumlar sunucu modülü arşivden çıkarma ve kalıcı silme akışlarını bağlar", {
@@ -555,8 +590,9 @@ test_that("Oturumlar sunucu modülü arşivden çıkarma ve kalıcı silme akı�
 test_that("navigasyon Bilge Yolaç ana menüsü ile Çalışma Alanı için farklı ikonlar kullanır", {
   ui_metin <- .ccs_read_file_text(.ccs_repo_file("ui.R"))
 
-  # Bilge Yolaç ana menüsü artık terminal değil ayırt edici bir ikon kullanır.
-  expect_true(grepl('menuItem("Bilge Yolaç", icon = icon("robot")', ui_metin, fixed = TRUE))
+  # Bilge Yolaç ana menüsü yol (route) simgesini kullanır; robot simgesi kalktı.
+  expect_true(grepl('menuItem("Bilge Yolaç", icon = icon("route")', ui_metin, fixed = TRUE))
+  expect_false(grepl('menuItem("Bilge Yolaç", icon = icon("robot")', ui_metin, fixed = TRUE))
   expect_true(grepl(
     'menuSubItem("Çalışma Alanı", tabName = "claude_code", icon = icon("terminal"))',
     ui_metin, fixed = TRUE
@@ -572,20 +608,22 @@ test_that("model seçim JS işleyicisi mevcut olmayan model için bayat değer g
   expect_true(grepl("pushValue", sessions_js, fixed = TRUE))
 })
 
-test_that("Oturumlar AJAN rozeti Çalışma Alanı ile aynı görsel dili kullanır", {
+test_that("Oturumlar ve Çalışma Alanı başlıkları rozetsiz, aynı sade dili kullanır", {
   ui_metin <- .ccs_read_file_text(.ccs_repo_file("R", "module_claude_code_sessions_ui.R"))
+  calisma_ui <- .ccs_read_file_text(.ccs_repo_file("R", "module_claude_code_ui.R"))
   sessions_css <- .ccs_read_file_text(.ccs_repo_file("www", "css", "claude_code_sessions.css"))
   workbench_css <- .ccs_read_file_text(.ccs_repo_file("www", "css", "claude_code.css"))
 
-  # Her iki sayfa da aynı 'cc-badge' AJAN rozetini kullanır.
-  expect_true(grepl('class = "cc-badge", "AJAN"', ui_metin, fixed = TRUE))
-  # Koyu tema: aynı aksan değişkenleri Oturumlar container'ında da tanımlıdır.
-  expect_true(grepl("--cc-theme-accent", sessions_css, fixed = TRUE))
-  # Açık tema kırmızı hap override'ı Oturumlar container'ını da kapsar.
-  expect_true(grepl(
-    ".claude-code-sessions-container .chat-header .cc-badge",
-    workbench_css, fixed = TRUE
-  ))
+  # Sayfa adı üst çubukta yazılıdır; AJAN hapı tekrar eklenmez.
+  for (metin in list(ui_metin, calisma_ui)) {
+    expect_false(grepl('"cc-badge"', metin, fixed = TRUE))
+    expect_true(grepl('class = "page-title"', metin, fixed = TRUE))
+  }
+  # Persona aksan değişkeni kabuğu boyamaz; renkler tema belirteçlerindendir.
+  expect_false(grepl("--cc-theme-accent", sessions_css, fixed = TRUE))
+  expect_false(grepl("--cc-theme-accent", workbench_css, fixed = TRUE))
+  # Çalıştır düğmesi Ana Söyleşi gönder düğmesiyle aynı seçim dolgusunu kullanır.
+  expect_true(grepl("var(--color-selection-fill)", workbench_css, fixed = TRUE))
 })
 
 test_that("detach yardımcısı aktif oturum arşivlenirken görünen transkripti temizler", {

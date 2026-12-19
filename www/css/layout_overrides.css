@@ -43,17 +43,12 @@
   margin-right: auto !important;
 }
 
-/* Geniş Ekran Modu - Giriş Konteyneri */
-@media (min-width: 769px) {
+/* Geniş Ekran Modu - Giriş Konteyneri (kenar çubuğu 768px'te görünür) */
+@media (min-width: 768px) {
   .input-container.widescreen-mode {
-    left: 250px !important;
+    left: var(--shell-sidebar-w) !important;
     right: 0 !important;
-    max-width: calc(100% - 250px) !important;
-  }
-
-  .sidebar-collapse .input-container.widescreen-mode {
-    left: 50px !important;
-    max-width: calc(100% - 50px) !important;
+    max-width: calc(100% - var(--shell-sidebar-w)) !important;
   }
 }
 
@@ -63,6 +58,7 @@
   padding: 0 !important;
 }
 
+/* Shiny actionButton(): boş etiket kutusu simgeyi merkezden kaydırmasın. */
 #voice_btn > .action-label,
 #send_stop_btn > .action-label,
 #scroll_to_bottom > .action-label {
@@ -86,3 +82,4 @@
   margin: 0 !important;
   line-height: 1 !important;
 }
+

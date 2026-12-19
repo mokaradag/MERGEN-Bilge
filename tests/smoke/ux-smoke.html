@@ -438,9 +438,8 @@
 	var rect = welcome.getBoundingClientRect();
 
     assert(!!root, "Ana Söyleşi welcome root var");
-    assert(!!doc.querySelector(".modern-welcome-video-container"), "sol video alanı var");
-    assert(!!doc.querySelector(".modern-welcome-neural-canvas"), "neural canvas var");
-    assert(!!doc.querySelector("#dynamic-greeting-text"), "dynamic greeting anchor var");
+    assert(!!doc.querySelector(".modern-welcome-greeting"), "selamlama başlığı var");
+    assert(!root.querySelector("video, canvas"), "karşılamada video/tuval yok");
     assert(doc.querySelectorAll(".modern-welcome-action-btn").length >= 7, "hızlı işlem kartları var");
     assert(!!doc.querySelector(".modern-welcome-footer-section"), "son konuşmalar alanı kırılmadan render ediliyor");
     assert(Math.abs(rect.top) <= 2, "welcome üst boşluk regresyonu yok: top=" + rect.top);

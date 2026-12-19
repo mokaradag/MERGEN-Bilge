@@ -1,460 +1,71 @@
 /* =============================================================================
    Dosya Yolu: www/css/claude_code.css
-   Açıklama: Claude Code entegrasyon sayfasının stil tanımları.
-             Karakter temalı renkler, sabit düzen, retro karşılama ekranı,
-             küçültülmüş 8-bit animasyon, araç kullanımı blokları,
-             durum çubuğu ikon/renk desteği ve duyarlı tasarım.
+   Açıklama: Bilge Yolaç çalışma alanı (MERGEN Rota ailesi, "Odak" düzeni).
+             Ana Söyleşi ile aynı ortalanmış okuma sütunu: sade karşılama ve
+             hazır senaryo listesi, belge gibi akan yanıtlar, cam komut kutusu.
+             Proje klasörü, model kademesi ve eklentiler komut kutusundaki
+             çiplerden açılan panellerde seçilir (claude_code_plugins.css).
+             Renkler theme_tokens.css belirteçlerinden gelir; iki tema aynı
+             kurallarla çizilir (açık temaya özgü kalanlar
+             theme_light_bilge_yolac.css).
    ============================================================================= */
 
-/* --- Tema Değişkenleri (karakter bazlı güncellenir) --- */
 .claude-code-container {
-  --cc-theme-accent: #7C4DFF;
-  --cc-theme-hover: #8E66FF;
+  --mb-reading-col: 860px;
   width: 100%;
   max-width: 100%;
   padding: 0;
-  height: calc(var(--mb-viewport-h) - 60px);
+  height: var(--mb-viewport-h);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
-/* --- Rozet --- */
-.cc-badge {
+/* --- Bağlantı durumu: nokta + metin (hap yok) ---
+   Span renkleri kapsayıcıyla yazılır: açık temadaki genel "span { color:
+   inherit }" kuralı tek sınıflı seçiciyi ezer. */
+.claude-code-container .cc-status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
-  border-radius: 12px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  background: linear-gradient(135deg, var(--cc-theme-accent) 0%, var(--cc-theme-hover) 100%);
-  color: #fff;
-  margin-left: 10px;
-  vertical-align: middle;
-  animation: cc-badge-pulse 2s infinite;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--color-text-soft);
 }
 
-@keyframes cc-badge-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
+.cc-status-badge > i { display: none; }
+
+.cc-status-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-muted);
 }
 
-/* --- Durum Rozeti --- */
-.cc-status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-}
+.cc-status-ok::before { background: var(--color-success); }
+.claude-code-container .cc-status-error { color: var(--color-danger-ink); }
+.cc-status-error::before { background: var(--color-danger); }
 
-.cc-status-ok {
-  background: rgba(76, 175, 80, 0.15);
-  color: #4CAF50;
-}
+.claude-code-container > .settings-header-fixed { margin-bottom: 0; }
 
-.cc-status-error {
-  background: rgba(244, 67, 54, 0.15);
-  color: #F44336;
-}
-
-.cc-status-checking {
-  background: rgba(158, 158, 158, 0.15);
-  color: #9E9E9E;
-}
-
-/* --- Ana İçerik Düzeni (sabit yükseklik) --- */
+/* --- Çalışma alanı: tek sütun, kart çerçevesi yok --- */
 .cc-main-content {
   display: flex;
-  gap: 16px;
-  padding: 16px;
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
 
-/* --- Sol Panel (kaydırılabilir, yatay taşma yok) --- */
-.cc-sidebar-panel {
-  width: 300px;
-  min-width: 260px;
-  max-width: 320px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  max-height: 100%;
-}
-
-/* --- Ayar Kartı --- */
-.cc-settings-card {
-  background: var(--card-bg, #1a1a2e);
-  border: 1px solid var(--border-color, rgba(255,255,255,0.08));
-  border-radius: 12px;
-  padding: 16px;
-  transition: border-color 0.3s ease;
-}
-
-.cc-settings-card:hover {
-  border-color: rgba(124, 77, 255, 0.3);
-  border-color: color-mix(in srgb, var(--cc-theme-accent) 30%, transparent);
-}
-
-.cc-card-title {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0 0 12px 0;
-  color: var(--text-primary, #e0e0e0);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cc-card-title i {
-  color: var(--cc-theme-accent);
-  font-size: 14px;
-}
-
-/* --- Proje Dizini Satırı --- */
-.cc-workdir-row {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-  margin-bottom: 10px;
-}
-
-.cc-workdir-row .form-group {
-  flex: 1;
-  margin-bottom: 0;
-}
-
-.cc-browse-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 0;
-  min-width: 36px;
-  height: 34px;
-  padding: 0 8px;
-  border-radius: 8px;
-  background: var(--input-bg, #0d0d1a);
-  border: 1px solid var(--border-color, rgba(255,255,255,0.1));
-  color: var(--cc-theme-accent);
-  transition: all 0.2s;
-  cursor: pointer;
-}
-
-.cc-browse-btn:hover {
-  border-color: var(--cc-theme-accent);
-  background: rgba(124, 77, 255, 0.1);
-}
-
-/* --- Model Seçim Alanı --- */
-.cc-model-select-wrapper {
-  margin-bottom: 4px;
-}
-
-.cc-select-label {
-  font-size: 12px;
-  color: var(--text-secondary, #aaa);
-  margin-bottom: 4px;
-  display: block;
-}
-
-.cc-model-select-wrapper .form-group {
-  margin-bottom: 0;
-}
-
-/* --- Model Katman Düğmeleri --- */
-.cc-model-tier-group {
-  display: flex;
-  gap: 6px;
-}
-
-.cc-model-tier-btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--input-bg, #0d0d1a);
-  border: 1px solid var(--border-color, rgba(255,255,255,0.1));
-  color: var(--text-secondary, #aaa);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.cc-model-tier-btn:hover {
-  border-color: var(--cc-theme-accent);
-  color: var(--text-primary, #e0e0e0);
-  background: rgba(124, 77, 255, 0.06);
-}
-
-.cc-model-tier-btn.active {
-  border-color: var(--cc-theme-accent);
-  background: rgba(124, 77, 255, 0.15);
-  color: #fff;
-  font-weight: 600;
-}
-
-.cc-model-tier-btn.active i {
-  color: var(--cc-theme-accent);
-}
-
-.cc-model-tier-btn i {
-  font-size: 13px;
-  color: var(--text-secondary, #888);
-  transition: color 0.2s;
-}
-
-/* --- Giriş Alanları --- */
-.cc-settings-card .form-group {
-  margin-bottom: 10px;
-}
-
-.cc-settings-card .form-group label {
-  font-size: 12px;
-  color: var(--text-secondary, #aaa);
-  margin-bottom: 4px;
-}
-
-.cc-settings-card .form-control {
-  background: var(--input-bg, #0d0d1a);
-  border: 1px solid var(--border-color, rgba(255,255,255,0.1));
-  color: var(--text-primary, #e0e0e0);
-  border-radius: 8px;
-  font-size: 13px;
-  padding: 8px 12px;
-  transition: border-color 0.2s;
-}
-
-.cc-settings-card .form-control:focus {
-  border-color: var(--cc-theme-accent);
-  box-shadow: 0 0 0 2px rgba(124, 77, 255, 0.2);
-  outline: none;
-}
-
-/* --- Senaryo Izgarası --- */
-.cc-scenario-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.cc-scenario-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 12px !important;
-  border-radius: 8px !important;
-  background: var(--input-bg, #0d0d1a) !important;
-  border: 1px solid var(--border-color, rgba(255,255,255,0.08)) !important;
-  color: var(--text-primary, #e0e0e0) !important;
-  font-size: 12px !important;
-  text-align: left !important;
-  transition: all 0.2s ease !important;
-  width: 100% !important;
-  cursor: pointer !important;
-}
-
-.cc-scenario-btn:hover {
-  border-color: var(--cc-theme-accent) !important;
-  background: rgba(124, 77, 255, 0.08) !important;
-  transform: translateY(-1px);
-}
-
-.cc-scenario-btn i {
-  color: var(--cc-theme-accent);
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-/* --- Dizin İçerik Kartı --- */
-.cc-dir-card {
-  flex: 1;
-  min-height: 120px;
-  max-height: 300px;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-/* Dizin gezinti çubuğu */
-.cc-dir-nav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(255,255,255,0.06);
-}
-
-.cc-dir-up-btn {
-  min-width: 26px;
-  height: 26px;
-  padding: 0 !important;
-  border-radius: 6px !important;
-  background: transparent !important;
-  border: 1px solid var(--border-color, rgba(255,255,255,0.1)) !important;
-  color: var(--text-secondary, #aaa) !important;
-  font-size: 10px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-
-.cc-dir-up-btn:hover {
-  border-color: var(--cc-theme-accent) !important;
-  color: var(--cc-theme-accent) !important;
-}
-
-.cc-dir-current-path {
-  flex: 1;
-  font-size: 11px;
-  color: var(--text-secondary, #888);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cc-refresh-btn {
-  min-width: 26px;
-  height: 26px;
-  padding: 0 !important;
-  border-radius: 6px !important;
-  background: transparent !important;
-  color: var(--text-secondary, #aaa) !important;
-  border: 1px solid var(--border-color, rgba(255,255,255,0.1)) !important;
-  font-size: 10px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-
-.cc-dir-list {
-  margin-top: 4px;
-}
-
-.cc-dir-count {
-  display: block;
-  color: var(--text-secondary, #888);
-  margin-bottom: 6px;
-  font-size: 11px;
-}
-
-.cc-dir-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: var(--text-primary, #e0e0e0);
-  transition: background 0.15s;
-}
-
-.cc-dir-item:hover {
-  background: rgba(124, 77, 255, 0.08);
-}
-
-.cc-dir-item i {
-  font-size: 12px;
-  width: 16px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.cc-dir-klasor i { color: #FFD54F; }
-.cc-dir-dosya i { color: #90CAF9; }
-
-/* Tıklanabilir klasörler */
-.cc-dir-clickable {
-  cursor: pointer;
-}
-
-.cc-dir-clickable:hover {
-  background: rgba(124, 77, 255, 0.12);
-}
-
-.cc-dir-clickable:hover .cc-dir-name {
-  color: var(--cc-theme-accent);
-}
-
-.cc-dir-name {
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cc-dir-size {
-  color: var(--text-secondary, #888);
-  font-size: 11px;
-  flex-shrink: 0;
-}
-
-.cc-dir-empty,
-.cc-dir-error {
-  color: var(--text-secondary, #888);
-  font-size: 12px;
-  text-align: center;
-  padding: 16px;
-}
-
-.cc-dir-error {
-  color: #E57373;
-}
-
-/* Yenileme butonu tıklandığında anlık görsel geri bildirim.
-   www/js/claude_code.js capture-phase tıklama dinleyicisi tarafından
-   eklenir; Shiny output güncellemesi yer tutucuyu kaldırır. */
-.cc-dir-loading {
-  color: var(--cc-theme-accent, #64B5F6) !important;
-  opacity: 0.85;
-}
-
-.cc-dir-loading .fa-spinner {
-  margin-right: 6px;
-}
-
-/* --- Sağ Panel: Terminal (sabit düzen) --- */
 .cc-terminal-panel {
-  flex: 1;
+  position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
-  background: var(--card-bg, #1a1a2e);
-  border: 1px solid var(--border-color, rgba(255,255,255,0.08));
-  border-radius: 12px;
   overflow: hidden;
-  position: relative;
-  max-height: 100%;
-}
-
-/* Karşılama ekranı stilleri bilge_yolac_welcome.css dosyasına taşındı */
-
-/* --- Küçültülmüş Düşünme Animasyonu --- */
-.cc-thinking-mini {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px 8px 10px;
-  background: rgba(13, 13, 26, 0.9);
-  border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 12px;
-  z-index: 15;
-  backdrop-filter: blur(4px);
-  transition: opacity 0.3s ease;
 }
 
 .cc-hidden {
@@ -462,335 +73,623 @@
   pointer-events: none;
 }
 
-.cc-pixel-canvas-mini {
-  width: 52px;
-  height: 52px;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
+/* Bootstrap'in fareyle odak halkası gizlenir; klavye odağı :focus-visible ile çizilir. */
+.claude-code-container .btn:focus:not(:focus-visible) { outline: none; }
 
-.cc-thinking-text-mini {
-  font-size: 12px;
-  font-weight: 500;
-  color: #e0e0e0;
-  white-space: nowrap;
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: opacity 0.2s ease;
-}
-
-/* --- Çıktı Alanı (kaydırılabilir, esnek yükseklik) --- */
+/* --- Çıktı alanı: ortalanmış okuma sütunu --- */
 .cc-output-wrapper {
+  display: flex;
   flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 16px;
+  flex-direction: column;
   min-height: 0;
+  padding: 28px 20px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
 }
 
 .cc-output-area {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 24px;
+  width: min(var(--mb-reading-col), 100%);
+  margin-inline: auto;
 }
 
-/* --- Mesaj Kabarcıkları --- */
+/* --- Karşılama (Ana Söyleşi "Sade" düzeni) ---
+   Yedigen konturu çalışma alanının sağ üst köşesine sabitlenir; karşılama
+   kutusu konumlandırılmaz ki kontur kaydırmayla oynamasın. */
+.cc-welcome-screen { display: none; }
+
+.cc-welcome-screen.cc-welcome-active {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: center;
+}
+
+.cc-welcome-motif {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.cc-welcome-motif .mb-hept {
+  position: absolute;
+  top: -104px;
+  right: -150px;
+  width: 300px;
+  height: 300px;
+  opacity: 0.32;
+}
+
+.cc-welcome-motif .mb-hept-p { stroke-width: 1.8; }
+
+.cc-welcome-inner {
+  position: relative;
+  z-index: 1;
+  width: min(760px, 100%);
+  padding-top: 8vh;
+  text-align: center;
+  animation: cc-welcome-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.cc-welcome-mark {
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 18px;
+}
+
+.cc-welcome-mark .mb-brand-mark-svg { width: 40px; height: 40px; }
+.cc-welcome-mark .mb-bm-ring { stroke: var(--color-selection-ink); stroke-width: 1.4; }
+.cc-welcome-mark .mb-bm-star { fill: var(--color-selection-ink); }
+.cc-welcome-mark .mb-bm-dot { fill: var(--mb-brand-accent-2); }
+
+.cc-welcome-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+
+.cc-welcome-lead {
+  max-width: 520px;
+  margin: 10px auto 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
+
+.cc-welcome-label {
+  margin: 40px 0 6px;
+  padding: 0 8px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+/* Hazır senaryolar: iki sütunlu, ince çizgili sade liste. */
+.cc-scenario-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  border-top: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.claude-code-container .cc-scenario-btn {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 13px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.claude-code-container .cc-scenario-btn:hover,
+.claude-code-container .cc-scenario-btn:active {
+  border-bottom-color: var(--color-border);
+  background: var(--color-hover);
+}
+
+.claude-code-container .cc-scenario-btn:focus-visible {
+  outline: 2px solid var(--color-selection-line);
+  outline-offset: -2px;
+  background: var(--color-hover);
+}
+
+/* Shiny etiketi span.action-label içine sarar; satır düzeni orada kurulur. */
+.cc-scenario-btn > .action-label {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cc-scenario-btn .action-label > i {
+  flex: 0 0 18px;
+  margin-top: 2px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--color-text-dim);
+}
+
+.cc-scenario-btn:hover .action-label > i,
+.cc-scenario-btn:focus-visible .action-label > i { color: var(--color-selection-ink); }
+
+.claude-code-container .cc-scenario-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.claude-code-container .cc-scenario-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.claude-code-container .cc-scenario-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-text-dim);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+@keyframes cc-welcome-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* --- Mesajlar: Ana Söyleşi ile aynı belge dili --- */
 .cc-message {
+  position: relative;
   max-width: 100%;
-  padding: 12px 16px;
-  border-radius: 10px;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 14.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
   animation: cc-message-appear 0.3s ease;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
 }
 
 @keyframes cc-message-appear {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
-.cc-message-user {
-  background: rgba(124, 77, 255, 0.12);
-  border: 1px solid rgba(124, 77, 255, 0.2);
-  border-left: 3px solid var(--cc-theme-accent);
-}
-
-.cc-message-assistant {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid var(--cc-accent, var(--cc-theme-accent));
-}
-
-.cc-message-error {
-  background: rgba(244, 67, 54, 0.08);
-  border: 1px solid rgba(244, 67, 54, 0.2);
-  border-left: 3px solid #F44336;
-  color: #E57373;
-}
-
-/* --- Mesaj Başlığı --- */
-.cc-message-header {
+.claude-code-container .cc-message-header {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   margin-bottom: 8px;
-  font-size: 11px;
-  opacity: 0.7;
+  font-size: 12px;
+  color: var(--color-text-dim);
 }
 
-.cc-message-sender {
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+.claude-code-container .cc-message-sender {
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--color-text);
 }
 
-.cc-message-time { margin-left: auto; }
-
-.cc-message-duration {
-  color: #81C784;
-  font-weight: 500;
+.claude-code-container .cc-message-time,
+.claude-code-container .cc-message-duration {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-dim);
 }
 
-/* --- Mesaj İçeriği --- */
-.cc-message-body {
-  color: var(--text-primary, #e0e0e0);
+.claude-code-container .cc-message-duration::before {
+  content: "·";
+  margin-right: 8px;
 }
 
-.cc-user-pre {
-  white-space: pre-wrap;
+/* Kullanıcı komutu: sağa yaslı balon, yanında küçük fotoğraf; zaman altta. */
+.cc-message-user {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  column-gap: 10px;
+  row-gap: 4px;
+  max-width: 78%;
+  margin-left: auto;
+}
+
+.cc-message-user .cc-message-header { display: contents; }
+
+/* Kullanıcının adı ekran okuyucuda kalır, görsel olarak gizlenir. */
+.claude-code-container .cc-message-user .cc-message-sender {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.cc-message-user .cc-message-body {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in oklab, var(--color-selection-line) 24%, transparent);
+  border-radius: 16px 16px 4px 16px;
+  background: var(--color-selection-soft);
+}
+
+.claude-code-container .cc-message-user .cc-message-time {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: end;
+}
+
+.cc-message-user .cc-avatar {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+}
+
+/* Kullanıcı komutu düz metindir: genel (açık tema dahil) pre/kod kutusu
+   görünümünü almaz. */
+.cc-message-body pre.cc-user-pre {
   margin: 0;
-  background: transparent;
-  border: none;
   padding: 0;
-  color: inherit;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+  color: inherit !important;
   font-family: inherit;
   font-size: inherit;
+  line-height: inherit;
+  white-space: pre-wrap;
 }
 
-/* Kod blokları (pre > code) - koyu tema uyumlu */
-.cc-message-body pre {
-  background: #1e1e1e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  padding: 14px;
-  overflow-x: auto;
-  font-size: 13px;
-  line-height: 1.6;
-  margin: 10px 0;
-  color: #d4d4d4;
+.cc-message-assistant .cc-message-header { margin-bottom: 10px; }
+
+.cc-message-error {
+  padding: 12px 16px;
+  border: 1px solid color-mix(in oklab, var(--color-danger) 35%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--color-danger) 10%, var(--color-surface));
+  color: var(--color-danger-ink);
 }
 
-.cc-message-body pre code {
-  background: transparent;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  color: inherit;
-  font-size: inherit;
+/* --- Avatarlar (28px, Ana Söyleşi ile aynı) --- */
+.claude-code-container .cc-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-border);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #ffffff;
 }
 
-/* Satır içi kod - koyu tema uyumlu (kırmızı/beyaz değil!) */
-.cc-message-body code {
-  font-family: var(--font-code);
-  font-size: 0.9em;
-  background: rgba(255, 255, 255, 0.08);
-  color: #e6c07b;
-  padding: 2px 6px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+.claude-code-container .cc-avatar-ai { background: var(--mb-brand-primary); }
+.cc-avatar-ai svg { width: 20px; height: 20px; }
+.cc-avatar-ai .mb-bm-ring { fill: none; stroke: #ffffff; stroke-width: 1.6; }
+.cc-avatar-ai .mb-bm-star { fill: #ffffff; }
+.cc-avatar-ai .mb-bm-dot { fill: var(--mb-brand-accent-2); }
+
+.claude-code-container .cc-avatar-user {
+  background: var(--color-selection-fill);
+  color: var(--color-selection-fg);
 }
 
-/* Kod bloğu renkleri (sözdizimi vurgulama benzeri) */
-.cc-code-block {
-  background: #1e1e1e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  padding: 14px;
-  overflow-x: auto;
-  font-size: 13px;
-  line-height: 1.6;
-  margin: 10px 0;
-  color: #d4d4d4;
+.cc-avatar-user img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.cc-code-block code {
-  background: transparent;
-  padding: 0;
-  border: none;
-  color: inherit;
-}
+/* --- Yanıt gövdesi: belge tipografisi --- */
+.cc-message-body { color: var(--color-text); }
+.cc-message-body > :first-child { margin-top: 0; }
+.cc-message-body > :last-child { margin-bottom: 0; }
 
-.cc-message-body p { margin: 6px 0; }
+.cc-message-body p { margin: 0 0 10px; }
 
 .cc-message-body h1,
 .cc-message-body h2,
 .cc-message-body h3,
 .cc-message-body h4 {
-  margin: 14px 0 8px;
-  color: var(--text-primary, #e0e0e0);
-  font-weight: 600;
+  margin: 20px 0 8px;
+  font-family: var(--font-display);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
 }
 
-.cc-message-body h1 { font-size: 1.4em; }
-.cc-message-body h2 { font-size: 1.25em; }
-.cc-message-body h3 { font-size: 1.1em; }
-.cc-message-body h4 { font-size: 1.05em; }
+.cc-message-body h1 { font-size: 1.35em; }
+.cc-message-body h2 { font-size: 1.2em; }
+.cc-message-body h3 { font-size: 1.08em; }
+.cc-message-body h4 { font-size: 1em; }
 
 .cc-message-body ul,
 .cc-message-body ol {
-  padding-left: 20px;
-  margin: 6px 0;
+  margin: 0 0 10px;
+  padding-left: 22px;
 }
 
-.cc-message-body li {
-  margin: 3px 0;
-}
-
-.cc-message-body strong {
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.cc-message-body em {
-  color: #b0b0b0;
-}
+.cc-message-body li { margin: 3px 0; }
+.cc-message-body strong { font-weight: 650; color: var(--color-text); }
+.cc-message-body em { color: var(--color-text-soft); }
 
 .cc-message-body a {
-  color: var(--cc-theme-accent);
+  color: var(--color-selection-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-/* Yazı tipi boyutu ayarlar sayfası ile uyum */
-.font-small .cc-message-body { font-size: 13px; }
-.font-medium .cc-message-body { font-size: 14px; }
-.font-large .cc-message-body { font-size: 16px; }
-.font-xlarge .cc-message-body { font-size: 18px; }
+.cc-message-body blockquote {
+  margin: 0 0 10px;
+  padding: 2px 14px;
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-text-soft);
+}
 
+.cc-message-body hr {
+  margin: 18px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/* Tablolar: ince çizgili satırlar, dar sütunda yatay kayar. */
+.cc-message-body table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 8px 0 14px;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-collapse: collapse;
+  border-radius: var(--radius-md);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-message-body th,
+.cc-message-body td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  color: var(--color-text);
+}
+
+.cc-message-body th {
+  background: var(--color-table-subhead-bg);
+  color: var(--color-table-subhead-fg);
+  font-weight: 600;
+}
+
+.cc-message-body tr:last-child td { border-bottom: 0; }
+
+.cc-message-body :not(pre) > code {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-family: var(--font-code);
+  font-size: 0.88em;
+}
+
+/* Kod blokları: Ana Söyleşi kod yüzeyi (iki temada koyu). */
+.cc-message-body pre:not(.cc-user-pre),
+.cc-code-block {
+  margin: 8px 0 14px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border: 1px solid color-mix(in oklab, var(--color-code-head-bg) 60%, var(--color-border));
+  border-radius: 10px;
+  background: var(--color-code-bg);
+  color: #d6e0f5;
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cc-message-body pre code,
+.cc-code-block code {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* Yazı tipi boyutu ayarlar sayfası ile uyum */
 .font-small .cc-message { font-size: 13px; }
-.font-medium .cc-message { font-size: 14px; }
+.font-medium .cc-message { font-size: 14.5px; }
 .font-large .cc-message { font-size: 16px; }
 .font-xlarge .cc-message { font-size: 18px; }
 
 /* =============================================================================
-   ARAÇ KULLANIMI BLOKLARI (kabuk komutları, dosya işlemleri)
+   ARAÇ KULLANIMI: tek sessiz, açılır kapanır satır grubu
    ============================================================================= */
 
 .cc-tool-section {
-  margin-bottom: 10px;
-  border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 8px;
+  margin: 0 0 14px;
   overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
-.cc-tool-section-header {
-  padding: 6px 12px;
-  background: rgba(0,0,0,0.2);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-secondary, #999);
+.claude-code-container .cc-tool-section-header {
   display: flex;
   align-items: center;
-  gap: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
+  background: color-mix(in oklab, var(--color-surface-2) 70%, transparent);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text-soft);
 }
 
-.cc-tool-section-header i {
-  color: var(--cc-theme-accent);
+.cc-tool-section-header > i {
+  width: 16px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--color-text-dim);
 }
 
-.cc-tool-toggle-all {
-  margin-left: auto;
+.claude-code-container .cc-tool-count {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-dim);
+}
+
+/* Başlıktaki iki sessiz simge düğmesi: tümünü gizle/göster, kabuk görünürlüğü. */
+.claude-code-container .cc-tool-toggle-all,
+.claude-code-container .cc-shell-visibility-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-dim);
   cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 4px;
-  transition: background 0.15s;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.cc-tool-toggle-all:hover {
-  background: rgba(255,255,255,0.1);
+.claude-code-container .cc-tool-toggle-all { margin-left: auto; }
+
+.claude-code-container .cc-tool-toggle-all:hover,
+.claude-code-container .cc-shell-visibility-toggle:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
-.cc-tool-block {
-  border-top: 1px solid rgba(255,255,255,0.04);
-  padding: 0;
-}
+.cc-tool-toggle-all i,
+.cc-shell-visibility-toggle i { font-size: 11.5px; }
+
+.claude-code-container .cc-shell-toggle-off { opacity: 0.55; }
+
+.cc-tool-block { border-top: 1px solid var(--color-border); }
 
 .cc-tool-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  font-size: 12px;
-  color: var(--text-primary, #ddd);
-  transition: background 0.15s;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  color: var(--color-text);
   cursor: pointer;
   user-select: none;
+  transition: background-color 0.12s ease;
 }
 
-.cc-tool-header:hover {
-  background: rgba(255,255,255,0.04);
+.cc-tool-header:hover { background: var(--color-hover); }
+
+.cc-tool-header:focus-visible,
+.claude-code-container .cc-tool-toggle-all:focus-visible,
+.claude-code-container .cc-shell-visibility-toggle:focus-visible {
+  outline: 2px solid var(--color-selection-line);
+  outline-offset: -2px;
 }
 
-.cc-tool-header i {
-  color: var(--cc-theme-accent);
-  font-size: 12px;
+.cc-tool-header > i:first-child {
   width: 16px;
+  font-size: 11.5px;
   text-align: center;
+  color: var(--color-text-dim);
 }
+
+.claude-code-container .cc-tool-title { font-weight: 550; }
 
 .cc-tool-toggle-icon {
   margin-left: auto;
   font-size: 10px;
-  color: var(--text-secondary, #888);
-  transition: transform 0.2s;
+  color: var(--color-text-dim);
 }
 
-.cc-tool-title {
-  font-weight: 500;
-}
+.cc-tool-status + .cc-tool-toggle-icon { margin-left: 8px; }
 
-.cc-tool-content {
-  padding: 4px 12px 6px 36px;
-}
+.cc-tool-content { padding: 0 12px 6px 36px; }
 
-.cc-tool-command {
+/* Komut: aracın altında yalın tek satır; sonuç sessiz düz panelde (iki tema). */
+.cc-tool-command,
+.cc-shell-command {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-soft);
   font-family: var(--font-code);
   font-size: 12px;
-  color: #81C784;
-  background: rgba(0,0,0,0.3);
-  padding: 2px 8px;
-  border-radius: 4px;
-  display: inline-block;
+  line-height: 1.5;
+  white-space: pre-wrap;
   word-break: break-all;
 }
 
-.cc-tool-path {
+.claude-code-container .cc-shell-prompt {
+  font-weight: 700;
+  color: var(--color-selection-ink);
+  user-select: none;
+}
+
+.claude-code-container .cc-tool-path {
   font-family: var(--font-code);
   font-size: 12px;
-  color: #90CAF9;
+  color: var(--color-selection-ink);
 }
 
 .cc-tool-result {
-  padding: 6px 12px 8px 36px;
-  transition: max-height 0.3s ease, opacity 0.2s;
+  padding: 0 12px 10px 36px;
   overflow: hidden;
+  transition: max-height 0.3s ease, opacity 0.2s ease;
 }
 
 .cc-tool-result pre {
-  background: rgba(0,0,0,0.25);
-  border: 1px solid rgba(255,255,255,0.05);
-  border-radius: 4px;
-  padding: 8px;
-  font-size: 11px;
-  color: var(--text-secondary, #aaa);
-  max-height: 120px;
-  overflow-y: auto;
+  max-height: 160px;
   margin: 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-soft);
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .cc-tool-result-hidden {
@@ -800,243 +699,361 @@
   opacity: 0;
 }
 
-/* --- Komut Giriş Alanı (sabit altta, asla taşmaz) --- */
-.cc-input-area {
-  padding: 8px 16px;
-  border-top: 1px solid var(--border-color, rgba(255,255,255,0.08));
-  background: var(--input-bg, rgba(13, 13, 26, 0.5));
+/* Yazma isteği araç çağrısı olmadan yanıtlandığında gösterilen uyarı. */
+.cc-tool-warning {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in oklab, var(--color-warning) 40%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--color-warning) 10%, var(--color-surface));
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cc-tool-warning > i {
+  margin-top: 3px;
+  color: var(--color-warning-ink);
+}
+
+/* =============================================================================
+   KOMUT KUTUSU: Ana Söyleşi cam düzenleyicisi + bağlam çipleri
+   ============================================================================= */
+
+/* Düşünme göstergesi: komut kutusunun üstünde sessiz durum satırı. */
+.cc-thinking-mini {
+  display: flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  width: min(var(--mb-reading-col), calc(100% - 40px));
+  min-width: 0;
+  margin: 0 auto;
+  padding: 4px 6px 8px;
+}
+
+.cc-thinking-mini.cc-hidden { display: none; }
+
+.cc-thinking-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-selection-ink);
+}
+
+.cc-thinking-text-mini {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-soft);
+  transition: opacity 0.2s ease;
+}
+
+.cc-input-area {
+  position: relative;
   z-index: 10;
+  flex-shrink: 0;
+  width: min(var(--mb-reading-col), calc(100% - 40px));
+  margin: 0 auto;
+  padding: 2px 0 14px;
 }
 
 .cc-input-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  padding: 10px 10px 8px 16px;
+  border: 1px solid color-mix(in oklab, var(--color-border-strong) 80%, transparent);
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--color-surface-2) 88%, transparent);
+  box-shadow: 0 14px 36px -18px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cc-input-wrapper:focus-within {
+  border-color: var(--color-selection-line);
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--color-selection-line) 22%, transparent),
+    0 14px 36px -18px rgb(0 0 0 / 0.7);
 }
 
 .cc-prompt-input {
   width: 100%;
-  background: var(--input-bg, #0d0d1a);
-  border: 1px solid var(--border-color, rgba(255,255,255,0.1));
-  border-radius: 10px;
-  color: var(--text-primary, #e0e0e0);
-  font-family: var(--font-code);
-  font-size: 13px;
-  padding: 8px 12px;
-  resize: vertical;
-  min-height: 44px;
-  max-height: 200px;
-  transition: border-color 0.2s;
+  min-height: 46px;
+  max-height: 220px;
+  padding: 4px 0;
+  border: 0;
   outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  line-height: 1.55;
+  resize: none;
 }
 
-.cc-prompt-input:focus {
-  border-color: var(--cc-theme-accent);
-  box-shadow: 0 0 0 2px rgba(124, 77, 255, 0.15);
-}
+.cc-prompt-input::placeholder { color: var(--color-text-dim); }
 
-.cc-prompt-input::placeholder {
-  color: var(--text-secondary, #666);
-}
-
-/* --- Giriş Eylemleri --- */
 .cc-input-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  justify-content: flex-end;
+  gap: 6px;
 }
 
-.cc-character-badge {
+.cc-context-chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cc-chip {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border-radius: 12px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: 0.5px;
-  margin-right: auto;
+  gap: 6px;
+  max-width: 240px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-soft);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
+.cc-chip > i:first-child {
+  font-size: 11.5px;
+  color: var(--color-text-dim);
+}
+
+.claude-code-container .cc-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cc-chip-caret {
+  font-size: 9px;
+  color: var(--color-text-dim);
+  transition: transform 0.15s ease;
+}
+
+.cc-chip:hover,
+.cc-chip[aria-expanded="true"] {
+  border-color: var(--color-border-strong);
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.cc-chip[aria-expanded="true"] .cc-chip-caret { transform: rotate(180deg); }
+
+.cc-chip:focus-visible {
+  outline: 2px solid var(--color-selection-line);
+  outline-offset: 2px;
+}
+
+/* Klasör seçiliyken çip vurgulu çizgi ve simgeyle ayrışır. */
+.cc-chip.cc-chip-set {
+  border-color: color-mix(in oklab, var(--color-selection-line) 55%, transparent);
+  color: var(--color-text);
+}
+
+.cc-chip.cc-chip-set > i:first-child { color: var(--color-selection-ink); }
+
+.claude-code-container .cc-plugins-count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-selection-soft);
+  color: var(--color-selection-ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-plugins-count-badge.cc-hidden { display: none; }
+
+/* Sessiz simge düğmeleri (göz at, üst dizin, yenile, temizle). */
+.cc-browse-btn,
+.cc-dir-up-btn,
+.cc-refresh-btn,
 .cc-action-btn {
-  background: transparent !important;
-  border: 1px solid var(--border-color, rgba(255,255,255,0.1)) !important;
-  color: var(--text-secondary, #aaa) !important;
-  border-radius: 8px !important;
-  width: 34px !important;
-  height: 34px !important;
-  padding: 0 !important;
-  display: flex !important;
+  display: inline-flex !important;
+  flex: none;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.2s !important;
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: var(--radius-md) !important;
+  background: var(--color-surface) !important;
+  box-shadow: none !important;
+  color: var(--color-text-soft) !important;
+  font-size: 13px !important;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
+.cc-dir-up-btn,
+.cc-refresh-btn {
+  width: 28px;
+  height: 28px;
+  font-size: 11px !important;
+}
+
+/* Komut kutusundaki temizle düğmesi çerçevesizdir. */
+.cc-action-btn {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--color-text-dim) !important;
+}
+
+.cc-browse-btn:hover,
+.cc-dir-up-btn:hover,
+.cc-refresh-btn:hover,
 .cc-action-btn:hover {
-  border-color: var(--cc-theme-accent) !important;
-  color: var(--cc-theme-accent) !important;
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
 }
 
-.cc-stop-btn {
-  display: flex !important;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px !important;
-  border-radius: 10px !important;
-  background: linear-gradient(135deg, #E57373 0%, #EF5350 100%) !important;
-  border: none !important;
-  color: #fff !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  transition: all 0.2s ease !important;
-  box-shadow: 0 2px 8px rgba(229, 115, 115, 0.3);
-}
-
-.cc-stop-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(229, 115, 115, 0.4);
-}
-
-.cc-stop-btn.cc-hidden {
-  display: none !important;
-}
-
+/* Çalıştır: Ana Söyleşi gönder düğmesiyle aynı 34px kare. */
 .cc-run-btn {
-  display: flex !important;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 20px !important;
+  display: inline-flex !important;
+  flex: none;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 34px;
+  height: 34px;
+  padding: 0 !important;
+  border: 0 !important;
   border-radius: 10px !important;
-  background: linear-gradient(135deg, var(--cc-theme-accent) 0%, var(--cc-theme-hover) 100%) !important;
-  border: none !important;
-  color: #fff !important;
+  background: var(--color-selection-fill) !important;
+  box-shadow: none !important;
+  color: var(--color-selection-fg) !important;
   font-size: 13px !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  transition: all 0.2s ease !important;
-  box-shadow: 0 2px 8px rgba(124, 77, 255, 0.3);
+  cursor: pointer;
+  transition: background-color 0.15s ease !important;
 }
 
 .cc-run-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(124, 77, 255, 0.4);
+  background: color-mix(in oklab, var(--color-selection-fill) 86%, black) !important;
+}
+
+.cc-run-btn:focus-visible,
+.cc-stop-btn:focus-visible,
+.cc-action-btn:focus-visible,
+.cc-browse-btn:focus-visible,
+.cc-dir-up-btn:focus-visible,
+.cc-refresh-btn:focus-visible {
+  outline: 2px solid var(--color-selection-line) !important;
+  outline-offset: 2px !important;
 }
 
 .cc-run-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed !important;
-  transform: none;
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-/* --- Durum Çubuğu --- */
+/* Durdur: sessiz ikincil düğme, yalnız çalışırken görünür. */
+.cc-stop-btn {
+  display: inline-flex !important;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px !important;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: 10px !important;
+  background: var(--color-surface-2) !important;
+  box-shadow: none !important;
+  color: var(--color-text) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+}
+
+.cc-stop-btn .fa { font-size: 11px; }
+
+.cc-stop-btn:hover {
+  background: var(--color-surface-3) !important;
+}
+
+.cc-stop-btn.cc-hidden { display: none !important; }
+
+/* --- Durum satırı --- */
 .cc-status-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 4px 0 0;
-  font-size: 11px;
-  color: var(--text-secondary, #888);
+  gap: 12px;
+  min-height: 22px;
+  padding: 6px 8px 0;
+  font-size: 11.5px;
+  color: var(--color-text-dim);
 }
 
-.cc-status-text {
+.claude-code-container .cc-status-text {
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  min-width: 0;
 }
 
-.cc-duration-text {
-  color: #81C784;
-  font-weight: 500;
+.claude-code-container .cc-duration-text {
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
 }
+
+/* Sunucu renk ipuçlarının anlamsal tonları (claude_code.js eşler). */
+.claude-code-container .cc-status-ton-info { color: var(--color-info-ink); }
+.claude-code-container .cc-status-ton-success { color: var(--color-success-ink); }
+.claude-code-container .cc-status-ton-warning { color: var(--color-warning-ink); }
+.claude-code-container .cc-status-ton-danger { color: var(--color-danger-ink); }
 
 /* =============================================================================
-   YAPILANDIRMA SAYFASI CLAUDE CODE KARTI
+   HAREKET AZALTMA VE DUYARLI TASARIM
    ============================================================================= */
 
-
-
-
-/* =============================================================================
-   DUYARLI TASARIM
-   ============================================================================= */
-
-@media (max-width: 1024px) {
-  .cc-main-content {
-    flex-direction: column;
-  }
-
-  .cc-sidebar-panel {
-    width: 100%;
-    max-width: 100%;
-    max-height: 350px;
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .cc-settings-card {
-    flex: 1;
-    min-width: 240px;
-  }
-
-  .cc-dir-card {
-    max-height: 180px;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .cc-welcome-inner,
+  .cc-message { animation: none; }
 }
 
-@media (max-width: 640px) {
-  .cc-scenario-grid {
-    grid-template-columns: 1fr;
-  }
+@media (max-width: 767px) {
+  .cc-output-wrapper { padding: 20px 12px 12px; }
 
-  .cc-sidebar-panel {
-    flex-direction: column;
-  }
+  .cc-input-area,
+  .cc-thinking-mini { width: calc(100% - 24px); }
 
-  .cc-main-content {
-    padding: 8px;
-    gap: 8px;
-  }
+  .cc-input-area { padding-bottom: 10px; }
 
-  .cc-thinking-text-mini {
-    display: none;
-  }
-}
+  .cc-welcome-inner { padding-top: 4vh; }
+  .cc-welcome-title { font-size: 24px; }
+  .cc-welcome-lead { font-size: 14px; }
+  .cc-scenario-list { grid-template-columns: minmax(0, 1fr); }
 
-/* =============================================================================
-   Bilge Yolaç üst başlık AJAN rozeti - light tema ADMIN rozetiyle uyumlu
-   ============================================================================= */
+  .cc-message-user { max-width: 92%; }
 
-html[data-theme="light"] .claude-code-container .chat-header .cc-badge,
-html[data-theme="light"] .claude-code-sessions-container .chat-header .cc-badge {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 6px !important;
+  .claude-code-container .cc-status-hint { display: none; }
 
-  background: linear-gradient(135deg, #f87171 0%, #dc2626 100%) !important;
-  color: #ffffff !important;
-
-  padding: 4px 12px !important;
-  border-radius: 20px !important;
-  border: 1px solid rgba(255, 255, 255, 0.40) !important;
-
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  line-height: 1.2 !important;
-  letter-spacing: 0.5px !important;
-  text-transform: uppercase !important;
-
-  margin-left: 12px !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-
-  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.30) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18) !important;
-
-  animation: none !important;
-  vertical-align: middle !important;
+  .cc-chip { max-width: 160px; }
 }
