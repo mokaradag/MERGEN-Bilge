@@ -217,10 +217,16 @@
       const code = cmInstance.getValue();
       navigator.clipboard.writeText(code).then(() => {
         window.showToast('Kod panoya kopyalandı.', 'success');
+        // Simge ve etiket iki saniye "Kopyalandı" durumunu gösterir.
         const i = btn.querySelector('i');
+        const etiket = btn.querySelector('.code-btn-label');
         const originalClass = i.className;
         i.className = 'fas fa-check';
-        setTimeout(() => { i.className = originalClass; }, 2000);
+        if (etiket) etiket.textContent = 'Kopyalandı';
+        setTimeout(() => {
+          i.className = originalClass;
+          if (etiket) etiket.textContent = 'Kopyala';
+        }, 2000);
       });
     } catch (e) {
       console.error("Failed to copy from CodeMirror:", e);

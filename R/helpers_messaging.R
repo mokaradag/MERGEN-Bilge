@@ -76,11 +76,11 @@ create_code_block_html <- function(code, language = "auto") {
        <div class="code-header">
          <span class="code-language">%s</span>
          <div class="code-header-actions">
-           <button class="code-collapse-btn" onclick="toggleCodeCollapse(this)" title="Kodu Daralt/Genişlet">
-             <i class="fas fa-chevron-up"></i>
+           <button type="button" class="code-collapse-btn" onclick="toggleCodeCollapse(this)" title="Kodu daralt veya genişlet" aria-label="Kodu daralt veya genişlet">
+             <i class="fas fa-chevron-up" aria-hidden="true"></i>
            </button>
-           <button class="code-copy-btn" onclick="copyCodeFromCM(this)" title="Kodu Kopyala">
-             <i class="fas fa-copy"></i>
+           <button type="button" class="code-copy-btn" onclick="copyCodeFromCM(this)" title="Kodu kopyala">
+             <i class="fas fa-copy" aria-hidden="true"></i><span class="code-btn-label">Kopyala</span>
            </button>
          </div>
        </div>

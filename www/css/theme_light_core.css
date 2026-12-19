@@ -36,15 +36,19 @@ html[data-theme="light"] .sidebar-menu .treeview-menu {
   background: transparent !important;
 }
 
+/* Açık temada kod blokları da açıktır (--color-code-* belirteçleri). */
 html[data-theme="light"] pre,
 html[data-theme="light"] code {
-  background: #0f1e3d !important;
-  color: #d6e0f5 !important;
-  border-color: rgba(0, 48, 135, 0.18) !important;
+  background: var(--color-code-bg) !important;
+  color: var(--color-code-fg) !important;
+  border-color: var(--color-border) !important;
 }
 
+html[data-theme="light"] pre code { background: transparent !important; }
+
 html[data-theme="light"] p code,
-html[data-theme="light"] li code {
+html[data-theme="light"] li code,
+html[data-theme="light"] td code {
   background: rgba(0, 48, 135, 0.08) !important;
   color: var(--mb-brand-primary-alt) !important;
   padding: 1px 6px;
@@ -370,13 +374,6 @@ html[data-theme="light"] .analysis-detail-select:disabled {
   color: var(--color-muted, #5b6577) !important;
 }
 
-html[data-theme="light"] .code-container {
-  color: #d6e0f5 !important;
-  border-color: rgba(0, 48, 135, 0.18) !important;
-  background: #f6f8fa !important;
-  border: 1px solid #d0d7de !important;
-}
-
 /* Kod başlığı simgeleri: `.message-content i` (markdown italik rengi #c7d2fe)
  * Font Awesome simgesini de boyuyor, açık başlıkta simge okunmuyordu.
  * Simge düğmenin rengini alır; daralt düğmesi kopyala ile aynı renktedir. */
@@ -385,8 +382,8 @@ html[data-theme="light"] .code-header-actions i {
 }
 
 html[data-theme="light"] .hljs {
-  background: #f6f8fa !important;
-  color: #1f2328 !important;
+  background: var(--color-code-bg) !important;
+  color: var(--color-code-fg) !important;
 }
 
 html[data-theme="light"] .hljs-comment,
@@ -429,14 +426,7 @@ html[data-theme="light"] .hljs-title {
 }
 
 html[data-theme="light"] .CodeMirror {
-  background: #f6f8fa !important;
-  color: #1f2328 !important;
-  border-color: var(--color-border, #d8dde7) !important;
-}
-
-html[data-theme="light"] .CodeMirror-gutters {
-  background: #eaeef2 !important;
-  border-right: 1px solid #d0d7de !important;
+  border-color: var(--color-border) !important;
 }
 
 html[data-theme="light"] .CodeMirror-linenumber {

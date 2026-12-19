@@ -116,7 +116,7 @@
     const streamingIndicator = isStreaming
       ? `
             <span class="streaming-indicator">
-              <i class="fas fa-circle-notch"></i> Streaming...
+              <i class="fas fa-circle-notch"></i> Yazılıyor…
             </span>`
       : '';
 

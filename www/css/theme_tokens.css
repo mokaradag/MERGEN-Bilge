@@ -104,8 +104,12 @@
   --color-header-band-icon: rgb(255 255 255 / 0.9);
   --color-table-subhead-bg: color-mix(in oklab, var(--mb-brand-primary) 30%, oklch(26% 0.018 262));
   --color-table-subhead-fg: var(--color-text);
-  --color-code-bg: oklch(16% 0.014 262);
-  --color-code-head-bg: color-mix(in oklab, var(--mb-brand-primary) 45%, oklch(16% 0.014 262));
+  /* Kod yüzeyi: zeminden bir ton koyu, başlık bandı sayfa yüzeyine yakın. */
+  --color-code-bg: oklch(16.5% 0.012 262);
+  --color-code-head-bg: oklch(20.5% 0.013 262);
+  /* One Dark düz metin rengi: düz belirteçler (.cm-property vb.) ile aynı. */
+  --color-code-fg: #abb2bf;
+  --color-code-gutter-fg: oklch(56% 0.016 262);
 
   /* C · Anlamsal durumlar (dolgu + okunur metin tonu) */
   --color-success: oklch(62% 0.16 155);
@@ -185,8 +189,11 @@ html[data-theme="light"] {
   --color-header-band-bg: var(--mb-brand-primary);
   --color-table-subhead-bg: color-mix(in oklab, var(--mb-brand-primary) 11%, white);
   --color-table-subhead-fg: var(--mb-brand-primary);
-  --color-code-bg: oklch(22% 0.03 262);
-  --color-code-head-bg: color-mix(in oklab, var(--mb-brand-primary) 70%, oklch(22% 0.03 262));
+  /* Açık temada kod da açıktır (GitHub Light paleti theme_light_core.css). */
+  --color-code-bg: oklch(98.4% 0.003 262);
+  --color-code-head-bg: oklch(96.2% 0.005 262);
+  --color-code-fg: #1f2328;
+  --color-code-gutter-fg: oklch(55% 0.012 262);
 
   --color-success: oklch(55% 0.15 155);
   --color-warning: oklch(66% 0.16 65);

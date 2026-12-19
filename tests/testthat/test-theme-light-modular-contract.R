@@ -318,7 +318,7 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
 
   bilge_txt <- .read_repo_text_theme_light("www/css/theme_light_bilge_yolac.css")
   # Araç satırları iki temada belirteçlerle çizilir; açık tema dosyası cam
-  # komut kutusunu ve genel koyu pre kuralına karşı araç çıktısı korumasını taşır.
+  # komut kutusunu ve genel pre kuralına karşı araç çıktısı yüzeyini taşır.
   expect_true(grepl(".cc-input-wrapper", bilge_txt, fixed = TRUE),
               info = "Bilge Yolaç cam komut kutusu açık tema kuralı olmalı.")
   expect_true(grepl(".cc-tool-result pre", bilge_txt, fixed = TRUE),

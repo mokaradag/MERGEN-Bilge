@@ -5,9 +5,11 @@
   height: auto !important;
   /* Kısa kod tek satır yüksekliğinde kalır (boş blok alanı bırakılmaz). */
   min-height: 0 !important;
-  background: #1e1e1e !important;
-  color: #abb2bf !important;
+  background: var(--color-code-bg) !important;
+  color: var(--color-code-fg) !important;
   font-family: var(--font-mono) !important;
+  font-size: 13px;
+  line-height: 1.6;
   border-radius: 8px;
 }
 
@@ -18,7 +20,7 @@
 
 .message-content .CodeMirror {
   margin: 16px 0;
-  border: 1px solid #333;
+  border: 1px solid var(--color-border);
 }
 
 /* Kod kabındaki editör: çerçeve ve boşluk kabın kendisinden gelir. */
@@ -74,27 +76,35 @@
 .CodeMirror[data-lang="markdown"] .cm-url,
 .CodeMirror.cm-lang-markdown .cm-url { color: #56b6c2 !important; }
 
-/* Kod katlama stilleri */
+/* Kod katlama: açık işaretler yalnız editör üzerindeyken görünür;
+ * katlanmış satırın işareti her zaman görünür. */
 .CodeMirror-foldgutter {
   width: 1em !important;
 }
 
 .CodeMirror-foldgutter-open,
 .CodeMirror-foldgutter-folded {
-  color: #888 !important;
+  color: var(--color-code-gutter-fg) !important;
   cursor: pointer !important;
   text-align: center;
-  line-height: 1.2;
+  line-height: inherit;
 }
 
 .CodeMirror-foldgutter-open:after {
-  content: "▼" !important;
-  font-size: 10px;
+  content: "▾" !important;
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.CodeMirror:hover .CodeMirror-foldgutter-open:after,
+.CodeMirror-focused .CodeMirror-foldgutter-open:after {
+  opacity: 1;
 }
 
 .CodeMirror-foldgutter-folded:after {
-  content: "▶" !important;
-  font-size: 10px;
+  content: "▸" !important;
+  font-size: 11px;
 }
 
 /* Katlanmış aralığın yer tutucusu (addon/fold/foldcode). Upstream stil mavi
@@ -111,16 +121,17 @@
   cursor: pointer;
 }
 
-/* Tarayıcı uyumluluk düzeltmesi */
+/* Oluk kod yüzeyiyle aynı zemindedir; satır numaraları sönük. */
 .CodeMirror-gutters {
-  background-color: color-mix(in oklab, var(--color-code-head-bg) 16%, var(--color-code-bg)) !important;
-  border-right: 1px solid color-mix(in oklab, white 8%, var(--color-code-bg));
+  background-color: var(--color-code-bg) !important;
+  border-right: 0;
 }
 
 /* Satır numaraları: material-darker #545454 bu olukta okunmuyordu (tema
  * dosyası sonra yüklendiği için seçici ondan daha özgüldür). */
 .CodeMirror.cm-s-material-darker .CodeMirror-linenumber {
-  color: #858585;
+  color: var(--color-code-gutter-fg);
+  padding-left: 10px;
 }
 
 .CodeMirror-linenumbers, 
@@ -192,13 +203,10 @@ html[data-theme="light"] .CodeMirror .CodeMirror-foldmarker {
   background-color: #d8dee4;
 }
 
-/* KÖK NEDEN (CodeMirror-line koyu zemin): CodeMirror her satırı bir
- * <pre class="CodeMirror-line"> öğesi olarak çizer. theme_light_core.css'teki
- * genel `html[data-theme="light"] pre { background:#0f1e3d !important }` kuralı
- * (ham markdown kod blokları için bilinçli koyu) bu satır <pre>'lerini de
- * yakalayıp her satıra koyu zemin + düşük kontrast metin veriyordu. Editör
- * içindeki pre/satırları şeffaflaştırıp rengi devralmaya döndürürüz; böylece
- * .CodeMirror'ın açık zemini ve belirteç renkleri görünür kalır. */
+/* CodeMirror her satırı bir <pre class="CodeMirror-line"> öğesi olarak çizer.
+ * theme_light_core.css'teki genel `html[data-theme="light"] pre` kuralı (ham
+ * kod blokları için zemin ve metin rengi) bu satırlara sızmasın: editör
+ * içindeki pre/satırlar şeffaftır ve belirteç renkleri görünür kalır. */
 html[data-theme="light"] .CodeMirror pre,
 html[data-theme="light"] .CodeMirror-line,
 html[data-theme="light"] .CodeMirror-line-like {

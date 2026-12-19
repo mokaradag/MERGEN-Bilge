@@ -160,9 +160,12 @@ test_that("koyu ve açık tema editör zeminleri çelişmez; satırlar zemini de
   custom <- .cm_read("www", "css", "codemirror-custom.css")
   light <- .cm_read("www", "css", "theme_light_core.css")
 
-  expect_true(grepl("\\.CodeMirror \\{[^}]*background: #1e1e1e !important", custom, perl = TRUE))
-  expect_true(grepl("html\\[data-theme=\"light\"\\] \\.CodeMirror \\{[^}]*background: #f6f8fa !important", light, perl = TRUE))
-  # Açık temadaki genel koyu `pre` kuralı editör satırlarına sızmaz.
+  # Editör zemini tek belirteçten gelir; açık tema ikinci bir zemin tanımlamaz.
+  tokens <- .cm_read("www", "css", "theme_tokens.css")
+  expect_true(grepl("\\.CodeMirror \\{[^}]*background: var\\(--color-code-bg\\) !important", custom, perl = TRUE))
+  expect_false(grepl("html\\[data-theme=\"light\"\\] \\.CodeMirror \\{[^}]*background", light, perl = TRUE))
+  expect_true(grepl("html\\[data-theme=\"light\"\\] \\{[^}]*--color-code-bg: oklch\\(98", tokens, perl = TRUE))
+  # Açık temadaki genel `pre` kuralı editör satırlarına sızmaz.
   expect_true(grepl("html\\[data-theme=\"light\"\\] \\.CodeMirror pre,[^{]*\\{[^}]*background: transparent !important",
                     custom, perl = TRUE))
 

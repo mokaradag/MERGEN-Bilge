@@ -40,6 +40,23 @@
     '<path class="mb-bm-star" d="M16 7.5c.9 4.6 3.4 7.1 8 8-4.6.9-7.1 3.4-8 8-.9-4.6-3.4-7.1-8-8 4.6-.9 7.1-3.4 8-8Z"></path>' +
     '<circle class="mb-bm-dot" cx="23.2" cy="8.8" r="2.2"></circle></svg></span>';
 
+  // Mesaj eylemleri Ana Söyleşi ile aynı düğme dilindedir; işaretleme sabittir.
+  var MESAJ_EYLEMLERI = {
+    user: [['duzenle', 'far fa-pen-to-square', 'Düzenle'], ['kopyala', 'far fa-copy', 'Kopyala']],
+    assistant: [['kopyala', 'far fa-copy', 'Kopyala'], ['yeniden', 'fas fa-arrows-rotate', 'Yeniden çalıştır']]
+  };
+
+  function eylemCubugu(tur) {
+    var liste = MESAJ_EYLEMLERI[tur] || [];
+    var html = '';
+    for (var i = 0; i < liste.length; i++) {
+      html += '<button type="button" class="btn btn-default message-action-btn cc-msg-action" data-cc-eylem="' +
+        liste[i][0] + '" title="' + liste[i][2] + '" aria-label="' + liste[i][2] + '">' +
+        '<i class="' + liste[i][1] + '" aria-hidden="true"></i></button>';
+    }
+    return html ? '<div class="cc-message-actions">' + html + '</div>' : '';
+  }
+
   // Kullanıcı avatarı kenar çubuğundaki fotoğraftan ya da baş harflerden üretilir.
   function kullaniciAvatari() {
     var el = document.createElement('span');
@@ -191,11 +208,14 @@
 
     msgDiv.innerHTML = headerHtml + toolHtml + bodyHtml;
 
+    var baslikEl = msgDiv.querySelector('.cc-message-header');
     if (data.type === 'user') {
       msgDiv.appendChild(kullaniciAvatari());
-    } else if (data.type !== 'error') {
-      var baslikEl = msgDiv.querySelector('.cc-message-header');
-      if (baslikEl) baslikEl.insertAdjacentHTML('afterbegin', MARKA_AVATARI);
+    } else if (data.type !== 'error' && baslikEl) {
+      baslikEl.insertAdjacentHTML('afterbegin', MARKA_AVATARI);
+    }
+    if (data.type !== 'error' && baslikEl) {
+      baslikEl.insertAdjacentHTML('beforeend', eylemCubugu(data.type === 'user' ? 'user' : 'assistant'));
     }
 
     // Araç sonuçlarını varsayılan olarak GÖSTER (kullanıcı kapatabilir)
@@ -228,6 +248,35 @@
   window.MergenClaudeCode = window.MergenClaudeCode || {};
   window.MergenClaudeCode.addMessage = addMessage;
   window.MergenClaudeCode.markaAvatari = MARKA_AVATARI;
+  window.MergenClaudeCode.eylemCubugu = eylemCubugu;
+
+  // Mesaj eylemleri: kopyala, komutu düzenlemek için kutuya al, önceki
+  // komutu mevcut Çalıştır düğmesiyle yeniden çalıştır (yeni sunucu yolu yok).
+  document.addEventListener('click', function(e) {
+    var btn = e.target.closest('.cc-msg-action');
+    var mesaj = btn && btn.closest('.cc-message');
+    var kap = mesaj && mesaj.closest('.claude-code-container');
+    if (!kap) return;
+    var kutu = kap.querySelector('.cc-prompt-input');
+    var govde = mesaj.querySelector('.cc-message-body');
+    var eylem = btn.getAttribute('data-cc-eylem');
+    if (eylem === 'kopyala' && govde && window.copyMessageContent) {
+      window.copyMessageContent(btn, (govde.innerText || '').trim());
+    } else if (eylem === 'duzenle' && kutu && govde) {
+      kutu.value = (govde.innerText || '').trim();
+      kutu.dispatchEvent(new Event('input', { bubbles: true }));
+      kutu.focus();
+    } else if (eylem === 'yeniden' && kutu) {
+      var onceki = mesaj.previousElementSibling;
+      while (onceki && !onceki.classList.contains('cc-message-user')) onceki = onceki.previousElementSibling;
+      var calistir = kap.querySelector('.cc-run-btn');
+      var komut = onceki && onceki.querySelector('.cc-message-body');
+      if (!komut || !calistir || calistir.disabled) return;
+      kutu.value = (komut.innerText || '').trim();
+      kutu.dispatchEvent(new Event('input', { bubbles: true }));
+      calistir.click();
+    }
+  });
 
   // -------------------------------------------------------------------------
   // PROMPT DEĞER OKUMA YARDIMCISI

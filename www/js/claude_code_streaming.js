@@ -512,6 +512,13 @@
         }
       }
 
+      // Mesaj eylemleri (kopyala, yeniden çalıştır) akış bitince eklenir.
+      var eylemBasligi = streamingMsg.querySelector('.cc-message-header');
+      var mcc = window.MergenClaudeCode;
+      if (eylemBasligi && mcc && mcc.eylemCubugu && !streamingMsg.querySelector('.cc-message-actions')) {
+        eylemBasligi.insertAdjacentHTML('beforeend', mcc.eylemCubugu('assistant'));
+      }
+
       // ARAÇ KULLANIMLARI bölümünü güvene al:
       // Canlı akış chunk'ları araç bloklarını eksik veya hiç yayınlamadıysa
       // ya da on-prem LLM proxy varyantı tool_use'ları farklı biçimde
