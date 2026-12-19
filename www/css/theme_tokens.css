@@ -36,6 +36,11 @@
   --mb-brand-motif-teal: #2a97a0;
   --mb-brand-motif-orange: var(--mb-brand-accent);
 
+  /* Shiny meşgul göstergesi: üst kenardaki ince nabız marka turuncusudur
+     (varsayılan mor-pembe Bootstrap gradyanı yerine). */
+  --shiny-pulse-background: linear-gradient(90deg, transparent, var(--mb-brand-accent-2), transparent);
+  --shiny-pulse-height: 2px;
+
   /* --- Yazı biçimi: yalnız yerel sistem yazıları; indirme yoktur --- */
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;

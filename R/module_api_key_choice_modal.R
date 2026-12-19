@@ -1,7 +1,7 @@
 # ==============================================================================
 # Dosya Yolu: R/module_api_key_choice_modal.R
 # Açıklama:   Kişisel API anahtarı olmayan, kimliği doğrulanmış kullanıcıya
-#             gösterilen premium "API Anahtarı Seçimi" onboarding modalının
+#             gösterilen "API Anahtarı Seçimi" onboarding modalının
 #             saf UI yardımcıları. İki yol sunar:
 #               1) Kişisel API anahtarı al/gir (mevcut güvenli kayıt akışı)
 #               2) Varsayılan kurum anahtarıyla devam et (sunucu yönetimli)
@@ -37,15 +37,16 @@ api_key_choice_request_url <- function(service_desk = NULL) {
 .api_key_choice_personal_card <- function(ns,
                                           request_url = "",
                                           recommended = FALSE) {
+  # Talep bağlantısı "önce talep etmeniz gerekir" satırında durur; eylem
+  # satırında yalnız Temizle ve Kaydet kalır.
   request_action <- if (nzchar(request_url)) {
     tags$a(
       href   = request_url,
       target = "_blank",
       rel    = "noopener noreferrer",
-      class  = "akc-btn akc-btn--ghost",
-      role   = "button",
-      icon("external-link-alt"),
-      tags$span("API Anahtarı Talep Et")
+      class  = "akc-link",
+      "API Anahtarı Talep Et",
+      icon("external-link-alt")
     )
   } else {
     NULL
@@ -54,18 +55,16 @@ api_key_choice_request_url <- function(service_desk = NULL) {
   div(
     class = "akc-card akc-card--personal",
     `data-akc-card` = "personal",
-    div(class = "akc-card-glow", `aria-hidden` = "true"),
-    if (isTRUE(recommended)) {
-      div(class = "akc-ribbon", tags$span("Önerilen"))
-    } else {
-      NULL
-    },
     div(
       class = "akc-card-head",
-      div(class = "akc-card-icon akc-card-icon--personal", `aria-hidden` = "true"),
+      span(class = "akc-card-icon", `aria-hidden` = "true", icon("key")),
       div(
         class = "akc-card-title-wrap",
-        tags$h3(class = "akc-card-title", "Kişisel API Anahtarı"),
+        tags$h3(
+          class = "akc-card-title",
+          "Kişisel API Anahtarı",
+          if (isTRUE(recommended)) tags$span(class = "akc-tag", "Önerilen") else NULL
+        ),
         tags$p(
           class = "akc-card-sub",
           "Size özel kota, daha iyi izlenebilirlik ve daha yüksek kullanım kontrolü sağlar."
@@ -74,13 +73,17 @@ api_key_choice_request_url <- function(service_desk = NULL) {
     ),
     tags$ul(
       class = "akc-list akc-list--pro",
-      tags$li(icon("check-circle"), tags$span("Kişisel kullanım ve hesap verebilirlik")),
-      tags$li(icon("check-circle"), tags$span("Yoğun kullanımda daha istikrarlı deneyim")),
-      tags$li(icon("check-circle"), tags$span("Kurumsal güvenlik modeliyle uyumlu"))
+      tags$li(icon("check"), tags$span("Kişisel kullanım ve hesap verebilirlik")),
+      tags$li(icon("check"), tags$span("Yoğun kullanımda daha istikrarlı deneyim")),
+      tags$li(icon("check"), tags$span("Kurumsal güvenlik modeliyle uyumlu"))
     ),
     tags$ul(
       class = "akc-list akc-list--con",
-      tags$li(icon("info-circle"), tags$span("Önce API anahtarı talep etmeniz gerekir"))
+      tags$li(
+        icon("info-circle"),
+        tags$span("Önce API anahtarı talep etmeniz gerekir"),
+        request_action
+      )
     ),
     # Anahtar giriş alanı her zaman görünür ve kullanıma hazırdır; JS'e
     # bağımlı bir "aç/kapa" davranışı yoktur. Böylece kullanıcı anahtarını
@@ -121,15 +124,14 @@ api_key_choice_request_url <- function(service_desk = NULL) {
 	),
     div(
       class = "akc-card-actions",
-      request_action,
       actionButton(
         ns("api_key_clear_btn"),
-        label = tagList(icon("eraser"), "Temizle"),
+        label = "Temizle",
         class = "akc-btn akc-btn--ghost"
       ),
       actionButton(
         ns("api_key_save_btn"),
-        label = tagList(icon("save"), "Kaydet ve Devam Et"),
+        label = "Kaydet ve Devam Et",
         class = "akc-btn akc-btn--primary"
       )
     )
@@ -143,10 +145,9 @@ api_key_choice_request_url <- function(service_desk = NULL) {
   div(
     class = "akc-card akc-card--corporate",
     `data-akc-card` = "corporate",
-    div(class = "akc-card-glow", `aria-hidden` = "true"),
     div(
       class = "akc-card-head",
-      div(class = "akc-card-icon akc-card-icon--corporate", `aria-hidden` = "true"),
+      span(class = "akc-card-icon", `aria-hidden` = "true", icon("building")),
       div(
         class = "akc-card-title-wrap",
         tags$h3(class = "akc-card-title", "Varsayılan Kurum Anahtarı"),
@@ -158,9 +159,9 @@ api_key_choice_request_url <- function(service_desk = NULL) {
     ),
     tags$ul(
       class = "akc-list akc-list--pro",
-      tags$li(icon("check-circle"), tags$span("Hemen kullanmaya başlayın")),
-      tags$li(icon("check-circle"), tags$span("Yönetici ve hızlı deneme senaryoları için pratik")),
-      tags$li(icon("check-circle"), tags$span("Anahtar cihazınıza veya tarayıcıya yazılmaz"))
+      tags$li(icon("check"), tags$span("Hemen kullanmaya başlayın")),
+      tags$li(icon("check"), tags$span("Yönetici ve hızlı deneme senaryoları için pratik")),
+      tags$li(icon("check"), tags$span("Anahtar cihazınıza veya tarayıcıya yazılmaz"))
     ),
     tags$ul(
       class = "akc-list akc-list--con",
@@ -171,14 +172,14 @@ api_key_choice_request_url <- function(service_desk = NULL) {
       class = "akc-card-actions akc-card-actions--single",
       actionButton(
         ns("api_key_use_default_btn"),
-        label = tagList(icon("bolt"), "Kurum Anahtarı ile Devam Et"),
-        class = "akc-btn akc-btn--corporate"
+        label = "Kurum Anahtarı ile Devam Et",
+        class = "akc-btn akc-btn--secondary"
       )
     )
   )
 }
 
-# Premium iki yollu (veya tek yollu) modal içeriğini üretir. Saf UI;
+# İki yollu (veya tek yollu) modal içeriğini üretir. Saf UI;
 # yan etkisi yoktur. default_available FALSE iken yalnızca kişisel anahtar
 # yolu gösterilir ve kurumsal seçenek sunulmaz.
 api_key_choice_modal_dialog <- function(ns,
@@ -190,11 +191,7 @@ api_key_choice_modal_dialog <- function(ns,
 
   if (default_available) {
     title_text <- "MERGEN Bilge için API Anahtarı Seçimi"
-    subtitle_text <- paste(
-      "Başlamak için iki güvenli yolunuz var. İsterseniz kişisel anahtarınızı",
-      "kullanabilir, isterseniz kurumun varsayılan anahtarıyla hemen devam",
-      "edebilirsiniz."
-    )
+    subtitle_text <- "Kişisel anahtarınızı girin ya da kurum anahtarıyla hemen başlayın."
     close_label <- "Daha Sonra Karar Ver"
   } else {
     title_text <- "MERGEN Bilge için API Anahtarı Gerekli"
@@ -218,42 +215,23 @@ api_key_choice_modal_dialog <- function(ns,
     if (default_available) .api_key_choice_corporate_card(ns) else NULL
   )
 
+  # Sade kabuk: marka işareti, başlık, kartlar ve alt satır. Dekoratif
+  # arka plan katmanı veya medya yoktur.
+  marka <- if (exists("mb_brand_mark_svg", mode = "function")) {
+    span(class = "akc-mark", `aria-hidden` = "true", mb_brand_mark_svg())
+  } else {
+    NULL
+  }
   shell <- div(
     class = "akc-shell",
-    # Dekoratif katmanlar: tamamen yerel SVG/video + CSS gradyanları. Hepsi
-    # eksik olsa bile CSS gradyan tabanı görünmeye devam eder (zarif geri
-    # düşüş). Hiçbir uzak/CDN kaynağı kullanılmaz.
-    #
-    # Arka plan videosu OPSİYONEL ve YERELDİR. Dosya
-    # www/assets/api-key-choice/backdrop.mp4 mevcutsa oynatılır; yoksa
-    # poster (yerel SVG) ve altındaki gradyan katmanı görünür kalır.
-    # Boolean video öznitelikleri açık string olarak verilir; bazı
-    # htmltools/Shiny sürümlerinde NA öznitelik render'ı tutarsız olabilir.
-    # autoplay + muted + playsinline tarayıcıların sessiz otomatik oynatma
-    # kuralını karşılar.
-    tags$video(
-      class = "akc-video",
-      `aria-hidden` = "true",
-      tabindex = "-1",
-      autoplay = "autoplay",
-      muted = "muted",
-      loop = "loop",
-      playsinline = "playsinline",
-      preload = "auto",
-      poster = "assets/api-key-choice/backdrop-poster.svg",
-      tags$source(
-        src = "assets/api-key-choice/backdrop.mp4",
-        type = "video/mp4"
-      )
-    ),
-    div(class = "akc-bg", `aria-hidden` = "true"),
-    div(class = "akc-aurora", `aria-hidden` = "true"),
-    div(class = "akc-scrim", `aria-hidden` = "true"),
     tags$header(
       class = "akc-header",
-      div(class = "akc-emblem", `aria-hidden` = "true"),
-      tags$h2(id = ns("api_key_choice_title"), class = "akc-title", title_text),
-      tags$p(class = "akc-subtitle", subtitle_text)
+      marka,
+      div(
+        class = "akc-header-text",
+        tags$h2(id = ns("api_key_choice_title"), class = "akc-title", title_text),
+        tags$p(class = "akc-subtitle", subtitle_text)
+      )
     ),
     cards,
     div(
@@ -282,8 +260,7 @@ api_key_choice_modal_dialog <- function(ns,
         class = "akc-foot-end",
         tags$p(
           class = "akc-foot-note",
-          icon("info-circle"),
-          tags$span("Daha sonra Ayarlar > Yapılandırma üzerinden tekrar açabilirsiniz.")
+          "Daha sonra Ayarlar > Yapılandırma üzerinden tekrar açabilirsiniz."
         ),
         tags$button(
           type = "button",

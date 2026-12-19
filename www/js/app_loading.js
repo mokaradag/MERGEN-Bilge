@@ -2,10 +2,9 @@
 // Dosya Yolu: www/js/app_loading.js
 // Açıklama: Açılış yükleme ekranı denetleyicisi. Gerçek boot olaylarını
 //   (Shiny bağlantısı, kimlik doğrulama, oturum kurulumu, dosya/sohbet/medya
-//   hazırlığı) kontrol noktası olarak izler, yedigen ilerleme halkasını
-//   0'dan 100'e MONOTON ve saat yönünde doldurur, yüzde göstergesini
-//   günceller, akan kod katmanını başlatır ve karşılama ekranı varlıklarını
-//   önceden yükler.
+//   hazırlığı) kontrol noktası olarak izler, ince ilerleme çizgisini
+//   0'dan 100'e MONOTON doldurur, yüzde göstergesini günceller ve
+//   karşılama ekranı varlıklarını önceden yükler.
 //
 //   Önemli: İlerleme yalnızca server tarafından gönderilen
 //   "bootReadinessCheckpoint" mesajlarıyla ilerler ve YALNIZCA tüm zorunlu
@@ -137,7 +136,7 @@
 
   var statusText = overlay.querySelector(".alo-status-text");
   var readoutNum = overlay.querySelector(".alo-readout-num");
-  var progressHept = document.getElementById("alo-progress-hept");
+  var progressLine = document.getElementById("alo-progress-line");
 
   // Giriş animasyonu tercihini oku
   try {
@@ -151,13 +150,12 @@
     document.documentElement.classList.add("mergen-skip-intro");
   }
 
-  // İlerleme yedigeni pathLength="100" ile ölçeklenir: stroke-dashoffset
-  // 100 -> boş, 0 -> tam çevre. Köşeler saat yönünde sıralı olduğundan
-  // halka tepeden başlayarak saat yönünde dolar.
+  // İlerleme çizgisi pathLength="100" ile ölçeklenir: stroke-dashoffset
+  // 100 -> boş, 0 -> tam; çizgi soldan sağa dolar.
   function applyProgress() {
     var p = displayPct < 0 ? 0 : (displayPct > 100 ? 100 : displayPct);
-    if (progressHept) {
-      progressHept.style.strokeDashoffset = String(100 - p);
+    if (progressLine) {
+      progressLine.style.strokeDashoffset = String(100 - p);
     }
     if (readoutNum) {
       readoutNum.textContent = String(Math.round(p));
@@ -172,7 +170,7 @@
       displayPct = targetPct;
       applyProgress();
       rafId = null;
-      // Ekran ancak yedigen tam %100 dolduktan sonra erimeye başlar. Kabuk
+      // Ekran ancak çizgi tam %100 dolduktan sonra erimeye başlar. Kabuk
       // kapısı da tam bu anda bırakılır: gösterilen değer %100'ü okumadan
       // kenar çubuğu hiçbir karede boyanamaz.
       if (finished && displayPct >= 99.95 && !fadeStarted) {
@@ -499,11 +497,6 @@
       window.cancelAnimationFrame(rafId);
       rafId = null;
     }
-    try {
-      if (window.MergenLoadingCodestream) {
-        window.MergenLoadingCodestream.stop();
-      }
-    } catch (e) {}
     var holder = overlay.querySelector(".alo-preload");
     if (holder && holder.parentNode) {
       holder.parentNode.removeChild(holder);
@@ -539,7 +532,7 @@
         }
       } catch (e) {}
     }
-    // İlerleme kesin olarak %100'e sürülür; ekran yalnızca yedigen tamamen
+    // İlerleme kesin olarak %100'e sürülür; ekran yalnızca çizgi tamamen
     // dolduktan sonra progressFrame içinden eritilir.
     setTarget(100);
     // Gösterge zaten %100'deyse de (iptal edilen kapanıştan sonra yeniden hazır)
@@ -669,13 +662,6 @@
     setStage("boot");
     installBootReadinessHandler();
     installLaneResolutionHook();
-
-    if (window.MergenLoadingCodestream) {
-      var stream = overlay.querySelector(".alo-codestream");
-      if (stream) {
-        window.MergenLoadingCodestream.start(stream);
-      }
-    }
 
     detectSso();
   }

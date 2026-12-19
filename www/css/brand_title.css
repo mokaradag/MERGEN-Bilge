@@ -111,12 +111,7 @@ html[data-theme="light"] {
   font-weight: var(--mergen-brand-secondary-weight);
   letter-spacing: var(--mergen-brand-secondary-letter-spacing);
   text-transform: none;
-  /* Açılış ekranında "Bilge" cyan -> mavi gradyan; loading sahnesinin
-   * mavi/teal/orange paletiyle uyumlu yumuşak vurgu. */
-  background: var(--mergen-brand-accent-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  /* Renk app_loading.css'te: üst çubuktaki gibi düz turuncu "Bilge". */
 }
 
 /* 3) Deep-space animasyon marka yazısı (.deep-space-title)

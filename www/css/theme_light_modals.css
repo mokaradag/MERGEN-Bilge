@@ -353,10 +353,12 @@ html[data-theme="light"] .modal-dialog .modal-body {
   color: var(--color-text, #0f1c33) !important;
 }
 
-html[data-theme="light"] .modal-dialog .modal-body p:not(.modal-lead),
-html[data-theme="light"] .modal-dialog .modal-body li,
-html[data-theme="light"] .modal-dialog .modal-body label,
-html[data-theme="light"] .modal-dialog .modal-body span {
+/* API anahtarı seçim penceresi metin hiyerarşisini tema belirteçleriyle
+   kendisi kurar; kalıtım kuralı ona uygulanmaz. */
+html[data-theme="light"] .modal-dialog .modal-body p:not(.modal-lead):not(.api-key-choice-modal-root *),
+html[data-theme="light"] .modal-dialog .modal-body li:not(.api-key-choice-modal-root *),
+html[data-theme="light"] .modal-dialog .modal-body label:not(.api-key-choice-modal-root *),
+html[data-theme="light"] .modal-dialog .modal-body span:not(.api-key-choice-modal-root *) {
   color: inherit;
 }
 

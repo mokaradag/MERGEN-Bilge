@@ -81,11 +81,16 @@ createStartupScreenUI <- function() {
 }
 
 #' Şirket logosu (sol üst köşe)
+#' @description Logo yalnız kurum sunucusunda bulunur; yoksa alan gizlenir.
 #' @return tags$div
 .startup_company_logo <- function() {
   tags$div(
     class = "deep-space-company-logo",
-    tags$img(src = "img/company_logo.svg", alt = "Şirket Logosu")
+    tags$img(
+      src = "img/company_logo.svg",
+      alt = "Şirket Logosu",
+      onerror = "this.parentNode.hidden = true;"
+    )
   )
 }
 

@@ -145,6 +145,17 @@ testthat::test_that("api_key_choice_modal_dialog varsayılan anahtar YOKKEN tekl
   testthat::expect_false(grepl("a-api_key_use_default_btn", txt, fixed = TRUE))
 })
 
+testthat::test_that("Önerilen etiketi yalnız kurum anahtarı seçeneği varken kişisel kartta görünür", {
+  env <- .akc_src()
+  iki_yol <- .akc_text(env$api_key_choice_modal_dialog(NS("a"), default_available = TRUE))
+  tek_yol <- .akc_text(env$api_key_choice_modal_dialog(NS("a"), default_available = FALSE))
+  testthat::expect_true(grepl("<span class=\"akc-tag\">Önerilen</span>", iki_yol, fixed = TRUE))
+  testthat::expect_false(grepl("akc-tag", tek_yol, fixed = TRUE))
+  # Kartlar dekoratif katman taşımaz; simgeler erişilebilirlik ağacından gizlidir.
+  testthat::expect_false(grepl("akc-card-glow", iki_yol, fixed = TRUE))
+  testthat::expect_true(grepl("<span class=\"akc-card-icon\" aria-hidden=\"true\">", iki_yol, fixed = TRUE))
+})
+
 testthat::test_that("api_key_choice_modal_dialog çağıranın başlığını korur", {
   env <- .akc_src()
   txt <- .akc_text(env$api_key_choice_modal_dialog(NS("a"), default_available = TRUE,

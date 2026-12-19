@@ -3,7 +3,7 @@
  * Açıklama: API Anahtarı Seçim Modalı için küçük istemci tarafı yardımcıları.
  *
  *           ÖNEMLİ: Modalın KRİTİK davranışları (anahtar girişi, merkezleme,
- *           arka plan bulanıklığı, animasyonlar, video) tamamen R/CSS/HTML ile
+ *           arka plan bulanıklığı, giriş hareketi) tamamen R/CSS/HTML ile
  *           çalışır ve bu dosyaya BAĞIMLI DEĞİLDİR. Bu dosya yalnızca
  *           "Bu ekranı bir daha gösterme" kolaylık tercihini yönetir:
  *             1) Tercihi kullanıcı etiketine özgü ayrı localStorage anahtarında

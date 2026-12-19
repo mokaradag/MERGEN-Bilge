@@ -5,11 +5,9 @@
 #           çağrılmıyordu.
 #
 #           Kapsananlar:
-#           - app_loading_heptagon_points(): saf geometri; düzgün yedigen köşe
-#             noktalarını "x,y x,y ..." biçiminde döndürür.
 #           - app_loading_asset(): www altındaki bir varlığı UTF-8 metin olarak
 #             okur, UTF-8 BOM'unu ayıklar, eksik dosyada uyarıp "" döndürür.
-#           - app_loading_mark_svg(): saf SVG amblem işaretlemesi.
+#           - app_loading_progress_svg(): ince ilerleme çizgisi işaretlemesi.
 #           - appLoadingUI(): açılış katmanı UI yapısı (id/sınıf/erişilebilirlik).
 #
 #           Ağ/DB/LLM/tarayıcı GEREKMEZ. Varlık okuma testleri geçici dizinlerde
@@ -30,41 +28,6 @@
   )
   env
 }
-
-# ------------------------------------------------------------------------------
-# app_loading_heptagon_points
-# ------------------------------------------------------------------------------
-testthat::test_that("app_loading_heptagon_points tam 7 köşe noktası döndürür", {
-  env <- .source_app_loading_for_test()
-  noktalar <- env$app_loading_heptagon_points(80)
-  parcalar <- strsplit(noktalar, " ", fixed = TRUE)[[1]]
-  testthat::expect_length(parcalar, 7L)
-  # Her parça "x,y" biçiminde iki ondalık sayı içermeli.
-  testthat::expect_true(all(grepl("^-?[0-9]+\\.[0-9]{2},-?[0-9]+\\.[0-9]{2}$", parcalar)))
-})
-
-testthat::test_that("app_loading_heptagon_points r=0 için tüm noktaları merkeze toplar", {
-  env <- .source_app_loading_for_test()
-  noktalar <- env$app_loading_heptagon_points(0, cx = 120, cy = 120)
-  parcalar <- strsplit(noktalar, " ", fixed = TRUE)[[1]]
-  # Yarıçap sıfırsa yedi köşe de merkez (120.00,120.00) olur.
-  testthat::expect_true(all(parcalar == "120.00,120.00"))
-})
-
-testthat::test_that("app_loading_heptagon_points ilk köşeyi tepe-yukarı (cy - r) konumlandırır", {
-  env <- .source_app_loading_for_test()
-  # vx[1]=0, vy[1]=-1 => ilk köşe (cx, cy - r).
-  noktalar <- env$app_loading_heptagon_points(100, cx = 120, cy = 120)
-  ilk <- strsplit(noktalar, " ", fixed = TRUE)[[1]][1]
-  testthat::expect_identical(ilk, "120.00,20.00")
-})
-
-testthat::test_that("app_loading_heptagon_points özel merkez koordinatlarını uygular", {
-  env <- .source_app_loading_for_test()
-  noktalar <- env$app_loading_heptagon_points(0, cx = 50, cy = 75)
-  parcalar <- strsplit(noktalar, " ", fixed = TRUE)[[1]]
-  testthat::expect_true(all(parcalar == "50.00,75.00"))
-})
 
 # ------------------------------------------------------------------------------
 # app_loading_asset
@@ -164,30 +127,31 @@ testthat::test_that("app_loading_asset repo kökündeki gerçek CSS varlığın�
 })
 
 # ------------------------------------------------------------------------------
-# app_loading_mark_svg
+# app_loading_progress_svg
 # ------------------------------------------------------------------------------
-testthat::test_that("app_loading_mark_svg ilerleme halkalı SVG amblemini üretir", {
+testthat::test_that("app_loading_progress_svg boş başlayan ölçekli ilerleme çizgisi üretir", {
   env <- .source_app_loading_for_test()
-  svg <- env$app_loading_mark_svg()
+  svg <- env$app_loading_progress_svg()
   testthat::expect_true(grepl("<svg", svg, fixed = TRUE))
-  testthat::expect_true(grepl("viewBox=\"0 0 240 240\"", svg, fixed = TRUE))
-  # İlerleme poligonu 0-100 birime ölçeklenir (pathLength=100, başlangıç boş).
+  # Dolgu çizgisi 0-100 birime ölçeklenir ve ilk boyamada boştur.
+  testthat::expect_true(grepl("id=\"alo-progress-line\"", svg, fixed = TRUE))
   testthat::expect_true(grepl("pathLength=\"100\"", svg, fixed = TRUE))
+  testthat::expect_true(grepl("stroke-dasharray=\"100\"", svg, fixed = TRUE))
   testthat::expect_true(grepl("stroke-dashoffset=\"100\"", svg, fixed = TRUE))
-  testthat::expect_true(grepl("aloProgressGrad", svg, fixed = TRUE))
-  # Erişilebilirlik: dekoratif amblem aria-hidden olmalı.
+  # İz ve dolgu: iki çizgi; dekoratif olduğu için erişilebilirlik ağacından gizli.
+  testthat::expect_identical(length(gregexpr("<line", svg, fixed = TRUE)[[1]]), 2L)
   testthat::expect_true(grepl("aria-hidden=\"true\"", svg, fixed = TRUE))
+  testthat::expect_false(grepl("<polygon", svg, fixed = TRUE))
 })
 
-testthat::test_that("app_loading_mark_svg iç içe dört yedigen poligonu içerir", {
-  env <- .source_app_loading_for_test()
-  svg <- env$app_loading_mark_svg()
-  # outer/track/progress/inner = 4 poligon.
-  poligon_sayisi <- length(gregexpr("<polygon", svg, fixed = TRUE)[[1]])
-  testthat::expect_identical(poligon_sayisi, 4L)
-  # İlerleme poligonunun noktaları gerçek yedigen üreticisinden gelmeli (r=80).
-  beklenen <- env$app_loading_heptagon_points(80)
-  testthat::expect_true(grepl(beklenen, svg, fixed = TRUE))
+testthat::test_that("app_loading.js ilerlemeyi yeni çizgi kimliğine uygular", {
+  js <- paste(readLines(file.path(resolve_repo_root_for_tests(), "www", "js", "app_loading.js"),
+                        warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  testthat::expect_true(grepl("getElementById(\"alo-progress-line\")", js, fixed = TRUE))
+  testthat::expect_true(grepl("progressLine.style.strokeDashoffset = String(100 - p);", js, fixed = TRUE))
+  testthat::expect_false(grepl("alo-progress-hept", js, fixed = TRUE))
+  # Yükleme ekranında akan kod katmanı başlatılmaz.
+  testthat::expect_false(grepl("alo-codestream", js, fixed = TRUE))
 })
 
 # ------------------------------------------------------------------------------
@@ -212,4 +176,11 @@ testthat::test_that("appLoadingUI açılış katmanı yapısını ve marka metni
   # Yükleme amblemi (alo-mark) ve okunabilir yüzde göstergesi yer almalı.
   testthat::expect_true(grepl("alo-mark", html, fixed = TRUE))
   testthat::expect_true(grepl("alo-readout-num", html, fixed = TRUE))
+  testthat::expect_true(grepl("id=\"alo-progress-line\"", html, fixed = TRUE))
+  # Sade zemin: sürekli dekoratif katmanlar yok.
+  for (sinif in c("alo-aurora", "alo-stars", "alo-corner", "alo-vignette", "alo-codestream", "mlane-card-glow")) {
+    testthat::expect_false(grepl(sinif, html, fixed = TRUE), info = sinif)
+  }
+  # Eksik şirket logosu kırık görsel yerine alanıyla birlikte gizlenir.
+  testthat::expect_true(grepl("onerror=\"this.parentNode.hidden = true;\"", html, fixed = TRUE))
 })

@@ -120,10 +120,7 @@ admin_doc_registry <- function() {
       docs = list(
         belge("threejs_assets", "Three.js Yerel Dosyaları",
               "www/lib/threejs/INDIRME_TALIMATLARI.md",
-              "Three.js yerel dosyalarının indirme talimatları."),
-        belge("api_key_assets", "API Anahtarı Modalı Varlıkları",
-              "www/assets/api-key-choice/README.md",
-              "API anahtarı seçim modalının yerel görsel/medya varlıkları.")
+              "Three.js yerel dosyalarının indirme talimatları.")
       )
     ),
     list(
