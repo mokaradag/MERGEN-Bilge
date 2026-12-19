@@ -259,16 +259,6 @@ ui_asset_ownership_zones <- list(
     )
   ),
 
-  arac_arka_plan = list(
-    title = "Araç bağlamsal arka plan animasyonları",
-    owner_seam = "kimlik_sso",
-    css_groups = character(0),
-    js_groups = character(0),
-    css = c("css/tool_backgrounds.css"),
-    js = c("js/tool_backgrounds_snippets.js", "js/tool_backgrounds.js"),
-    guard_tests = c("tests/testthat/test-tool-backgrounds-contract.R")
-  ),
-
   ses_yasam_dongusu = list(
     title = "TTS/STT/müzik ses yaşam döngüsü ve AI Uzman",
     owner_seam = "medya_ses",
@@ -475,18 +465,6 @@ ui_asset_unmanifested_ownership <- list(
   "js/app_loading_lane.js" = list(
     owner_seam = "kimlik_sso",
     reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer (başlangıç şeridi çözümleyici + ilk açılış seçicisi)."
-  ),
-  "js/app_loading_codestream.js" = list(
-    owner_seam = "kimlik_sso",
-    reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer."
-  ),
-  "js/app_loading_snippets.js" = list(
-    owner_seam = "kimlik_sso",
-    reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer."
-  ),
-  "js/app_loading_content.js" = list(
-    owner_seam = "kimlik_sso",
-    reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer."
   ),
   "js/app_loading_media.js" = list(
     owner_seam = "kimlik_sso",

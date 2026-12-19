@@ -179,18 +179,6 @@ storageObserversInit <- function(input, session, output, values, settings_data,
     )
     if (length(geri_yuklenen) == 0) return(invisible(NULL))
     if (length(values$messages) == 0) {
-
-      # localStorage'dan geçmiş sohbet geri yüklenirken araç bağlamlı arka
-      # plan animasyonu temizlenir; eski sohbet bağlamı yeni bir araç
-      # tanıtımı değildir.
-      tryCatch(
-        session$sendCustomMessage("setToolBackgroundFamily", list(
-          clear = TRUE,
-          reason = "load_chat_from_storage"
-        )),
-        error = function(e) invisible(NULL)
-      )
-
       removeUI(selector = "#chat_content_container > *", multiple = TRUE)
       
       mergen_clear_welcome_for_send_message(session, values)

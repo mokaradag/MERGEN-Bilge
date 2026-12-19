@@ -568,8 +568,8 @@ kimliğini gösterir (guard testleri ve odaklı doğrulama komutları orada da l
   `config_ui_asset_zone_validators.R`'de (312/10). Sıradaki repo-geneli yakın-bütçe
   adayları artık daha çok frontend yoğunluk dosyalarıdır; R tarafında `R/helpers_claude_code_process.R`
   (665/20) yalnızca taze raporda gerçek riskse seçilmeli. Frontend tarafında modern welcome split sonrası en yoğun adaylar
-  `www/js/shiny_message_handlers.js` (Shiny handler yoğunluğu; `initModernWelcome` modern handler sahibi olarak korunur), `www/js/claude_code.js`
-  (Shiny handler yoğunluğu) ve `www/js/tool_backgrounds.js` (fonksiyon yoğunluğu).
+  `www/js/shiny_message_handlers.js` (Shiny handler yoğunluğu; `initModernWelcome` modern handler sahibi olarak korunur) ve `www/js/claude_code.js`
+  (Shiny handler yoğunluğu).
 
 ---
 

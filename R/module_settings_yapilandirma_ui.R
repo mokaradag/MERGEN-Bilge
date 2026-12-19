@@ -328,12 +328,6 @@ settingsYapilandirmaUIImpl <- function(id) {
                 class = "checkbox-item",
                 `data-settings-tooltip` = "Yanıtları tamamlanmayı beklemeden akış halinde gösterir.",
                 checkboxInput(ns("enable_streaming"), "Akış Modu", value = TRUE)
-              ),
-              # Araç bağlamlı sohbet arka plan animasyonları açma/kapama anahtarı.
-              div(
-                class = "checkbox-item",
-                `data-settings-tooltip` = "Araç sohbetlerinde heptagon ve bağlama uygun arka plan parçacıklarını gösterir.",
-                checkboxInput(ns("enable_tool_backgrounds"), "Araç Arka Plan Animasyonları", value = TRUE)
               )
             )
           ),

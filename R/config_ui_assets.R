@@ -76,7 +76,6 @@ ui_asset_css_groups <- list(
       "css/components.css",
       "css/brand_title.css",
       "css/sidebar_user_panel.css",
-      "css/tool_backgrounds.css",
       "css/code_highlighting.css",
       "css/datatables.css",
       "css/chat_messages.css",
@@ -213,9 +212,7 @@ ui_asset_js_groups <- list(
     "js/streaming_manager.js",
     "js/premium_reasoning.js",
     "js/toast.js",
-    "js/layout-manager.js",
-    "js/tool_backgrounds_snippets.js",
-    "js/tool_backgrounds.js"
+    "js/layout-manager.js"
   ),
   deferred = ui_asset_flatten_groups(list(
     code_and_tables = c(
@@ -330,7 +327,6 @@ ui_asset_js_order_rules <- list(
   c("js/streaming_markdown_safety.js", "js/markdown-parser.js"),
   c("js/streaming_markdown_safety.js", "js/streaming_manager.js"),
   c("js/markdown-parser.js", "js/streaming_manager.js"),
-  c("js/app_core.js", "js/tool_backgrounds.js"),
 
   c("js/shiny_message_handlers.js", "js/health_dashboard.js"),
   c("js/streaming_manager.js", "js/claude_code_streaming.js"),
@@ -365,8 +361,8 @@ ui_asset_js_order_rules <- list(
 # Kritik CSS katman/kaskad sırası kuralları.
 # Açık tema zinciri (variables -> tokens -> core -> welcome -> chat ->
 # modals -> bilge_yolac -> personalization -> pages) ve tema katmanlarından
-# SONRA gelmesi gereken yüzeyler (brand_title, sidebar_user_panel,
-# tool_backgrounds) kaskad sırasına bağımlıdır. Bilge Yolaç CSS zinciri de
+# SONRA gelmesi gereken yüzeyler (brand_title, sidebar_user_panel) kaskad
+# sırasına bağımlıdır. Bilge Yolaç CSS zinciri de
 # sıra bağımlıdır. Bu kurallar görünümü değiştirmez; manifest bakımında
 # yanlış sıralamayı JS kurallarıyla aynı şekilde erken yakalar.
 ui_asset_css_order_rules <- list(
@@ -382,7 +378,6 @@ ui_asset_css_order_rules <- list(
 
   c("css/theme_light_pages.css", "css/brand_title.css"),
   c("css/theme_light_pages.css", "css/sidebar_user_panel.css"),
-  c("css/theme_light_pages.css", "css/tool_backgrounds.css"),
 
   c("css/welcome_modern.css", "css/theme_light_welcome.css"),
 

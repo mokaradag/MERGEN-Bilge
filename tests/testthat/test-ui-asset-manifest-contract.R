@@ -206,7 +206,6 @@ test_that("UI CSS katman/kaskad sıra kuralları manifest düzeyinde doğrulanı
   expect_true("css/theme_light_personalization.css -> css/theme_light_pages.css" %in% rule_keys)
   expect_true("css/theme_light_pages.css -> css/brand_title.css" %in% rule_keys)
   expect_true("css/theme_light_pages.css -> css/sidebar_user_panel.css" %in% rule_keys)
-  expect_true("css/theme_light_pages.css -> css/tool_backgrounds.css" %in% rule_keys)
   expect_true("css/claude_code.css -> css/claude_code_generated_files.css" %in% rule_keys)
 
   # Her kural gerçek manifest sırasında sağlanır.
@@ -256,7 +255,6 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/components.css",
     "css/brand_title.css",
     "css/sidebar_user_panel.css",
-    "css/tool_backgrounds.css",
     "css/code_highlighting.css",
     "css/datatables.css",
     "css/chat_messages.css",

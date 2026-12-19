@@ -170,10 +170,6 @@ ui <- dashboardPage(
         tabName = "chat",
         div(
           id = "chat_main_wrapper",
-          # Araç bağlamlı arka plan animasyon katmanı (heptagon + parçacık).
-          # İstemci tarafı (www/js/tool_backgrounds.js) içeriği yönetir;
-          # araç aktifken görünür, aksi halde gizli kalır. pointer-events yok.
-          div(class = "tool-bg-layer", `aria-hidden` = "true"),
           div(id = "welcome_fullscreen_container", class = "welcome-fullscreen-wrapper"),
           div(
             class = "chat-header",

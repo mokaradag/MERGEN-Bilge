@@ -154,6 +154,21 @@ testthat::test_that("app_loading.js ilerlemeyi yeni çizgi kimliğine uygular", 
   testthat::expect_false(grepl("alo-codestream", js, fixed = TRUE))
 })
 
+testthat::test_that("akan kod motoru ve araç arka plan katmanı tamamen kaldırılmıştır", {
+  kok <- resolve_repo_root_for_tests()
+  for (rel in c("www/js/app_loading_codestream.js", "www/js/app_loading_snippets.js",
+                "www/js/app_loading_content.js", "www/js/tool_backgrounds.js",
+                "www/js/tool_backgrounds_snippets.js", "www/css/tool_backgrounds.css",
+                "R/module_tool_background_settings.R")) {
+    testthat::expect_false(file.exists(file.path(kok, rel)), info = rel)
+  }
+  modul <- paste(readLines(file.path(kok, "R", "module_app_loading.R"), warn = FALSE,
+                           encoding = "UTF-8"), collapse = "\n")
+  testthat::expect_false(grepl("codestream", modul, fixed = TRUE))
+  ui <- paste(readLines(file.path(kok, "ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  testthat::expect_false(grepl("tool-bg-layer", ui, fixed = TRUE))
+})
+
 # ------------------------------------------------------------------------------
 # appLoadingUI
 # ------------------------------------------------------------------------------

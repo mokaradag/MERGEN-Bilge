@@ -53,7 +53,6 @@ test_that("settings reset syncs visible inputs to defaults", {
     "enable_animations",
     "enable_widescreen",
     "enable_streaming",
-    "enable_tool_backgrounds",
     "enable_followups",
     "show_intro_animation",
     "enable_tts_audio",

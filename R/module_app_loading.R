@@ -6,9 +6,7 @@
 #
 #   Stil ve betikler artık ayrı www varlık dosyalarında tutulur:
 #     www/css/app_loading.css
-#     www/js/app_loading_snippets.js
-#     www/js/app_loading_content.js
-#     www/js/app_loading_codestream.js
+#     www/js/app_loading_lane.js
 #     www/js/app_loading.js
 #     www/js/app_loading_media.js
 #   Bu dosyalar derleme anında okunup ilk boyamada satır içine gömülür; bu
@@ -314,9 +312,6 @@ appLoadingUI <- function() {
         jsonlite::toJSON(lane_env_default, auto_unbox = TRUE)
       ))),
       tags$script(HTML(app_loading_asset("js/app_loading_lane.js"))),
-      tags$script(HTML(app_loading_asset("js/app_loading_snippets.js"))),
-      tags$script(HTML(app_loading_asset("js/app_loading_content.js"))),
-      tags$script(HTML(app_loading_asset("js/app_loading_codestream.js"))),
       tags$script(HTML(app_loading_asset("js/app_loading.js"))),
       tags$script(HTML(app_loading_asset("js/app_loading_media.js")))
     )

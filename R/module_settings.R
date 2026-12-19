@@ -29,7 +29,6 @@ settingsInit <- function(session, parent_session = NULL) {
     enable_typing_indicator = TRUE,
     enable_streaming        = TRUE,
     enable_widescreen       = TRUE,
-    enable_tool_backgrounds = TRUE,
     enable_tts_audio        = FALSE,
     enable_rdata_tools      = FALSE,
     enable_mcp_tools        = FALSE,
@@ -127,16 +126,6 @@ settingsInit <- function(session, parent_session = NULL) {
     }
     if (!is.null(loaded$enable_widescreen)) {
       settings$enable_widescreen <- loaded$enable_widescreen
-    }
-    # Araç arka plan animasyonları tercihi: varsayılan açık.
-    # Yüklenen değer yoksa veya geçersizse helper varsayılana düşer.
-    {
-      tool_bg_loaded <- mb_tool_bg_coerce_enabled(
-        loaded$enable_tool_backgrounds,
-        default = mb_tool_bg_default_enabled()
-      )
-      settings$enable_tool_backgrounds <- tool_bg_loaded
-      mb_tool_bg_apply_to_client(session, tool_bg_loaded)
     }
     # Tema tercihi: varsayılan koyu. Geçerli değerler: "dark" / "light".
     if (!is.null(loaded$theme) && loaded$theme %in% c("dark", "light")) {
@@ -520,7 +509,6 @@ settingsInit <- function(session, parent_session = NULL) {
     settings$enable_typing_indicator  <- TRUE
     settings$enable_streaming         <- TRUE
     settings$enable_widescreen        <- TRUE
-    settings$enable_tool_backgrounds  <- mb_tool_bg_default_enabled()
     # Varsayılan: Yanıtları Seslendir KAPALI olmalı. Aksi halde sıfırlamada
     # TTS görselleştirici, hiçbir konuşma seçeneği seçili olmadan görünüyordu.
     settings$enable_tts_audio         <- FALSE
@@ -635,7 +623,6 @@ settingsInit <- function(session, parent_session = NULL) {
       "enable_animations",
       "enable_widescreen",
       "enable_streaming",
-      "enable_tool_backgrounds",
       "enable_followups",
       "show_intro_animation"
     )
@@ -664,15 +651,12 @@ settingsInit <- function(session, parent_session = NULL) {
     shinyjs::runjs(sprintf("$('#%s').prop('checked', false).trigger('change');", paste0(ycfg_ns, "image_quality_hd")))
     shinyjs::runjs(sprintf("$('#%s').prop('checked', false).trigger('change');", paste0(ycfg_ns, "analysis_deep_thinking")))
 
-    # localStorage'ı önce temizle. Aşağıdaki tema ve araç arka plan ayarları
-    # varsayılana çekilirken yeniden persist edilir; sıralama korunmalıdır.
+    # localStorage'ı önce temizle. Aşağıdaki tema ayarı varsayılana
+    # çekilirken yeniden persist edilir; sıralama korunmalıdır.
     session$sendCustomMessage("clearSettings", list())
 
     # Temayı koyu varsayılana döndür (istemci tarafı animasyon ile uygular)
     session$sendCustomMessage("setMergenTheme", list(theme = "dark"))
-
-    # Araç arka plan animasyonlarını varsayılana (açık) döndür ve uygula
-    mb_tool_bg_apply_to_client(session, mb_tool_bg_default_enabled())
 
     showToast(session, "Ayarlar sıfırlandı!", "info")
   }

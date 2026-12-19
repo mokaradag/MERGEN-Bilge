@@ -57,7 +57,7 @@ source(
   "claude_code_timeout", "cc_test_connection", "cc_test_result_ui",
   "cc_cli_status_info",
   "enable_timestamps", "enable_typing_indicator", "enable_animations",
-  "enable_widescreen", "enable_streaming", "enable_tool_backgrounds",
+  "enable_widescreen", "enable_streaming",
   "font_size", "show_intro_animation", "show_api_key_onboarding",
   # Bilinçli güncelleme: Başlangıç Deneyimi (startup lane) kartı eklendi.
   "startup_lane_card", "startup_experience_lane",

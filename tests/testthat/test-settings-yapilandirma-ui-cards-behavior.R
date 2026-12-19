@@ -130,9 +130,11 @@ test_that(".syap_interface_shortcuts_row arayüz checkbox'ları + kısayol kart�
   r <- .syap_card_html(".syap_interface_shortcuts_row")
   .syap_expect_ids(r$html, c(
     "enable_timestamps", "enable_typing_indicator", "enable_animations",
-    "enable_widescreen", "enable_streaming", "enable_tool_backgrounds",
+    "enable_widescreen", "enable_streaming",
     "font_size", "show_intro_animation", "show_api_key_onboarding"
   ))
+  # Akan kod (araç arka plan) ayarı kaldırıldı; geri gelmemeli.
+  .syap_expect_no_ids(r$html, "enable_tool_backgrounds")
   testthat::expect_true(grepl("Arayüz Ayarları", r$html, fixed = TRUE))
   testthat::expect_true(grepl("Kısayollar", r$html, fixed = TRUE))
   # Eşit yükseklik satırı sınıfı korunmalı.

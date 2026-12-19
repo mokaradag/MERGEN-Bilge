@@ -44,7 +44,6 @@
   "akis_markdown_guvenligi",
   "sohbet_girisi_mesajlar",
   "karsilama_intro",
-  "arac_arka_plan",
   "ses_yasam_dongusu",
   "dosya_yonetimi",
   "gorsel_uretim_galeri",
