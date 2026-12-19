@@ -26,7 +26,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  font-family: "Segoe UI", "Calibri", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   opacity: 1;
   transition: opacity 0.7s ease, visibility 0.7s ease;
 }
@@ -215,7 +215,7 @@ html.mergen-fast-lane #deep-space-container {
   transform: translate(-50%, -50%);
   display: flex;
   align-items: baseline;
-  font-family: "Consolas", "Cascadia Code", "JetBrains Mono", monospace;
+  font-family: var(--font-code);
   color: var(--alo-text);
 }
 
@@ -328,7 +328,7 @@ html.mergen-fast-lane #deep-space-container {
   position: absolute;
   max-width: 29vw;
   padding: 4px 0;
-  font-family: "Consolas", "Cascadia Code", "JetBrains Mono", "Courier New", monospace;
+  font-family: var(--font-code);
   font-size: 12px;
   line-height: 1.66;
   white-space: pre;

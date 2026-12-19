@@ -1,7 +1,7 @@
 /* www/css/music_slider.css - Müzik Ses Seviyesi Slider Stilleri */
 
 .irs--shiny {
-  font-family: 'Segoe UI', Tahoma, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .irs--shiny .irs-bar {

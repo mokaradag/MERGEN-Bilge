@@ -277,7 +277,7 @@ sttServer <- function(id, parent_session, settings) {
         title = tags$div(
           class = "stt-modal-header",
           tags$i(class = "fas fa-microphone-lines", style = "color: #7C4DFF;"),
-          span("Sesli İletişim", style = "margin-left: 12px; font-family: 'Segoe UI', sans-serif; letter-spacing: 0.5px;")
+          span("Sesli İletişim", style = "margin-left: 12px; font-family: var(--font-sans); letter-spacing: 0.5px;")
         ),
         footer = NULL,
         size = "l",

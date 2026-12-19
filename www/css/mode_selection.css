@@ -164,7 +164,7 @@
 
 /* Mod başlık */
 .mode-card-title {
-  font-family: 'Jura', 'Segoe UI', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-size: 22px !important;
   font-weight: 300;
   color: rgba(226, 232, 240, 0.85);
@@ -184,7 +184,7 @@
 
 /* Mod açıklama alanı */
 .mode-card-desc {
-  font-family: 'Jura', 'Segoe UI', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-size: 15px !important;
   color: rgba(203, 213, 225, 0.7);
   line-height: 1.65;

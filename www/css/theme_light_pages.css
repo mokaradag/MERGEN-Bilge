@@ -8,17 +8,6 @@
  *           Hakkında) ile Yönetici panelleri ve Sistem Durumu panosu.
  * ============================================================ */
 
-html[data-theme="light"] .file-btn {
-  background: var(--color-surface-2) !important;
-  color: var(--mb-brand-primary) !important;
-  border: 1px solid var(--color-border) !important;
-}
-
-html[data-theme="light"] .file-btn:hover {
-  background: rgba(0, 48, 135, 0.08) !important;
-  border-color: var(--mb-brand-primary) !important;
-}
-
 html[data-theme="light"] .destek-feature-card,
 html[data-theme="light"] .destek-guide-card,
 html[data-theme="light"] .destek-contact-card,
@@ -111,10 +100,6 @@ html[data-theme="light"] .health-dashboard table tbody tr:hover {
  * temada okunur kalmaya devam eder. */
 html[data-theme="light"] .destek-surum-container {
   background: #ffffff !important;
-  color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] .health-metric-value {
   color: var(--color-text, #0f1c33) !important;
 }
 
@@ -505,66 +490,8 @@ html[data-theme="light"] .nav-tabs.admin-tabs > li.active > a {
 }
 
 html[data-theme="light"] #shiny-tab-image_gallery {
-  background-color: #faf7f2 !important;
+  background-color: var(--color-bg) !important;
   color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] .admin-tabs-container .nav-pills,
-html[data-theme="light"] .admin-tabs-container .nav,
-html[data-theme="light"] .admin-tabs-container ul.nav {
-  background: transparent !important;
-  border: none !important;
-  padding: 0 !important;
-  gap: 4px;
-}
-
-html[data-theme="light"] .admin-tabs-container .nav-pills > li,
-html[data-theme="light"] .admin-tabs-container .nav > li {
-  background: transparent !important;
-}
-
-html[data-theme="light"] .admin-tabs-container .nav-pills > li > a,
-html[data-theme="light"] .admin-tabs-container .nav > li > a,
-html[data-theme="light"] .admin-tabs-container .nav-pills .nav-link,
-html[data-theme="light"] .admin-tabs-container ul.nav > li > a {
-  background: rgba(255, 255, 255, 0.10) !important;
-  color: rgba(255, 255, 255, 0.92) !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  border-radius: 8px !important;
-  padding: 8px 16px !important;
-  font-weight: 500;
-}
-
-html[data-theme="light"] .admin-tabs-container .nav-pills > li > a:hover,
-html[data-theme="light"] .admin-tabs-container .nav > li > a:hover,
-html[data-theme="light"] .admin-tabs-container .nav-pills .nav-link:hover {
-  background: rgba(255, 255, 255, 0.20) !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.32) !important;
-}
-
-html[data-theme="light"] .admin-tabs-container .nav-pills > li.active > a,
-html[data-theme="light"] .admin-tabs-container .nav > li.active > a,
-html[data-theme="light"] .admin-tabs-container .nav-pills .nav-link.active,
-html[data-theme="light"] .admin-tabs-container ul.nav > li.active > a {
-  background: linear-gradient(135deg, #c9440c 0%, #c2410c 100%) !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 86, 32, 0.60) !important;
-  box-shadow: 0 0 0 1px rgba(255, 86, 32, 0.40), 0 4px 12px rgba(255, 86, 32, 0.30);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);
-  font-weight: 600 !important;
-}
-
-html[data-theme="light"] .admin-header-fixed .admin-badge {
-  background: rgba(255, 255, 255, 0.18) !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.30);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-}
-
-html[data-theme="light"] .admin-header-fixed span,
-html[data-theme="light"] .admin-header-fixed [id$="last_update"] {
-  color: rgba(255, 255, 255, 0.86) !important;
 }
 
 html[data-theme="light"] .admin-analytics-container,
@@ -635,104 +562,6 @@ html[data-theme="light"] #file_manager_module-clear_all {
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);
 }
 
-html[data-theme="light"] .admin-header-fixed .chat-header,
-html[data-theme="light"] .admin-header-fixed .settings-header-fixed,
-html[data-theme="light"] .files-header {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border-bottom: 1px solid rgba(0, 48, 135, 0.30) !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.10) inset, 0 4px 14px rgba(0, 48, 135, 0.18) !important;
-}
-
-html[data-theme="light"] .admin-header-fixed {
-  color: #ffffff !important;
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  border-bottom: 1px solid rgba(0, 48, 135, 0.30) !important;
-  box-shadow: 0 4px 14px rgba(0, 48, 135, 0.18) !important;
-}
-
-html[data-theme="light"] .admin-header-fixed h4,
-html[data-theme="light"] .admin-header-fixed .page-title,
-html[data-theme="light"] .files-header .page-title,
-html[data-theme="light"] .files-header h3,
-html[data-theme="light"] .files-header h4,
-html[data-theme="light"] .admin-header-fixed h3 {
-  color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.20) !important;
-  font-weight: 600 !important;
-}
-
-html[data-theme="light"] .admin-header-fixed .chat-header-right span:not(.admin-badge) {
-  color: rgba(255, 255, 255, 0.85) !important;
-}
-
-html[data-theme="light"] .files-header .btn-modern,
-html[data-theme="light"] .admin-header-fixed .btn-modern {
-  background: rgba(255, 255, 255, 0.16) !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.32) !important;
-  font-weight: 600 !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10) !important;
-}
-
-html[data-theme="light"] .files-header .btn-modern:hover,
-html[data-theme="light"] .admin-header-fixed .btn-modern:hover {
-  background: rgba(255, 255, 255, 0.28) !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.55) !important;
-}
-
-html[data-theme="light"] .files-header .btn-modern i,
-html[data-theme="light"] .admin-header-fixed .btn-modern i {
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .files-header .btn-modern.btn-success,
-html[data-theme="light"] .admin-header-fixed .btn-modern.btn-success {
-  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
-  border-color: #15803d !important;
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .files-header .btn-modern.btn-success:hover,
-html[data-theme="light"] .admin-header-fixed .btn-modern.btn-success:hover {
-  background: linear-gradient(135deg, #15803d 0%, #166534 100%) !important;
-  border-color: #14532d !important;
-}
-
-html[data-theme="light"] .files-header .btn-modern.btn-danger,
-html[data-theme="light"] .admin-header-fixed .btn-modern.btn-danger {
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
-  border: 1px solid #991b1b !important;
-  color: #ffffff !important;
-  font-weight: 700 !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22) !important;
-  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.30) !important;
-}
-
-html[data-theme="light"] .files-header .btn-modern.btn-danger:hover,
-html[data-theme="light"] .admin-header-fixed .btn-modern.btn-danger:hover {
-  background: linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%) !important;
-  border-color: #7f1d1d !important;
-  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.42) !important;
-}
-
-html[data-theme="light"] .btn-modern.btn-refresh {
-  background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%) !important;
-  border: 1px solid #155e75 !important;
-  color: #ffffff !important;
-  font-weight: 700 !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22) !important;
-  box-shadow: 0 4px 12px rgba(8, 145, 178, 0.30) !important;
-}
-
-html[data-theme="light"] .btn-modern.btn-refresh:hover {
-  background: linear-gradient(135deg, #0e7490 0%, #155e75 100%) !important;
-  border-color: #164e63 !important;
-  box-shadow: 0 6px 18px rgba(8, 145, 178, 0.42) !important;
-}
-
 html[data-theme="light"] .admin-badge {
   background: linear-gradient(135deg, #f87171 0%, #dc2626 100%) !important;
   color: #ffffff !important;
@@ -798,7 +627,7 @@ html[data-theme="light"] .file-upload-card {
 html[data-theme="light"] #shiny-tab-health .admin-analytics-container,
 html[data-theme="light"] .health-dashboard,
 html[data-theme="light"] .health-dashboard-container {
-  background: #faf7f2 !important;
+  background: var(--color-bg) !important;
   background-image: none !important;
 }
 
@@ -1118,22 +947,5 @@ html[data-theme="light"] .destek-page em {
   color: var(--color-text, #0f1c33) !important;
   opacity: 1 !important;
   font-style: italic;
-}
-
-html[data-theme="light"] .admin-tabs-sticky-wrapper {
-  background: transparent !important;
-  border-radius: 0 !important;
-  padding: 15px 25px 15px 25px !important;
-  box-shadow: none !important;
-  background-image: none !important;
-  background-color: transparent !important;
-  border: none !important;
-}
-
-html[data-theme="light"] .admin-tabs-container {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  border-radius: 10px !important;
-  padding: 8px !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.10) inset, 0 6px 18px rgba(0, 48, 135, 0.22) !important;
 }
 

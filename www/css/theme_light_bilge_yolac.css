@@ -554,7 +554,7 @@ html[data-theme="light"] .cc-tool-path {
   padding: 2px 8px;
   border-radius: 4px;
   border: 1px solid rgba(0, 48, 135, 0.16) !important;
-  font-family: "Consolas", "Cascadia Code", "JetBrains Mono", monospace;
+  font-family: var(--font-code);
 }
 
 html[data-theme="light"] .cc-badge {
@@ -572,21 +572,21 @@ html[data-theme="light"] .claude-code-container {
   --border-color: rgba(0, 48, 135, 0.16);
   --text-primary: var(--color-text);
   --text-secondary: var(--color-muted);
-  background: linear-gradient(180deg, #faf7f2 0%, #f1ece1 100%) !important;
+  background: var(--color-bg) !important;
   --input-bg: #ffffff !important;
   --card-bg: #ffffff !important;
 }
 
 html[data-theme="light"] .cc-main-content {
-  background: linear-gradient(180deg, #faf7f2 0%, #f1ece1 100%) !important;
+  background: var(--color-bg) !important;
   --card-bg: #ffffff !important;
   --input-bg: #ffffff !important;
 }
 
 html[data-theme="light"] .cc-terminal-panel {
-  background: linear-gradient(180deg, #ffffff 0%, #faf9f5 100%) !important;
-  border: 1px solid rgba(0, 48, 135, 0.14) !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.05) !important;
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  box-shadow: var(--shadow-card) !important;
 }
 
 html[data-theme="light"] .cc-output-wrapper,

@@ -1,10 +1,11 @@
 /* www/css/chat_header.css - Söyleşi Başlığı ve Buton Stilleri */
 
-/* Ana Başlık Kapsayıcısı */
+/* Sayfa araç şeridi: yüzey zemin, ince alt çizgi, sakin düğmeler (Rota) */
 .chat-header {
-  background: var(--background-light);
+  background: var(--color-surface);
   border-radius: 0;
-  padding: 0 16px;
+  border-bottom: 1px solid var(--color-border);
+  padding: 0 24px;
   height: 50px;
   min-height: 50px;
   margin-bottom: 20px;
@@ -12,26 +13,37 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card);
 }
 
 .chat-header-left {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
+  min-width: 0;
 }
 
 .chat-header-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+}
+
+.chat-header .page-title,
+.files-header .page-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--color-text);
 }
 
 #tts_viz_container {
   flex: 0 0 auto;
 }
 
-/* İstatistik ve Sayaçlar */
+/* İstatistik ve sayaçlar */
 .chat-stats {
   display: flex;
   gap: 16px;
@@ -41,95 +53,46 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--text-muted);
-  font-size: 14px;
+  color: var(--color-text-dim);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-item i {
-  color: var(--primary-color);
+  color: var(--color-selection-ink);
 }
 
-/* Karakter ve Model Adı Göstergesi */
+/* Karakter ve model adı rozeti */
 .header-stat-item {
   display: inline-flex;
   align-items: center;
-  gap: 0;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 11px;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
   font-weight: 500;
-  border: 1px solid;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  transition: all 0.2s ease;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-soft) !important;
+  box-shadow: none;
   cursor: default;
-  opacity: 0.85;
-  margin-left: 12px;
-  margin-right: 12px;
-  color: #e5e5e5 !important;
-  height: 28px;
-}
-
-.header-stat-item:hover {
-  opacity: 1;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
 }
 
 .header-stat-item img {
   flex-shrink: 0;
 }
 
-/* Buton Stilleri (Kompakt & Gradient) */
+/* Şerit düğmeleri: kompakt nötr düğme ailesi; birincil vurgu korunur. */
 .chat-header-right .btn-modern {
-  padding: 6px 12px !important;
+  min-height: 32px;
+  padding: 5px 11px !important;
   font-size: 13px !important;
-  font-weight: 600 !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
 }
 
 .chat-header-right .btn-modern i {
-  font-size: 13px;
-}
-
-/* Yeni Söyleşi Butonu */
-.chat-header-right .btn-primary {
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.25), rgba(247, 147, 30, 0.15)) !important;
-  color: #ff9966 !important;
-  border-color: rgba(255, 107, 53, 0.3) !important;
-}
-
-.chat-header-right .btn-primary:hover {
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.35), rgba(247, 147, 30, 0.25)) !important;
-  border-color: rgba(255, 107, 53, 0.5) !important;
-  box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3) !important;
-  transform: translateY(-1px) !important;
-}
-
-/* Sohbeti Kopyala Butonu */
-.chat-header-right .btn-info {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(99, 102, 241, 0.15)) !important;
-  color: #60a5fa !important;
-  border-color: rgba(59, 130, 246, 0.3) !important;
-}
-
-.chat-header-right .btn-info:hover {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(99, 102, 241, 0.25)) !important;
-  border-color: rgba(59, 130, 246, 0.5) !important;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3) !important;
-  transform: translateY(-1px) !important;
-}
-
-/* Sohbeti Dışa Aktar Butonu */
-.chat-header-right .btn-success {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(5, 150, 105, 0.15)) !important;
-  color: #4ade80 !important;
-  border-color: rgba(16, 185, 129, 0.3) !important;
-}
-
-.chat-header-right .btn-success:hover {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.25)) !important;
-  border-color: rgba(16, 185, 129, 0.5) !important;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3) !important;
-  transform: translateY(-1px) !important;
+  font-size: 12.5px;
 }
 
 /* Mobil Uyumluluk */
@@ -169,27 +132,9 @@
   }
 }
 
-/* Açık tema: üst başlık piksel hizalama düzeltmesi.
+/* Açık tema: sayfa başlık şeritleri 50px hizası.
  * line-height yalnızca başlık metnine verilir; rozetlere miras kalmaz.
  */
-html[data-theme="light"] .main-header,
-html[data-theme="light"] .main-header .logo,
-html[data-theme="light"] .main-header .navbar,
-html[data-theme="light"] .main-header .navbar-brand {
-  height: 50px !important;
-  min-height: 50px !important;
-  max-height: 50px !important;
-  margin-top: 0 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  box-sizing: border-box !important;
-}
-
-html[data-theme="light"] .main-header .navbar-brand {
-  display: flex !important;
-  align-items: center !important;
-  line-height: normal !important;
-}
 
 html[data-theme="light"] .chat-header,
 html[data-theme="light"] .settings-header-fixed,

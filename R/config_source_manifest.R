@@ -569,6 +569,7 @@ source_manifest_sections <- list(
     "R/module_startup_screen.R",
     "R/module_app_loading.R",
     "R/module_tool_background_settings.R",
+    "R/helpers_brand_motif.R",
     "R/helpers_sidebar_user_display.R",
     "R/module_sidebar_user_panel.R",
     "R/module_quick_actions.R"

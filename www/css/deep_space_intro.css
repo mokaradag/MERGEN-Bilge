@@ -66,7 +66,7 @@ body.deep-space-active .main-footer {
   left: 50%;
   transform: translate(-50%, -50%);
   color: #00ffff;
-  font-family: 'Jura', 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   font-weight: 600;
   font-size: 16px !important;
   letter-spacing: 0.3em;
@@ -146,7 +146,7 @@ body.deep-space-active .main-footer {
 }
 
 .deep-space-subtitle {
-  font-family: 'Jura', 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   font-size: clamp(0.8rem, 2vw, 1.2rem);
   letter-spacing: 0.5em;
   color: rgba(255, 255, 255, 0.8);
@@ -187,7 +187,7 @@ body.deep-space-active .main-footer {
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  font-family: 'Jura', 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px !important;
   color: rgba(255, 255, 255, 0.6);
   letter-spacing: 0.06em;

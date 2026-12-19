@@ -89,7 +89,8 @@ create_modern_welcome_action <- function(action_data) {
         ),
         div(class = "modern-welcome-action-text-area",
             span(class = "modern-welcome-action-label", "Hızlı İşlem"),
-            div(class = "modern-welcome-action-title", action_data$title)
+            div(class = "modern-welcome-action-title", action_data$title),
+            span(class = "modern-welcome-action-desc", action_data$description)
         ),
         div(class = "modern-welcome-action-arrow",
             tags$svg(
@@ -118,7 +119,10 @@ create_modern_preview_button <- function(chat_data) {
     ),
     div(class = "modern-welcome-preview-content",
         span(class = "modern-welcome-preview-title", chat_data$title),
-        span(class = "modern-welcome-preview-snippet", chat_data$snippet)
+        # İleti önizlemesi yüklenmemişse yer tutucu "..." satırı çizilmez.
+        if (!identical(chat_data$snippet, "...")) {
+          span(class = "modern-welcome-preview-snippet", chat_data$snippet)
+        }
     ),
     span(class = "modern-welcome-preview-time", chat_data$time)
   )
@@ -184,7 +188,8 @@ createModernRecentChatsSection <- function(saved_chats) {
       class = "modern-welcome-footer-section",
       div(class = "modern-welcome-recent-header",
           tags$i(class = "fas fa-history modern-welcome-recent-icon"),
-          tags$h3(class = "modern-welcome-recent-title", "Son Konuşmalar")
+          tags$h3(class = "modern-welcome-recent-title", "Son Konuşmalar"),
+          div(class = "mb-card-hept-clip", mb_hept_contour("card"))
       ),
       div(class = "modern-welcome-recent-list",
           lapply(preview_chats, create_modern_preview_button)
@@ -232,7 +237,9 @@ createModernWelcomeScreen <- function(saved_chats, main_actions) {
     
     div(class = "modern-welcome-content",
         div(class = "modern-welcome-card",
-            
+            # Dekoratif, kırpılmış yedigen köşesi (yalnız bir çeyrek kesiti).
+            div(class = "modern-welcome-motif", mb_hept_contour("assistant")),
+
             div(class = "modern-welcome-left-panel",
                 div(class = "modern-welcome-header-section",
 					div(class = "modern-welcome-branding",
@@ -270,7 +277,8 @@ createModernWelcomeScreen <- function(saved_chats, main_actions) {
                             tags$i(class = "fas fa-bolt modern-welcome-zap-icon"),
                             tags$h2(class = "modern-welcome-actions-title", "Hızlı Başlangıç")
                         )
-                    )
+                    ),
+                    div(class = "mb-card-hept-clip", mb_hept_contour("card"))
                 ),
                 
                 div(class = "modern-welcome-actions-scroll",

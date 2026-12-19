@@ -7,7 +7,7 @@
     box-shadow: 0 15px 40px rgba(0,0,0,0.6);
     color: #f0f0f0;
     /* Font ailesi düzeltildi: Segoe UI, sans-serif */
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
 }
 
 .stt-modal-header {
@@ -100,7 +100,7 @@
     font-weight: 700;
     /* Renk satır içi stil (inline style) ile R tarafından yönetiliyor */
     margin-bottom: 4px;
-    font-family: 'Segoe UI', sans-serif;
+    font-family: var(--font-sans);
 }
 
 .stt-char-status {
@@ -154,7 +154,7 @@
     border-radius: 8px;
     line-height: 1.6;
     padding: 12px;
-    font-family: 'Segoe UI', sans-serif !important;
+    font-family: var(--font-sans) !important;
 }
 
 .stt-editor-container textarea:focus {

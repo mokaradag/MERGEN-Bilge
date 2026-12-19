@@ -115,8 +115,9 @@
  * AYARLAR SAYFASI GÖRSEL KARTI
  * ------------------------------------------------------------------------------ */
 
-.image-settings-card {
-  border-left: 4px solid #ec4899;
+/* Kimlik rengi kart şeridinin alt çizgisinde (Rota gösterge kartı dili) */
+.image-settings-card > .settings-title:first-child {
+  border-bottom: 3px solid #ec4899;
 }
 
 .quality-switch-container {

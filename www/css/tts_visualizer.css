@@ -80,7 +80,7 @@
 
 /* Name */
 .tts-name-text {
-  font-family: 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   font-size: 1.05rem;
   font-weight: 700;
   color: #7C4DFF;
@@ -110,7 +110,7 @@
   color: #ffffff;
   border: 1px solid rgba(124, 77, 255, 0.6);
 
-  font-family: 'Segoe UI', 'Inter', sans-serif;
+  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.5px;

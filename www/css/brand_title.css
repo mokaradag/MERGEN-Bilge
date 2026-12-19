@@ -18,15 +18,13 @@
   /* Marka tipografisi tokenları
    * Ana Söyleşi modern welcome başlığı (.modern-welcome-title-group h1)
    * tek doğru görsel kaynaktır:
-   *   font-family: Inter / Roboto / Segoe UI / system-ui
+   *   font-family: --font-display (Segoe UI Variable / Segoe UI / system-ui)
    *   font-weight: 700
    *   letter-spacing: -0.015em (sıkı, harf aralıkları yakın)
    *   text-transform: yok (HTML küçük/büyük harf kullanımı korunur)
    * Diğer üç yer (navbar, alo-wordmark, deep-space-title) bu stile hizalanır;
    * yalnız "Bilge" vurgu rengi/gradyanı yerden yere değişebilir. */
-  --mergen-brand-font-stack: "Inter", "Roboto", var(--font-primary, "Segoe UI"),
-                             -apple-system, BlinkMacSystemFont, system-ui,
-                             sans-serif;
+  --mergen-brand-font-stack: var(--font-display);
   --mergen-brand-primary-weight: 700;
   --mergen-brand-secondary-weight: 700;
   --mergen-brand-primary-letter-spacing: -0.015em;

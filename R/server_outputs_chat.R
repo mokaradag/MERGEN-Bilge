@@ -49,14 +49,11 @@ chatOutputsInit <- function(output, settings_data) {
       title_text <- paste0(title_text, " (Derin Düşünme: ", runtime_hint, ")")
     }
 
+    # Renkler chat_header.css belirteçlerinden gelir (iki tema).
     div(
       class = "header-stat-item",
       title = title_text,
-      style = "background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.1);",
-      span(
-        style = "font-weight: 500; color: #b0b0b0;",
-        paste0("Model: ", display_name)
-      )
+      span(paste0("Model: ", display_name))
     )
   })
   

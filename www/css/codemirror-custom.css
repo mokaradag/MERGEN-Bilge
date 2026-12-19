@@ -20,6 +20,13 @@
   border: 1px solid #333;
 }
 
+/* Kod kabındaki editör: çerçeve ve boşluk kabın kendisinden gelir. */
+.code-container .CodeMirror {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
 /* Atom One Dark tema token renkleri. Değişken ve operatörler düz metinden
  * ayrışır (One Dark Pro); yorum rengi #1e1e1e zeminde okunur kontrasttadır. */
 .CodeMirror .cm-keyword { color: #c678dd !important; }
@@ -103,8 +110,8 @@
 
 /* Tarayıcı uyumluluk düzeltmesi */
 .CodeMirror-gutters {
-  background-color: #2d2d2d !important;
-  border-right: 1px solid #333;
+  background-color: color-mix(in oklab, var(--color-code-head-bg) 16%, var(--color-code-bg)) !important;
+  border-right: 1px solid color-mix(in oklab, white 8%, var(--color-code-bg));
 }
 
 /* Satır numaraları: material-darker #545454 bu olukta okunmuyordu (tema
@@ -120,7 +127,7 @@
 }
 
 .cm-s-material-darker.CodeMirror {
-  background: #1e1e1e !important;
+  background: var(--color-code-bg) !important;
   font-family: var(--font-mono) !important;
 }
 /* ==========================================================================

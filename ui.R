@@ -11,16 +11,26 @@ ui <- dashboardPage(
     titleWidth = 250,
     title = tags$span(
       class = "navbar-brand",
-      span(class = "brand-logo", 
-        tags$img(
-          src = "img/mergen_avatar.png",
-          alt = "MERGEN",
-          style = "width: 100%; height: 100%; object-fit: cover; border-radius: 10px;"
-        )
+      # Statik marka işareti; kurum görseli (VM) yüklenirse üstünü örter.
+      # Görsel dekoratiftir: ad, yanındaki "MERGEN Bilge" yazısından okunur.
+      span(class = "brand-logo",
+        mb_brand_mark_svg(),
+        tags$img(src = "img/mergen_avatar.png", alt = "")
       ),
       span(class = "brand-text",
         span("MERGEN", class = "brand-text-primary"),
         span("Bilge", class = "brand-text-secondary")
+      ),
+      span(class = "mb-topbar-motif", mb_hept_contour("masthead"))
+    ),
+    # Etkin sayfanın adı; metni layout-manager.js etkin menüden okur.
+    tags$li(
+      class = "dropdown mb-topbar-page",
+      tags$div(
+        class = "mb-topbar-page-copy",
+        tags$span(class = "mb-topbar-title", id = "mb_topbar_title", "Ana Söyleşi"),
+        tags$span(class = "mb-topbar-subtitle", id = "mb_topbar_subtitle",
+          "Kurumsal yapay zekâ ile söyleşi ve analiz")
       )
     )
   ),
@@ -31,6 +41,8 @@ ui <- dashboardPage(
     sidebarMenu(
       id = "tabs",
       # Her bir menuItem, ana gövdedeki bir sekmeye (tab) karşılık gelir.
+      # Grup başlıkları yalnız görsel ayraçtır; sekme kimliklerini etkilemez.
+      tags$li(class = "header", "Çalışma alanı"),
       menuItem("Ana Söyleşi", tabName = "chat", icon = icon("comments")),
       menuItem("Söyleşi Yönetimi", icon = icon("folder-open"), startExpanded = FALSE,
         menuSubItem("Söyleşi Geçmişi", tabName = "history", icon = icon("history")),
@@ -47,6 +59,7 @@ ui <- dashboardPage(
       # Kişisel geçmişten (Söyleşi Geçmişim / Bilge Yolaç Oturumlarım) ayrıdır.
       menuItem("Ortak Çalışmalarım", tabName = "ortak_calismalar", icon = icon("users")),
       menuItem("Dosya Yönetimi", tabName = "files", icon = icon("folder")),
+      tags$li(class = "header", "Hesap ve destek"),
       menuItem("Ayarlar", icon = icon("cog"), startExpanded = FALSE,
         menuSubItem("Kişiselleştirme", tabName = "settings_kisisel", icon = icon("palette")),
         menuSubItem("Yapılandırma", tabName = "settings_yapilandirma", icon = icon("sliders-h"))
@@ -62,7 +75,9 @@ ui <- dashboardPage(
     # Yan menünün alt kısmındaki kullanıcı paneli + tema anahtarı + sürüm.
     # Görünür sürüm etiketi ve kullanıcı bilgileri merkezi helper'lardan gelir;
     # buraya doğrudan sabit sürüm/kullanıcı bilgisi yazılmamalıdır.
-    mb_sidebar_user_panel_ui("sidebar_user_panel")
+    mb_sidebar_user_panel_ui("sidebar_user_panel"),
+    # Dekoratif, kırpılmış yedigen köşesi (yalnız bir çeyrek kesiti görünür).
+    tags$div(class = "mb-sidebar-emblem-clip", mb_hept_contour("sidebar"))
   ),
   
   # --- Ana Gövde (Body) ---
