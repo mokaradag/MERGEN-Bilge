@@ -153,52 +153,19 @@
    ============================================ */
 
 .history-actions .btn-modern {
-  padding: 6px 12px !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+  height: 30px;
+  padding: 0 12px !important;
+  font-size: 12.5px !important;
 }
 
-/* Yenile butonu - Turuncu tema */
-.history-actions .btn-primary {
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.25), rgba(247, 147, 30, 0.15)) !important;
-  color: #ff9966 !important;
-  border-color: rgba(255, 107, 53, 0.3) !important;
+/* Renkler components.css düğme ailesinden gelir (nötr); ikonlar yalnız
+   işlevi ayırt edecek ölçüde tonlanır. */
+.history-actions .btn-info i {
+  color: var(--color-selection-ink);
 }
 
-.history-actions .btn-primary:hover {
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.35), rgba(247, 147, 30, 0.25)) !important;
-  border-color: rgba(255, 107, 53, 0.5) !important;
-  box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3) !important;
-  transform: translateY(-1px) !important;
-}
-
-/* Bugün butonu - Mavi tema */
-.history-actions .btn-info {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(99, 102, 241, 0.15)) !important;
-  color: #60a5fa !important;
-  border-color: rgba(59, 130, 246, 0.3) !important;
-}
-
-.history-actions .btn-info:hover {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(99, 102, 241, 0.25)) !important;
-  border-color: rgba(59, 130, 246, 0.5) !important;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3) !important;
-  transform: translateY(-1px) !important;
-}
-
-/* Excel'e Aktar butonu - Yeşil tema */
-.history-actions .btn-success {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(5, 150, 105, 0.15)) !important;
-  color: #4ade80 !important;
-  border-color: rgba(16, 185, 129, 0.3) !important;
-}
-
-.history-actions .btn-success:hover {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.25)) !important;
-  border-color: rgba(16, 185, 129, 0.5) !important;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3) !important;
-  transform: translateY(-1px) !important;
+.history-actions .btn-success i {
+  color: var(--color-success-ink);
 }
 
 .history-actions .btn-modern i {

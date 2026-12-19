@@ -1280,32 +1280,11 @@
   padding: 14px;
 }
 
-/* --- Hub başlık butonları: sakin, kompakt uygulama dili (turuncu değil) ------ */
-/* "Yeni Ortak Oturum": dolgulu sakin aksan (btn-primary turuncu gradyanı ezilir). */
-.oo-page-header .oo-btn-yeni.btn-primary {
-  background: var(--oo-accent, var(--color-info)) !important;
-  color: #ffffff !important;
-  border: 1px solid var(--oo-accent, var(--color-info)) !important;
-}
-
-.oo-page-header .oo-btn-yeni.btn-primary:hover {
-  background: var(--oo-accent-strong, var(--color-info-strong, var(--color-info))) !important;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3) !important;
-  transform: translateY(-1px);
-}
-
-/* "Yenile": Söyleşi Geçmişi / Kayıtlı Söyleşiler ile aynı teal kimlik. */
-.oo-page-header .oo-btn-yenile.btn-modern {
-  background: linear-gradient(135deg, rgba(20, 184, 166, 0.25), rgba(13, 148, 136, 0.15)) !important;
-  color: #2dd4bf !important;
-  border: 1px solid rgba(20, 184, 166, 0.35) !important;
-}
-
-.oo-page-header .oo-btn-yenile.btn-modern:hover {
-  background: linear-gradient(135deg, rgba(20, 184, 166, 0.35), rgba(13, 148, 136, 0.25)) !important;
-  border-color: rgba(20, 184, 166, 0.55) !important;
-  box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3) !important;
-  transform: translateY(-1px);
+/* --- Hub başlık butonları: ortak düğme ailesi (components.css) -------------- */
+/* "Yeni Ortak Oturum" birincil eylemdir (Yeni Söyleşi ile aynı dolgu);
+   "Yenile" nötr düğmedir, ikonu seçim mavisiyle ayrışır. */
+.oo-page-header .oo-btn-yenile.btn-modern i {
+  color: var(--color-selection-ink);
 }
 
 /* --- Hub filtre sekme çubuğu (radio yerine şık sekme; item 9) --------------- */

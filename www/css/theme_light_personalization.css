@@ -421,7 +421,7 @@ html[data-theme="light"] .character-btn.active * {
 html[data-theme="light"] .character-info-container {
   --shadow-inset: inset 0 0 24px rgba(0, 48, 135, 0.04);
   border-color: var(--char-accent, rgba(0, 48, 135, 0.20)) !important;
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(247, 244, 235, 0.88) 100%) !important;
+  background: var(--color-surface) !important;
   color: var(--color-text, #0f1c33) !important;
   border: 1px solid var(--character-accent, rgba(0, 48, 135, 0.18)) !important;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 14px 38px rgba(15, 28, 51, 0.08), 0 0 0 1px var(--character-accent-soft, rgba(0, 48, 135, 0.08)) !important;
@@ -429,7 +429,7 @@ html[data-theme="light"] .character-info-container {
 
 html[data-theme="light"] .character-display-area,
 html[data-theme="light"] .character-info {
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(247, 244, 235, 0.88) 100%) !important;
+  background: var(--color-surface) !important;
   color: var(--color-text, #0f1c33) !important;
   border: 1px solid var(--character-accent, rgba(0, 48, 135, 0.18)) !important;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 14px 38px rgba(15, 28, 51, 0.08), 0 0 0 1px var(--character-accent-soft, rgba(0, 48, 135, 0.08)) !important;
