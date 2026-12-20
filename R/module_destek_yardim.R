@@ -1,168 +1,82 @@
 # Dosya Yolu: R/module_destek_yardim.R
-# Açıklama: Yardım Merkezi alt sayfası modülü.
-#            E-posta ve telefon destek bilgilerini gösterir.
-#            Yapay zeka destekli sohbet asistanı içerir (bilgi kaynağı: ai_rehber.md).
+# Açıklama: Yardım Merkezi (destek merkezi) alt sayfası modülü.
+#            Ortada "Nasıl yardımcı olabiliriz?" ve Yardım Asistanı soru alanı;
+#            yanıtlar alanın altında akar. Altında koordinatörün verdiği satır
+#            grupları (iletişim, bildirim, ürün) durur.
+#            Yapay zeka destekli asistanın bilgi kaynağı: ai_rehber.md.
 
 # ==============================================================================
 # YARDIM MERKEZİ UI
 # ==============================================================================
 
-destekYardimUI <- function(id) {
+destekYardimUI <- function(id, gruplar = NULL) {
   ns <- NS(id)
-  tagList(
+  div(
+    class = "destek-merkez",
     div(
-      class = "destek-yardim-container",
+      class = "destek-merkez-ust",
+      span(class = "destek-merkez-isaret", `aria-hidden` = "true", mb_brand_mark_svg()),
+      h2(class = "destek-merkez-baslik", "Nasıl yardımcı olabiliriz?")
+    ),
 
-      # Başlık ve giriş (ikon başlığın yanında, kompakt)
+    # Yardım Asistanı: soru alanı ve altında akan yanıtlar
+    div(
+      class = "destek-asistan",
       div(
-        class = "destek-yardim-header-compact",
-        div(class = "destek-section-icon destek-icon-pulse",
-          icon("circle-question")
-        ),
-        div(class = "destek-yardim-header-text",
-          h3("Bize Ulaşın"),
-          p(class = "destek-section-desc",
-            "Size nasıl yardımcı olabiliriz? İletişim kanallarımızdan bize ulaşabilirsiniz."
+        class = "destek-asistan-alan",
+        tags$label(class = "sr-only", `for` = ns("chatbot_input"), "Yardım Asistanı'na sorun"),
+        tags$input(
+          type = "text",
+          id = ns("chatbot_input"),
+          class = "destek-chatbot-input",
+          placeholder = "MERGEN Bilge hakkında bir soru sorun\u2026",
+          maxlength = "500",
+          autocomplete = "off",
+          onkeydown = sprintf(
+            "if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); destekChatbotGonder('%s'); }",
+            ns("")
           )
+        ),
+        tags$button(
+          id = ns("chatbot_send_btn"),
+          class = "destek-chatbot-send-btn",
+          type = "button",
+          `aria-label` = "Gönder",
+          onclick = sprintf("destekChatbotGonder('%s')", ns("")),
+          icon("arrow-up")
         )
       ),
-
-      # İletişim kartları (yatay, geniş, kompakt)
+      # Yanıt akışı ilk sorudan sonra görünür (JS .is-acik sınıfını ekler).
       div(
-        class = "destek-contact-grid destek-contact-grid-wide",
-        # E-posta kartı
+        class = "destek-asistan-akis",
         div(
-          class = "destek-contact-card destek-contact-card-wide",
-          div(class = "destek-contact-icon destek-icon-float",
-            icon("envelope")
-          ),
-          div(class = "destek-contact-card-body",
-            h4(class = "destek-email-title", "E-posta Destek"),
-            p(class = "destek-contact-desc",
-              "Her türlü sorunuz, öneriniz veya şikayetiniz için bize e-posta gönderebilirsiniz."
-            ),
-			tags$a(
-			  href = mergen_mailto_href(
-				to = "destek@mergen.ai",
-				subject = "MERGEN Bilge - Destek Talebi",
-				body = paste0(
-				  "Merhaba MERGEN Bilge Destek Ekibi,\n\n",
-				  "Aşağıdaki konu hakkında desteğinize ihtiyacım bulunmaktadır:\n\n",
-				  "Konu: \n",
-				  "Açıklama: \n\n",
-				  "İyi çalışmalar dilerim,\n\n",
-				  "Uygulama: ", get_app_version_full_label(), "\n",
-				  "Tarih: ", format(Sys.Date(), "%d.%m.%Y")
-				)
-			  ),
-			  class = "destek-contact-link",
-			  icon("arrow-right"),
-			  "destek@mergen.ai"
-			)
+          class = "destek-asistan-akis-ust",
+          span(class = "destek-asistan-ad", "Yardım Asistanı"),
+          tags$button(
+            class = "destek-chatbot-clear-btn",
+            type = "button",
+            onclick = sprintf("destekChatbotTemizle('%s')", ns("")),
+            "Temizle"
           )
         ),
-        # Telefon kartı
-        div(
-          class = "destek-contact-card destek-contact-card-wide",
-          div(class = "destek-contact-icon destek-icon-rotate",
-            icon("phone")
-          ),
-          div(class = "destek-contact-card-body",
-            h4(class = "destek-phone-title", "Telefon Destek"),
-            p(class = "destek-contact-desc",
-              "Destek gerektiren konular için aşağıdaki numarayı arayabilirsiniz."
-            ),
-            tags$a(
-              href = "tel:+908501234567",
-              class = "destek-contact-link",
-              icon("arrow-right"),
-              "+90 850 123 45 67"
-            )
-          )
-        )
-      ),
-
-      # Yapay Zeka Sohbet Asistanı
-      div(
-        class = "destek-chatbot-container",
-        # Chatbot başlığı
-        div(
-          class = "destek-chatbot-header",
-          div(class = "destek-chatbot-header-icon",
-            icon("robot")
-          ),
-          div(class = "destek-chatbot-header-text",
-            span(class = "destek-chatbot-title", "Yardım Asistanı"),
-            span(class = "destek-chatbot-subtitle", "MERGEN Bilge hakkında sorularınızı yanıtlar")
-          ),
-          div(class = "destek-chatbot-header-actions",
-            div(class = "destek-chatbot-status",
-              span(class = "destek-chatbot-status-dot"),
-              "Çevrimiçi"
-            ),
-            tags$button(
-              class = "destek-chatbot-clear-btn",
-              type = "button",
-              title = "Sohbeti temizle",
-              onclick = sprintf("destekChatbotTemizle('%s')", ns("")),
-              icon("trash-can")
-            )
-          )
-        ),
-        # Sohbet mesajları alanı
         div(
           id = ns("chatbot_messages"),
           class = "destek-chatbot-messages",
-          # Başlangıç mesajı
-          div(
-            class = "destek-chatbot-message destek-chatbot-message-bot",
-            div(class = "destek-chatbot-avatar",
-              icon("robot")
-            ),
-            div(class = "destek-chatbot-bubble",
-              "Merhaba! Ben MERGEN Bilge Yardım Asistanı. Uygulama hakkında sorularınızı yanıtlayabilirim. Nasıl yardımcı olabilirim?"
-            )
-          )
+          `aria-live` = "polite"
         ),
-        # Düşünme animasyonu (gizli)
         div(
           id = ns("chatbot_thinking"),
           class = "destek-chatbot-thinking",
           style = "display: none;",
-          div(class = "destek-chatbot-avatar",
-            icon("robot")
-          ),
-          div(class = "destek-chatbot-thinking-dots",
-            span(class = "destek-thinking-dot"),
-            span(class = "destek-thinking-dot"),
-            span(class = "destek-thinking-dot")
-          )
-        ),
-        # Mesaj giriş alanı
-        div(
-          class = "destek-chatbot-input-area",
-          tags$input(
-            type = "text",
-            id = ns("chatbot_input"),
-            class = "destek-chatbot-input",
-            placeholder = "Sorunuzu yazın...",
-            maxlength = "500",
-            autocomplete = "off",
-            onkeydown = sprintf(
-              "if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); destekChatbotGonder('%s'); }",
-              ns("")
-            )
-          ),
-          tags$button(
-            id = ns("chatbot_send_btn"),
-            class = "destek-chatbot-send-btn",
-            type = "button",
-            onclick = sprintf("destekChatbotGonder('%s')", ns("")),
-            icon("paper-plane")
-          )
+          role = "status",
+          `aria-label` = "Yanıt hazırlanıyor",
+          span(class = "destek-thinking-dot"),
+          span(class = "destek-thinking-dot"),
+          span(class = "destek-thinking-dot")
         )
       )
-    )
+    ),
+    gruplar
   )
 }
 

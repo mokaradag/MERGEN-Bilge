@@ -3,25 +3,10 @@
  * Dosya: www/css/theme_light_pages.css
  * Katman: tema 8/8
  * Açıklama: Dosya Yönetimi, Söyleşi Geçmişi / Kayıtlı Söyleşiler /
- *           Görsel Galerisi (ay grupları dahil), Destek sayfaları
- *           (Yardım Merkezi, Geri Bildirim ve Hata, Yenilikler,
- *           Hakkında) ile Yönetici panelleri ve Sistem Durumu panosu.
+ *           Görsel Galerisi (ay grupları dahil) ile Yönetici panelleri ve
+ *           Sistem Durumu panosu. Destek sayfaları tema belirteçlerini
+ *           doğrudan kullanır; açık tema için ayrı kural gerekmez.
  * ============================================================ */
-
-html[data-theme="light"] .destek-feature-card,
-html[data-theme="light"] .destek-guide-card,
-html[data-theme="light"] .destek-contact-card,
-html[data-theme="light"] .destek-hakkinda-container,
-html[data-theme="light"] .destek-hakkinda-stats {
-  background: var(--color-surface) !important;
-  border: 1px solid var(--color-border) !important;
-  color: var(--color-text-soft) !important;
-  box-shadow: var(--shadow-card);
-}
-
-html[data-theme="light"] .destek-hakkinda-section-title {
-  color: var(--color-text) !important;
-}
 
 html[data-theme="light"] .file-icon {
   background: var(--color-surface-2, #f7f8fc) !important;
@@ -45,36 +30,6 @@ html[data-theme="light"] input.attach-checkbox {
   accent-color: var(--mb-brand-primary, #003087) !important;
 }
 
-html[data-theme="light"] .destek-chatbot-container {
-  background: var(--color-surface, #ffffff) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  box-shadow: var(--shadow-card);
-}
-
-html[data-theme="light"] .destek-chatbot-header {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
-  border-radius: 12px 12px 0 0;
-}
-
-html[data-theme="light"] .destek-chatbot-header * {
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .destek-chatbot-header .icon {
-  color: #ffffff !important;
-  background: rgba(255, 255, 255, 0.16) !important;
-  border-radius: 50%;
-  padding: 6px;
-}
-
-html[data-theme="light"] .destek-surum-container {
-  background: #ffffff !important;
-  color: var(--color-text, #0f1c33) !important;
-}
-
 html[data-theme="light"] .status-badge.healthy {
   background: rgba(16, 185, 129, 0.12) !important;
   color: #047857 !important;
@@ -91,19 +46,6 @@ html[data-theme="light"] #file_manager_module-main_drop_zone:hover {
 html[data-theme="light"] .file-manager-table {
   background: #ffffff !important;
   color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] .destek-hakkinda-hero {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 60%, #1d4ed8 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(0, 48, 135, 0.35) !important;
-  box-shadow: 0 8px 24px rgba(0, 48, 135, 0.15) !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-}
-
-html[data-theme="light"] .destek-hakkinda-hero .destek-hakkinda-title {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff;
 }
 
 html[data-theme="light"] .summary-detail-select,
@@ -143,14 +85,12 @@ html[data-theme="light"] .improvements ul li::marker {
   font-weight: 700;
 }
 
-html[data-theme="light"] .destek-surum h3,
 html[data-theme="light"] .release-notes h3 {
   color: var(--mb-brand-primary, #003087) !important;
   font-weight: 700 !important;
   letter-spacing: 0.01em;
 }
 
-html[data-theme="light"] .destek-surum p,
 html[data-theme="light"] .release-notes p {
   color: var(--color-text, #0f1c33) !important;
 }
@@ -302,76 +242,11 @@ html[data-theme="light"] .saved-chat-card-small {
   transition: all 200ms ease;
 }
 
-html[data-theme="light"] .destek-feedback .nav-tabs,
-html[data-theme="light"] .destek-feedback .nav-pills {
-  border-bottom: 1px solid rgba(0, 48, 135, 0.18) !important;
-  background: transparent !important;
-}
-
-html[data-theme="light"] .destek-feedback .nav-tabs > li > a,
-html[data-theme="light"] .destek-feedback .nav-pills > li > a {
-  background: #ffffff !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1px solid rgba(0, 48, 135, 0.22) !important;
-  border-radius: 8px 8px 0 0 !important;
-  padding: 8px 16px !important;
-  font-weight: 500;
-  margin-right: 4px;
-}
-
-html[data-theme="light"] .destek-feedback .nav-tabs > li > a:hover,
-html[data-theme="light"] .destek-feedback .nav-pills > li > a:hover {
-  background: rgba(0, 48, 135, 0.06) !important;
-  color: var(--mb-brand-primary, #003087) !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-}
-
-html[data-theme="light"] .destek-feedback .nav-tabs > li.active > a,
-html[data-theme="light"] .destek-feedback .nav-pills > li.active > a,
-html[data-theme="light"] .destek-feedback .nav-tabs a.active {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  font-weight: 600;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.22);
-}
-
-html[data-theme="light"] .destek-feedback .submit-btn {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid var(--mb-brand-primary, #003087) !important;
-  font-weight: 600 !important;
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.24);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-}
-
-html[data-theme="light"] .destek-feedback .btn-submit:hover,
-html[data-theme="light"] .destek-feedback .btn-primary:hover {
-  background: linear-gradient(135deg, var(--mb-brand-primary-alt, #002D7A) 0%, var(--mb-brand-accent, #FF5620) 100%) !important;
-  border-color: var(--mb-brand-accent, #FF5620) !important;
-  box-shadow: 0 6px 18px rgba(0, 48, 135, 0.30);
-  transform: translateY(-1px);
-}
-
-html[data-theme="light"] .destek-feedback .btn-add-topic {
-  background: rgba(255, 255, 255, 0.96) !important;
-  color: var(--mb-brand-primary, #003087) !important;
-  border: 1px solid rgba(0, 48, 135, 0.30) !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.06);
-}
-
-html[data-theme="light"] .destek-feedback .btn-add-topic:hover {
-  background: rgba(0, 48, 135, 0.06) !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-}
-
 html[data-theme="light"] .release-notes {
   color: var(--color-text, #0f1c33) !important;
 }
 
-html[data-theme="light"] .release-notes ul li,
-html[data-theme="light"] .destek-surum li {
+html[data-theme="light"] .release-notes ul li {
   color: var(--color-text, #0f1c33) !important;
   opacity: 1 !important;
 }
@@ -402,47 +277,12 @@ html[data-theme="light"] .admin-scrollable-content {
   background: transparent !important;
 }
 
-html[data-theme="light"] .destek-tabs {
-  background: transparent !important;
-  border: 1px solid rgba(0, 48, 135, 0.18) !important;
-  padding: 4px !important;
-  box-shadow: 0 2px 6px rgba(0, 48, 135, 0.06);
-}
-
-html[data-theme="light"] .destek-tab-btn.active i,
-html[data-theme="light"] .destek-tab-btn.active .destek-tab-icon-star,
-html[data-theme="light"] .destek-tab-btn.active .destek-tab-icon-bug {
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .destek-tab-btn span {
-  color: inherit !important;
-}
-
 html[data-theme="light"] .file-manager .text-muted,
 html[data-theme="light"] #file_manager_module-main_drop_zone p,
 html[data-theme="light"] #file_manager_module-main_drop_zone span,
 html[data-theme="light"] #file_manager_module-main_drop_zone .text-muted {
   color: var(--color-text-soft, #1f2a44) !important;
   opacity: 0.96 !important;
-}
-
-html[data-theme="light"] .destek-surum {
-  color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] .destek-surum * {
-  color: var(--color-text, #0f1c33);
-}
-
-html[data-theme="light"] .destek-surum ul {
-  list-style-position: outside !important;
-  padding-left: 22px !important;
-}
-
-html[data-theme="light"] .destek-surum ul li::marker {
-  color: var(--mb-brand-accent, #FF5620) !important;
-  font-weight: 700;
 }
 
 html[data-theme="light"] #file_manager_module-clear_all {
@@ -507,282 +347,5 @@ html[data-theme="light"] .upload-hint {
 html[data-theme="light"] .file-upload-card {
   background: rgba(255, 255, 255, 0.66) !important;
   border: 1px solid rgba(0, 48, 135, 0.12) !important;
-}
-
-html[data-theme="light"] .destek-tab-btn {
-  margin-right: 4px;
-  background: #ffffff !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1.5px solid rgba(0, 48, 135, 0.30) !important;
-  border-radius: 999px !important;
-  padding: 8px 22px !important;
-  font-weight: 600 !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.05) !important;
-  transition: all 200ms;
-}
-
-html[data-theme="light"] .destek-tabs .destek-tab-btn {
-  background: #ffffff !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1.5px solid rgba(0, 48, 135, 0.30) !important;
-  border-radius: 999px !important;
-  padding: 8px 22px !important;
-  font-weight: 600 !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.05) !important;
-  transition: all 200ms;
-}
-
-html[data-theme="light"] .destek-tab-btn:hover {
-  background: rgba(0, 48, 135, 0.06) !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  color: var(--mb-brand-primary, #003087) !important;
-}
-
-html[data-theme="light"] .destek-tab-btn.active {
-  font-weight: 600 !important;
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.28) !important;
-}
-
-html[data-theme="light"] .destek-tab-btn.active * {
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .destek-nps-btn:not(.active) {
-  background: #ffffff !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1.5px solid rgba(0, 48, 135, 0.30) !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.05) !important;
-}
-
-html[data-theme="light"] .destek-nps-btn:not(.active):hover {
-  background: rgba(0, 48, 135, 0.06) !important;
-  color: var(--mb-brand-primary, #003087) !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  box-shadow: 0 4px 10px rgba(0, 48, 135, 0.12) !important;
-}
-
-html[data-theme="light"] .destek-tag-btn {
-  background: #ffffff !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1.5px solid rgba(0, 48, 135, 0.28) !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.05) !important;
-  font-weight: 600 !important;
-  border-radius: 999px !important;
-  padding: 8px 16px !important;
-}
-
-html[data-theme="light"] .destek-category-btn,
-html[data-theme="light"] .destek-priority-btn {
-  background: #ffffff !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1.5px solid rgba(0, 48, 135, 0.28) !important;
-  border-radius: 999px !important;
-  font-weight: 600 !important;
-  padding: 8px 16px !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.05) !important;
-}
-
-html[data-theme="light"] .destek-tag-btn:hover,
-html[data-theme="light"] .destek-category-btn:hover,
-html[data-theme="light"] .destek-priority-btn:hover {
-  background: rgba(0, 48, 135, 0.06) !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  color: var(--mb-brand-primary, #003087) !important;
-  box-shadow: 0 4px 10px rgba(0, 48, 135, 0.12) !important;
-}
-
-html[data-theme="light"] .destek-tag-btn.active {
-  font-weight: 600;
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.30) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);
-}
-
-html[data-theme="light"] .destek-category-btn.active,
-html[data-theme="light"] .destek-category-btn.selected,
-html[data-theme="light"] .destek-priority-btn.active,
-html[data-theme="light"] .destek-priority-btn.selected,
-html[data-theme="light"] .destek-tag-btn.selected {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.30) !important;
-}
-
-html[data-theme="light"] .destek-category-btn.active *,
-html[data-theme="light"] .destek-priority-btn.active *,
-html[data-theme="light"] .destek-tag-btn.active * {
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .destek-add-btn,
-html[data-theme="light"] .destek-feedback .btn-add {
-  background: #ffffff !important;
-  color: var(--mb-brand-primary, #003087) !important;
-  border: 1.5px solid var(--mb-brand-primary, #003087) !important;
-  font-weight: 600 !important;
-  border-radius: 8px !important;
-  padding: 8px 16px !important;
-  box-shadow: 0 2px 6px rgba(0, 48, 135, 0.10) !important;
-}
-
-html[data-theme="light"] .destek-add-btn:hover,
-html[data-theme="light"] .destek-feedback .btn-add:hover {
-  background: var(--mb-brand-primary, #003087) !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.28) !important;
-}
-
-html[data-theme="light"] .destek-add-btn i,
-html[data-theme="light"] .destek-add-btn svg {
-  color: inherit !important;
-}
-
-html[data-theme="light"] .destek-feedback .btn-submit,
-html[data-theme="light"] .destek-feedback button[type="submit"],
-html[data-theme="light"] .destek-feedback .btn-primary {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border: 1.5px solid var(--mb-brand-primary, #003087) !important;
-  font-weight: 700 !important;
-  box-shadow: 0 4px 14px rgba(0, 48, 135, 0.28) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);
-  border-radius: 10px !important;
-  padding: 10px 24px !important;
-}
-
-html[data-theme="light"] .destek-submit-btn {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border: 1.5px solid var(--mb-brand-primary, #003087) !important;
-  border-radius: 10px !important;
-  padding: 10px 24px !important;
-  font-weight: 700 !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);
-  box-shadow: 0 4px 14px rgba(0, 48, 135, 0.28) !important;
-}
-
-html[data-theme="light"] .destek-feedback button[type="submit"]:hover {
-  border-color: var(--mb-brand-accent, #FF5620) !important;
-  transform: translateY(-1px);
-  background: linear-gradient(135deg, var(--mb-brand-primary-alt, #002D7A) 0%, #001f54 100%) !important;
-  box-shadow: 0 6px 18px rgba(0, 48, 135, 0.36) !important;
-}
-
-html[data-theme="light"] .destek-submit-btn:hover {
-  background: linear-gradient(135deg, var(--mb-brand-primary-alt, #002D7A) 0%, #001f54 100%) !important;
-  box-shadow: 0 6px 18px rgba(0, 48, 135, 0.36) !important;
-}
-
-html[data-theme="light"] .destek-upload-zone,
-html[data-theme="light"] .destek-feedback .drop-zone {
-  background: #ffffff !important;
-  border: 2px dashed rgba(0, 48, 135, 0.32) !important;
-  border-radius: 12px !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.04) !important;
-}
-
-html[data-theme="light"] .destek-upload-zone:hover,
-html[data-theme="light"] .destek-upload-zone.destek-drag-over {
-  background: rgba(0, 48, 135, 0.04) !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.12) !important;
-}
-
-html[data-theme="light"] .destek-upload-zone .destek-upload-text,
-html[data-theme="light"] .destek-upload-zone .destek-upload-hint {
-  color: var(--color-text-soft, #1f2a44) !important;
-}
-
-html[data-theme="light"] .destek-upload-zone .destek-upload-link {
-  color: var(--mb-brand-primary, #003087) !important;
-  font-weight: 700;
-  text-decoration: underline;
-}
-
-html[data-theme="light"] .destek-upload-zone .destek-upload-icon,
-html[data-theme="light"] .destek-upload-zone i {
-  color: var(--mb-brand-primary, #003087) !important;
-  opacity: 0.85;
-}
-
-html[data-theme="light"] .surum-card {
-  background: rgba(255, 255, 255, 0.94) !important;
-  border: 1px solid rgba(0, 48, 135, 0.12) !important;
-  box-shadow: 0 4px 14px rgba(15, 28, 51, 0.06) !important;
-}
-
-html[data-theme="light"] .surum-card.current {
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(0, 48, 135, 0.04) 100%) !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  box-shadow: 0 0 0 1px rgba(0, 48, 135, 0.18), 0 8px 24px rgba(0, 48, 135, 0.10) !important;
-}
-
-html[data-theme="light"] .surum-card-version {
-  color: var(--mb-brand-primary, #003087) !important;
-  text-shadow: none !important;
-}
-
-html[data-theme="light"] .surum-card-badge {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid var(--mb-brand-primary, #003087) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);
-  box-shadow: 0 2px 6px rgba(0, 48, 135, 0.22);
-}
-
-html[data-theme="light"] .surum-card-date {
-  color: var(--color-muted, #5b6577) !important;
-}
-
-html[data-theme="light"] .surum-card-title {
-  color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] .surum-highlight-tag {
-  background: rgba(0, 48, 135, 0.06) !important;
-  border: 1px solid rgba(0, 48, 135, 0.18) !important;
-  color: var(--mb-brand-primary, #003087) !important;
-  font-weight: 600;
-}
-
-html[data-theme="light"] .surum-detail-title {
-  color: var(--mb-brand-primary, #003087) !important;
-  font-weight: 700 !important;
-}
-
-html[data-theme="light"] .surum-detail-title i {
-  color: var(--mb-brand-accent, #FF5620) !important;
-}
-
-html[data-theme="light"] .destek-surum ul li {
-  opacity: 1 !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  font-weight: 500 !important;
-}
-
-html[data-theme="light"] .surum-detail-list li {
-  color: var(--color-text-soft, #1f2a44) !important;
-  font-weight: 500 !important;
-}
-
-html[data-theme="light"] .surum-detail-list li::before {
-  background: var(--mb-brand-primary, #003087) !important;
-}
-
-html[data-theme="light"] .surum-card em,
-html[data-theme="light"] .destek-surum em,
-html[data-theme="light"] .destek-page em {
-  color: var(--color-text, #0f1c33) !important;
-  opacity: 1 !important;
-  font-style: italic;
 }
 

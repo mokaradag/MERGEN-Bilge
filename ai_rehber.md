@@ -378,9 +378,13 @@ Bu sayfa anlatılırken, ihtiyaçlara göre sistem davranışının buradan öze
 
 ## 7.9 Destek - Yardım Merkezi
 
-Yardım Merkezi şu iki ana parçadan oluşur:
-- iletişim kanalları
-- yardım chatbotu
+Yardım Merkezi tek bir destek merkezidir:
+- en üstte "Nasıl yardımcı olabiliriz?" başlığı ve Yardım Asistanı soru alanı (yanıtlar alanın hemen altında açılır),
+- "Bize ulaşın" grubu: e-posta ve telefon desteği,
+- "Bildir" grubu: geri bildirim gönderme ve hata bildirme (her satır ilgili formu açar),
+- "MERGEN Bilge" grubu: Yenilikler ve Hakkında sayfaları.
+
+Alt sayfaların sol üstündeki "Yardım Merkezi" bağlantısı merkeze geri döner.
 
 İletişim bilgileri:
 - E-posta: destek@mergen.ai

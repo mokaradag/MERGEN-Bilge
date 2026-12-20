@@ -33,15 +33,6 @@ html[data-theme="light"] .feedback-tag {
   font-weight: 500;
 }
 
-html[data-theme="light"] .destek-feedback .feedback-tag {
-  background: rgba(255, 255, 255, 0.96) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1px solid rgba(0, 48, 135, 0.24) !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.06);
-  font-weight: 500;
-}
-
-html[data-theme="light"] .destek-feedback .feedback-tag:hover,
 html[data-theme="light"] .feedback-tag:hover {
   background: rgba(0, 48, 135, 0.06) !important;
   border-color: var(--mb-brand-primary, #003087) !important;

@@ -16,19 +16,22 @@
 /* Her iki temada lacivert kalan başlangıç yüzeyleri (.mb-lacivert-yuzey: şerit
    seçici ve deneyim modu ekranı) kendi belirteçleriyle renklenir; genel açık
    tema metin, etiket ve odak kuralları bu yüzeylere uygulanmaz.
+   Tamamen tema belirteçleriyle renklenen sayfalar (.mb-belirtec-yuzey) de
+   genel başlık/metin rengi kurallarından muaftır; aksi halde soluk açıklama
+   ve grup başlıkları açık temada gövde rengine döner (koyu/açık eşliği bozulur).
    :where() özgüllüğü değiştirmez. */
-html[data-theme="light"] h1:not(:where(.mb-lacivert-yuzey *)),
-html[data-theme="light"] h2:not(:where(.mb-lacivert-yuzey *)),
-html[data-theme="light"] h3:not(:where(.mb-lacivert-yuzey *)),
-html[data-theme="light"] h4:not(:where(.mb-lacivert-yuzey *)),
-html[data-theme="light"] h5:not(:where(.mb-lacivert-yuzey *)),
-html[data-theme="light"] h6:not(:where(.mb-lacivert-yuzey *)) {
+html[data-theme="light"] h1:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
+html[data-theme="light"] h2:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
+html[data-theme="light"] h3:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
+html[data-theme="light"] h4:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
+html[data-theme="light"] h5:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
+html[data-theme="light"] h6:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)) {
   color: var(--color-text) !important;
 }
 
-html[data-theme="light"] p:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-lacivert-yuzey *)),
-html[data-theme="light"] span:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-lacivert-yuzey *)),
-html[data-theme="light"] div:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-lacivert-yuzey *)) {
+html[data-theme="light"] p:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
+html[data-theme="light"] span:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
+html[data-theme="light"] div:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)) {
   color: inherit;
 }
 

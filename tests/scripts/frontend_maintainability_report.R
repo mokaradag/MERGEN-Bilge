@@ -296,7 +296,7 @@ light_theme_duplicate_selectors <- function(duplicate_data) {
 #      highcharts, CodeMirror, hljs, ...) ASLA hayalet sayılmaz.
 #   2. Dinamik üretilen sınıf aileleri ASLA hayalet sayılmaz. Bu liste,
 #      corpus genelinde "önek-ile-biten string literal" taramasının TEK TEK
-#      incelenmiş sonucudur (ör. paste0("destek-tag-", renk),
+#      incelenmiş sonucudur (ör. "destek-chatbot-message-" + tip,
 #      "alo-ch alo-tok-" + tok.c, paste0("cc-dir-", tip)). Yeni bir dinamik
 #      sınıf ailesi eklerseniz bu listeye önekini ekleyin.
 #   3. :not(...) içindeki sınıflar seçiciyi ölü yapmaz.
@@ -335,8 +335,7 @@ frontend_orphan_vendor_patterns <- c(
 # tempfile pattern'leridir, sınıf üretimi değildir).
 frontend_orphan_constructed_prefixes <- c(
   "alo-tok-", "cc-dir-", "cc-message-",
-  "destek-cat-", "destek-cat-icon-", "destek-chatbot-message-",
-  "destek-dot-", "destek-tag-", "destek-tag-icon-",
+  "destek-chatbot-message-",
   "font-", "health-status-", "hept-", "mbdoc-",
   "settings_yapilandirma_module-", "sso_module-", "shiny-tab-",
   "theme-", "toast-"

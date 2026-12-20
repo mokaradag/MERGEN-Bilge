@@ -9,38 +9,35 @@
   // ============================================================
   // SÜRÜM KARTI HTML OLUŞTURMA
   // ============================================================
-  function buildVersionCardHTML(version, isCurrent) {
-    var html = '<div class="surum-card' + (isCurrent ? ' current' : '') + '">';
+  function buildVersionCardHTML(version) {
+    var html = '<article class="surum-card">';
 
-    // Başlık satırı
+    // Sürüm satırı: numara, rozet ve tarih
     html += '<div class="surum-card-header">';
     html += '<span class="surum-card-version">v' + escapeHtml(version.version) + '</span>';
     if (version.badge) {
       html += '<span class="surum-card-badge">' + escapeHtml(version.badge) + '</span>';
     }
-    html += '<span class="surum-card-date">' + formatDate(version.date) + '</span>';
+    html += '<span class="surum-card-date">' + escapeHtml(formatDate(version.date)) + '</span>';
     html += '</div>';
 
     // Başlık
-    html += '<h4 class="surum-card-title">' + escapeHtml(version.title) + '</h4>';
+    html += '<h2 class="surum-card-title">' + escapeHtml(version.title) + '</h2>';
 
-    // Öne çıkan özellikler
+    // Öne çıkanlar: sade madde listesi
     if (version.highlights && version.highlights.length > 0) {
-      html += '<div class="surum-highlights">';
+      html += '<ul class="surum-highlights">';
       version.highlights.forEach(function(h) {
-        html += '<span class="surum-highlight-tag">' + escapeHtml(h) + '</span>';
+        html += '<li>' + escapeHtml(h) + '</li>';
       });
-      html += '</div>';
+      html += '</ul>';
     }
 
-    // Detay kategorileri
+    // Ayrıntı bölümleri: küçük başlık ve ince çizgili liste
     if (version.details && version.details.length > 0) {
       version.details.forEach(function(section) {
-        html += '<div class="surum-detail-section">';
-        html += '<div class="surum-detail-title">';
-        html += '<i class="fas fa-' + escapeHtml(section.icon || 'circle') + '"></i>';
-        html += escapeHtml(section.category);
-        html += '</div>';
+        html += '<section class="surum-detail-section">';
+        html += '<h3 class="surum-detail-title">' + escapeHtml(section.category) + '</h3>';
         html += '<ul class="surum-detail-list">';
         if (section.items) {
           section.items.forEach(function(item) {
@@ -48,11 +45,11 @@
           });
         }
         html += '</ul>';
-        html += '</div>';
+        html += '</section>';
       });
     }
 
-    html += '</div>';
+    html += '</article>';
     return html;
   }
 
@@ -67,35 +64,38 @@
     if (!tabsContainer || !contentContainer) return;
 
     var versions = data.versions;
-    var currentVersion = data.current_version;
 
     // Sekmeleri oluştur
     tabsContainer.innerHTML = '';
     versions.forEach(function(v, idx) {
       var tab = document.createElement('button');
+      tab.type = 'button';
       tab.className = 'destek-surum-tab' + (idx === 0 ? ' active' : '');
+      tab.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
       tab.setAttribute('data-version-id', v.id);
       tab.textContent = 'v' + v.version;
       tab.onclick = function() {
         // Tüm sekmeleri pasif yap
         tabsContainer.querySelectorAll('.destek-surum-tab').forEach(function(t) {
           t.classList.remove('active');
+          t.setAttribute('aria-pressed', 'false');
         });
         tab.classList.add('active');
+        tab.setAttribute('aria-pressed', 'true');
         // İçeriği güncelle
-        showVersionContent(contentContainer, v, v.version === currentVersion);
+        showVersionContent(contentContainer, v);
       };
       tabsContainer.appendChild(tab);
     });
 
     // İlk sürümü göster
     if (versions.length > 0) {
-      showVersionContent(contentContainer, versions[0], versions[0].version === currentVersion);
+      showVersionContent(contentContainer, versions[0]);
     }
   }
 
-  function showVersionContent(container, version, isCurrent) {
-    container.innerHTML = buildVersionCardHTML(version, isCurrent);
+  function showVersionContent(container, version) {
+    container.innerHTML = buildVersionCardHTML(version);
   }
 
   // ============================================================

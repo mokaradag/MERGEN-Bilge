@@ -1,6 +1,7 @@
 // Dosya Yolu: www/js/destek_yardim_chatbot.js
 // Açıklama: Yardım Merkezi yapay zeka sohbet asistanı istemci tarafı işlevleri.
-//           Mesaj gönderme, mesaj ekleme, düşünme animasyonu ve kaydırma yönetimi.
+//           Mesaj gönderme, mesaj ekleme, düşünme göstergesi ve kaydırma yönetimi.
+//           Yanıt akışı ilk mesajla açılır (.is-acik), temizlenince kapanır.
 
 // ==============================================================================
 // MESAJ GÖNDERME
@@ -83,6 +84,9 @@ function destekChatbotFormatMessage(text) {
   // Başlık etiketleri etrafındaki gereksiz <br> etiketlerini temizle
   formatted = formatted.replace(/<br>\s*(<h[34] class="destek-chat-heading">)/g, '$1');
   formatted = formatted.replace(/(<\/h[34]>)\s*<br>/g, '$1');
+  // Kod bloklarının kendi boşluğu vardır; çevresindeki boş satırlar atılır
+  formatted = formatted.replace(/(?:<br>\s*)+(\u0000DESTEK_KOD_\d+\u0000)/g, '$1');
+  formatted = formatted.replace(/(\u0000DESTEK_KOD_\d+\u0000)(?:\s*<br>)+/g, '$1');
 
   kodBloklari.forEach(function(blok, i) {
     formatted = formatted.split('\u0000DESTEK_KOD_' + i + '\u0000').join(blok);
@@ -139,26 +143,19 @@ function destekChatbotMesajEkle(nsPrefix, mesaj, tip) {
   var messageDiv = document.createElement('div');
   messageDiv.className = 'destek-chatbot-message destek-chatbot-message-' + tip;
 
+  var bubble = document.createElement('div');
+  bubble.className = 'destek-chatbot-bubble';
   if (tip === 'bot') {
-    // Bot mesajı: avatar + zengin metin balon
-    var avatar = document.createElement('div');
-    avatar.className = 'destek-chatbot-avatar';
-    avatar.innerHTML = '<i class="fas fa-robot"></i>';
-    messageDiv.appendChild(avatar);
-
-    var bubble = document.createElement('div');
-    bubble.className = 'destek-chatbot-bubble';
+    // Bot yanıtı: belge biçiminde zengin metin (kaçışlanmış biçimlendirme)
     bubble.innerHTML = destekChatbotFormatMessage(mesaj);
-    messageDiv.appendChild(bubble);
   } else {
-    // Kullanıcı mesajı: düz metin balon
-    var bubble = document.createElement('div');
-    bubble.className = 'destek-chatbot-bubble';
+    // Kullanıcı sorusu: düz metin balon
     bubble.textContent = mesaj;
-    messageDiv.appendChild(bubble);
   }
+  messageDiv.appendChild(bubble);
 
   container.appendChild(messageDiv);
+  destekChatbotAkisAc(container, true);
 
   // Otomatik kaydır
   container.scrollTop = container.scrollHeight;
@@ -169,36 +166,39 @@ function destekChatbotMesajEkle(nsPrefix, mesaj, tip) {
 // ==============================================================================
 
 /**
- * Sohbet geçmişini temizle ve başlangıç mesajını yeniden ekle
+ * Yanıt akışını aç veya kapat (soru alanının altındaki bölüm)
+ * @param {Element} container - Mesaj kabı
+ * @param {boolean} acik - Görünür olsun mu
+ */
+function destekChatbotAkisAc(container, acik) {
+  var asistan = container.closest('.destek-asistan');
+  if (asistan) asistan.classList.toggle('is-acik', acik);
+}
+
+/**
+ * Sohbet geçmişini temizle ve yanıt akışını kapat
  * @param {string} nsPrefix - Modül namespace öneki
  */
 function destekChatbotTemizle(nsPrefix) {
   var container = document.getElementById(nsPrefix + 'chatbot_messages');
   if (!container) return;
 
-  // Tüm mesajları kaldır
+  // Tüm mesajları kaldır; akış bir sonraki soruya kadar gizlenir
   container.innerHTML = '';
-
-  // Başlangıç mesajını yeniden ekle
-  var welcomeDiv = document.createElement('div');
-  welcomeDiv.className = 'destek-chatbot-message destek-chatbot-message-bot';
-  welcomeDiv.innerHTML =
-    '<div class="destek-chatbot-avatar"><i class="fas fa-robot"></i></div>' +
-    '<div class="destek-chatbot-bubble">' +
-      'Merhaba! Ben MERGEN Bilge Yardım Asistanı. Uygulama hakkında sorularınızı yanıtlayabilirim. Nasıl yardımcı olabilirim?' +
-    '</div>';
-  container.appendChild(welcomeDiv);
+  destekChatbotAkisAc(container, false);
+  var input = document.getElementById(nsPrefix + 'chatbot_input');
+  if (input) input.focus();
 
   // Shiny'ye sohbet temizleme sinyali gönder
   Shiny.setInputValue(nsPrefix + 'chatbot_temizle', Math.random(), {priority: 'event'});
 }
 
 // ==============================================================================
-// DÜŞÜNME ANİMASYONU
+// DÜŞÜNME GÖSTERGESİ
 // ==============================================================================
 
 /**
- * Düşünme animasyonunu göster
+ * Düşünme göstergesini göster
  * @param {string} nsPrefix - Modül namespace öneki
  */
 function destekChatbotDusunmeGoster(nsPrefix) {
@@ -214,7 +214,7 @@ function destekChatbotDusunmeGoster(nsPrefix) {
 }
 
 /**
- * Düşünme animasyonunu gizle
+ * Düşünme göstergesini gizle
  * @param {string} nsPrefix - Modül namespace öneki
  */
 function destekChatbotDusunmeGizle(nsPrefix) {

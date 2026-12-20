@@ -1,252 +1,181 @@
 /* Dosya Yolu: www/css/destek_page.css */
-/* Açıklama: Destek sayfası ana düzeni, yardım merkezi kartları ve sekme sistemi. */
+/* Açıklama: Destek sayfaları düzeni: ortalanmış tek sütun, merkez sayfası
+   (marka işareti, başlık, satır grupları) ve alt sayfa dönüş bağlantısı.
+   Renkler yalnızca tema belirteçlerinden gelir; iki tema aynı kurallarla
+   çizilir. Sayfa adı üst çubuktadır; sayfa içinde ikinci başlık şeridi yoktur. */
 
-
-/* ==============================================================================
-   ANA DÜZEN
-   ============================================================================== */
-
+/* ===== Sayfa düzeni ===== */
 .destek-container {
   height: var(--mb-viewport-h);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  position: relative;
-  background: var(--background-dark);
+  background: var(--color-bg);
+  color: var(--color-text);
 }
-
-
-/* Sürüm bilgisi başlıktan kaldırıldı */
-
-/* ==============================================================================
-   İÇERİK ALANI (SIDEBAR YOK - TAM GENİŞLİK)
-   ============================================================================== */
 
 .destek-content-full {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 16px 40px;
-  background: var(--background-dark);
+  scrollbar-gutter: stable;
 }
 
 .destek-page {
-  animation: destekFadeIn 0.3s ease;
-}
-
-@keyframes destekFadeIn {
-  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
-}
-
-/* ==============================================================================
-   BÖLÜM BAŞLIKLARI
-   ============================================================================== */
-
-.destek-section-header {
-  text-align: center;
-  margin-bottom: 40px;
-}
-
-.destek-section-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.05);
-  margin-bottom: 18px;
-  font-size: 26px;
-  color: var(--primary-color);
-}
-
-.destek-section-header h3 {
-  color: var(--text-primary);
-  font-size: 26px;
-  font-weight: 700;
-  margin-bottom: 10px;
-}
-
-.destek-section-desc {
-  color: var(--text-muted);
-  font-size: 16px;
-  max-width: 600px;
+  width: 100%;
+  max-width: 712px;
   margin: 0 auto;
-  line-height: 1.6;
+  padding: 28px 16px 72px;
 }
 
-/* ==============================================================================
-   YARDIM MERKEZİ
-   ============================================================================== */
-
-.destek-yardim-container {
-  max-width: 100%;
-  margin: 0 auto;
+.destek-sayfa-yardim .destek-page {
+  padding-top: 7vh;
 }
 
-.destek-contact-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-}
-
-.destek-contact-card {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 20px;
-  padding: 36px;
-  text-align: center;
-  transition: all 0.3s ease;
-}
-
-.destek-contact-card:hover {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.1);
-  transform: translateY(-2px);
-}
-
-.destek-contact-icon {
+/* ===== Alt sayfa dönüş bağlantısı ===== */
+.destek-geri {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 20px;
-  font-size: 24px;
-  color: var(--text-primary);
-}
-
-.destek-contact-card h4 {
-  color: var(--text-primary);
-  font-size: 20px;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-
-/* E-posta ve Telefon başlık renklerini koyu tema ile uyumlu yap */
-.destek-contact-card h4.destek-email-title {
-  color: #818cf8;
-}
-
-.destek-contact-card h4.destek-phone-title {
-  color: #a78bfa;
-}
-
-.destek-contact-desc {
-  color: var(--text-muted);
-  font-size: 15px;
-  line-height: 1.6;
-  margin-bottom: 20px;
-}
-
-.destek-contact-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #818cf8;
-  font-size: 16px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
-
-.destek-contact-link:hover {
-  color: #a5b4fc;
-}
-
-/* ==============================================================================
-   SEKME SİSTEMİ
-   ============================================================================== */
-
-.destek-tabs {
-  display: inline-flex;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 14px;
-  padding: 4px;
-  margin-bottom: 28px;
-  margin-left: 50%;
-  transform: translateX(-50%);
-}
-
-.destek-tab-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 12px 28px;
-  border-radius: 12px;
+  gap: 6px;
+  margin: 0 0 18px -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted);
+  font: 500 13px/1.4 var(--font-sans);
   cursor: pointer;
-  transition: all 0.3s ease;
-  color: var(--text-muted);
-  font-weight: 500;
-  font-size: 16px;
-  user-select: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.destek-tab-btn:hover {
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.03);
+.destek-geri i {
+  font-size: 11px;
 }
 
-.destek-tab-btn.active {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary);
-  font-weight: 600;
+.destek-geri:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
-.destek-tab-icon-wrapper {
+.destek-geri:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* ===== Merkez: marka işareti ve başlık ===== */
+.destek-merkez-ust {
+  text-align: center;
+}
+
+.destek-merkez-isaret {
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 16px;
+}
+
+.destek-merkez-isaret .mb-brand-mark-svg {
+  width: 40px;
+  height: 40px;
+}
+
+/* Marka işareti açık zeminde kurumsal mavidir; koyu zeminde açık tonda. */
+.destek-merkez-isaret .mb-bm-ring { stroke: var(--color-selection-ink); stroke-width: 1.4; }
+.destek-merkez-isaret .mb-bm-star { fill: var(--color-selection-ink); }
+
+.destek-merkez-baslik {
+  margin: 0;
+  font: 650 26px/1.25 var(--font-display);
+  letter-spacing: -0.015em;
+  color: var(--color-text);
+}
+
+/* ===== Satır grupları ===== */
+.destek-grup {
+  margin-top: 28px;
+}
+
+.destek-grup-baslik {
+  margin: 0 0 8px 4px;
+  font: 600 13px/1.4 var(--font-sans);
+  color: var(--color-muted);
+}
+
+.destek-grup-liste {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.destek-satir {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 11px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
 }
 
-/* Yıldız ikonu animasyonu (Geri Bildirim sekmesi) */
-.destek-tab-icon-star {
-  font-size: 18px;
+.destek-satir + .destek-satir {
+  border-top: 1px solid var(--color-divider);
 }
 
-.destek-tab-btn.active .destek-tab-icon-star {
-  animation: destekStarSpin 4s linear infinite;
+.destek-satir:hover,
+.destek-satir:focus {
+  background: var(--color-hover);
+  color: var(--color-text);
+  text-decoration: none;
 }
 
-@keyframes destekStarSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+.destek-satir:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
 }
 
-/* Böcek ikonu animasyonu (Hata Bildir sekmesi) - orijinale uygun:
-   Böcek aşağıdan yukarıya yürür, sola-sağa bakar.
-   Sekme aktif olmadığında y:0'a döner. */
-.destek-tab-icon-bug {
-  font-size: 18px;
-  transition: transform 0.3s ease;
+.destek-satir-simge {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-3);
+  color: var(--color-selection-ink);
+  font-size: 13px;
 }
 
-.destek-tab-btn.active .destek-tab-icon-bug {
-  animation: destekBugWalk 2s linear infinite;
+.destek-satir-metin {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-@keyframes destekBugWalk {
-  0%   { transform: translateY(14px) rotate(0deg); opacity: 0; }
-  8%   { opacity: 1; }
-  18%  { transform: translateY(10px) rotate(-12deg); }
-  30%  { transform: translateY(5px) rotate(12deg); }
-  42%  { transform: translateY(0px) rotate(-12deg); }
-  54%  { transform: translateY(-5px) rotate(12deg); }
-  66%  { transform: translateY(-10px) rotate(-12deg); }
-  78%  { transform: translateY(-14px) rotate(0deg); opacity: 1; }
-  88%  { transform: translateY(-14px) rotate(0deg); opacity: 0; }
-  89%  { transform: translateY(14px) rotate(0deg); opacity: 0; }
-  100% { transform: translateY(14px) rotate(0deg); opacity: 0; }
+.destek-satir-baslik {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
-/* Aktif olmadığında normal pozisyon */
-.destek-tab-btn:not(.active) .destek-tab-icon-bug {
-  transform: translateY(0) rotate(0deg);
-  opacity: 1;
+.destek-satir-aciklama {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
 }
 
+.destek-satir-ok {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--color-text-dim);
+}

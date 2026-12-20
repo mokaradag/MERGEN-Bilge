@@ -281,7 +281,6 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
   #   .tag-like                -> geri bildirim modalı (feedback_modal.css)
   #   .cc-tool-block           -> Bilge Yolaç araç blokları (claude_code.js)
   #   .mode-card               -> deneyim modu kartları
-  #   .destek-nps-btn          -> R/module_destek_geri_bildirim.R (NPS 0-10)
   #   .month-group             -> kayıtlı söyleşi/galeri ay grupları
   core_txt <- .read_repo_text_theme_light("www/css/theme_light_core.css")
   expect_true(grepl(".sidebar-menu", core_txt, fixed = TRUE),
@@ -352,9 +351,17 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
   expect_false(grepl(".character-info-container", personal_txt, fixed = TRUE))
   expect_false(grepl(".character-btn[data-character", personal_txt, fixed = TRUE))
 
+  # Bilinçli güncelleme: Destek sayfaları "tek destek merkezi" düzenine geçti;
+  # iki tema aynı belirteç kurallarıyla çizilir. Açık tema dosyası Destek ve
+  # Yenilikler için ayrı (sabit renkli) kural taşımaz.
   pages_txt <- .read_repo_text_theme_light("www/css/theme_light_pages.css")
-  expect_true(grepl(".destek-nps-btn", pages_txt, fixed = TRUE),
-              info = "NPS 0-10 buton kuralı pages dosyasında olmalı.")
+  expect_false(grepl(".destek-", pages_txt, fixed = TRUE))
+  expect_false(grepl(".surum-", pages_txt, fixed = TRUE))
+  forms_txt <- .read_repo_text_theme_light("www/css/destek_forms.css")
+  expect_true(grepl(".destek-nps-btn", forms_txt, fixed = TRUE),
+              info = "NPS 0-10 buton kuralı Destek form dosyasında olmalı.")
+  expect_true(grepl("var(--color-selection-soft)", forms_txt, fixed = TRUE),
+              info = "Seçili düğme rengi tema belirtecinden gelmeli.")
   expect_true(grepl(".month-group", pages_txt, fixed = TRUE),
               info = "Ay grubu kuralları pages dosyasında olmalı.")
   expect_true(grepl(".health-tooltip", pages_txt, fixed = TRUE),

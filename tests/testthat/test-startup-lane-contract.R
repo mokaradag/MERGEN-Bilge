@@ -335,11 +335,14 @@ testthat::test_that("tema yöneticisinde başlangıç için koyu-tema kilidi kal
     testthat::expect_false(.startup_lane_has(txt, eski), info = eski)
   }
 
-  # Destek > Yenilikler SAYFASI rozetleri açık temada okunur kalmaya devam eder.
+  # Bilinçli güncelleme: Destek > Yenilikler sürüm seçicisi ortak bölümlü
+  # seçici belirteçlerini kullanır; bu belirteçler açık temada kendiliğinden
+  # değiştiği için ayrı açık tema kuralı gerekmez.
   surum_txt <- .read_repo_text_startup_lane("www/css/surum_bilgilendirme.css")
-  testthat::expect_true(
-    .startup_lane_has(surum_txt, 'html[data-theme="light"] .destek-surum-tab')
-  )
+  testthat::expect_true(.startup_lane_has(surum_txt, "var(--mb-seg-track)"))
+  testthat::expect_true(.startup_lane_has(surum_txt, "var(--mb-seg-on)"))
+  surum_ui <- .read_repo_text_startup_lane("R/module_destek_surum.R")
+  testthat::expect_true(.startup_lane_has(surum_ui, '"destek-surum-tabs mb-segmented"'))
   testthat::expect_false(.startup_lane_has(surum_txt, "surum-modal"))
   testthat::expect_false(.startup_lane_has(surum_txt, "deep-space-version-badge"))
 })
