@@ -465,17 +465,9 @@ test_that("get_image_web_url: olmayan dosya için NULL, var olan dosya için dat
 # UI bileşenleri
 # -----------------------------------------------------------------------------
 
-test_that("imageSettingsUI Türkçe başlık, boyut seçimi ve HD anahtarını üretir", {
-  skip_if_not_installed("shiny")
-  ns <- function(x) paste0("img-", x)
-  html <- paste(as.character(.imggen_env$imageSettingsUI(ns)), collapse = "\n")
-
-  expect_true(grepl("Görsel Oluşturma Ayarları", html, fixed = TRUE))
-  expect_true(grepl("Görsel Boyutu", html, fixed = TRUE))
-  expect_true(grepl("img-image_size", html, fixed = TRUE))
-  expect_true(grepl("img-image_quality_hd", html, fixed = TRUE))
-  # Boyut seçenekleri Türkçe etiketleriyle bulunmalı.
-  expect_true(grepl("1024x1024", html, fixed = TRUE))
+test_that("eski imageSettingsUI paneli kaldırılmıştır; görsel ayarları Ayarlar sayfasındadır", {
+  # Görsel boyutu ve HD anahtarı Ayarlar > Araçlar bölümünde üretilir.
+  expect_false(exists("imageSettingsUI", envir = .imggen_env, inherits = FALSE))
 })
 
 test_that("imageChatControlsUI ns ile ve ns olmadan (identity) doğru id'leri üretir", {

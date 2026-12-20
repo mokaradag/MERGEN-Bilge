@@ -30,8 +30,6 @@ ui_asset_css_groups <- list(
     "css/all.min.css",
     "css/model_selector.css",
     "css/codemirror-custom.css",
-    "css/character-selector.css",
-    "css/character_video.css",
     "css/premium_reasoning.css",
     "css/tts_visualizer.css",
     "css/stt.css",
@@ -85,7 +83,6 @@ ui_asset_css_groups <- list(
     navigation_and_tools = c(
       "css/cinematic_intro.css",
       "css/deep_space_intro.css",
-      "css/mode_selection.css",
       "css/explore_cinematic.css",
       "css/mcp_indicator.css",
       "css/file_manager.css",
@@ -223,8 +220,6 @@ ui_asset_js_groups <- list(
       "js/codemirror-manager.js"
     ),
     welcome_and_media = c(
-      "js/cinematic_video.js",
-      "js/character_typing.js",
       "js/tts_visualizer.js",
       "js/music_manager.js",
       "js/audio_lifecycle_guard.js",
@@ -249,6 +244,7 @@ ui_asset_js_groups <- list(
       "js/deep_space_intro.js",
       "js/mode_selection.js",
       "js/explore_cinematic.js",
+      "js/settings_bolumler.js",
       "js/settings_tools.js",
       "js/settings_model_info.js",
       "js/analysis_tools.js",

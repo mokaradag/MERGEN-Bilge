@@ -230,18 +230,13 @@ ui_asset_ownership_zones <- list(
     js_groups = character(0),
     css = c(
       "css/welcome_modern.css",
-      "css/character-selector.css",
-      "css/character_video.css",
       "css/cinematic_intro.css",
       "css/deep_space_intro.css",
-      "css/mode_selection.css",
       "css/explore_cinematic.css",
       "css/quick_templates.css",
       "css/explore_character_step.css"
     ),
     js = c(
-      "js/cinematic_video.js",
-      "js/character_typing.js",
       "js/intro_animation.js",
       "js/character_manager.js",
       "js/deep_space_intro_earth_shader.js",
@@ -374,6 +369,7 @@ ui_asset_ownership_zones <- list(
       "css/api_key_password_toggle.css"
     ),
     js = c(
+      "js/settings_bolumler.js",
       "js/settings_tools.js",
       "js/settings_model_info.js",
       "js/api_key_choice_modal.js"

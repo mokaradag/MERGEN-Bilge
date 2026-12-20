@@ -27,19 +27,20 @@ repo_root_pk_entity_alias <- resolve_repo_root_for_tests()
   ), collapse = "\n")
 }
 
-test_that("Selectize açıkken yapılandırma ipucu bastırılır", {
+test_that("ayar sayfasında hover ipucu ve selectize kalıntısı yoktur", {
   css <- .read_pk_entity_alias("www", "css", "settings_page.css")
-
-  expect_true(grepl(
-    ":has\\(\\.selectize-input\\.dropdown-active\\)::after",
-    css,
-    perl = TRUE
-  ))
-  expect_false(grepl(
-    ":has\\(\\.selectize-control\\.dropdown-active\\)::after",
-    css,
-    perl = TRUE
-  ))
+  # Açıklamalar satırda görünür; salt-CSS ipucu ve bastırma kuralları kaldırıldı.
+  expect_false(grepl("data-settings-tooltip", css, fixed = TRUE))
+  expect_false(grepl("selectize", css, fixed = TRUE))
+  ui <- paste(
+    .read_pk_entity_alias("R", "module_settings_yapilandirma_ui.R"),
+    .read_pk_entity_alias("R", "module_settings_yapilandirma_advanced_ui.R")
+  )
+  # Ayar seçim kutuları yerel select'tir (her seçim kutusu selectize = FALSE).
+  expect_identical(
+    lengths(regmatches(ui, gregexpr("selectInput\\(", ui))),
+    lengths(regmatches(ui, gregexpr("selectize = FALSE", ui, fixed = TRUE)))
+  )
 })
 
 test_that("mesaj güvenlik tavanı tamsayı taşmasında varsayılana düşer", {
@@ -129,11 +130,13 @@ test_that("CodeMirror çekirdeği vendored gerçek dağıtımdır; uyumluluk mot
   expect_false(file.exists(file.path(repo_root_pk_entity_alias, "www", "css", "codemirror_compat.css")))
 })
 
-test_that("yapılandırma ipuçları erişilebilir açıklamalara bağlanır", {
+test_that("ayar satırı açıklamaları denetimlerin erişilebilir açıklamasıdır", {
   settings_js <- .read_pk_entity_alias("www", "js", "settings_model_info.js")
 
-  expect_true(grepl("[data-settings-tooltip]", settings_js, fixed = TRUE))
+  expect_true(grepl(".mb-ayar-satir-aciklama", settings_js, fixed = TRUE))
   expect_true(grepl("aria-describedby", settings_js, fixed = TRUE))
-  expect_true(grepl("settings-tooltip-sr", settings_js, fixed = TRUE))
-  expect_true(grepl("syncSettingsTooltipAccessibility(document)", settings_js, fixed = TRUE))
+  expect_true(grepl("syncRowDescriptions(document)", settings_js, fixed = TRUE))
+  # Eski hover ipucu mekanizması geri gelmez.
+  expect_false(grepl("data-settings-tooltip", settings_js, fixed = TRUE))
+  expect_false(grepl("settings-tooltip-sr", settings_js, fixed = TRUE))
 })

@@ -340,13 +340,17 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
   expect_false(grepl(".cc-badge", bilge_txt, fixed = TRUE))
   expect_false(grepl(".cc-model-tier-btn", bilge_txt, fixed = TRUE))
 
+  # Bilinçli güncelleme: Ayarlar "bölüm listesi" düzenine geçti; sayfa iki
+  # temada belirteçlerle çizilir. Açık tema dosyası yalnız persona avatarı ve
+  # anahtar düğmesi farklarını taşır; eski renkli karakter kartları geri gelmez.
   personal_txt <- .read_repo_text_theme_light("www/css/theme_light_personalization.css")
-  expect_true(grepl("--char-accent", personal_txt, fixed = TRUE),
-              info = "Karakter renk kimliği --char-accent korunmalı.")
-  expect_true(grepl(".mode-card", personal_txt, fixed = TRUE),
-              info = "Deneyim modu kart kuralı olmalı.")
-  expect_true(grepl(".character-info-container", personal_txt, fixed = TRUE),
-              info = "Karakter bilgi konteyneri kuralı olmalı.")
+  expect_true(grepl(".mb-persona-avatar", personal_txt, fixed = TRUE),
+              info = "Persona avatarı açık tema kuralı olmalı.")
+  expect_true(grepl(".mb-anahtar", personal_txt, fixed = TRUE),
+              info = "Anahtar düğmesi açık tema kuralı olmalı.")
+  expect_false(grepl("--char-accent", personal_txt, fixed = TRUE))
+  expect_false(grepl(".character-info-container", personal_txt, fixed = TRUE))
+  expect_false(grepl(".character-btn[data-character", personal_txt, fixed = TRUE))
 
   pages_txt <- .read_repo_text_theme_light("www/css/theme_light_pages.css")
   expect_true(grepl(".destek-nps-btn", pages_txt, fixed = TRUE),

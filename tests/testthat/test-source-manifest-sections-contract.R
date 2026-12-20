@@ -321,7 +321,10 @@
   # (25 fonksiyon cırcırı); module_chat_history.R'den önce yüklenir.
   module_chat = list(first = "R/module_chat_history_background.R", last = "R/module_feedback.R", n = 10L),
   module_files_media = list(first = "R/module_file_manager_ui.R", last = "R/module_summarization.R", n = 8L),
-  module_settings_api_key = list(first = "R/module_settings_kisisel.R", last = "R/module_api_key.R", n = 7L),
+  # 7L -> 8L bilinçli güncelleme: Ayarlar bölüm listesi iskeleti
+  # (R/module_settings_bolum_ui.R) Yapılandırma UI fonksiyon bütçesini korumak
+  # için ayrıldı; iki ayar sayfasından önce yüklenir.
+  module_settings_api_key = list(first = "R/module_settings_bolum_ui.R", last = "R/module_api_key.R", n = 8L),
   # 6L -> 7L bilinçli güncelleme: STT ses parçası çevirisi SAF worker-güvenli
   # yardımcısı (R/helpers_stt_transcription.R) module_stt.R'den ÖNCE eklendi;
   # ağır av dönüştürme + HTTP POST arka plana (tracked_future_promise) taşındı.
@@ -784,7 +787,9 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # 522L -> 523L: R/helpers_shell_chrome.R (kabuk denetim düğmeleri; ui.R bütçesi).
   # 523L -> 522L: R/module_tool_background_settings.R kaldırıldı (akan kod
   # arka planı ve ayarı tamamen silindi).
-  expect_equal(length(runtime), 522L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  # 522L -> 523L: R/module_settings_bolum_ui.R (Ayarlar bölüm listesi
+  # iskeleti; Yapılandırma UI fonksiyon bütçesi korunur).
+  expect_equal(length(runtime), 523L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

@@ -96,15 +96,6 @@
 }
 
 /* ------------------------------------------------------------------------------
- * AYARLAR SAYFASI ÖZETLEME KARTI
- * ------------------------------------------------------------------------------ */
-
-/* Kimlik rengi kart şeridinin alt çizgisinde (Rota gösterge kartı dili) */
-.summarization-settings-card > .settings-title:first-child {
-  border-bottom: 3px solid #3b82f6;
-}
-
-/* ------------------------------------------------------------------------------
  * RESPONSIVE DÜZENLEMELER
  * ------------------------------------------------------------------------------ */
 

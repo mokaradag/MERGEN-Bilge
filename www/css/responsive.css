@@ -11,10 +11,6 @@
     max-width: 85% !important;
   }
   
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
-  
   .history-controls {
     flex-direction: column;
     align-items: stretch;
@@ -42,11 +38,6 @@
   /* Mobil düzenlemeler */
   .input-container {
     left: 0 !important;
-  }
-    
-  .settings-scrollable-content {
-    height: calc(var(--mb-viewport-h) - 100px);
-    padding-top: 70px;
   }
 }
 

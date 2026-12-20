@@ -505,12 +505,8 @@
       // Ayarlar mod kartlarını güncelle
       Shiny.addCustomMessageHandler('updateSettingsMode', function(data) {
         if (!data || !data.mode) return;
-        var container = document.querySelector('.settings-mode-container');
-        if (container) {
-          container.querySelectorAll('.mode-card').forEach(function(card) {
-            card.classList.toggle('selected', card.getAttribute('data-mode') === data.mode);
-          });
-        }
+        // Ayarlar > Persona seçeneklerini (seçim + aria-checked) eşitler.
+        if (window.ModeSelection) window.ModeSelection.isaretle(data.mode);
       });
     }
   });

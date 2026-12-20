@@ -125,17 +125,6 @@
   color: var(--color-warning-ink) !important;
 }
 
-/* Limit artırımı vb.: seçim mavisi dolgu */
-.btn-rate {
-  background: var(--color-selection-fill) !important;
-  border: 1px solid var(--color-selection-fill) !important;
-  color: var(--color-selection-fg) !important;
-}
-
-.btn-rate:hover {
-  background: color-mix(in oklab, var(--color-selection-fill) 86%, black) !important;
-}
-
 .btn-large {
   min-height: 40px;
   padding: 9px 22px !important;

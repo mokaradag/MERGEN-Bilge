@@ -90,14 +90,18 @@ testthat::test_that("destekHataBildirUI hata bildirim form kimliklerini üretir"
   testthat::expect_true(grepl('id="d-kategori_container"', txt, fixed = TRUE))
 })
 
-testthat::test_that("settingsKisiselUI kişiselleştirme kimlikleri ve karakter video alanını içerir", {
-  env <- .ui_src("module_settings_kisisel.R", deps = c("module_character_video.R"))
+testthat::test_that("settingsKisiselUI kişiselleştirme kimliklerini ve persona bölümünü içerir", {
+  env <- .ui_src("module_settings_kisisel.R", deps = c("module_settings_bolum_ui.R"))
   txt <- .ui_text(env$settingsKisiselUI("k"))
 
   testthat::expect_true(grepl('id="k-save_settings"', txt, fixed = TRUE))
   testthat::expect_true(grepl('id="k-character_buttons"', txt, fixed = TRUE))
-  # Karakter video modülü gömülü olmalı.
-  testthat::expect_true(grepl("k-character_video-video_container", txt, fixed = TRUE))
+  testthat::expect_true(grepl('id="k-persona_bilgi"', txt, fixed = TRUE))
+  # Persona bölümü açık, deneyim modları radyo grubu olarak çizilir.
+  testthat::expect_true(grepl('data-mb-ayar-bolum="persona"', txt, fixed = TRUE))
+  testthat::expect_true(grepl('role="radiogroup"', txt, fixed = TRUE))
+  # Ayarlar persona video oynatıcısı kaldırıldı.
+  testthat::expect_false(grepl("character_video", txt, fixed = TRUE))
 })
 
 testthat::test_that("healthUI sağlık paneli kimliklerini ve sekme yapısını üretir", {

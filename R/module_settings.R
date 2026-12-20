@@ -435,12 +435,6 @@ settingsInit <- function(session, parent_session = NULL) {
 
     Sys.sleep(0.1)
 
-    # Karakter video geçişini tetikle
-    session$sendCustomMessage("triggerVideoSelection", list(
-      character = settings$selected_character,
-      timestamp = as.numeric(Sys.time())
-    ))
-
     # Görsel ayarlarını Ana Söyleşi sayfasına senkronize et
     session$sendCustomMessage("syncImageSettingsToChat", list(
       size = settings$image_size,

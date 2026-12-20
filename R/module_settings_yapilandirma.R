@@ -525,20 +525,11 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
       yol <- resolve_claude_cli_path(claude_code_config$cli_path)
 
       if (!is.null(yol)) {
-        tags$div(
-          style = "padding: 8px 10px; border-radius: 8px; font-size: 12px; background: rgba(76,175,80,0.1); color: #81C784; border: 1px solid rgba(76,175,80,0.2);",
-          icon("check-circle"),
-          tags$span("CLI bulundu:"),
-          tags$br(),
-          tags$code(style = "font-size: 11px; word-break: break-all; background: rgba(0,0,0,0.2); padding: 1px 4px; border-radius: 3px;", yol)
-        )
+        mb_ayar_durum("tamam", "CLI bulundu", tags$code(yol))
       } else {
-        tags$div(
-          style = "padding: 8px 10px; border-radius: 8px; font-size: 12px; background: rgba(255,152,0,0.1); color: #FFB74D; border: 1px solid rgba(255,152,0,0.2);",
-          icon("exclamation-triangle"),
-          tags$span("CLI otomatik tespit edilemedi."),
-          tags$br(),
-          tags$small("npm ile Claude Code kurulu olduğundan emin olun.")
+        mb_ayar_durum(
+          "uyari", "CLI otomatik tespit edilemedi.",
+          "npm ile Claude Code kurulu olduğundan emin olun."
         )
       }
     })
@@ -549,8 +540,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
 
 	  shinyjs::disable("cc_test_connection")
 	  output$cc_test_result_ui <- renderUI({
-		tags$span(style = "font-size: 12px; color: #64B5F6;",
-				  icon("spinner", class = "fa-spin"), "Test ediliyor...")
+		mb_ayar_durum("bekliyor", "Test ediliyor…")
 	  })
 
 	  api_key_plan <- cc_resolve_runtime_api_key(app_session)
@@ -558,13 +548,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
 		settings$claude_code_connection_ok <- FALSE
 
 		output$cc_test_result_ui <- renderUI({
-		  tags$div(
-			style = "font-size: 12px; color: #E57373; margin-top: 8px;",
-			icon("exclamation-triangle"),
-			tags$span("Claude Code API anahtarı bulunamadı."),
-			tags$br(),
-			tags$small(style = "opacity: 0.8;", api_key_plan$message)
-		  )
+		  mb_ayar_durum("hata", "Claude Code API anahtarı bulunamadı.", api_key_plan$message)
 		})
 
 		shinyjs::enable("cc_test_connection")
@@ -620,23 +604,11 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
         settings$claude_code_connection_ok <- sonuc$success
 
         output$cc_test_result_ui <- renderUI({
-          if (sonuc$success) {
-            tags$div(
-              style = "font-size: 12px; color: #81C784; margin-top: 8px;",
-              icon("check-circle"),
-              tags$span(sonuc$message),
-              tags$br(),
-              tags$small(style = "opacity: 0.8;", sonuc$details)
-            )
-          } else {
-            tags$div(
-              style = "font-size: 12px; color: #E57373; margin-top: 8px;",
-              icon("exclamation-triangle"),
-              tags$span(sonuc$message),
-              tags$br(),
-              tags$small(style = "opacity: 0.8;", sonuc$details)
-            )
-          }
+          mb_ayar_durum(
+            if (isTRUE(sonuc$success)) "tamam" else "hata",
+            sonuc$message,
+            sonuc$details
+          )
         })
         shinyjs::enable("cc_test_connection")
       }) %...!% (function(hata) {
@@ -644,12 +616,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
         # Süslü parantezleri temizle (glue formatter çakışmasını önle)
         temiz_hata <- gsub("[{}]", "", conditionMessage(hata))
         output$cc_test_result_ui <- renderUI({
-          tags$div(
-            style = "font-size: 12px; color: #E57373; margin-top: 8px;",
-            icon("exclamation-triangle"),
-            tags$span("Test sırasında beklenmeyen hata."),
-            tags$small(temiz_hata)
-          )
+          mb_ayar_durum("hata", "Test sırasında beklenmeyen hata.", temiz_hata)
         })
         shinyjs::enable("cc_test_connection")
       })

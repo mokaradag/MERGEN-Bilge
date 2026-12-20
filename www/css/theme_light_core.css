@@ -67,14 +67,6 @@ html[data-theme="light"] .fab-button:hover {
   color: #ffffff !important;
 }
 
-html[data-theme="light"] .setting-subtitle {
-  color: var(--color-text) !important;
-}
-
-html[data-theme="light"] .setting-description {
-  color: var(--color-muted) !important;
-}
-
 html[data-theme="light"] .form-control,
 html[data-theme="light"] .form-select,
 html[data-theme="light"] select,

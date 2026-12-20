@@ -1,8 +1,7 @@
 // www/js/explore_character_video.js
 // Dosya Yolu: www/js/explore_character_video.js
 // Açıklama: Giriş ekranı Bütünleşik mod karakter seçim adımında video oynatma yönetimi.
-// Kişiselleştirme sayfasındaki CinematicVideoManager yaklaşımını tekrarlar,
-// ancak bağımsız bir örnek (instance) olarak çalışır.
+// Bağımsız bir örnek (instance) olarak çalışır.
 // Kullanıcı bu noktaya gelene kadar zaten tıklama yapmış olduğundan ses açıktır.
 
 (function() {

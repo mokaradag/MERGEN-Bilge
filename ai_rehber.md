@@ -352,12 +352,12 @@ Ayrıca kullanıcıya, yüklenen dosyalar ve seçilen bağlamın sayfa yenileme/
 
 ## 7.7 Ayarlar - Kişiselleştirme
 
-Bu sayfa:
+Ayarlar, üst çubuktaki dişli simgesinden açılan tek bir sayfadır; solda bölüm listesi (Genel, Persona, Araçlar, Bilge Yolaç, Arayüz, Ses, API anahtarı) bulunur. Kişiselleştirme, bu listedeki **Persona** bölümüdür ve:
 - asistan persona seçimi,
 - deneyim modu seçimi,
 - kişisel kullanım stilinin belirlenmesi
 
-için kullanılır.
+için kullanılır. Değişiklikler "Ayarları Kaydet" ile uygulanır.
 
 AI Uzman bu sayfayı açıklarken, persona seçiminin yalnızca kozmetik bir seçim olmadığını; ton, yaklaşım ve rehberlik stilini etkilediğini anlatmalıdır. Persona'lar (Emre, Selin, Deniz, Can, İpek) farklı çalışma tarzlarını temsil eder.
 
@@ -365,7 +365,7 @@ AI Uzman bu sayfayı açıklarken, persona seçiminin yalnızca kozmetik bir se�
 
 ## 7.8 Ayarlar - Yapılandırma
 
-Bu sayfa teknik ve işlevsel tercihlerin merkezidir. Kullanıcı burada:
+Yapılandırma, Ayarlar sayfasındaki Persona dışındaki bölümlerdir ve teknik ve işlevsel tercihlerin merkezidir. Kullanıcı burada:
 - model seçebilir,
 - belirli analiz araçlarını etkinleştirebilir,
 - yazı boyutu ve animasyon gibi arayüz tercihlerini ayarlayabilir,

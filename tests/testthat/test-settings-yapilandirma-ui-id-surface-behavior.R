@@ -31,6 +31,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 .syap_render_env$`%||%` <- function(a, b) if (is.null(a)) b else a
 
 source(
+  file.path(resolve_repo_root_for_tests(), "R", "module_settings_bolum_ui.R"),
+  encoding = "UTF-8",
+  local = .syap_render_env
+)
+source(
   file.path(resolve_repo_root_for_tests(), "R", "module_settings_yapilandirma_advanced_ui.R"),
   encoding = "UTF-8",
   local = .syap_render_env
@@ -53,7 +58,9 @@ source(
   "update_api_key_btn",
   "enable_rdata_tools", "enable_mcp_tools", "enable_summarization_tools",
   "enable_coding_tools", "enable_process_tools", "enable_app_expert_tools",
-  "enable_image_tools", "tool_buttons", "tool_desc_text",
+  # Bilinçli güncelleme: yazma animasyonlu araç açıklaması (tool_desc_text)
+  # kaldırıldı; açıklamalar araç satırlarının içindedir.
+  "enable_image_tools", "tool_buttons",
   "claude_code_timeout", "cc_test_connection", "cc_test_result_ui",
   "cc_cli_status_info",
   "enable_timestamps", "enable_typing_indicator", "enable_animations",
@@ -94,15 +101,16 @@ test_that("Yapılandırma UI fazladan/eksik ns kimliği sızdırmaz (tam küme)"
   expect_equal(length(ids), length(.syap_expected_ids))
 })
 
-test_that("Yapılandırma UI tüm kart başlıklarını ve özel yapıları korur", {
+test_that("Yapılandırma UI tüm bölüm/grup başlıklarını ve özel yapıları korur", {
   html <- .syap_render_html("cfg")
 
+  # Bilinçli güncelleme: kartlar "bölüm listesi" düzenine geçti; başlıklar
+  # bölüm ve grup adlarıdır.
   card_titles <- c(
-    "Model Ayarları", "API Anahtarı Yönetimi", "Analiz Araçları",
-    "Bilge Yolaç Yapılandırma", "Arayüz Ayarları", "Kısayollar",
-    "Başlangıç Deneyimi",
-    "Ses Ayarları", "AI Uzman Konuşması", "Görsel Oluşturma Ayarları",
-    "Özetleme Ayarları", "Proje ve Kaynak Analizi Ayarları"
+    "Genel", "Model", "Açılış", "Yapay zekâ uzmanı",
+    "Araçlar", "Uzman araçları", "Görsel oluşturma", "Dosya özetleme",
+    "Proje ve kaynak analizi", "Bilge Yolaç", "Bağlantı",
+    "Arayüz", "Görünüm", "Kısayollar", "Ses", "API anahtarı", "Anahtar"
   )
 
   missing_titles <- card_titles[!vapply(
@@ -121,11 +129,15 @@ test_that("Yapılandırma UI tüm kart başlıklarını ve özel yapıları koru
   expect_true(grepl("data-model-meta", html, fixed = TRUE))
   expect_true(grepl("model-a", html, fixed = TRUE))
 
-  # Eşit yükseklik satırı (Arayüz Ayarları + Kısayollar) sınıfı korunmalı.
-  expect_true(grepl("settings-equal-height-row", html, fixed = TRUE))
-  # Araç seçici ve tema anahtarı özel sınıfları korunmalı.
-  expect_true(grepl("tool-selector-card", html, fixed = TRUE))
-  expect_true(grepl("deep-thinking-switch", html, fixed = TRUE))
+  # Sol bölüm listesi ve yalnız Genel bölümünün açık başlaması.
+  expect_true(grepl('aria-label="Ayar bölümleri"', html, fixed = TRUE))
+  expect_identical(lengths(regmatches(html, gregexpr("<section ", html))), 6L)
+  expect_identical(lengths(regmatches(html, gregexpr(" hidden>", html))), 5L)
+  # Araç satırı kapsayıcısı korunur; eski kart/ızgara sınıfları geri gelmez.
+  expect_true(grepl("tool-selector-buttons", html, fixed = TRUE))
+  expect_false(grepl("settings-equal-height-row", html, fixed = TRUE))
+  expect_false(grepl("settings-card", html, fixed = TRUE))
+  expect_false(grepl("deep-thinking-switch", html, fixed = TRUE))
 })
 
 test_that("Yapılandırma UI ns kimliklerini doğru biçimde ön ekler", {

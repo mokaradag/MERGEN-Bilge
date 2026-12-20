@@ -1,40 +1,60 @@
-/* www/css/music_slider.css - Müzik Ses Seviyesi Slider Stilleri */
+/* www/css/music_slider.css - Ayarlar > Ses: müzik ses düzeyi kaydırıcısı */
+/* İnce iz, seçim renginde dolgu ve sakin tutamaç; renkler tema belirteçlerinden. */
 
 .irs--shiny {
   font-family: var(--font-sans);
 }
 
+.irs--shiny .irs-line {
+  top: 25px;
+  height: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-3);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
 .irs--shiny .irs-bar {
-  background: linear-gradient(90deg, #7C4DFF, #B388FF);
-  border: none;
-  height: 6px;
+  top: 25px;
+  height: 4px;
+  border: 0;
+  border-radius: 999px 0 0 999px;
+  background: var(--color-selection-fill);
 }
 
 .irs--shiny .irs-handle {
-  width: 18px;
-  height: 18px;
-  top: 21px;
-  background: #7C4DFF;
-  border: 2px solid #fff;
-  box-shadow: 0 2px 8px rgba(124, 77, 255, 0.4);
+  top: 19px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: grab;
 }
 
 .irs--shiny .irs-handle:hover {
-  background: #9575CD;
+  background: #ffffff;
 }
 
-.irs--shiny .irs-line {
-  background: rgba(255, 255, 255, 0.1);
-  border: none;
-  height: 6px;
+.irs--shiny .irs-handle > i:first-child {
+  display: none;
 }
 
-.irs--shiny .irs-from,
-.irs--shiny .irs-to,
+.irs--shiny .irs-min,
+.irs--shiny .irs-max {
+  display: none;
+}
+
 .irs--shiny .irs-single {
-  background: #7C4DFF;
-  color: #fff;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-surface-3);
+  color: var(--color-text);
   font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 3px;
+  font-weight: 600;
+}
+
+.irs--shiny .irs-single::before {
+  display: none;
 }

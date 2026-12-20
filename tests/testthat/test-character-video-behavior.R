@@ -8,7 +8,7 @@
 #           - get_character_video_data(): persona kimliğini normalize eder
 #             (eski kimlikler dahil), config tek kaynağından görsel yolu alır ve
 #             www/characters/video/<id>/{intro,loop,select} dizinlerini tarar.
-#           - characterVideoUI(): video oynatıcı + statik görsel UI yapısı.
+#           - Ayarlar persona videosunun kalıntısız kaldırıldığı.
 #
 #           normalize_character_id / get_character_record helper_bootstrap.R ile
 #           global ortama yüklenir. Dizin tarama testleri geçici dizinlerde
@@ -114,80 +114,19 @@ testthat::test_that("get_character_video_data yalnızca mp4/webm uzantılarını
 })
 
 # ------------------------------------------------------------------------------
-# characterVideoUI
+# Ayarlar persona videosu kaldırıldı (Persona bölümü kompakt avatar satırıdır)
 # ------------------------------------------------------------------------------
-testthat::test_that("characterVideoUI ad alanlı oynatıcı/görsel elemanlarını üretir", {
-  testthat::skip_if_not_installed("shiny")
-  suppressMessages(library(shiny))
+testthat::test_that("ayarlar persona video oynatıcısı ve yöneticisi kalıntısız kaldırılmıştır", {
   env <- .source_character_video_for_test()
+  testthat::expect_false(exists("characterVideoUI", envir = env, inherits = FALSE))
+  testthat::expect_false(exists("characterVideoServer", envir = env, inherits = FALSE))
 
-  html <- paste(as.character(env$characterVideoUI("cv")), collapse = "\n")
-  testthat::expect_true(grepl("cv-video_container", html, fixed = TRUE))
-  testthat::expect_true(grepl("cv-character_player", html, fixed = TRUE))
-  testthat::expect_true(grepl("cv-character_static_img", html, fixed = TRUE))
-  # Boş src yerine şeffaf 1x1 GIF data URI kullanılmalı (gizli konsol hatası önlenir).
-  testthat::expect_true(grepl("data:image/gif;base64", html, fixed = TRUE))
-  testthat::expect_false(grepl("src=\"\"", html, fixed = TRUE))
-  # Başlatma betiği CinematicVideoManager'a bağlanmalı.
-  testthat::expect_true(grepl("CinematicVideoManager", html, fixed = TRUE))
-})
-
-# ------------------------------------------------------------------------------
-# characterVideoServer: karakter değişiminde updateCharacterVideo mesajı
-# ------------------------------------------------------------------------------
-testthat::test_that("characterVideoServer tetikleyici karakteri için updateCharacterVideo gönderir", {
-  testthat::skip_if_not_installed("shiny")
-  suppressMessages(library(shiny))
-  env <- .source_character_video_for_test()
-  rec <- new.env(); rec$msgs <- list()
-
-  # cat() çıktısını yutmak için tüm testServer çağrısını capture.output içine al.
-  invisible(utils::capture.output(
-    shiny::testServer(
-      env$characterVideoServer,
-      args = list(selected_character_trigger = shiny::reactive("emre")),
-      {
-        root <- .subset2(session, "parent")
-        root$sendCustomMessage <- function(type, message) {
-          rec$msgs[[length(rec$msgs) + 1L]] <- list(type = type, message = message)
-          invisible(TRUE)
-        }
-        session$flushReact()
-      }
-    )
-  ))
-
-  tipler <- vapply(rec$msgs, function(m) m$type, character(1))
-  testthat::expect_true("updateCharacterVideo" %in% tipler)
-  msg <- rec$msgs[[which(tipler == "updateCharacterVideo")[1]]]$message
-  # Gönderilen veri normalize edilmiş persona kimliğini ve video yapısını içerir.
-  testthat::expect_identical(msg$character, "emre")
-  testthat::expect_named(msg$videos, c("intro", "loop", "select"))
-})
-
-testthat::test_that("characterVideoServer eski persona kimliğini normalize ederek gönderir", {
-  testthat::skip_if_not_installed("shiny")
-  suppressMessages(library(shiny))
-  env <- .source_character_video_for_test()
-  rec <- new.env(); rec$msgs <- list()
-
-  invisible(utils::capture.output(
-    shiny::testServer(
-      env$characterVideoServer,
-      args = list(selected_character_trigger = shiny::reactive("kayra")),  # eski kimlik
-      {
-        root <- .subset2(session, "parent")
-        root$sendCustomMessage <- function(type, message) {
-          rec$msgs[[length(rec$msgs) + 1L]] <- list(type = type, message = message)
-          invisible(TRUE)
-        }
-        session$flushReact()
-      }
-    )
-  ))
-
-  tipler <- vapply(rec$msgs, function(m) m$type, character(1))
-  msg <- rec$msgs[[which(tipler == "updateCharacterVideo")[1]]]$message
-  # kayra -> deniz (göç sözleşmesi).
-  testthat::expect_identical(msg$character, "deniz")
+  kok <- resolve_repo_root_for_tests()
+  for (dosya in c("js/cinematic_video.js", "css/character_video.css", "js/character_typing.js")) {
+    testthat::expect_false(file.exists(file.path(kok, "www", dosya)), info = dosya)
+  }
+  kisisel <- paste(readLines(file.path(kok, "R", "module_settings_kisisel.R"), encoding = "UTF-8"), collapse = "\n")
+  testthat::expect_false(grepl("updateCharacterVideo", kisisel, fixed = TRUE))
+  ayarlar <- paste(readLines(file.path(kok, "R", "module_settings.R"), encoding = "UTF-8"), collapse = "\n")
+  testthat::expect_false(grepl("triggerVideoSelection", ayarlar, fixed = TRUE))
 })

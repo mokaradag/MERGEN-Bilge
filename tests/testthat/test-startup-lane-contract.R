@@ -427,7 +427,8 @@ testthat::test_that("Yapılandırma Başlangıç Deneyimi kartını ve gözlemci
 
   adv_txt <- .read_repo_text_startup_lane("R/module_settings_yapilandirma_advanced_ui.R")
   testthat::expect_true(.startup_lane_has(adv_txt, ".syap_startup_lane_card"))
-  testthat::expect_true(.startup_lane_has(adv_txt, '"Başlangıç Deneyimi"'))
+  # Ayarlar > Genel bölümündeki "Açılış" grubu.
+  testthat::expect_true(.startup_lane_has(adv_txt, '"Açılış"'))
   testthat::expect_true(.startup_lane_has(adv_txt, "startup_experience_lane"))
   testthat::expect_true(.startup_lane_has(adv_txt, '"fast_lane"'))
   testthat::expect_true(.startup_lane_has(adv_txt, '"rich_lane"'))

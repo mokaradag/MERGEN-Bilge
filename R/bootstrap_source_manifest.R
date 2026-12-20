@@ -587,6 +587,9 @@ source_manifest_required_order <- list(
 
   c("R/module_startup_screen_ui.R", "R/module_startup_screen.R"),
 
+  # Ayarlar bölüm listesi iskeleti iki ayar sayfasından önce yüklenir.
+  c("R/module_settings_bolum_ui.R", "R/module_settings_kisisel.R"),
+  c("R/module_settings_bolum_ui.R", "R/module_settings_yapilandirma_ui.R"),
   # Yapılandırma gelişmiş kartları ana kompozitörden önce yüklenir.
   c("R/module_settings_yapilandirma_advanced_ui.R", "R/module_settings_yapilandirma_ui.R"),
   c("R/module_settings_yapilandirma_ui.R", "R/module_settings_yapilandirma.R"),

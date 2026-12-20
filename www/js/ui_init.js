@@ -28,30 +28,6 @@ $(document).ready(function() {
     }
   })();
 
-  // Ayarlar açılır menüsündeki değişiklikleri izle
-  const settingsObserver = new MutationObserver(function(mutations) {
-    const dropdown = document.querySelector('#settings_yapilandirma_module-model_selection');
-    if (dropdown && dropdown.selectize) {
-      const currentValue = dropdown.selectize.getValue();
-      if (currentValue) {
-        $(dropdown).trigger('change');
-      }
-    }
-  });
-  
-  // Yapılandırma sekmesi görünür olduğunda izlemeye başla
-  $(document).on('click', '[data-value="settings_yapilandirma"]', function() {
-    setTimeout(function() {
-      const dropdown = document.querySelector('#settings_yapilandirma_module-model_selection');
-      if (dropdown) {
-        settingsObserver.observe(dropdown.parentNode, {
-          childList: true,
-          subtree: true
-        });
-      }
-    }, 100);
-  });
-
   // Karartma önleyici (Anti-dimming)
   (function antiDim() {
     if (document.getElementById('anti-dim-style')) return;

@@ -527,9 +527,11 @@ source_manifest_sections <- list(
     "R/module_summarization.R"
   ),
 
-  # module_settings_api_key: Ayarlar modülleri: Kişiselleştirme, Yapılandırma
-  # UI/server, ayar koordinatörü ve API anahtarı seçim modalı/modülü.
+  # module_settings_api_key: Ayarlar modülleri: ortak bölüm listesi iskeleti,
+  # Kişiselleştirme, Yapılandırma UI/server, ayar koordinatörü ve API anahtarı
+  # seçim modalı/modülü.
   module_settings_api_key = c(
+    "R/module_settings_bolum_ui.R",
     "R/module_settings_kisisel.R",
     "R/module_settings_yapilandirma_advanced_ui.R",
     "R/module_settings_yapilandirma_ui.R",

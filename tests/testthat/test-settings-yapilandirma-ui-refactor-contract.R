@@ -86,6 +86,32 @@ test_that("Yapılandırma UI dosyası sunucu modülünden önce yüklenir", {
   )
 })
 
+test_that("Ayarlar bölüm listesi iskeleti ayrı, saf UI dosyasındadır ve önce yüklenir", {
+  expect_source_manifest_order_for_tests(
+    c(
+      "R/module_settings_bolum_ui.R",
+      "R/module_settings_kisisel.R",
+      "R/module_settings_yapilandirma_ui.R"
+    ),
+    label = "Ayarlar iskeleti iki ayar sayfasından önce yüklenmeli:"
+  )
+  iskelet <- .read_repo_text_settings_ui_refactor("R/module_settings_bolum_ui.R")
+  for (anchor in c(
+    "MB_AYAR_BOLUMLERI <- list(", "mb_ayar_sayfa <- function", "mb_ayar_gezinme <- function",
+    "mb_ayar_bolum <- function", "mb_ayar_grup <- function", "mb_ayar_satir <- function",
+    "mb_ayar_anahtar <- function", "mb_ayar_durum <- function", ".syap_header_row <- function"
+  )) {
+    expect_true(grepl(anchor, iskelet, fixed = TRUE), info = anchor)
+  }
+  for (anchor in c("moduleServer(", "observeEvent(", "reactiveVal(", "sendCustomMessage(")) {
+    expect_false(grepl(anchor, iskelet, fixed = TRUE), info = anchor)
+  }
+  # Yapı taşları kompozitör dosyasında yeniden tanımlanmaz.
+  ui_text <- .read_repo_text_settings_ui_refactor("R/module_settings_yapilandirma_ui.R")
+  expect_false(grepl("mb_ayar_satir <- function", ui_text, fixed = TRUE))
+  expect_false(grepl("MB_AYAR_BOLUMLERI <- list(", ui_text, fixed = TRUE))
+})
+
 test_that("Yapılandırma UI dosyası yalnızca UI sorumluluğunu taşır", {
   ui_text <- .read_repo_text_settings_ui_refactor("R/module_settings_yapilandirma_ui.R")
 
@@ -94,12 +120,13 @@ test_that("Yapılandırma UI dosyası yalnızca UI sorumluluğunu taşır", {
     info = "UI uygulaması settingsYapilandirmaUIImpl(id) olarak ayrı dosyada tanımlanmalıdır."
   )
 
+  # Kompozitör ortak iskeleti çağırır; grup başlıkları bu dosyadadır.
   required_anchors <- c(
-    "Model Ayarları",
-    "API Anahtarı Yönetimi",
-    "Analiz Araçları",
-    "Bilge Yolaç Yapılandırma",
-    "Arayüz Ayarları",
+    "mb_ayar_sayfa(",
+    "mb_ayar_satir(",
+    "\"Varsayılan model\"",
+    "\"Uzman araçları\"",
+    "\"Kısayollar\"",
     "claude_code_timeout"
   )
 
@@ -147,11 +174,11 @@ test_that("Yapılandırma gelişmiş UI dosyası medya/görsel/analiz kartların
   advanced_text <- .read_repo_text_settings_ui_refactor("R/module_settings_yapilandirma_advanced_ui.R")
 
   required_anchors <- c(
-    "Ses Ayarları",
+    "\"Yanıtları seslendir\"",
     "AI Uzman Konuşması",
-    "Görsel Oluşturma Ayarları",
-    "Özetleme Ayarları",
-    "Proje ve Kaynak Analizi Ayarları",
+    "\"Görsel oluşturma\"",
+    "\"Dosya özetleme\"",
+    "\"Proje ve kaynak analizi\"",
     "enable_background_music",
     "music_volume"
   )
@@ -217,7 +244,10 @@ test_that("Eski public UI adı wrapper olarak korunur ve büyük UI bloğu geri 
     'h3("Model Ayarları"',
     'h3("Bilge Yolaç Yapılandırma"',
     'h3("Ses Ayarları"',
-    'h3("Özetleme Ayarları"'
+    'h3("Özetleme Ayarları"',
+    # Bölüm listesi grupları ve satırları yalnız UI dosyalarında üretilir.
+    "mb_ayar_grup(",
+    "mb_ayar_satir("
   )
 
   returned_markers <- moved_ui_markers[vapply(

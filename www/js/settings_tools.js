@@ -1,282 +1,110 @@
 // settings_tools.js
 // Dosya Yolu: www/js/settings_tools.js
-// Açıklama: Ayarlar sayfasındaki "Analiz Araçları" bölümünün buton seçimleri
-//           ve bu araçların dinamik açıklama (yazma efekti) yönetimini sağlar.
+// Açıklama: Ayarlar > Araçlar bölümündeki uzman araç satırları. Her satır gizli
+//           bir Shiny onay kutusunu yönetir; aynı anda tek araç etkin olabilir,
+//           etkin araca yeniden tıklamak onu kapatır.
 
-(function() {
+(function () {
   'use strict';
 
-  // Araç tanımları: ikon, tema rengi, açıklama
-  var TOOL_DEFINITIONS = {
-    enable_rdata_tools: {
-      icon: 'chart-bar',
-      label: 'Proje ve Kaynak Analizi',
-      accent: '#06b6d4',
-      rgb: '6,182,212',
-      description: 'Kurumsal veri gölündeki (rData) proje ve kaynak verilerini SQL sorguları ile analiz eder. Veritabanı tablolarına doğrudan erişim sağlayarak detaylı raporlar ve istatistiksel analizler üretir.'
-    },
-    enable_mcp_tools: {
-      icon: 'file-excel',
-      label: 'Excel Analizi (MCP)',
-      accent: '#10b981',
-      rgb: '16,185,129',
-      description: 'Model Context Protocol (MCP) aracılığıyla yüklenen Excel dosyalarını analiz eder. Dosya içeriğini otomatik olarak okur, SQL sorguları çalıştırır ve sütun istatistikleri çıkarır.'
-    },
-    enable_summarization_tools: {
-      icon: 'file-alt',
-      label: 'Dosya Özetleme',
-      accent: '#a855f7',
-      rgb: '168,85,247',
-      description: 'Yüklenen dokümanları (PDF, DOCX, TXT) kapsamlı şekilde özetler. Önemli başlıkları, alt konuları ve sayısal verileri koruyarak kısa, standart veya detaylı özet çıkarır.'
-    },
-    enable_coding_tools: {
-      icon: 'code',
-      label: 'Kod Uzmanı',
-      accent: '#f59e0b',
-      rgb: '245,158,11',
-      description: 'Python, R, JavaScript ve diğer dillerde kod yazma, hata ayıklama, optimizasyon ve algoritma tasarımı konusunda uzman düzeyde destek sağlar.'
-    },
-    enable_process_tools: {
-      icon: 'briefcase',
-      label: 'Süreç Yönetimi',
-      accent: '#3b82f6',
-      rgb: '59,130,246',
-      description: 'Kurumsal süreç, izleç, rehber ve şablon dokümanları hakkında bilgi sağlar. İş akışları, standart operasyon talimatları ve şirket politikaları konusunda rehberlik eder.'
-    },
-    enable_app_expert_tools: {
-      icon: 'window-maximize',
-      label: 'Uygulama Uzmanı',
-      accent: '#8b5cf6',
-      rgb: '139,92,246',
-      description: 'Uygulama mimarisi, API tasarımı, veritabanı şemaları ve yazılım geliştirme süreçleri konusunda derinlemesine teknik danışmanlık sunar.'
-    },
-    enable_image_tools: {
-      icon: 'image',
-      label: 'Görsel Uzmanı',
-      accent: '#ec4899',
-      rgb: '236,72,153',
-      description: 'DALL-E modeli ile metin tabanlı açıklamalardan yapay zeka görselleri oluşturur. Farklı boyut ve kalite seçenekleri ile özelleştirilebilir.'
-    }
-  };
+  var NS = 'settings_yapilandirma_module-';
 
-  // Yazma efekti değişkenleri
-  var _typingTimer = null;
-  var _typingIndex = 0;
-  var _typingText = '';
+  // Araç tanımları: ikon, ad ve tek satırlık açıklama (metin textContent ile yazılır).
+  var ARACLAR = [
+    { id: 'enable_rdata_tools', ikon: 'chart-bar', ad: 'Proje ve Kaynak Analizi',
+      aciklama: 'Proje ve kaynak verilerini SQL sorgularıyla analiz eder.' },
+    { id: 'enable_mcp_tools', ikon: 'file-excel', ad: 'Excel Analizi (MCP)',
+      aciklama: 'Yüklenen Excel dosyalarını okur, sorgular ve özetler.' },
+    { id: 'enable_summarization_tools', ikon: 'file-lines', ad: 'Dosya Özetleme',
+      aciklama: 'PDF, DOCX ve TXT belgelerini kısa ya da ayrıntılı özetler.' },
+    { id: 'enable_coding_tools', ikon: 'code', ad: 'Kod Uzmanı',
+      aciklama: 'Kod yazma, hata ayıklama ve iyileştirmede yardım eder.' },
+    { id: 'enable_process_tools', ikon: 'briefcase', ad: 'Süreç Yönetimi',
+      aciklama: 'Kurumsal süreç, rehber ve şablonlar hakkında bilgi verir.' },
+    { id: 'enable_app_expert_tools', ikon: 'window-maximize', ad: 'Uygulama Uzmanı',
+      aciklama: 'Mimari, API ve veritabanı tasarımında danışmanlık sunar.' },
+    { id: 'enable_image_tools', ikon: 'image', ad: 'Görsel Uzmanı',
+      aciklama: 'Metin açıklamasından görsel üretir.' }
+  ];
 
-  // Yazma efekti ile açıklama göster
-  function typeDescription(element, text, accentColor) {
-    // Önceki animasyonu iptal et
-    if (_typingTimer) {
-      clearInterval(_typingTimer);
-      _typingTimer = null;
-    }
-
-    _typingText = text;
-    _typingIndex = 0;
-    element.innerHTML = '<span class="typing-cursor"></span>';
-
-    // İmleç rengini ayarla
-    var cursor = element.querySelector('.typing-cursor');
-    if (cursor && accentColor) {
-      cursor.style.background = accentColor;
-    }
-
-    _typingTimer = setInterval(function() {
-      if (_typingIndex < _typingText.length) {
-        // Her adımda 2-3 karakter ekle (hızlı yazma)
-        var charsToAdd = Math.min(3, _typingText.length - _typingIndex);
-        var chunk = _typingText.substring(_typingIndex, _typingIndex + charsToAdd);
-        
-        // İmleci kaldır, metin ekle, imleci geri koy
-        var cursorEl = element.querySelector('.typing-cursor');
-        if (cursorEl) cursorEl.remove();
-        element.innerHTML += chunk;
-        element.innerHTML += '<span class="typing-cursor" style="background:' + (accentColor || 'var(--primary-color)') + '"></span>';
-        
-        _typingIndex += charsToAdd;
-      } else {
-        clearInterval(_typingTimer);
-        _typingTimer = null;
-        // Animasyon bittikten sonra imleci kaldır
-        var cursorEl = element.querySelector('.typing-cursor');
-        if (cursorEl) {
-          setTimeout(function() { cursorEl.remove(); }, 1500);
-        }
-      }
-    }, 15);
+  function kutu(id) {
+    return document.getElementById(NS + id);
   }
 
-  // Buton tıklama işleyicisi
-  function handleToolButtonClick(toolName, button, nsPrefix) {
-    var isActive = button.classList.contains('active');
-    var def = TOOL_DEFINITIONS[toolName];
-
-    // Tüm butonları pasif yap
-    var allButtons = document.querySelectorAll('.tool-select-btn');
-    allButtons.forEach(function(btn) {
-      btn.classList.remove('active');
+  // Satırların görünümünü onay kutularının durumundan türetir.
+  function esitle() {
+    document.querySelectorAll('.tool-select-btn[data-tool]').forEach(function (btn) {
+      var cb = kutu(btn.getAttribute('data-tool'));
+      var etkin = !!(cb && cb.checked);
+      btn.classList.toggle('active', etkin);
+      btn.setAttribute('aria-pressed', etkin ? 'true' : 'false');
     });
-
-    // Shiny checkbox'larını güncelle - önce hepsini kapat
-    Object.keys(TOOL_DEFINITIONS).forEach(function(key) {
-      var cbId = nsPrefix + key;
-      var cb = document.getElementById(cbId);
-      if (cb) {
-        cb.checked = false;
-        $(cb).trigger('change');
-      }
-    });
-
-    // Açıklama alanını güncelle
-    var descArea = document.querySelector('.tool-desc-detail');
-    
-    if (!isActive) {
-      // Butonu aktif yap
-      button.classList.add('active');
-
-      // İlgili checkbox'ı aç
-      var cbId = nsPrefix + toolName;
-      var cb = document.getElementById(cbId);
-      if (cb) {
-        cb.checked = true;
-        $(cb).trigger('change');
-      }
-
-      // Açıklamayı yazma efekti ile göster
-      if (descArea && def) {
-        typeDescription(descArea, def.description, def.accent);
-      }
-    } else {
-      // Zaten aktifti, kapat (toggle off)
-      if (descArea) {
-        if (_typingTimer) { clearInterval(_typingTimer); _typingTimer = null; }
-        descArea.textContent = '';
-      }
-    }
   }
 
-  // Checkbox değişikliklerini dinle (dışarıdan gelen güncellemeler için)
-  function syncButtonsFromCheckboxes(nsPrefix) {
-    Object.keys(TOOL_DEFINITIONS).forEach(function(toolName) {
-      var cbId = nsPrefix + toolName;
-      var cb = document.getElementById(cbId);
+  function sec(id) {
+    var hedef = kutu(id);
+    var acilacak = !(hedef && hedef.checked);
+    ARACLAR.forEach(function (arac) {
+      var cb = kutu(arac.id);
       if (!cb) return;
-
-      // MutationObserver ile checkbox değişikliklerini izle
-      var observer = new MutationObserver(function() {
-        var btn = document.querySelector('.tool-select-btn[data-tool="' + toolName + '"]');
-        if (!btn) return;
-        
-        if (cb.checked && !btn.classList.contains('active')) {
-          // Önce diğerlerini pasif yap
-          document.querySelectorAll('.tool-select-btn').forEach(function(b) {
-            b.classList.remove('active');
-          });
-          btn.classList.add('active');
-          
-          var def = TOOL_DEFINITIONS[toolName];
-          var descArea = document.querySelector('.tool-desc-detail');
-          if (descArea && def) {
-            typeDescription(descArea, def.description, def.accent);
-          }
-        } else if (!cb.checked && btn.classList.contains('active')) {
-          btn.classList.remove('active');
-        }
-      });
-
-      observer.observe(cb, { attributes: true, attributeFilter: ['checked'] });
-
-      // change event'i de dinle (Shiny updateCheckboxInput için)
-      $(cb).on('change', function() {
-        setTimeout(function() {
-          var btn = document.querySelector('.tool-select-btn[data-tool="' + toolName + '"]');
-          if (!btn) return;
-          
-          if (cb.checked) {
-            document.querySelectorAll('.tool-select-btn').forEach(function(b) {
-              if (b !== btn) b.classList.remove('active');
-            });
-            btn.classList.add('active');
-            var def = TOOL_DEFINITIONS[toolName];
-            var descArea = document.querySelector('.tool-desc-detail');
-            if (descArea && def) {
-              typeDescription(descArea, def.description, def.accent);
-            }
-          } else {
-            btn.classList.remove('active');
-          }
-        }, 50);
-      });
+      var yeni = acilacak && arac.id === id;
+      if (cb.checked !== yeni) {
+        cb.checked = yeni;
+        window.jQuery(cb).trigger('change');
+      }
     });
+    esitle();
   }
 
-  // Başlangıçta butonları oluştur (Shiny hazır olduğunda)
-  function initToolButtons() {
-    var container = document.querySelector('.tool-selector-buttons');
-    if (!container || container.dataset.initialized) return;
-    container.dataset.initialized = 'true';
+  function satirOlustur(arac) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tool-select-btn';
+    btn.setAttribute('data-tool', arac.id);
+    btn.setAttribute('aria-pressed', 'false');
 
-    // NS prefix'ini checkbox'lardan çıkar
-    var nsPrefix = '';
-    var sampleCb = document.getElementById('settings_yapilandirma_module-enable_rdata_tools');
-    if (sampleCb) {
-      nsPrefix = 'settings_yapilandirma_module-';
-    }
+    var ikon = document.createElement('i');
+    ikon.className = 'fas fa-' + arac.ikon;
+    ikon.setAttribute('aria-hidden', 'true');
 
-    container.innerHTML = '';
+    var metin = document.createElement('span');
+    metin.className = 'tool-select-metin';
+    var ad = document.createElement('span');
+    ad.className = 'tool-select-ad';
+    ad.textContent = arac.ad;
+    var aciklama = document.createElement('span');
+    aciklama.className = 'tool-select-aciklama';
+    aciklama.textContent = arac.aciklama;
+    metin.appendChild(ad);
+    metin.appendChild(aciklama);
 
-    Object.keys(TOOL_DEFINITIONS).forEach(function(toolName) {
-      var def = TOOL_DEFINITIONS[toolName];
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'tool-select-btn';
-      btn.setAttribute('data-tool', toolName);
-      btn.style.setProperty('--tool-accent', def.accent);
-      btn.style.setProperty('--tool-r', def.rgb.split(',')[0]);
-      btn.style.setProperty('--tool-g', def.rgb.split(',')[1]);
-      btn.style.setProperty('--tool-b', def.rgb.split(',')[2]);
+    var durum = document.createElement('i');
+    durum.className = 'fas fa-check tool-select-durum';
+    durum.setAttribute('aria-hidden', 'true');
 
-      btn.innerHTML = '<i class="fas fa-' + def.icon + '"></i><span>' + def.label + '</span>';
-
-      // Mevcut checkbox durumuna göre aktif yap
-      var cb = document.getElementById(nsPrefix + toolName);
-      if (cb && cb.checked) {
-        btn.classList.add('active');
-      }
-
-      btn.addEventListener('click', function() {
-        handleToolButtonClick(toolName, btn, nsPrefix);
-      });
-
-      container.appendChild(btn);
-    });
-
-    // Checkbox senkronizasyonunu başlat
-    syncButtonsFromCheckboxes(nsPrefix);
-
-    // Başlangıçta aktif olan aracın açıklamasını göster
-    var activeBtn = container.querySelector('.tool-select-btn.active');
-    if (activeBtn) {
-      var activeTool = activeBtn.getAttribute('data-tool');
-      var def = TOOL_DEFINITIONS[activeTool];
-      var descArea = document.querySelector('.tool-desc-detail');
-      if (descArea && def) {
-        descArea.textContent = def.description;
-      }
-    }
+    btn.appendChild(ikon);
+    btn.appendChild(metin);
+    btn.appendChild(durum);
+    btn.addEventListener('click', function () { sec(arac.id); });
+    return btn;
   }
 
-  // DOM hazır olduğunda başlat
-  document.addEventListener('DOMContentLoaded', function() {
-    // Shiny bağlantısı kurulduktan sonra başlat
-    $(document).on('shiny:connected', function() {
-      setTimeout(initToolButtons, 500);
-    });
-  });
+  function baslat() {
+    var kap = document.querySelector('.tool-selector-buttons');
+    if (!kap || kap.dataset.initialized) return;
+    kap.dataset.initialized = 'true';
+    ARACLAR.forEach(function (arac) { kap.appendChild(satirOlustur(arac)); });
+    esitle();
+  }
 
-  // Sekme değişikliğinde yeniden başlat (Yapılandırma sekmesine geçiş)
-  $(document).on('click', '[data-value="settings_yapilandirma"]', function() {
-    setTimeout(initToolButtons, 300);
-  });
+  if (window.jQuery) {
+    // Araç durumu sohbet tarafından da değişebilir (updateCheckboxInput).
+    window.jQuery(document).on('change', 'input[type="checkbox"][id^="' + NS + 'enable_"]', esitle);
+    window.jQuery(document).on('shiny:connected', baslat);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', baslat);
+  } else {
+    baslat();
+  }
 })();
