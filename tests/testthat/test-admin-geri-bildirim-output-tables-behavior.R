@@ -7,6 +7,10 @@
 testthat::local_edition(3)
 
 .gbot_env <- new.env(parent = globalenv())
+# NPS hücresi renk noktalı etiketi helpers_admin_analytics.R'den gelir.
+.gbot_env$JS <- htmlwidgets::JS
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+       encoding = "UTF-8", local = .gbot_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_geri_bildirim_output_tables.R"),
   encoding = "UTF-8",
@@ -58,15 +62,15 @@ test_that("detay tablosu sıralama sütunlarını, iletişim iznini ve mail ikon
   )
   expect_match(sonuc[["Memnuniyet"]][1], "5/5", fixed = TRUE)
   expect_equal(sonuc$memn_sort, c(5, 0))
-  expect_match(sonuc[["NPS"]][1], "#10b981", fixed = TRUE)
-  expect_match(sonuc[["NPS"]][2], "#ef4444", fixed = TRUE)
+  # NPS noktası segmenti izler: 10 destekçi (olumlu), 6 eleştirmen (olumsuz)
+  expect_match(sonuc[["NPS"]][1], "--nokta: var(--chart-3);\">10<", fixed = TRUE)
+  expect_match(sonuc[["NPS"]][2], "--nokta: var(--chart-2);\">6<", fixed = TRUE)
   expect_equal(sonuc$nps_sort, c(10, 6))
   expect_identical(sonuc[["Kullanıcı"]], c("Ayşe", "-"))
   expect_identical(sonuc[["Etiketler"]], c("tasarım", "-"))
   expect_identical(sonuc[["En Çok Sevilen"]], c("Hız", "-"))
   expect_identical(sonuc[["Geliştirilecek"]], c("-", "Daha iyi filtre"))
-  expect_match(sonuc[["İletişim İzni"]][1], "Evet", fixed = TRUE)
-  expect_match(sonuc[["İletişim İzni"]][2], "Hayır", fixed = TRUE)
+  expect_identical(sonuc[["İletişim İzni"]], c("Evet", "Hayır"))
   expect_match(sonuc[["\U0001F4E7"]][1], "mailto:ayse@example.com", fixed = TRUE)
   expect_identical(sonuc[["\U0001F4E7"]][2], "")
   expect_identical(sonuc[["Tarih"]][1], "03.01.2026 10:05")
@@ -99,6 +103,6 @@ test_that("detay tablosu kullanıcı kontrollü metinleri HTML olarak kaçırır
     expect_true(grepl("&lt;img", deger, fixed = TRUE), info = sutun)
   }
 
-  # Uygulama üretimi rozet HTML'i kaçırılmadan kalmalı (escape = FALSE bunun içindir).
-  expect_match(sonuc[["İletişim İzni"]][1], "<span", fixed = TRUE)
+  # Uygulama üretimi etiket HTML'i kaçırılmadan kalmalı (escape = FALSE bunun içindir).
+  expect_match(sonuc[["NPS"]][1], "<span class=\"admin-nokta-etiket\"", fixed = TRUE)
 })

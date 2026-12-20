@@ -16,7 +16,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
   env$admin_create_info_button <- function(...) shiny::span(class = "info-btn-stub")
   # Metric kartı stub'ı: başlık + (UTF-8 olası) değeri görünür HTML'e basar ki
   # overview testleri hesaplanan sayıları doğrulayabilsin.
-  env$admin_create_metric_card <- function(title, value, icon = NULL, color = NULL, tooltip = NULL) {
+  env$admin_create_metric_card <- function(title, value, tooltip = NULL) {
     shiny::div(class = "metric-card-stub", shiny::span(title), shiny::span(as.character(value)))
   }
   env$admin_format_number <- function(x) as.character(x)

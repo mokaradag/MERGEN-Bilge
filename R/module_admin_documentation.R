@@ -24,7 +24,6 @@ adminDokumantasyonUI <- function(id) {
   admin_page_layout(
     ns = ns,
     page_title = "Dokümantasyon",
-    page_icon = "book",
     tab_panels = admin_doc_group_tab_panels()
   )
 }
@@ -35,7 +34,7 @@ admin_doc_group_tab_panels <- function() {
     tabPanel(
       title = tags$span(
         title = g$title,
-        tagList(icon(g$icon %||% "book"), paste0(" ", g$title))
+        g$title
       ),
       value = g$id
     )

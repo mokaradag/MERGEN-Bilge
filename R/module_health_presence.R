@@ -90,21 +90,20 @@ health_presence_ui <- function(snapshot) {
   now <- snapshot$generated_at %||% Sys.time()
   tagList(
     div(
-      class = "health-metrics-grid",
-      health_metric_tile("Şu Anda Çevrimiçi", m$online, "user-check", sayi_durumu(m$online),
+      class = "metrics-grid",
+      health_metric_tile("Şu Anda Çevrimiçi", m$online, sayi_durumu(m$online),
                          "Bağlı oturumunda son 3 dakikada nabız görülen kullanıcı"),
-      health_metric_tile("Son 15 Dakika", m$recent, "clock", sayi_durumu(m$recent),
+      health_metric_tile("Son 15 Dakika", m$recent, sayi_durumu(m$recent),
                          "Son 15 dakikada uygulamayı kullanan kullanıcı"),
-      health_metric_tile("Son 24 Saat", m$day, "calendar-day", "unknown",
+      health_metric_tile("Son 24 Saat", m$day, "unknown",
                          "Son 24 saatte uygulamayı kullanan kullanıcı"),
-      health_metric_tile("Açık Oturum", m$open_sessions, "window-restore", "unknown",
+      health_metric_tile("Açık Oturum", m$open_sessions, "unknown",
                          "Bağlı tarayıcı sekmesi sayısı (kimliği henüz çözülmeyenler dahil)"),
-      health_metric_tile("Aktif Birim", m$departments, "sitemap", "unknown",
+      health_metric_tile("Aktif Birim", m$departments, "unknown",
                          "Şu anda çevrimiçi kullanıcıların farklı birim sayısı")
     ),
     health_section_card(
       "Kullanıcı Oturum Takibi",
-      "users",
       tags$p(
         class = "health-presence-note",
         icon("circle-info"),

@@ -27,7 +27,7 @@ admin_doc_registry <- function() {
   }
   list(
     list(
-      id = "baslangic", title = "Başlangıç", icon = "rocket",
+      id = "baslangic", title = "Başlangıç",
       docs = list(
         belge("readme", "Genel Bakış (README)", "README.md",
               "Ürünün genel tanıtımı ve ilk giriş belgesi."),
@@ -36,7 +36,7 @@ admin_doc_registry <- function() {
       )
     ),
     list(
-      id = "mimari", title = "Mimari ve Teknik", icon = "sitemap",
+      id = "mimari", title = "Mimari ve Teknik",
       docs = list(
         belge("architecture", "Mimari Haritası", "docs/architecture-map.md",
               "Uygulama mimarisi, katmanlar ve korunan sınırlar."),
@@ -55,7 +55,7 @@ admin_doc_registry <- function() {
       )
     ),
     list(
-      id = "operasyon", title = "Operasyon", icon = "server",
+      id = "operasyon", title = "Operasyon",
       docs = list(
         belge("runbook", "Operasyon Kılavuzu (RUNBOOK)", "RUNBOOK.md",
               "Windows VM, SSO ve üretim çalıştırma kılavuzu."),
@@ -68,7 +68,7 @@ admin_doc_registry <- function() {
       )
     ),
     list(
-      id = "kalite", title = "Doğrulama", icon = "clipboard-check",
+      id = "kalite", title = "Doğrulama",
       docs = list(
         belge("vm_evidence", "VM Kanıt Kapısı Durumu", "docs/vm-evidence-status.md",
               "Windows VM doğrulama kapısının son durumu."),
@@ -82,7 +82,7 @@ admin_doc_registry <- function() {
       )
     ),
     list(
-      id = "ozellikler", title = "Özellikler", icon = "puzzle-piece",
+      id = "ozellikler", title = "Özellikler",
       docs = list(
         belge("pk_master_plan", "Proje ve Kaynak Analizi Planı",
               "docs/proje-kaynak-analizi-master-plan.md",
@@ -97,7 +97,7 @@ admin_doc_registry <- function() {
       )
     ),
     list(
-      id = "konusma", title = "Konuşma", icon = "microphone",
+      id = "konusma", title = "Konuşma",
       docs = list(
         belge("speech_runbook", "Konuşma Varlıkları Operatör Rehberi",
               "docs/speech-operator-runbook.md",
@@ -116,7 +116,7 @@ admin_doc_registry <- function() {
       )
     ),
     list(
-      id = "urun", title = "Ürün ve Davranış", icon = "compass",
+      id = "urun", title = "Ürün ve Davranış",
       docs = list(
         belge("ai_rehber", "Asistan Davranış Rehberi", "ai_rehber.md",
               "Destek sohbet botu ve AI Uzman için bilgi tabanı."),

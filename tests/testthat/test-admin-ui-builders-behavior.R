@@ -83,3 +83,26 @@ test_that("adminDokumantasyonUI doküman sayfasını grup sekmeleriyle üretir",
   # ns sözleşmesi
   expect_true(grepl("doc-admin_tabs", html, fixed = TRUE))
 })
+
+test_that("admin_page_layout sade pano araç satırını kimlikleri koruyarak üretir", {
+  env <- .adminUiBuildersEnv()
+  html <- .renderHtml(env$admin_page_layout(
+    NS("ya"), "Yanıt Geri Bildirimi Analizi",
+    tab_panels = list(tabPanel("Genel Bakış", value = "ya_overview"))
+  ))
+  # Sayfa adı yalnız bölgenin erişilebilir adıdır; ikinci başlık ve rozet yoktur.
+  expect_true(grepl('role="region" aria-label="Yanıt Geri Bildirimi Analizi"', html, fixed = TRUE))
+  expect_false(grepl("page-title", html, fixed = TRUE))
+  expect_false(grepl("ADMIN", html, fixed = TRUE))
+  # Sekmeler, güncelleme saati ve yenile düğmesi aynı araç satırındadır.
+  expect_true(grepl('class="admin-arac-cubugu"', html, fixed = TRUE))
+  expect_match(html, 'id="ya-admin_last_update" class="admin-guncel-zaman">Son güncelleme --<', fixed = TRUE)
+  # Yenile yalnız simgelidir; erişilebilir adı ve ipucu taşır.
+  dugme <- regmatches(html, regexpr('<button[^>]*id="ya-refresh_analytics"[^>]*>', html))
+  expect_length(dugme, 1L)
+  expect_true(grepl('aria-label="Verileri yenile"', dugme, fixed = TRUE))
+  expect_true(grepl('title="Yenile"', dugme, fixed = TRUE))
+  expect_true(grepl("admin-yenile-btn", dugme, fixed = TRUE))
+  # İçerik çıktısı kaydırılabilir alanda kalır.
+  expect_true(grepl('id="ya-tab_content_area"', html, fixed = TRUE))
+})

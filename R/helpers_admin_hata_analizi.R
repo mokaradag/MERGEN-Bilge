@@ -24,6 +24,17 @@ admin_ha_priority_labels <- function() {
   )
 }
 
+# Öncelik sıralı ölçektir: düşükten kritiğe tek tonlu rampa, belirtilmedi nötr
+admin_ha_priority_colors <- function() {
+  c(
+    "dusuk"        = admin_grafik_renk$rampa[1],
+    "orta"         = admin_grafik_renk$rampa[2],
+    "yuksek"       = admin_grafik_renk$rampa[3],
+    "kritik"       = admin_grafik_renk$rampa[4],
+    "belirtilmedi" = admin_grafik_renk$diger
+  )
+}
+
 admin_ha_status_labels <- function() {
   c(
     "acik"       = "Açık",
@@ -229,57 +240,41 @@ admin_ha_overview_ui <- function(ns, data) {
       admin_create_metric_card(
         "Toplam Bildirim",
         admin_format_number(toplam),
-        "bug",
-        "blue",
         tooltip = "Kullanıcılardan gelen toplam hata bildirimi sayısı."
       ),
       admin_create_metric_card(
         "Açık Bildirimler",
         admin_format_number(acik_cnt),
-        "exclamation-circle",
-        "orange",
         tooltip = "Henüz çözülmemiş ve açık durumda olan hata bildirimleri."
       ),
       admin_create_metric_card(
         "Çözülmüş",
         admin_format_number(cozuldu_cnt),
-        "check-circle",
-        "green",
         tooltip = "Çözüldü veya kapandı olarak işaretlenmiş bildirimler."
       ),
       admin_create_metric_card(
         "Kritik Hatalar",
         admin_format_number(kritik_cnt),
-        "fire",
-        "red",
         tooltip = "Kritik öncelik seviyesindeki hata bildirimleri."
       ),
       admin_create_metric_card(
         "Çözüm Oranı",
         cozum_oran,
-        "chart-pie",
-        "purple",
         tooltip = "Çözülen ve kapanan bildirimlerin toplam bildirimlere oranı."
       ),
       admin_create_metric_card(
         "Ek Dosyalı",
         admin_format_number(ekli_cnt),
-        "paperclip",
-        "cyan",
         tooltip = "Ekran görüntüsü veya video eklenmiş bildirim sayısı."
       ),
       admin_create_metric_card(
         "Bugün Gelen",
         admin_format_number(bugun_cnt),
-        "calendar-day",
-        "yellow",
         tooltip = "Bugün alınan hata bildirimi sayısı."
       ),
       admin_create_metric_card(
         "Bu Hafta",
         admin_format_number(hafta_cnt),
-        "calendar-week",
-        "teal",
         tooltip = "Son 7 günde alınan hata bildirimi sayısı."
       )
     ),
@@ -292,8 +287,7 @@ admin_ha_overview_ui <- function(ns, data) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("chart-area"),
-              " Günlük Hata Bildirim Trendi (30 Gün)"
+              "Günlük Hata Bildirim Trendi (30 Gün)"
             ),
             admin_create_info_button("Son 30 gündeki günlük hata bildirim sayısı eğilimi.")
           ),
@@ -308,12 +302,11 @@ admin_ha_overview_ui <- function(ns, data) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("chart-pie"),
-              " Durum Dağılımı"
+              "Durum Dağılımı"
             ),
             admin_create_info_button("Hata bildirimlerinin mevcut durum bazında dağılımı.")
           ),
-          highcharter::highchartOutput(ns("ha_durum_pie_chart"), height = "320px")
+          shiny::uiOutput(ns("ha_durum_pie_chart"))
         )
       )
     )
@@ -331,12 +324,11 @@ admin_ha_oncelik_ui <- function(ns) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("signal"),
-              " Öncelik Dağılımı"
+              "Öncelik Dağılımı"
             ),
             admin_create_info_button("Hata bildirimlerinin öncelik seviyesine göre dağılımı.")
           ),
-          highcharter::highchartOutput(ns("ha_oncelik_chart"), height = "380px")
+          shiny::uiOutput(ns("ha_oncelik_chart"))
         )
       ),
       shiny::column(
@@ -347,10 +339,9 @@ admin_ha_oncelik_ui <- function(ns) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("sitemap"),
-              " Kategori Dağılımı (Ağaç Haritası)"
+              "Kategori Dağılımı"
             ),
-            admin_create_info_button("Hata bildirimlerinin kategori bazında görsel oransal dağılımı.")
+            admin_create_info_button("Hata bildirimlerinin kategori bazında dağılımı, çoktan aza sıralı.")
           ),
           highcharter::highchartOutput(ns("ha_kategori_treemap_chart"), height = "380px")
         )
@@ -365,11 +356,10 @@ admin_ha_oncelik_ui <- function(ns) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("th"),
-              " Öncelik \U00D7 Kategori Isı Haritası"
+              "Öncelik \U00D7 Kategori Isı Haritası"
             ),
             admin_create_info_button(
-              "Her öncelik-kategori kombinasyonu için hata bildirim yoğunluğu. Koyu renkler daha fazla bildirimi temsil eder."
+              "Her öncelik-kategori kombinasyonu için hata bildirim yoğunluğu. Ton yoğunlaştıkça bildirim sayısı artar."
             )
           ),
           highcharter::highchartOutput(ns("ha_heatmap_chart"), height = "350px")
@@ -385,8 +375,7 @@ admin_ha_oncelik_ui <- function(ns) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("chart-area"),
-              " Öncelik Bazlı Trend (30 Gün)"
+              "Öncelik Bazlı Trend (30 Gün)"
             ),
             admin_create_info_button("Son 30 günde her öncelik seviyesindeki hata bildirim trendi.")
           ),
@@ -408,8 +397,7 @@ admin_ha_detay_ui <- function(ns) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("table"),
-              " Tüm Hata Bildirimleri"
+              "Tüm Hata Bildirimleri"
             ),
             admin_create_info_button(
               "Tüm hata bildirimlerinin detaylı listesi. Ek dosyaları görüntülemek için 'Dosyalar' sütunundaki bağlantılara tıklayın."
@@ -432,21 +420,14 @@ admin_ha_detay_ui <- function(ns) {
         style = "max-width: 90vw; width: 1100px; margin: 30px auto;",
         shiny::tags$div(
           class = "modal-content",
-          style = "background: #1a1a1a; border: 1px solid #333; border-radius: 12px;",
           shiny::tags$div(
             class = "modal-header",
-            style = "border-bottom: 1px solid #333; padding: 15px 24px;",
-            shiny::h4(
-              class = "modal-title",
-              style = "color: #fff;",
-              shiny::icon("paperclip"),
-              " Ek Dosyalar"
-            ),
+            shiny::h4(class = "modal-title", "Ek Dosyalar"),
             shiny::tags$button(
               type = "button",
               class = "close",
               `data-dismiss` = "modal",
-              style = "color: #999; opacity: 0.8;",
+              `aria-label` = "Kapat",
               shiny::tags$span(htmltools::HTML("&times;"))
             )
           ),
@@ -471,21 +452,14 @@ admin_ha_detay_ui <- function(ns) {
         style = "max-width: 420px;",
         shiny::tags$div(
           class = "modal-content",
-          style = "background: #1a1a1a; border: 1px solid #333; border-radius: 12px;",
           shiny::tags$div(
             class = "modal-header",
-            style = "border-bottom: 1px solid #333; padding: 15px 20px;",
-            shiny::h4(
-              class = "modal-title",
-              style = "color: #fff;",
-              shiny::icon("edit"),
-              " Durum Güncelle"
-            ),
+            shiny::h4(class = "modal-title", "Durum Güncelle"),
             shiny::tags$button(
               type = "button",
               class = "close",
               `data-dismiss` = "modal",
-              style = "color: #999;",
+              `aria-label` = "Kapat",
               shiny::tags$span(htmltools::HTML("&times;"))
             )
           ),
@@ -529,8 +503,7 @@ admin_ha_zaman_ui <- function(ns) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("chart-line"),
-              " Haftalık Hata Bildirim Trendi (12 Hafta)"
+              "Haftalık Hata Bildirim Trendi (12 Hafta)"
             ),
             admin_create_info_button("Son 12 haftadaki hata bildirim sayıları trendi.")
           ),
@@ -547,8 +520,7 @@ admin_ha_zaman_ui <- function(ns) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("clock"),
-              " Saatlere Göre Bildirim Dağılımı"
+              "Saatlere Göre Bildirim Dağılımı"
             ),
             admin_create_info_button("Günün hangi saatlerinde daha fazla hata bildirimi yapıldığı.")
           ),
@@ -564,8 +536,7 @@ admin_ha_zaman_ui <- function(ns) {
             class = "card-title-row",
             shiny::h4(
               class = "card-title",
-              shiny::icon("users"),
-              " Kullanıcı Bazlı Bildirimler"
+              "Kullanıcı Bazlı Bildirimler"
             ),
             admin_create_info_button("En çok hata bildirimi yapan kullanıcılar.")
           ),

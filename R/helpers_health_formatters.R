@@ -239,27 +239,30 @@ health_render_value <- function(value, id = "") {
   health_escape(display_value)
 }
 
-health_metric_tile <- function(title, value, icon_name = "info-circle", status = "unknown", subtitle = NULL) {
+health_metric_tile <- function(title, value, status = "unknown", subtitle = NULL) {
   status <- health_normalize_status(status)
   raw_value <- as.character(value %||% "")
   display_value <- if (tolower(raw_value) %in% health_status_levels) health_status_label(raw_value) else health_safe_value(value)
 
+  # Sade pano hücresi: durum yalnız küçük bir nokta ile (erişilebilir adıyla) anlatılır.
   div(
     class = paste("health-metric-tile", health_status_class(status)),
     `data-health-tooltip` = subtitle %||% paste(title, "sağlık göstergesi"),
-    div(class = "health-metric-icon", icon(icon_name)),
-    div(class = "health-metric-body",
-        span(class = "health-metric-value", display_value),
-        span(class = "health-metric-title", title),
-        if (!is.null(subtitle)) span(class = "health-metric-subtitle", subtitle))
+    span(
+      class = "health-metric-title",
+      span(class = "health-metric-durum", role = "img", `aria-label` = health_status_label(status)),
+      title
+    ),
+    span(class = "health-metric-value", display_value),
+    if (!is.null(subtitle)) span(class = "health-metric-subtitle", subtitle)
   )
 }
 
-health_section_card <- function(title, icon_name, ..., class = NULL, tooltip = NULL) {
+health_section_card <- function(title, ..., class = NULL, tooltip = NULL) {
   div(
     class = paste("analytics-card health-section-card", class %||% ""),
     div(class = "card-title-row",
-        h3(class = "card-title", icon(icon_name), title),
+        h3(class = "card-title", title),
         if (!is.null(tooltip)) tags$span(
           class = "info-btn",
           `data-health-tooltip` = tooltip,

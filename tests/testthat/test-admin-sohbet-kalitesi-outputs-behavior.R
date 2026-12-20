@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dosya Yolu: tests/testthat/test-admin-sohbet-kalitesi-outputs-behavior.R
 # Açıklama: R/module_admin_sohbet_kalitesi.R admin_chat_quality_outputs()
-#           render fonksiyonlarının davranışsal testleri. Kodlu/kodsuz halka
-#           grafiğinin renk eşlemesi, en uzun söyleşi / yeniden oluşturma
+#           render fonksiyonlarının davranışsal testleri. Kodlu/kodsuz oran
+#           çubuğunun tema renkleri, en uzun söyleşi / yeniden oluşturma
 #           tablolarının başlıkları ve boş-veri koruması doğrulanır.
 #           Gerçek DB/tarayıcı yoktur; analytics_data reaktifi stub'lanır.
 # ==============================================================================
@@ -14,6 +14,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 }
 
 .cq_env <- new.env(parent = globalenv())
+# Yönetici grafik dili yardımcıları (admin_renderHighchart, admin_grafik_renk,
+# oran çubuğu) üretim sırasıyla modülden önce yüklenir.
+.cq_env$JS <- htmlwidgets::JS
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+       encoding = "UTF-8", local = .cq_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_admin_sohbet_kalitesi.R"),
   encoding = "UTF-8",
@@ -51,23 +56,17 @@ source(
   }
 }
 
-.cq_series <- function(output_value) {
-  jsonlite::fromJSON(as.character(output_value), simplifyVector = FALSE)$x$hc_opts$series
-}
-
-test_that("kodlu/kodsuz halka grafiği etiketlere göre mor ve gri renkleri eşler", {
+test_that("kodlu/kodsuz oran çubuğu kodlu payı vurgular, kodsuzu nötr tonla gösterir", {
   skip_if_not_installed("shiny")
-  skip_if_not_installed("highcharter")
 
   shiny::testServer(.cq_server(.cq_full), args = list(id = "cq"), {
-    pts <- .cq_series(output$code_ratio_chart)[[1]]$data
-    isimler <- vapply(pts, function(p) p$name, character(1))
-    renkler <- vapply(pts, function(p) p$color, character(1))
+    html <- as.character(output$code_ratio_chart$html)
 
-    expect_identical(isimler, c("Kodlu", "Kodsuz"))
-    # Kodlu -> mor (#8b5cf6), diğeri -> gri (#64748b).
-    expect_identical(renkler, c("#8b5cf6", "#64748b"))
-    expect_equal(vapply(pts, function(p) as.numeric(p$y), numeric(1)), c(30, 70))
+    expect_true(grepl('class="admin-oran-deger">%30<', html, fixed = TRUE))
+    expect_true(grepl('aria-label="Kodlu 30 (%30), Kodsuz 70 (%70)"', html, fixed = TRUE))
+    # Kodlu ana marka tonu, kodsuz nötr ton.
+    expect_true(grepl("flex-grow: 30; background: var(--chart-1);", html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 70; background: var(--chart-other);", html, fixed = TRUE))
   })
 })
 
@@ -103,7 +102,7 @@ test_that("boş veri tüm söyleşi kalitesi çıktılarında korumayı tetikler
   skip_if_not_installed("DT")
 
   shiny::testServer(.cq_server(.cq_empty), args = list(id = "cq"), {
-    expect_error(force(output$code_ratio_chart), NA)
+    expect_true(grepl("Henüz veri yok", as.character(output$code_ratio_chart$html), fixed = TRUE))
     expect_error(force(output$longest_chats_table), NA)
     expect_error(force(output$regenerated_table), NA)
   })

@@ -41,6 +41,18 @@ test_that("health_metric_tile başlık, değer, durum sınıfı ve tooltip üret
   expect_true(grepl(">42<", html, fixed = TRUE))
   # Varsayılan tooltip başlıktan türetilir.
   expect_true(grepl("sağlık göstergesi", html, fixed = TRUE))
+  # Simge çipi yoktur; durum erişilebilir adı olan küçük bir noktadır.
+  expect_false(grepl("health-metric-icon", html, fixed = TRUE))
+  expect_false(grepl("<i ", html, fixed = TRUE))
+  expect_true(grepl('<span class="health-metric-durum" role="img" aria-label="Sağlıklı"></span>', html, fixed = TRUE))
+})
+
+test_that("health_metric_tile alt metni görünür bağlam satırı ve ipucu olarak kullanır", {
+  skip_if_not_installed("shiny")
+  html <- .hf_html(.hfui_env$health_metric_tile("Uyarı", 2, "warning", "Yakından izlenmesi gereken kontroller"))
+  expect_true(grepl('aria-label="Uyarı"', html, fixed = TRUE))
+  expect_true(grepl('<span class="health-metric-subtitle">Yakından izlenmesi gereken kontroller</span>', html, fixed = TRUE))
+  expect_true(grepl('data-health-tooltip="Yakından izlenmesi gereken kontroller"', html, fixed = TRUE))
 })
 
 test_that("health_metric_tile durum kelimesini değer olarak verince Türkçe etiket gösterir", {
@@ -56,11 +68,13 @@ test_that("health_metric_tile durum kelimesini değer olarak verince Türkçe et
 # health_section_card
 # -----------------------------------------------------------------------------
 
-test_that("health_section_card başlık, ikon, tooltip ve çocuk içeriği sarar", {
+test_that("health_section_card simgesiz başlık, tooltip ve çocuk içeriği sarar", {
   skip_if_not_installed("shiny")
   html <- .hf_html(.hfui_env$health_section_card(
-    "Bağlantılar", "plug", shiny::div(class = "ic", "içerik"), tooltip = "açıklama ipucu"
+    "Bağlantılar", shiny::div(class = "ic", "içerik"), tooltip = "açıklama ipucu"
   ))
+  # Sade pano: başlık yalnız metindir.
+  expect_true(grepl('<h3 class="card-title">Bağlantılar</h3>', html, fixed = TRUE))
   expect_true(grepl("health-section-card", html, fixed = TRUE))
   expect_true(grepl("Bağlantılar", html, fixed = TRUE))
   expect_true(grepl("açıklama ipucu", html, fixed = TRUE))
@@ -70,7 +84,7 @@ test_that("health_section_card başlık, ikon, tooltip ve çocuk içeriği sarar
 
 test_that("health_section_card tooltip verilmezse info-btn üretmez", {
   skip_if_not_installed("shiny")
-  html <- .hf_html(.hfui_env$health_section_card("Başlık", "cog", shiny::div("x")))
+  html <- .hf_html(.hfui_env$health_section_card("Başlık", shiny::div("x")))
   expect_false(grepl("info-btn", html, fixed = TRUE))
 })
 

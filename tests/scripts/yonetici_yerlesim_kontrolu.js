@@ -54,10 +54,10 @@
       'İpucu kaydırma sınırını değiştirdi');
     hedef.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     dogrula(!katman(), 'Escape ipucunu kapatmadı');
-    const simge = hedef.querySelector('.metric-icon');
+    const baslik = hedef.querySelector('.metric-title');
     const deger = hedef.querySelector('.metric-value');
-    if (simge && deger) {
-      deger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: simge }));
+    if (baslik && deger) {
+      deger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: baslik }));
       dogrula(!katman(), 'Kart içi hareket kapatılan ipucunu yeniden açtı');
     }
     hedef.blur();

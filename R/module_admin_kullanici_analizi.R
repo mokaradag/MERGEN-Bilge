@@ -18,7 +18,7 @@ admin_users_ui <- function(ns, create_info_button) {
           class = "analytics-card", style = "min-height: 420px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("trophy"), " En Aktif Kullanıcılar"),
+            h4(class = "card-title", "En Aktif Kullanıcılar"),
             create_info_button("En fazla mesaj gönderen kullanıcılar.")
           ),
           highcharter::highchartOutput(ns("top_users_chart"), height = "350px")
@@ -30,7 +30,7 @@ admin_users_ui <- function(ns, create_info_button) {
           class = "analytics-card", style = "min-height: 420px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("star"), " Güçlü Kullanıcılar"),
+            h4(class = "card-title", "Güçlü Kullanıcılar"),
             create_info_button("En yoğun sistem kullanıcıları.")
           ),
           div(class = "table-container scrollable-table-equal", DT::DTOutput(ns("power_users_table")))
@@ -44,7 +44,7 @@ admin_users_ui <- function(ns, create_info_button) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("calendar-week"), " Günlere Göre Kullanım"),
+            h4(class = "card-title", "Günlere Göre Kullanım"),
             create_info_button("Haftanın günlerine göre söyleşi dağılımı (Pazartesi'den başlar).")
           ),
           highcharter::highchartOutput(ns("usage_by_day_chart"), height = "300px")
@@ -56,7 +56,7 @@ admin_users_ui <- function(ns, create_info_button) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("clock"), " Saatlere Göre Kullanım"),
+            h4(class = "card-title", "Saatlere Göre Kullanım"),
             create_info_button("Günün saatlerine göre söyleşi dağılımı (00:00-23:00).")
           ),
           highcharter::highchartOutput(ns("usage_by_hour_chart"), height = "300px")
@@ -70,7 +70,7 @@ admin_users_ui <- function(ns, create_info_button) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("upload"), " Dosya Yükleyenler"),
+            h4(class = "card-title", "Dosya Yükleyenler"),
             create_info_button("En fazla dosya yükleyen kullanıcıların listesi.")
           ),
           div(class = "table-container", DT::DTOutput(ns("file_uploaders_table")))
@@ -84,12 +84,13 @@ admin_users_ui <- function(ns, create_info_button) {
 admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, turkish_days) {
 
   # En aktif kullanıcılar (yatay çubuk grafik)
-  output$top_users_chart <- mergen_renderHighchart({
+  output$top_users_chart <- admin_renderHighchart({
     data <- analytics_data_fn()$top_users
     if (nrow(data) == 0) return(highcharter::highchart())
 
     data <- data[order(-data$message_count), ]
-    display_names <- data$user_name
+    # Eksende oturum kimliği yerine tablodaki gibi görünen ad yazılır
+    display_names <- ifelse(!is.na(data$full_name) & nzchar(data$full_name), data$full_name, data$user_name)
 
     chart_data <- lapply(1:nrow(data), function(i) {
       list(
@@ -100,24 +101,18 @@ admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, 
     })
 
     highcharter::highchart() %>%
-      highcharter::hc_chart(type = "bar", backgroundColor = "transparent") %>%
+      highcharter::hc_chart(type = "bar") %>%
       highcharter::hc_title(text = NULL) %>%
       highcharter::hc_xAxis(
         categories = as.list(display_names),
-        labels = list(style = list(color = "#999"), formatter = JS("function() { return this.value; }"))
+        labels = list(formatter = JS("function() { return this.value; }"))
       ) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Mesaj Sayısı", style = list(color = "#999")),
-        labels = list(style = list(color = "#999")), gridLineColor = "#444"
+        title = list(text = "Mesaj Sayısı")
       ) %>%
-      highcharter::hc_plotOptions(bar = list(borderWidth = 0, colorByPoint = TRUE)) %>%
-      highcharter::hc_add_series(
-        name = "Mesaj", data = chart_data,
-        colors = c("#6366f1", "#8b5cf6", "#a855f7", "#d946ef", "#ec4899",
-                   "#f43f5e", "#ef4444", "#f97316", "#f59e0b", "#eab308")
-      ) %>%
+      highcharter::hc_plotOptions(bar = list(borderWidth = 0, borderRadius = 4)) %>%
+      highcharter::hc_add_series(name = "Mesaj", data = chart_data, color = admin_grafik_renk$ana) %>%
       highcharter::hc_tooltip(
-        backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff"),
         formatter = JS("function() { return '<b>' + this.point.full_name + '</b><br/>Mesaj: ' + this.y; }")
       ) %>%
       highcharter::hc_legend(enabled = FALSE) %>%
@@ -127,7 +122,7 @@ admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, 
   # Güçlü kullanıcılar tablosu
   output$power_users_table <- DT::renderDT({
     data <- analytics_data_fn()$power_users
-    if (nrow(data) == 0) return(DT::datatable(data.frame()))
+    if (nrow(data) == 0) return(admin_bos_tablo())
 
     data$row_num <- 1:nrow(data)
     data$avg_chat_length <- round(data$avg_chat_length, 1)
@@ -154,60 +149,48 @@ admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, 
   })
 
   # Günlere göre kullanım (sütun grafik)
-  output$usage_by_day_chart <- mergen_renderHighchart({
+  output$usage_by_day_chart <- admin_renderHighchart({
     data <- analytics_data_fn()$usage_by_day
     if (nrow(data) == 0) return(highcharter::highchart())
 
     day_mapping <- data.frame(sql_day = 1:7, monday_start = c(7, 1, 2, 3, 4, 5, 6), stringsAsFactors = FALSE)
     data <- merge(data, day_mapping, by.x = "day_num", by.y = "sql_day", all.x = TRUE)
-    data <- data[order(data$monday_start), ]
-    day_labels <- turkish_days[data$monday_start]
+    # Yedi gün sabit sırada; verisi olmayan gün sıfır olarak yerini korur
+    gun_adet <- vapply(1:7, function(k) sum(as.numeric(data$cnt[data$monday_start %in% k])), numeric(1))
+    day_labels <- turkish_days[1:7]
 
     highcharter::highchart() %>%
-      highcharter::hc_chart(type = "column", backgroundColor = "transparent") %>%
+      highcharter::hc_chart(type = "column") %>%
       highcharter::hc_title(text = NULL) %>%
-      highcharter::hc_xAxis(categories = day_labels, labels = list(style = list(color = "#999"))) %>%
+      highcharter::hc_xAxis(categories = day_labels) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Söyleşi Sayısı", style = list(color = "#999")),
-        labels = list(style = list(color = "#999")), gridLineColor = "#444"
+        title = list(text = "Söyleşi Sayısı")
       ) %>%
-      highcharter::hc_plotOptions(column = list(borderWidth = 0, borderRadius = 4, colorByPoint = TRUE)) %>%
-      highcharter::hc_add_series(
-        name = "Söyleşi", data = data$cnt,
-        colors = c("#6366f1", "#8b5cf6", "#a855f7", "#d946ef", "#ec4899", "#f43f5e", "#ef4444")
-      ) %>%
-      highcharter::hc_tooltip(backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff")) %>%
+      highcharter::hc_plotOptions(column = list(borderWidth = 0, borderRadius = 4)) %>%
+      highcharter::hc_add_series(name = "Söyleşi", data = unname(gun_adet), color = admin_grafik_renk$ana) %>%
       highcharter::hc_legend(enabled = FALSE) %>%
       highcharter::hc_credits(enabled = FALSE)
   })
 
-  # Saatlere göre kullanım (alan grafik)
-  output$usage_by_hour_chart <- mergen_renderHighchart({
+  # Saatlere göre kullanım (24 saatlik sütun; boş saat sıfır olarak görünür)
+  output$usage_by_hour_chart <- admin_renderHighchart({
     data <- analytics_data_fn()$usage_by_hour
     if (nrow(data) == 0) return(highcharter::highchart())
 
-    data <- data[order(data$hour_num), ]
+    saat_adet <- vapply(0:23, function(h) sum(as.numeric(data$cnt[data$hour_num %in% h])), numeric(1))
 
     highcharter::highchart() %>%
-      highcharter::hc_chart(type = "areaspline", backgroundColor = "transparent") %>%
+      highcharter::hc_chart(type = "column") %>%
       highcharter::hc_title(text = NULL) %>%
       highcharter::hc_xAxis(
-        categories = sprintf("%02d:00", data$hour_num),
-        labels = list(style = list(color = "#999"), step = 2)
+        categories = sprintf("%02d:00", 0:23),
+        labels = list(step = 3)
       ) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Söyleşi Sayısı", style = list(color = "#999")),
-        labels = list(style = list(color = "#999")), gridLineColor = "#444"
+        title = list(text = "Söyleşi Sayısı")
       ) %>%
-      highcharter::hc_plotOptions(areaspline = list(marker = list(enabled = FALSE), lineWidth = 2.5)) %>%
-      highcharter::hc_add_series(
-        name = "Söyleşi", data = data$cnt, color = "#06b6d4",
-        fillColor = list(
-          linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-          stops = list(list(0, "rgba(6, 182, 212, 0.3)"), list(1, "rgba(6, 182, 212, 0)"))
-        )
-      ) %>%
-      highcharter::hc_tooltip(backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff")) %>%
+      highcharter::hc_plotOptions(column = list(borderWidth = 0, borderRadius = 3)) %>%
+      highcharter::hc_add_series(name = "Söyleşi", data = unname(saat_adet), color = admin_grafik_renk$ana) %>%
       highcharter::hc_legend(enabled = FALSE) %>%
       highcharter::hc_credits(enabled = FALSE)
   })
@@ -215,7 +198,7 @@ admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, 
   # Dosya yükleyenler tablosu
   output$file_uploaders_table <- DT::renderDT({
     data <- analytics_data_fn()$file_uploaders
-    if (nrow(data) == 0) return(DT::datatable(data.frame()))
+    if (nrow(data) == 0) return(admin_bos_tablo())
 
     data$row_num <- 1:nrow(data)
     data$last_upload <- format(as.POSIXct(data$last_upload), "%d.%m.%Y %H:%M")

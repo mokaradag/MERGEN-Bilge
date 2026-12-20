@@ -481,10 +481,12 @@ html[data-theme="light"] .shiny-notification.shiny-notification-message {
   border-left: 4px solid var(--mb-brand-primary, #003087) !important;
 }
 
-html[data-theme="light"] .highcharts-data-label text,
-html[data-theme="light"] .highcharts-data-label tspan,
-html[data-theme="light"] .highcharts-data-labels text,
-html[data-theme="light"] .highcharts-data-labels tspan {
+/* Yönetici kartlarındaki grafikler etiket rengini tema belirtecinden ve ısı
+   haritası hücresinin dolgusundan alır; bu genel koyu etiket kuralı onları ezmez. */
+html[data-theme="light"] .highcharts-data-label text:not(.analytics-card *),
+html[data-theme="light"] .highcharts-data-label tspan:not(.analytics-card *),
+html[data-theme="light"] .highcharts-data-labels text:not(.analytics-card *),
+html[data-theme="light"] .highcharts-data-labels tspan:not(.analytics-card *) {
   fill: #1f2328 !important;
   color: #1f2328 !important;
   text-shadow: none !important;

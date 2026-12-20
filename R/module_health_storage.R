@@ -24,7 +24,6 @@ health_storage_ui <- function(checks) {
     ),
     health_section_card(
       "Dosya Sistemi ve Disk",
-      "folder-open",
       health_checks_table(subset, max_height = 420),
       tooltip = "Dosya kökleri, yazma izinleri, index JSON ve boş disk alanı kontrolleri."
     )

@@ -126,17 +126,29 @@
   --color-danger-ink: oklch(75% 0.16 22);
   --color-info-ink: oklch(78% 0.12 256);
 
-  /* Grafik serileri: iki temada da ayırt edilebilir, kurumsal sıra */
-  --chart-1: oklch(63% 0.19 256);
-  --chart-2: #2a97a0;
-  --chart-3: #ff8022;
-  --chart-4: oklch(60% 0.21 295);
-  --chart-5: oklch(72% 0.16 70);
-  --chart-6: oklch(63% 0.22 22);
-  --chart-7: oklch(70% 0.13 200);
-  --chart-8: oklch(62% 0.16 155);
-  --chart-grid: rgb(255 255 255 / 0.08);
-  --chart-axis: oklch(69% 0.014 262);
+  /* Grafik paleti (renk körlüğü ve kontrast denetiminden geçmiş sabit sıra):
+     1 mavi, 2 turuncu, 3 turkuaz, 4 kum, 5 mor. Olumlu = 3, olumsuz = 2;
+     sıralı veriler (öncelik, yoğunluk) tek tonlu mavi rampayı kullanır. */
+  --chart-1: #5f99ed;
+  --chart-2: #e77140;
+  --chart-3: #12a7a7;
+  --chart-4: #c3972a;
+  --chart-5: #a272d4;
+  --chart-ramp-1: #265496;
+  --chart-ramp-2: #3c73c5;
+  --chart-ramp-3: #5f99ed;
+  --chart-ramp-4: #96c0fe;
+  --chart-other: oklch(60% 0.012 262);
+  /* Iraksak ölçeğin yumuşak basamakları ve rampa hücrelerinde okunur yazı.
+     Tanım html üzerindedir; açık tema değişkenleri aynı öğede çözüldüğü
+     için yumuşak tonlar iki temada da kendiliğinden uyar. */
+  --chart-2-soft: color-mix(in oklab, var(--chart-2) 55%, var(--color-surface));
+  --chart-3-soft: color-mix(in oklab, var(--chart-3) 55%, var(--color-surface));
+  --chart-ramp-ink-low: var(--color-text);
+  --chart-ramp-ink-high: var(--color-bg);
+  --chart-grid: var(--color-border);
+  --chart-axis: var(--color-muted);
+  --chart-tooltip-bg: var(--color-surface-3);
 
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.3);
   --shadow-card-hover: 0 4px 12px -2px rgb(0 0 0 / 0.4);
@@ -209,11 +221,20 @@ html[data-theme="light"] {
   --color-danger-ink: oklch(48% 0.19 22);
   --color-info-ink: oklch(44% 0.16 256);
 
-  --chart-1: var(--mb-brand-primary);
-  --chart-2: var(--mb-brand-support-teal);
-  --chart-3: #e8590c;
-  --chart-grid: rgb(15 28 51 / 0.08);
-  --chart-axis: oklch(45% 0.02 262);
+  --chart-1: #145ec1;
+  --chart-2: #d9480f;
+  --chart-3: #00908a;
+  --chart-4: #c08500;
+  --chart-5: #7a41af;
+  --chart-ramp-1: #94b9f1;
+  --chart-ramp-2: #538ce0;
+  --chart-ramp-3: #145ec1;
+  --chart-ramp-4: #043785;
+  --chart-other: oklch(62% 0.012 262);
+  --chart-ramp-ink-high: #ffffff;
+  --chart-grid: var(--color-border);
+  --chart-axis: var(--color-muted);
+  --chart-tooltip-bg: var(--color-surface);
 
   --shadow-card: 0 1px 2px 0 rgb(16 20 34 / 0.07);
   --shadow-card-hover: 0 6px 16px -4px rgb(16 20 34 / 0.13);

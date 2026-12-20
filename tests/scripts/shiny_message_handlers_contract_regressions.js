@@ -55,6 +55,16 @@ for (const ad of fs.readdirSync(jsDir).filter(f => f.endsWith('.js'))) {
   }
 }
 assert.deepEqual(tekArgumanIhlali, [], 'Shiny işleyicileri tek argüman almalı');
+// Yönetici araç satırı yalnız saat:dakika gösterir; tam damga ipucunda kalır.
+const zamanAlani = { textContent: '', title: '' };
+context.document.getElementById = id => (id === 'adm-admin_last_update' ? zamanAlani : null);
+handlers.get('updateAdminTimestamp')({ id: 'adm-admin_last_update', time: '20.12.2026 21:09:26' });
+assert.equal(zamanAlani.textContent, 'Son güncelleme 21:09');
+assert.equal(zamanAlani.title, '20.12.2026 21:09:26');
+// Saat biçimi tanınmazsa damga olduğu gibi yazılır.
+handlers.get('updateAdminTimestamp')({ id: 'adm-admin_last_update', time: 'bilinmiyor' });
+assert.equal(zamanAlani.textContent, 'Son güncelleme bilinmiyor');
+context.document.getElementById = () => null;
 console.log('shiny message handler contract regressions passed');
 
 // Gerçek giriş işleyicisi, harness yakalaması sırasında DB/LLM sınırına ulaşmaz.

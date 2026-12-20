@@ -14,6 +14,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 }
 
 .fb_env <- new.env(parent = globalenv())
+# Yönetici grafik dili yardımcıları (admin_renderHighchart, admin_grafik_renk,
+# oran çubuğu) üretim sırasıyla modülden önce yüklenir.
+.fb_env$JS <- htmlwidgets::JS
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+       encoding = "UTF-8", local = .fb_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_admin_geri_bildirim_genel.R"),
   encoding = "UTF-8",
@@ -81,7 +86,8 @@ test_that("yanıt süresi gruplu grafiği bucket seviyesine göre sıralar ve ik
     renkler <- vapply(seri, function(s) s$color, character(1))
 
     expect_identical(isimler, c("Beğeni", "Beğenmeme"))
-    expect_identical(renkler, c("#10b981", "#ef4444"))
+    # Beğeni olumlu, beğenmeme olumsuz tema rengini alır.
+    expect_identical(renkler, c("var(--chart-3)", "var(--chart-2)"))
 
     # x ekseni bucket sırasına göre: 0-5 sn, 5-10 sn, 20+ sn (10-20 sn veride yok).
     expect_identical(.fb_categories(output$response_time_feedback_chart), c("0-5 sn", "5-10 sn", "20+ sn"))
@@ -125,6 +131,16 @@ test_that("model geri bildirim tablosu Türkçe başlıkları üretir", {
     expect_true(grepl("Toplam Yanıt", tablo, fixed = TRUE))
     expect_true(grepl("Beğeni Oranı (%)", tablo, fixed = TRUE))
   })
+})
+
+test_that("model tablosundaki hücre içi çubuklar sabit renk yerine tema sınıfı taşır", {
+  # Tablo verisi sunucu tarafında sunulduğu için hücre HTML'i renderer kaynağından doğrulanır.
+  kaynak <- paste(readLines(file.path(resolve_repo_root_for_tests(), "R", "module_admin_geri_bildirim_genel.R"),
+                           encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  expect_true(grepl('<div class="admin-hucre-cubuk %s"><span class="admin-hucre-dolgu" style="width:%s%%;">', kaynak, fixed = TRUE))
+  expect_true(grepl('bar_hucre(x, like_max, "admin-hucre-olumlu")', kaynak, fixed = TRUE))
+  expect_true(grepl('bar_hucre(x, dislike_max, "admin-hucre-olumsuz")', kaynak, fixed = TRUE))
+  expect_false(grepl("rgba(", kaynak, fixed = TRUE))
 })
 
 test_that("boş veri tüm geri bildirim çıktılarında korumayı tetikler ve hata vermez", {

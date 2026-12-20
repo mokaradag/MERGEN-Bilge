@@ -9,34 +9,33 @@ adminGeriBildirimUI <- function(id) {
 
   admin_page_layout(
     ns = ns,
-    page_title = "Geri Bildirim Analizi",
-    page_icon = "comment-dots",
+    page_title = "Geri Bildirim Analizi",
     tab_panels = list(
       tabPanel(
         title = tags$span(
           title = "Genel geri bildirim metrikleri ve özet göstergeler",
-          tagList(icon("chart-line"), " Genel Bakış")
+          "Genel Bakış"
         ),
         value = "gb_overview"
       ),
       tabPanel(
         title = tags$span(
           title = "Memnuniyet puanı dağılımı ve trend analizi",
-          tagList(icon("face-smile"), " Memnuniyet Analizi")
+          "Memnuniyet Analizi"
         ),
         value = "gb_memnuniyet"
       ),
       tabPanel(
         title = tags$span(
           title = "Net Promoter Score analizi ve segmentasyon",
-          tagList(icon("gauge-high"), " NPS Analizi")
+          "NPS Analizi"
         ),
         value = "gb_nps"
       ),
       tabPanel(
         title = tags$span(
           title = "Etiket dağılımı ve kullanıcı yorumları detaylı analiz",
-          tagList(icon("tags"), " Etiket & İçerik")
+          "Etiket & İçerik"
         ),
         value = "gb_icerik"
       )
@@ -129,43 +128,31 @@ admin_gb_overview_ui <- function(ns, data) {
       admin_create_metric_card(
         "Toplam Geri Bildirim",
         admin_format_number(toplam),
-        "comment-dots",
-        "blue",
         tooltip = "Kullanıcılardan gelen toplam geri bildirim sayısı."
       ),
       admin_create_metric_card(
         "Ortalama Memnuniyet",
         ort_memn,
-        "face-smile",
-        "green",
         tooltip = "Tüm geri bildirimlerin ortalama memnuniyet puanı (1-5)."
       ),
       admin_create_metric_card(
         "NPS Skoru",
         nps_skor,
-        "gauge-high",
-        "purple",
         tooltip = "Net Promoter Score (-100 ile +100 arası). 9-10: Promoter, 7-8: Pasif, 0-6: Detractor."
       ),
       admin_create_metric_card(
         "İletişim İzni",
         iletisim_oran,
-        "envelope",
-        "cyan",
         tooltip = "Geri bildirimle birlikte iletişim izni veren kullanıcıların oranı."
       ),
       admin_create_metric_card(
         "Bugün Gelen",
         admin_format_number(bugun_cnt),
-        "calendar-day",
-        "orange",
         tooltip = "Bugün alınan geri bildirim sayısı."
       ),
       admin_create_metric_card(
         "Bu Hafta",
         admin_format_number(hafta_cnt),
-        "calendar-week",
-        "yellow",
         tooltip = "Son 7 günde alınan geri bildirim sayısı."
       )
     ),
@@ -176,7 +163,7 @@ admin_gb_overview_ui <- function(ns, data) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-area"), " Günlük Geri Bildirim Eğilimi (30 Gün)"),
+            h4(class = "card-title", "Günlük Geri Bildirim Eğilimi (30 Gün)"),
             admin_create_info_button("Son 30 gündeki günlük geri bildirim sayısı ve ortalama memnuniyet eğilimi.")
           ),
           highcharter::highchartOutput(ns("gb_gunluk_trend_chart"), height = "320px")
@@ -188,10 +175,10 @@ admin_gb_overview_ui <- function(ns, data) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("face-smile"), " Memnuniyet Dağılımı"),
+            h4(class = "card-title", "Memnuniyet Dağılımı"),
             admin_create_info_button("1-5 arası memnuniyet puanlarının genel dağılımı.")
           ),
-          highcharter::highchartOutput(ns("gb_memnuniyet_polar_chart"), height = "320px")
+          uiOutput(ns("gb_memnuniyet_polar_chart"))
         )
       )
     )
@@ -207,7 +194,7 @@ admin_gb_memnuniyet_ui <- function(ns) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-column"), " Memnuniyet Puanı Dağılımı"),
+            h4(class = "card-title", "Memnuniyet Puanı Dağılımı"),
             admin_create_info_button("Her memnuniyet puanı (1-5) için geri bildirim sayısı.")
           ),
           highcharter::highchartOutput(ns("gb_memnuniyet_column_chart"), height = "350px")
@@ -219,7 +206,7 @@ admin_gb_memnuniyet_ui <- function(ns) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-line"), " Haftalık Memnuniyet Trendi"),
+            h4(class = "card-title", "Haftalık Memnuniyet Trendi"),
             admin_create_info_button("Son 12 haftadaki ortalama memnuniyet puanı değişimi.")
           ),
           highcharter::highchartOutput(ns("gb_memnuniyet_trend_chart"), height = "350px")
@@ -234,7 +221,7 @@ admin_gb_memnuniyet_ui <- function(ns) {
           style = "min-height: 460px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("arrow-right-arrow-left"), " Memnuniyet – NPS Korelasyonu"),
+            h4(class = "card-title", "Memnuniyet – NPS Korelasyonu"),
             admin_create_info_button("Memnuniyet puanına göre ortalama NPS puanı. Kabarcık büyüklüğü yanıt sayısını temsil eder.")
           ),
           highcharter::highchartOutput(ns("gb_korelasyon_chart"), height = "350px")
@@ -247,7 +234,7 @@ admin_gb_memnuniyet_ui <- function(ns) {
           style = "min-height: 460px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("users"), " Kullanıcı Bazlı Memnuniyet"),
+            h4(class = "card-title", "Kullanıcı Bazlı Memnuniyet"),
             admin_create_info_button("Her kullanıcının ortalama memnuniyet puanı ve bildirim sayısı.")
           ),
           div(
@@ -276,26 +263,20 @@ admin_gb_nps_ui <- function(ns, data) {
 
   tagList(
     div(
-      class = "metrics-grid-3",
+      class = "metrics-grid",
       admin_create_metric_card(
         "Destekçiler (9-10)",
         sprintf("%.1f%%", promoter_pct),
-        "face-grin-stars",
-        "green",
         tooltip = "NPS 9 veya 10 puan verenlerin oranı. Markayı aktif olarak tavsiye ederler."
       ),
       admin_create_metric_card(
         "Pasifler (7-8)",
         sprintf("%.1f%%", passive_pct),
-        "face-meh",
-        "yellow",
         tooltip = "NPS 7 veya 8 puan verenler. Memnun ama coşkusuz kullanıcılar."
       ),
       admin_create_metric_card(
         "Eleştirmenler (0-6)",
         sprintf("%.1f%%", detractor_pct),
-        "face-frown",
-        "red",
         tooltip = "NPS 0-6 arası puan verenler. Memnuniyetsiz ve potansiyel olumsuz yayılım kaynağı."
       )
     ),
@@ -306,7 +287,7 @@ admin_gb_nps_ui <- function(ns, data) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("gauge-high"), " NPS Skoru Göstergesi"),
+            h4(class = "card-title", "NPS Skoru Göstergesi"),
             admin_create_info_button("Net Promoter Score: Destekçi (%) - Eleştirmen (%). -100 ile +100 arası.")
           ),
           highcharter::highchartOutput(ns("gb_nps_gauge_chart"), height = "350px")
@@ -318,7 +299,7 @@ admin_gb_nps_ui <- function(ns, data) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-bar"), " NPS Puan Dağılımı (0-10)"),
+            h4(class = "card-title", "NPS Puan Dağılımı (0-10)"),
             admin_create_info_button("Her NPS puanı (0-10) için verilen yanıt sayısı. Renkler: Yeşil=Destekçi, Sarı=Pasif, Kırmızı=Eleştirmen.")
           ),
           highcharter::highchartOutput(ns("gb_nps_dagilim_chart"), height = "350px")
@@ -332,7 +313,7 @@ admin_gb_nps_ui <- function(ns, data) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-area"), " Haftalık NPS Trendi"),
+            h4(class = "card-title", "Haftalık NPS Trendi"),
             admin_create_info_button("Son 12 haftadaki NPS segmentlerinin değişimi (yığılmış alan grafik).")
           ),
           highcharter::highchartOutput(ns("gb_nps_trend_chart"), height = "350px")
@@ -344,10 +325,10 @@ admin_gb_nps_ui <- function(ns, data) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-pie"), " NPS Segment Dağılımı"),
+            h4(class = "card-title", "NPS Segment Dağılımı"),
             admin_create_info_button("Destekçi, Pasif ve Eleştirmen gruplarının oransal dağılımı.")
           ),
-          highcharter::highchartOutput(ns("gb_nps_pie_chart"), height = "350px")
+          uiOutput(ns("gb_nps_pie_chart"))
         )
       )
     )
@@ -358,24 +339,12 @@ admin_gb_icerik_ui <- function(ns) {
   tagList(
     fluidRow(
       column(
-        width = 5,
+        width = 12,
         div(
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("sitemap"), " Etiket Dağılımı (Ağaç Haritası)"),
-            admin_create_info_button("Kullanıcıların seçtiği etiketlerin görsel oransal dağılımı.")
-          ),
-          highcharter::highchartOutput(ns("gb_etiket_treemap_chart"), height = "400px")
-        )
-      ),
-      column(
-        width = 7,
-        div(
-          class = "analytics-card",
-          div(
-            class = "card-title-row",
-            h4(class = "card-title", icon("chart-bar"), " Etiket Sıklığı"),
+            h4(class = "card-title", "Etiket Sıklığı"),
             admin_create_info_button("Her etiketin kaç kez seçildiğini gösteren çubuk grafik.")
           ),
           highcharter::highchartOutput(ns("gb_etiket_bar_chart"), height = "400px")
@@ -389,7 +358,7 @@ admin_gb_icerik_ui <- function(ns) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("table"), " Tüm Geri Bildirimler (Detaylı)"),
+            h4(class = "card-title", "Tüm Geri Bildirimler (Detaylı)"),
             admin_create_info_button("Kullanıcılardan gelen tüm geri bildirimlerin detaylı listesi. Arama ve sıralama yapılabilir.")
           ),
           div(class = "table-container", DT::DTOutput(ns("gb_detay_tablo")))

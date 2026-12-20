@@ -73,15 +73,17 @@ testthat::test_that("health_overview_ui skor/kahraman bölümü ve 10 saniyelik 
   env <- .source_health_tabs_for_test()
 
   html <- paste(as.character(env$health_overview_ui(.health_full_checks(env), "2026-06-03 10:00")), collapse = "\n")
-  testthat::expect_true(grepl("Sistem Durumu", html, fixed = TRUE))
+  # Sayfa adı üst çubukta kalır; özet bandı ikinci sayfa başlığı taşımaz.
+  testthat::expect_true(grepl("<h2>Genel sağlık</h2>", html, fixed = TRUE))
+  testthat::expect_false(grepl("<h2>Sistem Durumu</h2>", html, fixed = TRUE))
   testthat::expect_true(grepl("10 Saniyelik Özet", html, fixed = TRUE))
   testthat::expect_true(grepl("Son yenileme:", html, fixed = TRUE))
   testthat::expect_true(grepl("2026-06-03 10:00", html, fixed = TRUE))
   # Skor halkası /100 içermeli.
   testthat::expect_true(grepl("/100", html, fixed = TRUE))
   # Özet listesinde temel sinyaller (DB Primary, LLM Endpoint) yer almalı.
-  testthat::expect_true(grepl("DB Primary:", html, fixed = TRUE))
-  testthat::expect_true(grepl("LLM Endpoint:", html, fixed = TRUE))
+  testthat::expect_true(grepl("<strong>DB Primary</strong>", html, fixed = TRUE))
+  testthat::expect_true(grepl("<strong>LLM Endpoint</strong>", html, fixed = TRUE))
 })
 
 testthat::test_that("health_overview_ui last_update NULL ise tire gösterir", {

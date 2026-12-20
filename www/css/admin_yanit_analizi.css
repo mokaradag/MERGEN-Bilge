@@ -1,25 +1,6 @@
 /* Dosya Yolu: www/css/admin_yanit_analizi.css */
-/* Açıklama: Yanıt Geri Bildirimi Analizi yönetici sayfası için ek stiller. */
-/*           Polar grafik, beğeni/beğenmeme göstergeleri ve yorum tablosu */
-/*           özelleştirmelerini içerir. */
-
-/* ==============================================================================
-   POLAR GRAFİK ÖZELLEŞTİRMELERİ
-   ============================================================================== */
-
-.highcharts-polar .highcharts-xaxis-labels text {
-  fill: #999 !important;
-}
-
-.highcharts-polar .highcharts-yaxis-grid path {
-  stroke: #333 !important;
-}
-
-/* ==============================================================================
-   BEĞENİ / BEĞENMEMİ ROZET STİLLERİ
-   ============================================================================== */
-
-
+/* Açıklama: Yanıt Geri Bildirimi Analizi yönetici sayfası için ek stiller */
+/*           (yorum tablosu özelleştirmeleri). */
 
 /* ==============================================================================
    YORUM TABLOSU ÖZELLEŞTİRMELERİ
@@ -63,6 +44,6 @@
 }
 
 .scrollable-table-equal .dataTables_wrapper::-webkit-scrollbar-thumb {
-  background: #444;
+  background: var(--color-border-strong);
   border-radius: 3px;
 }

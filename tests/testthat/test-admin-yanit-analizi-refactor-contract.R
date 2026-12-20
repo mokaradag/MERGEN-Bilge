@@ -129,8 +129,8 @@ test_that("Yanıt analizi UI sözleşmesi Türkçe metinleri ve output ID'lerini
     "Toplam Geri Bildirim",
     "Beğeni Oranı",
     "Beğenmeme",
-    "Etiket Dağılımı (Ağaç Haritası)",
-    "Saat × Gün Isı Haritası",
+    "Etiket Bazlı Beğeni / Beğenmeme",
+    "Saatlere Göre Geri Bildirim",
     "Kullanıcı Bazlı Geri Bildirim"
   )
 
@@ -174,10 +174,8 @@ test_that("Yanıt analizi UI sözleşmesi Türkçe metinleri ve output ID'lerini
     "ya_model_bar_chart",
     "ya_haftalik_oran_chart",
     "ya_model_tablo",
-    "ya_etiket_treemap_chart",
     "ya_etiket_diverging_chart",
     "ya_yorum_tablo",
-    "ya_saat_gun_heatmap",
     "ya_saatlik_chart",
     "ya_kullanici_tablo"
   )
@@ -198,9 +196,19 @@ test_that("Yanıt analizi UI sözleşmesi Türkçe metinleri ve output ID'lerini
 .ya_expected_output_ids <- c(
   "ya_gunluk_trend_chart", "ya_tip_pie_chart", "ya_uzunluk_chart", "ya_sure_chart",
   "ya_model_bar_chart", "ya_haftalik_oran_chart", "ya_model_tablo",
-  "ya_etiket_treemap_chart", "ya_etiket_diverging_chart", "ya_yorum_tablo",
-  "ya_saat_gun_heatmap", "ya_saatlik_chart", "ya_kullanici_tablo"
+  "ya_etiket_diverging_chart", "ya_yorum_tablo",
+  "ya_saatlik_chart", "ya_kullanici_tablo"
 )
+
+test_that("yanıt analizinde aynı veriyi tekrarlayan ağaç haritası ve saat gülü iz bırakmaz", {
+  # Etiket toplamları yığılmış çubukta, saatlik dağılım sütun grafikte zaten okunur.
+  for (yol in c("R/helpers_admin_yanit_analizi.R", "R/module_admin_yanit_analizi_outputs.R")) {
+    metin <- .read_admin_yanit_refactor_text(yol)
+    expect_false(grepl("ya_etiket_treemap_chart", metin, fixed = TRUE), info = yol)
+    expect_false(grepl("ya_saat_gun_heatmap", metin, fixed = TRUE), info = yol)
+    expect_false(grepl("treemap", metin, fixed = TRUE), info = yol)
+  }
+})
 
 test_that("yanıt analizi grafik/tablo renderer'ları admin_yanit_outputs dosyasına çıkarıldı", {
   repo_root <- resolve_repo_root_for_tests()

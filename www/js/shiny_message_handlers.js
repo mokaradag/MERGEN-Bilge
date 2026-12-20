@@ -134,7 +134,11 @@ $(document).ready(function() {
     }
 
     if (el) {
-      el.textContent = 'Son Güncelleme: ' + normalizeMessageText(data.time);
+      // Araç satırında yalnız saat:dakika; tam zaman damgası title'da okunur.
+      var damga = normalizeMessageText(data.time);
+      var saat = /(\d{1,2}:\d{2})(?::\d{2})?\s*$/.exec(damga);
+      el.textContent = 'Son güncelleme ' + (saat ? saat[1] : damga);
+      el.title = damga;
     }
   }
 

@@ -2,9 +2,9 @@
 # Dosya Yolu: tests/testthat/test-admin-yanit-analizi-outputs-behavior.R
 # Açıklama: R/module_admin_yanit_analizi_outputs.R içindeki admin_yanit_outputs()
 #           highcharter/DT render fonksiyonlarının davranışsal "golden"
-#           testleri. Günlük beğeni/beğenmeme areaspline'ı, tip pastası, model
-#           bar'ı, etiket treemap'i ve refresh-bağımlı saat-gün ısı haritasının
-#           seri adı, verisi ve renk eşlemesi doğrulanır. Renderer'lar modülden
+#           testleri. Günlük beğeni/beğenmeme areaspline'ı, tip oran çubuğu,
+#           model bar'ı, etiket çubuğu ve refresh-bağımlı saatlik grafiğin
+#           seri adı, verisi ve tema renk eşlemesi doğrulanır. Renderer'lar modülden
 #           BİREBİR çıkarıldığı için bu sözleşme grafik davranışının korunduğunu
 #           kanıtlar. Gerçek DB/tarayıcı yoktur; veri reaktifleri stub'lanır.
 # ==============================================================================
@@ -16,6 +16,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 }
 
 .yao_env <- new.env(parent = globalenv())
+# Yönetici grafik dili yardımcıları (admin_renderHighchart, admin_grafik_renk,
+# oran çubuğu) üretim sırasıyla modülden önce yüklenir.
+.yao_env$JS <- htmlwidgets::JS
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+       encoding = "UTF-8", local = .yao_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_admin_yanit_analizi_outputs.R"),
   encoding = "UTF-8",
@@ -83,7 +88,7 @@ source(
   jsonlite::fromJSON(as.character(output_value), simplifyVector = FALSE)$x$hc_opts$series
 }
 
-test_that("günlük trend iki areaspline serisi (Beğeni yeşil / Beğenmeme kırmızı) üretir", {
+test_that("günlük trend iki areaspline serisi (Beğeni olumlu / Beğenmeme olumsuz ton) üretir", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
@@ -91,26 +96,23 @@ test_that("günlük trend iki areaspline serisi (Beğeni yeşil / Beğenmeme kı
     seri <- .yao_series(output$ya_gunluk_trend_chart)
     expect_identical(seri[[1]]$name, "Beğeni")
     expect_identical(seri[[1]]$type, "areaspline")
-    expect_identical(seri[[1]]$color, "#10b981")
+    expect_identical(seri[[1]]$color, "var(--chart-3)")
     expect_identical(seri[[2]]$name, "Beğenmeme")
-    expect_identical(seri[[2]]$color, "#ef4444")
+    expect_identical(seri[[2]]$color, "var(--chart-2)")
     # 30 günlük pencere doldurulur (tarih ekseni 30 nokta).
     expect_equal(length(seri[[1]]$data), 30)
   })
 })
 
-test_that("tip pastası like/dislike kodlarını Türkçe etikete ve renge çevirir", {
+test_that("tip oran çubuğu like/dislike kodlarını Türkçe etikete ve tema rengine çevirir", {
   skip_if_not_installed("shiny")
-  skip_if_not_installed("highcharter")
 
   shiny::testServer(.yao_server(.yao_full, .yao_etiket), args = list(id = "ya"), {
-    pts <- .yao_series(output$ya_tip_pie_chart)[[1]]$data
-    isimler <- vapply(pts, function(p) p$name, character(1))
-    renkler <- vapply(pts, function(p) p$color, character(1))
-    yvals <- vapply(pts, function(p) as.numeric(p$y), numeric(1))
-    expect_identical(isimler, c("Beğeni", "Beğenmeme"))
-    expect_identical(renkler, c("#10b981", "#ef4444"))
-    expect_equal(yvals, c(30, 6))
+    html <- as.character(output$ya_tip_pie_chart$html)
+    expect_true(grepl('class="admin-oran-deger">%83<', html, fixed = TRUE))
+    expect_true(grepl('aria-label="Beğeni 30 (%83), Beğenmeme 6 (%17)"', html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 30; background: var(--chart-3);", html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 6; background: var(--chart-2);", html, fixed = TRUE))
   })
 })
 
@@ -121,48 +123,46 @@ test_that("model bar grafiği Beğeni/Beğenmeme serilerini oran sırasına gör
   shiny::testServer(.yao_server(.yao_full, .yao_etiket), args = list(id = "ya"), {
     seri <- .yao_series(output$ya_model_bar_chart)
     expect_identical(seri[[1]]$name, "Beğeni")
-    expect_identical(seri[[1]]$color, "#10b981")
+    expect_identical(seri[[1]]$color, "var(--chart-3)")
     expect_identical(seri[[2]]$name, "Beğenmeme")
-    expect_identical(seri[[2]]$color, "#ef4444")
+    expect_identical(seri[[2]]$color, "var(--chart-2)")
     # model-a oranı (18/20=90%) > model-b (4/10=40%) -> önce model-a beğenisi 18.
     expect_equal(as.numeric(seri[[1]]$data[[1]]), 18)
   })
 })
 
-test_that("etiket treemap adlarını etiket'ten ve değerleri cnt'den üretir", {
+test_that("etiket bazlı çubuk beğeni ve beğenmeme seçimlerini tema tonlarıyla yığar", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
   shiny::testServer(.yao_server(.yao_full, .yao_etiket), args = list(id = "ya"), {
-    pts <- .yao_series(output$ya_etiket_treemap_chart)[[1]]$data
-    isimler <- vapply(pts, function(p) p$name, character(1))
-    degerler <- vapply(pts, function(p) as.numeric(p$value), numeric(1))
-    expect_identical(isimler, c("dogru", "eksik"))
-    expect_equal(degerler, c(11, 5))
+    opts <- jsonlite::fromJSON(as.character(output$ya_etiket_diverging_chart), simplifyVector = FALSE)$x$hc_opts
+    expect_identical(unlist(opts$xAxis$categories), c("dogru", "eksik"))
+    expect_identical(vapply(opts$series, function(s) s$color, character(1)), c("var(--chart-3)", "var(--chart-2)"))
   })
 })
 
-test_that("saat-gün ısı haritası refresh$trigger() bağımlılığını çağırır ve render olur", {
+test_that("saatlik grafik refresh$trigger() bağımlılığını çağırır ve render olur", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
   refresh <- .yao_refresh()
   shiny::testServer(.yao_server(.yao_full, .yao_etiket, refresh), args = list(id = "ya"), {
-    expect_error(force(output$ya_saat_gun_heatmap), NA)
-    seri <- .yao_series(output$ya_saat_gun_heatmap)
-    expect_identical(seri[[1]]$name, "Geri Bildirim")
+    expect_error(force(output$ya_saatlik_chart), NA)
+    seri <- .yao_series(output$ya_saatlik_chart)
+    expect_identical(vapply(seri, function(s) s$name, character(1)), c("Beğeni", "Beğenmeme"))
   })
   # Renderer refresh$trigger() çağırdığı için sayaç artmış olmalıdır.
   expect_gt(refresh$count(), 0L)
 })
 
-test_that("boş veri grafikleri hatasız boş highchart döndürür", {
+test_that("boş veri grafikleri hatasız boş highchart, oran çubuğu boş durum metni döndürür", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
   shiny::testServer(.yao_server(.yao_empty, .yao_etiket_empty), args = list(id = "ya"), {
-    for (out in list(output$ya_tip_pie_chart, output$ya_model_bar_chart,
-                     output$ya_etiket_treemap_chart, output$ya_saatlik_chart)) {
+    expect_true(grepl("Henüz veri yok", as.character(output$ya_tip_pie_chart$html), fixed = TRUE))
+    for (out in list(output$ya_model_bar_chart, output$ya_etiket_diverging_chart, output$ya_saatlik_chart)) {
       expect_error(force(out), NA)
       j <- jsonlite::fromJSON(as.character(out), simplifyVector = FALSE)
       expect_true(is.null(j$x$hc_opts$series) || length(j$x$hc_opts$series) == 0)

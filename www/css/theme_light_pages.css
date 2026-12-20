@@ -70,70 +70,15 @@ html[data-theme="light"] .destek-chatbot-header .icon {
   padding: 6px;
 }
 
-html[data-theme="light"] .health-dashboard table {
-  background: var(--color-surface, #ffffff) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-html[data-theme="light"] .health-dashboard table thead th {
-  background: var(--color-surface-2, #f7f8fc) !important;
-  color: var(--color-text, #0f1c33) !important;
-  font-weight: 600;
-  border-bottom: 2px solid var(--color-border, #d8dde7) !important;
-}
-
-html[data-theme="light"] .health-dashboard table tbody tr {
-  background: var(--color-surface, #ffffff) !important;
-  border-bottom: 1px solid var(--color-border-soft, rgba(0, 48, 135, 0.10)) !important;
-}
-
-html[data-theme="light"] .health-dashboard table tbody tr:hover {
-  background: rgba(0, 48, 135, 0.04) !important;
-}
-
 html[data-theme="light"] .destek-surum-container {
   background: #ffffff !important;
   color: var(--color-text, #0f1c33) !important;
 }
 
-html[data-theme="light"] .health-table {
-  background: #ffffff !important;
-  color: var(--color-text, #0f1c33) !important;
-  border: 1px solid rgba(0, 48, 135, 0.10) !important;
-}
-
-html[data-theme="light"] .health-table thead th {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087), var(--mb-brand-primary-alt, #002D7A)) !important;
-  color: #ffffff !important;
-  border-bottom: 1px solid rgba(0, 48, 135, 0.25) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.15);
-}
-
-html[data-theme="light"] .health-table tbody tr:hover td {
-  background: rgba(0, 48, 135, 0.04) !important;
-}
-
-html[data-theme="light"] .admin-badge.success,
 html[data-theme="light"] .status-badge.healthy {
   background: rgba(16, 185, 129, 0.12) !important;
   color: #047857 !important;
   border-color: rgba(16, 185, 129, 0.30) !important;
-}
-
-html[data-theme="light"] .admin-badge.warning {
-  background: rgba(245, 158, 11, 0.12) !important;
-  color: #92400e !important;
-  border-color: rgba(245, 158, 11, 0.35) !important;
-}
-
-html[data-theme="light"] .admin-badge.error,
-html[data-theme="light"] .admin-badge.danger {
-  background: rgba(239, 68, 68, 0.10) !important;
-  color: #b91c1c !important;
-  border-color: rgba(239, 68, 68, 0.30) !important;
 }
 
 html[data-theme="light"] #file_manager_module-main_drop_zone:hover {
@@ -166,12 +111,6 @@ html[data-theme="light"] .summary-focus-select {
   background: #ffffff !important;
   color: var(--color-text, #0f1c33) !important;
   border: 1px solid var(--color-border, #d8dde7) !important;
-}
-
-html[data-theme="light"] .admin-tabs a i,
-html[data-theme="light"] .nav-tabs.admin-tabs > li > a i {
-  color: inherit !important;
-  opacity: 0.92;
 }
 
 html[data-theme="light"] #file_manager_module-main_drop_zone {
@@ -453,43 +392,6 @@ html[data-theme="light"] .health-tooltip {
   padding: 7px 12px;
 }
 
-html[data-theme="light"] .admin-tabs,
-html[data-theme="light"] .nav-tabs.admin-tabs {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  border-bottom: 1px solid rgba(0, 48, 135, 0.32) !important;
-  border-radius: 10px 10px 0 0;
-  padding: 6px 6px 0 6px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.10) inset, 0 6px 18px rgba(0, 48, 135, 0.22);
-}
-
-html[data-theme="light"] .admin-tabs a,
-html[data-theme="light"] .nav-tabs.admin-tabs > li > a {
-  letter-spacing: 0.01em;
-  color: rgba(255, 255, 255, 0.92) !important;
-  background: transparent !important;
-  border: 1px solid transparent !important;
-  border-radius: 8px 8px 0 0;
-  font-weight: 500;
-}
-
-html[data-theme="light"] .admin-tabs a:hover,
-html[data-theme="light"] .nav-tabs.admin-tabs > li > a:hover {
-  border-color: transparent !important;
-  background: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .admin-tabs .active a,
-html[data-theme="light"] .admin-tabs a.active,
-html[data-theme="light"] .nav-tabs.admin-tabs > li.active > a {
-  font-weight: 600 !important;
-  background: linear-gradient(135deg, #c9440c 0%, #c2410c 100%) !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 86, 32, 0.60) !important;
-  box-shadow: 0 0 0 1px rgba(255, 86, 32, 0.40), 0 4px 12px rgba(255, 86, 32, 0.30);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-}
-
 html[data-theme="light"] #shiny-tab-image_gallery {
   background-color: var(--color-bg) !important;
   color: var(--color-text, #0f1c33) !important;
@@ -552,13 +454,6 @@ html[data-theme="light"] #file_manager_module-clear_all {
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);
 }
 
-html[data-theme="light"] .admin-badge {
-  background: linear-gradient(135deg, #f87171 0%, #dc2626 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.40) !important;
-  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.30) !important;
-}
-
 html[data-theme="light"] #bulk_upload_div .btn-file,
 html[data-theme="light"] [id$="bulk_upload"] + .btn-file,
 html[data-theme="light"] .input-group .btn-file {
@@ -612,54 +507,6 @@ html[data-theme="light"] .upload-hint {
 html[data-theme="light"] .file-upload-card {
   background: rgba(255, 255, 255, 0.66) !important;
   border: 1px solid rgba(0, 48, 135, 0.12) !important;
-}
-
-html[data-theme="light"] #shiny-tab-health .admin-analytics-container,
-html[data-theme="light"] .health-dashboard,
-html[data-theme="light"] .health-dashboard-container {
-  background: var(--color-bg) !important;
-  background-image: none !important;
-}
-
-html[data-theme="light"] .health-status-ok {
-  border-color: rgba(22, 163, 74, 0.35) !important;
-  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid #15803d !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-}
-
-html[data-theme="light"] .health-status-warning {
-  border-color: rgba(180, 83, 9, 0.35) !important;
-  background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid #b45309 !important;
-}
-
-html[data-theme="light"] .health-status-error,
-html[data-theme="light"] .health-status-fail {
-  border-color: rgba(194, 65, 12, 0.35) !important;
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid #b91c1c !important;
-}
-
-html[data-theme="light"] .health-status-undefined,
-html[data-theme="light"] .health-status-unknown {
-  background: rgba(15, 28, 51, 0.08) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1px solid rgba(0, 48, 135, 0.18) !important;
-}
-
-html[data-theme="light"] .health-dashboard table tbody td {
-  border-color: var(--color-border-soft, rgba(0, 48, 135, 0.10)) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-}
-
-html[data-theme="light"] .health-table tbody td {
-  border-bottom: 1px solid rgba(0, 48, 135, 0.06) !important;
-  background: transparent !important;
-  color: var(--color-text-soft, #1f2a44) !important;
 }
 
 html[data-theme="light"] .destek-tab-btn {

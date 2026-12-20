@@ -17,7 +17,7 @@ admin_ai_perf_ui <- function(ns, create_info_button) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-bar"), " Model Performansı Karşılaştırması"),
+            h4(class = "card-title", "Model Performansı Karşılaştırması"),
             create_info_button("Her modelin ortalama yanıt süresini karşılaştırır.")
           ),
           highcharter::highchartOutput(ns("model_performance_chart"), height = "350px")
@@ -29,7 +29,7 @@ admin_ai_perf_ui <- function(ns, create_info_button) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("exclamation-circle"), " Model Hata Oranları"),
+            h4(class = "card-title", "Model Hata Oranları"),
             create_info_button("Her modelin hata oranını gösterir (%).")
           ),
           highcharter::highchartOutput(ns("model_errors_chart"), height = "350px")
@@ -43,7 +43,7 @@ admin_ai_perf_ui <- function(ns, create_info_button) {
           class = "analytics-card", style = "min-height: 480px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("hourglass-end"), " En Yavaş 20 Sorgu"),
+            h4(class = "card-title", "En Yavaş 20 Sorgu"),
             create_info_button("En uzun süren 20 YZ yanıtının listesi.")
           ),
           div(class = "table-container", DT::DTOutput(ns("slowest_queries_table")))
@@ -55,7 +55,7 @@ admin_ai_perf_ui <- function(ns, create_info_button) {
           class = "analytics-card", style = "min-height: 480px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("bolt"), " En Hızlı 20 Sorgu"),
+            h4(class = "card-title", "En Hızlı 20 Sorgu"),
             create_info_button("En kısa sürede yanıtlanan 20 YZ sorgusunun listesi.")
           ),
           div(class = "table-container", DT::DTOutput(ns("fastest_queries_table")))
@@ -69,7 +69,7 @@ admin_ai_perf_ui <- function(ns, create_info_button) {
 admin_ai_perf_outputs <- function(output, analytics_data_fn, turkish_dt_language) {
 
   # Model performansı karşılaştırması (yatay çubuk)
-  output$model_performance_chart <- mergen_renderHighchart({
+  output$model_performance_chart <- admin_renderHighchart({
     data <- analytics_data_fn()$model_performance
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -81,20 +81,15 @@ admin_ai_perf_outputs <- function(output, analytics_data_fn, turkish_dt_language
     })
 
     highcharter::highchart() %>%
-      highcharter::hc_chart(type = "bar", backgroundColor = "transparent") %>%
+      highcharter::hc_chart(type = "bar") %>%
       highcharter::hc_title(text = NULL) %>%
-      highcharter::hc_xAxis(categories = data$ModelUsed, labels = list(style = list(color = "#999"))) %>%
+      highcharter::hc_xAxis(categories = data$ModelUsed) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Ort. Yanıt Süresi (sn)", style = list(color = "#999")),
-        labels = list(style = list(color = "#999")), gridLineColor = "#444"
+        title = list(text = "Ort. Yanıt Süresi (sn)")
       ) %>%
-      highcharter::hc_plotOptions(bar = list(borderWidth = 0, colorByPoint = TRUE)) %>%
-      highcharter::hc_add_series(
-        name = "Süre", data = chart_data,
-        colors = c("#10b981", "#22c55e", "#84cc16", "#f59e0b", "#f97316", "#ef4444")
-      ) %>%
+      highcharter::hc_plotOptions(bar = list(borderWidth = 0, borderRadius = 4)) %>%
+      highcharter::hc_add_series(name = "Süre", data = chart_data, color = admin_grafik_renk$ana) %>%
       highcharter::hc_tooltip(
-        backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff"),
         formatter = JS("function() { return '<b>' + this.x + '</b><br/>Ort. Süre: ' + this.y + ' sn<br/>Toplam Yanıt: ' + this.point.total_count; }")
       ) %>%
       highcharter::hc_legend(enabled = FALSE) %>%
@@ -102,7 +97,7 @@ admin_ai_perf_outputs <- function(output, analytics_data_fn, turkish_dt_language
   })
 
   # Model hata oranları (yatay çubuk)
-  output$model_errors_chart <- mergen_renderHighchart({
+  output$model_errors_chart <- admin_renderHighchart({
     data <- analytics_data_fn()$model_errors
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -114,20 +109,15 @@ admin_ai_perf_outputs <- function(output, analytics_data_fn, turkish_dt_language
     })
 
     highcharter::highchart() %>%
-      highcharter::hc_chart(type = "bar", backgroundColor = "transparent") %>%
+      highcharter::hc_chart(type = "bar") %>%
       highcharter::hc_title(text = NULL) %>%
-      highcharter::hc_xAxis(categories = data$ModelUsed, labels = list(style = list(color = "#999"))) %>%
+      highcharter::hc_xAxis(categories = data$ModelUsed) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Hata Oranı (%)", style = list(color = "#999")),
-        labels = list(style = list(color = "#999")), gridLineColor = "#444"
+        title = list(text = "Hata Oranı (%)")
       ) %>%
-      highcharter::hc_plotOptions(bar = list(borderWidth = 0, colorByPoint = TRUE)) %>%
-      highcharter::hc_add_series(
-        name = "Hata Oranı", data = chart_data,
-        colors = c("#10b981", "#22c55e", "#84cc16", "#f59e0b", "#f97316", "#ef4444")
-      ) %>%
+      highcharter::hc_plotOptions(bar = list(borderWidth = 0, borderRadius = 4)) %>%
+      highcharter::hc_add_series(name = "Hata Oranı", data = chart_data, color = admin_grafik_renk$ana) %>%
       highcharter::hc_tooltip(
-        backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff"),
         formatter = JS("function() { return '<b>' + this.x + '</b><br/>Hata Oranı: %' + this.y + '<br/>Hata Sayısı: ' + this.point.error_count + ' / ' + this.point.total_count; }")
       ) %>%
       highcharter::hc_legend(enabled = FALSE) %>%
@@ -136,7 +126,7 @@ admin_ai_perf_outputs <- function(output, analytics_data_fn, turkish_dt_language
 
   # Sorgu tablosu oluşturucu (tekrar eden kod için yardımcı)
   sorgu_tablosu_olustur <- function(data, turkish_dt_language) {
-    if (nrow(data) == 0) return(DT::datatable(data.frame()))
+    if (nrow(data) == 0) return(admin_bos_tablo())
 
     data$row_num <- 1:nrow(data)
     data$ResponseDuration <- round(data$ResponseDuration, 2)
