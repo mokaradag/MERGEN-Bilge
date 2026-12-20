@@ -614,7 +614,6 @@ $(document).ready(function() {
   });
 
   // Diğer ses kaynakları (TTS) çalınca müziği kıs
-  // NOT: Keşfet karakter videoları (explore_character_video.js) kendi duck/unduck çağrılarını yapar
   document.addEventListener('play', function(e) {
     if (e.target && e.target.tagName === 'AUDIO' && !e.target.src.includes('/music/')) {
       var owner = window.MergenAudioLifecycle

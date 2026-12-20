@@ -1,15 +1,20 @@
 /* ============================================================
- * Başlık: API Anahtarı Seçim Modalı (Onboarding)
+ * Başlık: API Anahtarı Seçimi (kurulum adımı + küçük pencere)
  * Dosya: www/css/api_key_choice_modal.css
- * Açıklama: Kişisel API anahtarı olmayan kullanıcıya gösterilen
- *           "API Anahtarı Seçimi" modalı. Uygulama belirteçleriyle iki
- *           temaya uyar; tek yüzey, ince çerçeveli iki kart ve sağa yaslı
- *           eylemler. Dekoratif arka plan, video veya parıltı yoktur.
+ * Açıklama: "Hangi anahtarla başlayalım?" seçimi. Tek çerçeveli listede iki
+ *           satır (Kurum / Kişisel); kişisel satır seçilince anahtar alanı
+ *           satırın altında açılır. Seçim, açılan alan ve doğru "Devam"
+ *           düğmesi yalnız CSS kardeş seçicileriyle yönetilir.
  *
- *           Merkezleme ve giriş hareketi JS'e bağlı DEĞİLDİR; tamamen CSS
- *           ile çalışır (Bootstrap 3 / shinydashboard uyumlu).
+ *           İki görünüm:
+ *             - Küçük pencere (sonraki girişler): uygulama belirteçleri,
+ *               iki tema eşliği.
+ *             - Kurulum adımı (.akc-kurulum, ilk açılış): mod ekranıyla aynı
+ *               lacivert sahne; sınıfı www/js/api_key_choice_modal.js ekler.
  *
- *           Tüm seçiciler .api-key-choice-modal-root altında kapsanır.
+ *           Merkezleme ve giriş hareketi JS'e bağlı DEĞİLDİR (Bootstrap 3 /
+ *           shinydashboard uyumlu). Tüm seçiciler .api-key-choice-modal-root
+ *           altında kapsanır.
  * ============================================================ */
 
 /* ---- Merkezleme + sayfa arkası (JS'siz, Bootstrap 3 uyumlu) ----
@@ -38,15 +43,9 @@
   vertical-align: middle;
   text-align: left;
   box-sizing: border-box;
-  /* Kenar boşluğu düşülür; aksi halde pencere ortalama satırından taşar. */
-  width: min(880px, calc(100vw - 28px));
-  max-width: 880px;
+  width: min(480px, calc(100vw - 24px));
+  max-width: 480px;
   margin: 0 auto;
-}
-
-/* Tek yol (kurum anahtarı yok): dar pencere */
-.api-key-choice-modal-root[data-akc-default="0"] .modal-dialog {
-  width: min(560px, calc(100vw - 28px));
 }
 
 /* Global 60vh gövde kısıtı bu modalda kaldırılır; içerik tek seferde görünür. */
@@ -58,7 +57,8 @@
 
 .api-key-choice-modal-root .modal-content {
   overflow: hidden;
-  color: var(--color-text-soft);
+  border-radius: 16px;
+  color: var(--color-text);
 }
 
 /* ---- İçerik kabuğu ---- */
@@ -70,268 +70,295 @@
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: 26px 28px 20px;
+  padding: 26px 26px 22px;
 }
 
-/* ---- Başlık: marka işareti + başlık + kısa açıklama ---- */
-.api-key-choice-modal-root .akc-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
+/* Kurulum sahnesi öğeleri yalnız kurulum adımında görünür. */
+.api-key-choice-modal-root .akc-sahne {
+  display: none;
 }
 
+/* ---- Başlık: marka işareti + (adım) + başlık ---- */
 .api-key-choice-modal-root .akc-mark {
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  margin-top: 1px;
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 14px;
 }
 
 .api-key-choice-modal-root .akc-mark .mb-brand-mark-svg {
-  width: 34px;
-  height: 34px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
 .api-key-choice-modal-root .akc-mark .mb-bm-ring { stroke: var(--color-selection-ink); stroke-width: 1.4; }
 .api-key-choice-modal-root .akc-mark .mb-bm-star { fill: var(--color-selection-ink); }
 .api-key-choice-modal-root .akc-mark .mb-bm-dot { fill: var(--mb-brand-accent-2); }
 
+.api-key-choice-modal-root .akc-adim {
+  margin: 0 0 12px;
+  color: var(--color-text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.api-key-choice-modal-root .akc-adim b {
+  color: var(--color-text);
+  font-weight: 650;
+}
+
 .api-key-choice-modal-root .akc-title {
   margin: 0;
   color: var(--color-text);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: -0.01em;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .api-key-choice-modal-root .akc-subtitle {
-  margin: 4px 0 0;
-  color: var(--color-text-dim);
-  font-size: 14px;
+  margin: 6px 0 0;
+  color: var(--color-text-soft);
+  font-size: 13.5px;
   line-height: 1.5;
 }
 
-/* ---- Kartlar ---- */
-.api-key-choice-modal-root .akc-cards {
-  display: grid;
-  gap: 14px;
-  margin-top: 22px;
+/* ---- Seçim radyoları: görünmez ama odaklanabilir ---- */
+.api-key-choice-modal-root .akc-secim {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.api-key-choice-modal-root .akc-cards--dual {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* ---- Tek çerçeveli liste ---- */
+.api-key-choice-modal-root .akc-liste {
+  margin-top: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
 }
 
-.api-key-choice-modal-root .akc-cards--single {
-  grid-template-columns: minmax(0, 1fr);
+.api-key-choice-modal-root .akc-satir {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 13px 14px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-weight: 400;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
 }
 
-.api-key-choice-modal-root .akc-card {
+.api-key-choice-modal-root .akc-satir:first-child {
+  border-top: 0;
+}
+
+.api-key-choice-modal-root .akc-satir:hover {
+  background: var(--color-hover);
+}
+
+.api-key-choice-modal-root .akc-radyo {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--color-text-soft);
+  border-radius: 50%;
+  transition: border-color 0.2s ease, border-width 0.2s ease;
+}
+
+.api-key-choice-modal-root .akc-metin {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  padding: 18px 18px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  transition: border-color 0.15s ease;
 }
 
-.api-key-choice-modal-root .akc-card:hover {
-  border-color: var(--color-border-strong);
-}
-
-.api-key-choice-modal-root .akc-card:focus-within {
-  border-color: var(--color-selection-line);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .api-key-choice-modal-root .akc-card {
-    animation: akcCardIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .api-key-choice-modal-root .akc-card--corporate {
-    animation-delay: 0.05s;
-  }
-}
-
-@keyframes akcCardIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.api-key-choice-modal-root .akc-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.api-key-choice-modal-root .akc-card-icon {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  color: var(--color-selection-ink);
+.api-key-choice-modal-root .akc-ad {
   font-size: 14px;
-}
-
-.api-key-choice-modal-root .akc-card-title-wrap {
-  min-width: 0;
-}
-
-.api-key-choice-modal-root .akc-card-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--color-text);
-  font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
 }
 
-/* Önerilen: sessiz etiket */
-.api-key-choice-modal-root .akc-tag {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--color-selection-soft);
-  color: var(--color-selection-ink);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.6;
-}
-
-.api-key-choice-modal-root .akc-card-sub {
-  margin: 3px 0 0;
-  color: var(--color-text-dim);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-/* ---- Artı / dikkat maddeleri ---- */
-.api-key-choice-modal-root .akc-list {
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.api-key-choice-modal-root .akc-list li {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  margin: 0 0 6px;
+.api-key-choice-modal-root .akc-slogan {
   color: var(--color-text-soft);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
-.api-key-choice-modal-root .akc-list li > .fa,
-.api-key-choice-modal-root .akc-list li > .fas,
-.api-key-choice-modal-root .akc-list li > svg {
-  flex: 0 0 14px;
-  width: 14px;
-  font-size: 11px;
-  text-align: center;
+/* Seçili satır: sakin zemin, dolu radyo */
+.api-key-choice-modal-root .akc-secim--kurum:checked ~ .akc-liste .akc-satir--kurum,
+.api-key-choice-modal-root .akc-secim--kisisel:checked ~ .akc-liste .akc-satir--kisisel,
+.api-key-choice-modal-root .akc-secim--kisisel:checked ~ .akc-liste .akc-key-entry {
+  background: var(--color-surface-2);
 }
 
-.api-key-choice-modal-root .akc-list--pro li > .fa,
-.api-key-choice-modal-root .akc-list--pro li > .fas,
-.api-key-choice-modal-root .akc-list--pro li > svg {
-  color: var(--color-success-ink);
+.api-key-choice-modal-root .akc-secim--kurum:checked ~ .akc-liste .akc-satir--kurum .akc-radyo,
+.api-key-choice-modal-root .akc-secim--kisisel:checked ~ .akc-liste .akc-satir--kisisel .akc-radyo {
+  border: 5px solid var(--color-selection-ink);
 }
 
-.api-key-choice-modal-root .akc-list--con {
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-divider);
+.api-key-choice-modal-root .akc-secim--kurum:focus-visible ~ .akc-liste .akc-satir--kurum,
+.api-key-choice-modal-root .akc-secim--kisisel:focus-visible ~ .akc-liste .akc-satir--kisisel {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
 }
 
-.api-key-choice-modal-root .akc-list--con li {
-  color: var(--color-text-soft);
-}
-
-.api-key-choice-modal-root .akc-list--con li > .fa,
-.api-key-choice-modal-root .akc-list--con li > .fas,
-.api-key-choice-modal-root .akc-list--con li > svg {
-  color: var(--color-text-dim);
-}
-
-/* ---- Kişisel anahtar giriş alanı (her zaman görünür) ---- */
+/* ---- Kişisel anahtar alanı: yalnız kişisel satır seçiliyken ---- */
 .api-key-choice-modal-root .akc-key-entry {
-  margin-top: 12px;
+  display: none;
+  padding: 0 14px 14px 42px;
+}
+
+.api-key-choice-modal-root .akc-secim--kisisel:checked ~ .akc-liste .akc-key-entry {
+  display: block;
 }
 
 .api-key-choice-modal-root .akc-key-form {
   margin: 0;
 }
 
-.api-key-choice-modal-root .akc-key-entry .shiny-input-container {
-  width: 100% !important;
-  margin-bottom: 6px;
-}
-
-.api-key-choice-modal-root .akc-key-entry label {
-  margin-bottom: 6px;
-  color: var(--color-text);
-  font-size: 12px;
-  font-weight: 650;
+/* Etiket ekran okuyucuya kalır; görsel bağlamı satır başlığı verir. */
+.api-key-choice-modal-root .akc-key-entry .api-key-password-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .api-key-choice-modal-root .akc-key-entry input.form-control {
   width: 100% !important;
   height: 38px;
+  border-radius: 9px;
+}
+
+.api-key-choice-modal-root .akc-mini {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 7px;
 }
 
 .api-key-choice-modal-root .akc-secure-note {
   display: flex;
   align-items: baseline;
-  gap: 7px;
-  margin: 6px 0 0;
-  color: var(--color-text-dim);
-  font-size: 12px;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: 11.5px;
   line-height: 1.45;
 }
 
 .api-key-choice-modal-root .akc-secure-note .fa,
 .api-key-choice-modal-root .akc-secure-note .fas,
 .api-key-choice-modal-root .akc-secure-note svg {
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
-/* ---- Kart eylemleri: altta, sağa yaslı ---- */
-.api-key-choice-modal-root .akc-card-actions {
+/* Talep bağlantısı: sessiz, altı çizili */
+.api-key-choice-modal-root .akc-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--color-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+
+.api-key-choice-modal-root .akc-link:hover,
+.api-key-choice-modal-root .akc-link:focus {
+  color: var(--color-text);
+  text-decoration-color: currentColor;
+}
+
+.api-key-choice-modal-root .akc-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.api-key-choice-modal-root .akc-link .fa,
+.api-key-choice-modal-root .akc-link .fas,
+.api-key-choice-modal-root .akc-link svg {
+  font-size: 9px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .api-key-choice-modal-root .akc-header,
+  .api-key-choice-modal-root .akc-liste,
+  .api-key-choice-modal-root .akc-foot {
+    animation: akcCardIn 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .api-key-choice-modal-root .akc-liste {
+    animation-delay: 0.06s;
+  }
+
+  .api-key-choice-modal-root .akc-foot {
+    animation-delay: 0.12s;
+  }
+}
+
+@keyframes akcCardIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- Alt satır: bir daha sorma + daha sonra + devam ---- */
+.api-key-choice-modal-root .akc-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 16px;
+  gap: 10px 14px;
+  margin-top: 20px;
 }
 
+.api-key-choice-modal-root .akc-foot-end {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+/* Seçilmeyen yolun düğmesi ve kurum dışı "bir daha sorma" gizlenir. */
+.api-key-choice-modal-root .akc-secim--kurum:checked ~ .akc-foot .akc-devam--kisisel,
+.api-key-choice-modal-root .akc-secim--kisisel:checked ~ .akc-foot .akc-devam--kurum,
+.api-key-choice-modal-root .akc-secim--kisisel:checked ~ .akc-foot .akc-dontshow {
+  display: none;
+}
 
 /* ---- Düğmeler (uygulama düğme ailesiyle aynı dil) ---- */
 .api-key-choice-modal-root .akc-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 14px;
+  min-height: 38px;
+  padding: 0 20px;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  font-size: 13.5px;
-  font-weight: 600;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 650;
   line-height: 1.2;
   text-decoration: none;
   box-shadow: none;
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
 .api-key-choice-modal-root .akc-btn:focus-visible {
@@ -352,99 +379,32 @@
   color: var(--color-accent-fg);
 }
 
-.api-key-choice-modal-root .akc-btn--secondary {
-  background: var(--color-surface);
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
+/* Anahtar girilmeden kişisel "Devam" pasiftir (istemci yardımcısı). */
+.api-key-choice-modal-root .akc-btn--primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-.api-key-choice-modal-root .akc-btn--secondary:hover,
-.api-key-choice-modal-root .akc-btn--secondary:focus {
-  background: var(--color-hover);
-  color: var(--color-text);
-}
-
-.api-key-choice-modal-root .akc-btn--ghost,
 .api-key-choice-modal-root .akc-btn--text {
+  min-height: 0;
+  padding: 0;
   background: transparent;
   color: var(--color-text-soft);
 }
 
-.api-key-choice-modal-root .akc-btn--ghost:hover,
-.api-key-choice-modal-root .akc-btn--ghost:focus,
 .api-key-choice-modal-root .akc-btn--text:hover,
 .api-key-choice-modal-root .akc-btn--text:focus {
-  background: var(--color-hover);
+  background: transparent;
   color: var(--color-text);
-}
-
-/* Talep bağlantısı: satır içi, altı çizili sessiz bağlantı */
-.api-key-choice-modal-root .akc-link {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  margin-left: auto;
-  color: var(--color-selection-ink);
-  font-weight: 600;
-  white-space: nowrap;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
-  text-underline-offset: 3px;
-}
-
-.api-key-choice-modal-root .akc-link:hover,
-.api-key-choice-modal-root .akc-link:focus {
-  color: var(--color-selection-ink);
-  text-decoration-color: currentColor;
-}
-
-.api-key-choice-modal-root .akc-link:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: 3px;
-}
-
-.api-key-choice-modal-root .akc-list li > .akc-link .fa,
-.api-key-choice-modal-root .akc-list li > .akc-link .fas,
-.api-key-choice-modal-root .akc-list li > .akc-link svg {
-  font-size: 10px;
-}
-
-/* ---- Alt satır: bir daha gösterme + not + sonra karar ver ---- */
-.api-key-choice-modal-root .akc-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-divider);
-}
-
-.api-key-choice-modal-root .akc-foot-end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px 14px;
-  margin-left: auto;
-}
-
-.api-key-choice-modal-root .akc-foot-note {
-  margin: 0;
-  color: var(--color-text-dim);
-  font-size: 12.5px;
-  line-height: 1.4;
 }
 
 .api-key-choice-modal-root .akc-dontshow {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   margin: 0;
   color: var(--color-text-soft);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   user-select: none;
@@ -491,39 +451,245 @@
   outline-offset: 2px;
 }
 
+/* ============================================================
+ * Kurulum adımı (ilk açılış): mod ekranıyla aynı lacivert sahne.
+ * Renkler .mb-lacivert-yuzey sahne belirteçlerinden gelir.
+ * ============================================================ */
+.api-key-choice-modal-root.akc-kurulum .modal {
+  padding: 56px 24px !important;
+  background:
+    radial-gradient(1200px 520px at 50% -8%, rgb(255 255 255 / 0.07), transparent 70%),
+    var(--mbm-zemin);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--mbm-metin);
+}
+
+.api-key-choice-modal-root.akc-kurulum .modal-dialog {
+  width: min(460px, calc(100vw - 48px));
+  max-width: 460px;
+  transform: none;
+}
+
+/* Genel .modal-content/.modal-body yüzeyi !important ile gelir; sahnede
+   yüzey yoktur. */
+.api-key-choice-modal-root.akc-kurulum .modal-body {
+  background: transparent !important;
+}
+
+.api-key-choice-modal-root.akc-kurulum .modal-content {
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+  color: var(--mbm-metin);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-shell {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-sahne {
+  display: block;
+}
+
+/* Köşe kesiti ve şirket logosu ortak .mb-sahne-motif / .mb-sahne-sirket
+   kurallarıyla çizilir (www/css/startup_mode_screen.css). */
+
+.api-key-choice-modal-root.akc-kurulum .akc-mark {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 22px;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-mark .mb-bm-ring { stroke: var(--mbm-metin); }
+.api-key-choice-modal-root.akc-kurulum .akc-mark .mb-bm-star { fill: var(--mbm-metin); }
+
+.api-key-choice-modal-root.akc-kurulum .akc-adim,
+.api-key-choice-modal-root.akc-kurulum .akc-subtitle,
+.api-key-choice-modal-root.akc-kurulum .akc-slogan,
+.api-key-choice-modal-root.akc-kurulum .akc-secure-note,
+.api-key-choice-modal-root.akc-kurulum .akc-dontshow,
+.api-key-choice-modal-root.akc-kurulum .akc-btn--text {
+  color: var(--mbm-metin-soluk);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-adim b,
+.api-key-choice-modal-root.akc-kurulum .akc-title,
+.api-key-choice-modal-root.akc-kurulum .akc-satir,
+.api-key-choice-modal-root.akc-kurulum .akc-link,
+.api-key-choice-modal-root.akc-kurulum .akc-btn--text:hover,
+.api-key-choice-modal-root.akc-kurulum .akc-btn--text:focus {
+  color: var(--mbm-metin);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-title {
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-liste {
+  margin-top: 26px;
+  border-color: var(--mbm-cizgi);
+  border-radius: 14px;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-satir {
+  padding: 15px 16px;
+  gap: 14px;
+  border-top-color: var(--mbm-cizgi);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-satir:hover {
+  background: rgb(255 255 255 / 0.04);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-radyo {
+  width: 18px;
+  height: 18px;
+  border-color: var(--mbm-cizgi-guclu);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-metin {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-ad {
+  font-size: 15px;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-slogan {
+  font-size: 13px;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-secim--kurum:checked ~ .akc-liste .akc-satir--kurum,
+.api-key-choice-modal-root.akc-kurulum .akc-secim--kisisel:checked ~ .akc-liste .akc-satir--kisisel,
+.api-key-choice-modal-root.akc-kurulum .akc-secim--kisisel:checked ~ .akc-liste .akc-key-entry {
+  background: rgb(255 255 255 / 0.06);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-secim--kurum:checked ~ .akc-liste .akc-satir--kurum .akc-radyo,
+.api-key-choice-modal-root.akc-kurulum .akc-secim--kisisel:checked ~ .akc-liste .akc-satir--kisisel .akc-radyo {
+  border: 0;
+  box-shadow: inset 0 0 0 4px var(--mbm-zemin-2), inset 0 0 0 9px var(--mbm-metin);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-secim--kurum:focus-visible ~ .akc-liste .akc-satir--kurum,
+.api-key-choice-modal-root.akc-kurulum .akc-secim--kisisel:focus-visible ~ .akc-liste .akc-satir--kisisel,
+.api-key-choice-modal-root.akc-kurulum .akc-btn:focus-visible,
+.api-key-choice-modal-root.akc-kurulum .akc-link:focus-visible,
+.api-key-choice-modal-root.akc-kurulum .akc-dontshow-input:focus-visible ~ .akc-dontshow-box {
+  outline-color: var(--mbm-metin);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-key-entry {
+  padding: 2px 16px 16px 48px;
+}
+
+/* Genel .form-control yüzeyi !important ile gelir; sahnede alan iki temada
+   da lacivert üstünde yarı saydamdır. */
+.api-key-choice-modal-root.akc-kurulum .akc-key-entry input.form-control {
+  height: 42px;
+  border: 1px solid var(--mbm-cizgi-guclu) !important;
+  border-radius: 10px;
+  background-color: rgb(0 0 0 / 0.18) !important;
+  color: var(--mbm-metin) !important;
+  color-scheme: dark;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-key-entry input.form-control:focus {
+  border-color: var(--mbm-metin) !important;
+  box-shadow: none;
+}
+
+/* Sahnede "Bir daha sorma" listenin altında, eylemler onun altında durur. */
+.api-key-choice-modal-root.akc-kurulum .akc-foot {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 22px;
+  margin-top: 18px;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-foot-end {
+  gap: 18px;
+  margin-left: 0;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-btn--primary {
+  min-height: 44px;
+  padding: 0 26px;
+  background: var(--mbm-vurgu);
+  border-color: var(--mbm-vurgu);
+  color: var(--mbm-vurgu-metin);
+  font-size: 15px;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-btn--primary:hover,
+.api-key-choice-modal-root.akc-kurulum .akc-btn--primary:focus {
+  background: color-mix(in oklab, var(--mbm-vurgu) 90%, white);
+  border-color: color-mix(in oklab, var(--mbm-vurgu) 90%, white);
+  color: var(--mbm-vurgu-metin);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-dontshow-box {
+  border-color: var(--mbm-cizgi-guclu);
+  background: transparent;
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-dontshow-input:checked ~ .akc-dontshow-box {
+  background: var(--mbm-metin);
+  border-color: var(--mbm-metin);
+}
+
+.api-key-choice-modal-root.akc-kurulum .akc-dontshow-box .fa,
+.api-key-choice-modal-root.akc-kurulum .akc-dontshow-box .fas {
+  color: var(--mbm-zemin);
+}
+
 /* ---- Dar ekran ---- */
-@media (max-width: 820px) {
+@media (max-width: 560px) {
   .api-key-choice-modal-root .modal {
     padding: 10px 8px !important;
   }
 
-  .api-key-choice-modal-root .modal-dialog,
-  .api-key-choice-modal-root[data-akc-default="0"] .modal-dialog {
+  .api-key-choice-modal-root .modal-dialog {
     width: calc(100vw - 16px);
   }
 
   .api-key-choice-modal-root .akc-shell {
-    padding: 22px 18px 16px;
+    padding: 22px 18px 18px;
   }
 
-  .api-key-choice-modal-root .akc-cards--dual {
-    grid-template-columns: minmax(0, 1fr);
+  .api-key-choice-modal-root.akc-kurulum .modal {
+    padding: 72px 20px 32px !important;
   }
 
-  .api-key-choice-modal-root .akc-foot,
-  .api-key-choice-modal-root .akc-foot-end {
-    justify-content: flex-start;
-    margin-left: 0;
+  .api-key-choice-modal-root.akc-kurulum .modal-dialog {
+    width: calc(100vw - 40px);
+  }
+
+  .api-key-choice-modal-root.akc-kurulum .akc-title {
+    font-size: 26px;
+  }
+
+  .api-key-choice-modal-root.akc-kurulum .akc-key-entry {
+    padding-left: 16px;
   }
 }
 
 @media (prefers-contrast: more) {
-  .api-key-choice-modal-root .akc-card {
+  .api-key-choice-modal-root .akc-liste {
     border-color: var(--color-text);
   }
 
-  .api-key-choice-modal-root .akc-card-sub,
-  .api-key-choice-modal-root .akc-foot-note {
+  .api-key-choice-modal-root .akc-slogan,
+  .api-key-choice-modal-root .akc-secure-note {
     color: var(--color-text);
   }
 }

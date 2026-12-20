@@ -157,9 +157,12 @@ test_that("ön yüz seçici sözleşmeleri güncel UI ile hizalı kalır", {
 
   expect_true(.frontend_selector_has_text(ui_text, 'id = "tts_visualizer_floating"'))
   expect_true(.frontend_selector_has_text(tts_visualizer_js, "#tts_visualizer_floating"))
-  expect_true(.frontend_selector_has_text(tts_visualizer_r, 'tags$canvas(id = "tts_canvas"'))
-  expect_true(.frontend_selector_has_text(tts_visualizer_js, "new SonicPulseVisualizer('tts_canvas'"))
-  expect_true(.frontend_selector_has_text(tts_visualizer_js, "if (!visualizer || !window.ttsVisualizerState) return;"))
+  expect_true(.frontend_selector_has_text(tts_visualizer_r, 'class = "tts-visualizer-container shiny-visual-hidden"'))
+  expect_true(.frontend_selector_has_text(tts_visualizer_js, "document.querySelector('.tts-visualizer-container')"))
+  expect_true(.frontend_selector_has_text(tts_visualizer_r, 'class = "tts-dur"'))
+  expect_true(.frontend_selector_has_text(tts_visualizer_js, "'.tts-visualizer-container .tts-dur'"))
+  # Kimlik/durum mesajı hap yokken güvenle döner (erken mesaj koruması).
+  expect_true(.frontend_selector_has_text(tts_visualizer_js, "if (!kapsayici() || !message) return;"))
 
   expect_true(.frontend_selector_has_text(claude_ui_r, 'id = ns("prompt_input")'))
   expect_true(.frontend_selector_has_text(claude_ui_r, 'class = "cc-prompt-input"'))

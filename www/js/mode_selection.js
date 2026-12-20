@@ -2,8 +2,8 @@
 // Dosya Yolu: www/js/mode_selection.js
 // Açıklama: Ayarlar > Persona bölümündeki deneyim modu seçeneklerini yönetir.
 // Seçenekler role="radio" düğmelerdir; seçim yalnızca geçici olarak sunucuya
-// bildirilir, "Ayarları Kaydet" ile uygulanır. Giriş ekranı mod seçimi
-// explore_cinematic.js tarafından yönetilir.
+// bildirilir, "Ayarları Kaydet" ile uygulanır. Açılıştaki deneyim modu ekranı
+// startup_mode_screen.js tarafından yönetilir.
 
 (function () {
   'use strict';
@@ -50,6 +50,6 @@
     hedef.focus();
   });
 
-  // Giriş ekranındaki mod değişimi (explore_cinematic.js) seçimi buradan eşitler.
+  // Sunucudan gelen mod değişimi (startup_mode_screen.js) seçimi buradan eşitler.
   window.ModeSelection = { isaretle: isaretle };
 })();

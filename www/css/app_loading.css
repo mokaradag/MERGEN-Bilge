@@ -36,25 +36,21 @@ html[data-shiny-busy-pulse].shiny-busy:has(#app-loading-overlay:not(.app-loading
   display: none;
 }
 
-/* Giriş animasyonu kapalıyken derin uzay sahnesi parlamamalı */
-html.mergen-skip-intro #deep-space-container {
-  display: none !important;
-}
-
-/* Hızlı Başlangıç şeridinde derin uzay sahnesi hiç görünmez */
-html.mergen-fast-lane #deep-space-container {
-  display: none !important;
-}
-
 /* --------------------------------------------------------------------------
    Köşe kesiti ve şirket logosu
    -------------------------------------------------------------------------- */
 
-/* Yalnız sol üst çeyreği görünür; gövdesi ekran dışında kalır. */
+/* Ölçüler sonraki kurulum ekranlarının ortak .mb-sahne-motif / .mb-sahne-sirket
+   kurallarıyla birebir aynıdır (www/css/startup_mode_screen.css); bu dosya
+   satır içi gömüldüğü için ayrı kopyadır.
+   Yalnız sol üst çeyreği görünür; gövdesi ekran dışında kalır. Şerit
+   seçicinin (z-index 40) üstünde durur ki ilk açılışta da köşe kesiti görünsün;
+   tıklamaları engellemez. */
 #app-loading-overlay .alo-motif {
   position: absolute;
   right: -170px;
   bottom: -170px;
+  z-index: 41;
   width: 340px;
   height: 340px;
   pointer-events: none;
@@ -219,9 +215,9 @@ html.mergen-fast-lane #deep-space-container {
 
 /* --------------------------------------------------------------------------
    İlk açılış başlangıç şeridi seçicisi (Hızlı Başlangıç / Zengin Deneyim)
-   Yükleme ekranıyla aynı lacivert zemin; iki sade, ince çerçeveli kart.
-   Video/Three.js/persona medyası KULLANMAZ. Görünürlüğü
-   js/app_loading_lane.js yönetir.
+   Deneyim modu ekranıyla (www/css/startup_mode_screen.css) aynı dil:
+   lacivert zemin, büyük başlık, ince çerçeveli seçenek satırları.
+   Görünürlüğü js/app_loading_lane.js yönetir.
    -------------------------------------------------------------------------- */
 
 #mergen-lane-select {
@@ -233,9 +229,11 @@ html.mergen-fast-lane #deep-space-container {
   justify-content: center;
   padding: 24px;
   background: #0d1f4c;
-  background: oklch(25% 0.09 264);
+  background:
+    radial-gradient(1200px 520px at 50% -8%, rgb(255 255 255 / 0.07), transparent 70%),
+    oklch(25% 0.09 264);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.4s ease;
 }
 
 #mergen-lane-select.mlane-visible {
@@ -243,7 +241,7 @@ html.mergen-fast-lane #deep-space-container {
 }
 
 #mergen-lane-select .mlane-panel {
-  width: min(760px, 94vw);
+  width: min(520px, 100%);
   text-align: center;
 }
 
@@ -251,7 +249,7 @@ html.mergen-fast-lane #deep-space-container {
   display: block;
   width: 40px;
   height: 40px;
-  margin: 0 auto 16px;
+  margin: 0 auto 20px;
 }
 
 #mergen-lane-select .mlane-mark .mb-brand-mark-svg {
@@ -261,93 +259,208 @@ html.mergen-fast-lane #deep-space-container {
   overflow: visible;
 }
 
-#mergen-lane-select .mlane-mark .mb-bm-ring { fill: none; stroke: rgb(255 255 255 / 0.9); stroke-width: 1.4; }
+#mergen-lane-select .mlane-mark .mb-bm-ring { fill: none; stroke: rgb(255 255 255 / 0.9); stroke-width: 1.3; }
 #mergen-lane-select .mlane-mark .mb-bm-star { fill: #ffffff; }
 #mergen-lane-select .mlane-mark .mb-bm-dot { fill: #ff8022; }
 
 #mergen-lane-select .mlane-title {
-  margin: 0 0 8px;
+  margin: 0 0 12px;
   color: #f3f6fc;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 40px;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+/* Başlık yalnız programla odaklanır (tabindex=-1); etkileşimli değildir. */
+#mergen-lane-select .mlane-title:focus {
+  outline: none;
 }
 
 #mergen-lane-select .mlane-subtitle {
-  max-width: 520px;
-  margin: 0 auto 28px;
-  color: rgb(214 224 243 / 0.72);
-  font-size: 13.5px;
-  line-height: 1.55;
+  max-width: 440px;
+  margin: 0 auto 32px;
+  color: rgb(214 224 243 / 0.76);
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 #mergen-lane-select .mlane-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 #mergen-lane-select .mlane-card {
-  padding: 20px 20px 18px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 0.04);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid rgb(255 255 255 / 0.13);
+  border-radius: 14px;
+  background: transparent;
   color: #f3f6fc;
   cursor: pointer;
   text-align: left;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
 }
 
 #mergen-lane-select .mlane-card:hover {
-  border-color: rgb(255 255 255 / 0.32);
-  background: rgb(255 255 255 / 0.07);
+  border-color: rgb(255 255 255 / 0.24);
+  background: rgb(255 255 255 / 0.06);
 }
 
 #mergen-lane-select .mlane-card:focus-visible {
-  outline: 2px solid rgb(255 255 255 / 0.6);
-  outline-offset: 2px;
-  border-color: rgb(255 255 255 / 0.32);
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
 }
 
 #mergen-lane-select .mlane-card-icon {
   display: grid;
+  flex: 0 0 auto;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  margin-bottom: 14px;
-  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   background: rgb(255 255 255 / 0.08);
   color: #ffffff;
 }
 
 #mergen-lane-select .mlane-card-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+}
+
+#mergen-lane-select .mlane-card-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
 #mergen-lane-select .mlane-card-title {
-  margin: 0 0 6px;
   color: #f3f6fc;
   font-size: 16px;
   font-weight: 650;
 }
 
 #mergen-lane-select .mlane-card-desc {
-  margin: 0;
+  color: rgb(214 224 243 / 0.76);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+#mergen-lane-select .mlane-card-chevron {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: rgb(214 224 243 / 0.76);
+  transition: transform 0.25s ease, color 0.25s ease;
+}
+
+#mergen-lane-select .mlane-card-chevron svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#mergen-lane-select .mlane-card:hover .mlane-card-chevron,
+#mergen-lane-select .mlane-card:focus-visible .mlane-card-chevron {
+  color: #ffffff;
+  transform: translateX(3px);
+}
+
+/* Görünüm (Koyu/Açık): kartların altında sakin haplar. Seçici iki temada da
+   lacivert kalır; seçim uygulamanın temasını değiştirir. */
+#mergen-lane-select .mlane-gorunum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+#mergen-lane-select .mlane-gorunum-ad {
+  margin-right: 6px;
   color: rgb(214 224 243 / 0.76);
   font-size: 13px;
-  line-height: 1.55;
+}
+
+#mergen-lane-select .mlane-tema {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 6px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 999px;
+  background: transparent;
+  color: #f3f6fc;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+#mergen-lane-select .mlane-tema:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+#mergen-lane-select .mlane-tema[aria-pressed="true"] {
+  border-color: #ffffff;
+  background: rgb(255 255 255 / 0.08);
+}
+
+#mergen-lane-select .mlane-tema:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+#mergen-lane-select .mlane-tema-ornek {
+  display: grid;
+  grid-template-rows: 5px 1fr;
+  width: 24px;
+  height: 16px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 999px;
+}
+
+#mergen-lane-select .mlane-tema-ornek i { display: block; background: #003087; }
+#mergen-lane-select .mlane-tema-ornek b { display: block; background: #14161c; }
+#mergen-lane-select .mlane-tema[data-tema="light"] .mlane-tema-ornek b { background: #f5f7fb; }
+
+/* Giriş: öğeler sırayla hafifçe yükselir (yalnız hareket tercihi açıkken). */
+@media (prefers-reduced-motion: no-preference) {
+  #mergen-lane-select.mlane-visible .mlane-panel > *,
+  #mergen-lane-select.mlane-visible .mlane-card {
+    animation: mlaneYuksel 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  #mergen-lane-select.mlane-visible .mlane-title { animation-delay: 0.05s; }
+  #mergen-lane-select.mlane-visible .mlane-subtitle { animation-delay: 0.1s; }
+  #mergen-lane-select.mlane-visible .mlane-card:nth-child(1) { animation-delay: 0.16s; }
+  #mergen-lane-select.mlane-visible .mlane-card:nth-child(2) { animation-delay: 0.24s; }
+  #mergen-lane-select.mlane-visible .mlane-gorunum { animation-delay: 0.3s; }
+}
+
+@keyframes mlaneYuksel {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #app-loading-overlay,
   #mergen-lane-select,
-  #mergen-lane-select .mlane-card {
+  #mergen-lane-select .mlane-card,
+  #mergen-lane-select .mlane-card-chevron {
     transition: none !important;
   }
 }
 
 @media (max-width: 640px) {
-  #mergen-lane-select .mlane-cards { grid-template-columns: minmax(0, 1fr); }
-  #mergen-lane-select .mlane-title { font-size: 21px; }
+  #mergen-lane-select .mlane-title { font-size: 30px; }
+  #mergen-lane-select .mlane-subtitle { margin-bottom: 24px; }
 }

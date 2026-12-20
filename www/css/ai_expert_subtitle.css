@@ -1,253 +1,211 @@
 /* www/css/ai_expert_subtitle.css */
 /* Dosya Yolu: www/css/ai_expert_subtitle.css */
-/* Açıklama: AI Uzman altyazı şeridi stilleri. Sayfa altında sabit konumlu,
-             şeffaf arka planlı, modern ve animasyonlu altyazı görünümü.
-             Yazı tipi boyutu Yapılandırma ayarlarıyla eşleşir.
-             Sohbet giriş kutusu genişliğinde geniş yatay alan kullanır. */
+/* Açıklama: AI Uzman altyazı kartı. Sade yüzey kart: avatar, "Uzman · Ad"
+             etiketi ve ses çubukları, altyazı metni, durdurma düğmesi.
+             Ana Söyleşi'de yazma alanının hemen üstünde ve onunla aynı
+             genişlikte durur (ai_expert_manager.js ölçer); yazma alanını
+             örtmez. Yazı tipi boyutu Yapılandırma ayarlarıyla eşleşir. */
 
-/* --- Ana Altyazı Şeridi --- */
 .ai-expert-subtitle-strip {
-  position: fixed !important;
-  bottom: 80px !important;
-  left: var(--shell-sidebar-w) !important;
-  right: 0 !important;
-  z-index: 1100 !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 16px;
-  /* Sohbet giriş kutusuyla aynı yatay alan */
-  width: auto !important;
-  max-width: none !important;
-  margin: 0 20px !important;
-  padding: 16px 24px !important;
-  background: rgba(15, 15, 15, 0.92) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4),
-              0 0 0 1px rgba(255, 255, 255, 0.03);
+  position: fixed;
+  right: 0;
+  bottom: 96px;
+  left: var(--shell-sidebar-w);
+  z-index: 1100;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: var(--mb-reading-col, 860px);
+  margin: 0 auto;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.55);
+  color: var(--color-text);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-              transform 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-              left 0.3s ease-in-out;
-  transform: none !important;
-  box-sizing: border-box !important;
+  transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Görünür durum */
+/* Yazma alanıyla hizalı konum (ölçüm varsa) */
+.ai-expert-subtitle-strip.ai-expert-hizali {
+  right: auto;
+  bottom: var(--ai-expert-alt);
+  left: var(--ai-expert-sol);
+  width: var(--ai-expert-genislik);
+  max-width: none;
+  margin: 0;
+}
+
+/* Dosya Yönetimi: sayfanın altında */
+.ai-expert-subtitle-strip.ai-expert-page-files {
+  bottom: 20px;
+}
+
 .ai-expert-subtitle-strip.ai-expert-visible {
-  opacity: 1 !important;
-  pointer-events: auto !important;
+  opacity: 1;
+  pointer-events: auto;
 }
 
-/* Gizli durum (varsayılan) */
 .ai-expert-subtitle-strip.ai-expert-hidden {
-  opacity: 0 !important;
-  pointer-events: none !important;
+  opacity: 0;
+  pointer-events: none;
 }
 
-/* Giriş animasyonu */
 .ai-expert-subtitle-strip.ai-expert-entering {
-  animation: aiExpertSlideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: aiExpertSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Çıkış animasyonu */
 .ai-expert-subtitle-strip.ai-expert-exiting {
-  animation: aiExpertFadeOut 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: aiExpertFadeOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 @keyframes aiExpertSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes aiExpertFadeOut {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(10px);
-  }
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px); }
 }
 
-/* --- Karakter Avatarı --- */
+/* --- Avatar: görsel yüklenemezse baş harf --- */
 .ai-expert-avatar-wrapper {
-  flex-shrink: 0;
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--mb-brand-primary);
+}
+
+.ai-expert-avatar-wrapper::before {
+  content: attr(data-harf);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .ai-expert-subtitle-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 2px solid var(--ai-expert-accent, #7C4DFF);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  transition: border-color 0.4s ease;
 }
 
-/* --- Altyazı Metin Alanı --- */
+.ai-expert-subtitle-avatar.ai-expert-avatar-yok {
+  visibility: hidden;
+}
+
+/* --- Etiket ve altyazı metni --- */
 .ai-expert-subtitle-text-wrapper {
-  flex: 1 !important;
-  overflow: hidden;
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
+}
+
+.ai-expert-subtitle-etiket {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 1px 0 5px;
+  color: var(--mb-brand-motif-teal);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+html[data-theme="light"] .ai-expert-subtitle-etiket {
+  color: var(--mb-brand-support-teal);
+}
+
+.ai-expert-subtitle-etiket .tts-cubuklar {
+  height: 12px;
+  margin-left: 2px;
+}
+
+.ai-expert-subtitle-etiket .tts-cubuklar i {
+  width: 2px;
+  height: 12px;
 }
 
 .ai-expert-subtitle-text {
-  display: block !important;
-  color: rgba(255, 255, 255, 0.95) !important;
-  font-weight: 400 !important;
-  line-height: 1.65 !important;
-  letter-spacing: 0.01em;
+  display: block;
+  color: var(--color-text);
+  font-weight: 400;
+  line-height: 1.55;
   font-feature-settings: "locl" 1;
-  /* Altyazı kutusu sabit yükseklikte kalır; JS her güncellemede en alta
-     kaydırarak en güncel (3. ve sonraki) parçaları görünür tutar. Önceki
-     "text-overflow: ellipsis" çok satırlı altyazıda parçaların alttan
-     kırpılmasına yol açıyordu, bu yüzden kaldırıldı. */
+  /* Kutu sabit yükseklikte kalır; JS her güncellemede en alta kaydırarak en
+     güncel parçaları görünür tutar. */
   overflow: hidden;
   max-height: 8em;
 }
 
-/* --- Yazı Tipi Boyutu Sınıfları ---
-   Yapılandırma ayarlarıyla eşleşir, büyütülmüş değerler.
-   !important ile olası framework geçersiz kılmalarını engeller. */
-.ai-expert-subtitle-text.ai-font-small {
-  font-size: 16px !important;
-  max-height: 7em;
-}
+/* Yazı tipi boyutu (Yapılandırma ayarı) */
+.ai-expert-subtitle-text.ai-font-small { font-size: 14px; max-height: 7em; }
+.ai-expert-subtitle-text.ai-font-medium { font-size: 16px; max-height: 8em; }
+.ai-expert-subtitle-text.ai-font-large { font-size: 18px; max-height: 8.5em; }
+.ai-expert-subtitle-text.ai-font-xlarge { font-size: 20px; max-height: 9em; }
 
-.ai-expert-subtitle-text.ai-font-medium {
-  font-size: 18px !important;
-  max-height: 8em;
-}
-
-.ai-expert-subtitle-text.ai-font-large {
-  font-size: 20px !important;
-  max-height: 8.5em;
-}
-
-.ai-expert-subtitle-text.ai-font-xlarge {
-  font-size: 22px !important;
-  max-height: 9em;
-}
-
-/* Yazma efekti için blink imleç */
+/* Yazma imleci */
 .ai-expert-subtitle-text.ai-expert-typing::after {
   content: '';
   display: inline-block;
   width: 2px;
   height: 1em;
-  background: var(--ai-expert-accent, #7C4DFF);
   margin-left: 2px;
+  background: var(--mb-brand-motif-teal);
   vertical-align: text-bottom;
-  animation: aiExpertBlink 0.7s infinite;
+  animation: aiExpertBlink 0.9s steps(1) infinite;
 }
 
 @keyframes aiExpertBlink {
-  0%, 100% { opacity: 1; }
   50% { opacity: 0; }
 }
 
-/* --- Durdurma Butonu --- */
+/* --- Durdurma düğmesi --- */
 .ai-expert-stop-wrapper {
-  flex-shrink: 0;
+  flex: 0 0 auto;
 }
 
 .ai-expert-stop-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.6);
-  cursor: pointer;
-  transition: all 0.25s ease;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  font-size: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-soft);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .ai-expert-stop-btn:hover {
-  background: rgba(255, 65, 108, 0.25);
-  color: #ff416c;
-  transform: scale(1.15);
+  background: var(--color-surface-3);
+  color: var(--color-text);
 }
 
-.ai-expert-stop-btn:active {
-  transform: scale(0.9);
-  background: rgba(255, 65, 108, 0.4);
+/* Konuşurken etiketteki çubuklar oynar (tts_visualizer.css ile aynı çubuklar) */
+.ai-expert-speaking .tts-cubuklar {
+  opacity: 1;
 }
 
-/* --- Parlama efekti (konuşma sırasında) --- */
-.ai-expert-subtitle-strip.ai-expert-speaking {
-  border-color: rgba(124, 77, 255, 0.2);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4),
-              0 0 24px rgba(124, 77, 255, 0.1),
-              0 0 0 1px rgba(124, 77, 255, 0.08);
-}
-
-/* --- Sayfa bazlı altyazı konumu ayarları --- */
-/* Ana Söyleşi karşılama sayfası: altyazıyı yukarı kaydır (chat input ile örtüşmeyi önle) */
-.ai-expert-subtitle-strip.ai-expert-page-chat {
-  bottom: 120px !important;
-}
-
-/* Dosya Yönetimi sayfası: altyazıyı sayfanın altına taşı (tablo örtüşmesini önle) */
-.ai-expert-subtitle-strip.ai-expert-page-files {
-  bottom: 20px !important;
-}
-
-/* --- Duyarlı tasarım (responsive) --- */
+/* --- Duyarlı yerleşim (ölçüm yoksa) --- */
 @media (max-width: 992px) {
   .ai-expert-subtitle-strip {
-    left: 0 !important;
-    bottom: 70px !important;
-    padding: 14px 16px !important;
-    margin: 0 12px !important;
-  }
-
-  .ai-expert-subtitle-avatar {
-    width: 38px;
-    height: 38px;
-  }
-
-  .ai-expert-subtitle-text.ai-font-small { font-size: 15px !important; }
-  .ai-expert-subtitle-text.ai-font-medium { font-size: 17px !important; }
-  .ai-expert-subtitle-text.ai-font-large { font-size: 19px !important; }
-  .ai-expert-subtitle-text.ai-font-xlarge { font-size: 21px !important; }
-}
-
-@media (max-width: 576px) {
-  .ai-expert-subtitle-strip {
-    bottom: 60px !important;
-    padding: 12px 14px !important;
-    gap: 12px;
-    border-radius: 12px;
-    margin: 0 8px !important;
-  }
-
-  .ai-expert-subtitle-avatar {
-    width: 32px;
-    height: 32px;
-  }
-
-  .ai-expert-subtitle-text.ai-font-small { font-size: 14px !important; }
-  .ai-expert-subtitle-text.ai-font-medium { font-size: 16px !important; }
-  .ai-expert-subtitle-text.ai-font-large { font-size: 18px !important; }
-  .ai-expert-subtitle-text.ai-font-xlarge { font-size: 20px !important; }
-
-  .ai-expert-subtitle-text {
-    max-height: 6em;
+    left: 0;
+    margin: 0 12px;
   }
 }
 
@@ -257,48 +215,12 @@
     transition: opacity 0.2s ease;
   }
 
-  .ai-expert-subtitle-strip.ai-expert-entering {
-    animation: none;
-    opacity: 1;
-  }
-
+  .ai-expert-subtitle-strip.ai-expert-entering,
   .ai-expert-subtitle-strip.ai-expert-exiting {
     animation: none;
-    opacity: 0;
   }
 
   .ai-expert-subtitle-text.ai-expert-typing::after {
     animation: none;
   }
-}
-
-/* --- Açık tema ---
-   Şerit koyu cam arka planla sabitlenmişti; açık temada sayfadan kopuk siyah
-   bir blok olarak görünüyordu. Açık yüzey, koyu metin ve yumuşak gölge. */
-html[data-theme="light"] .ai-expert-subtitle-strip {
-  background: rgba(255, 255, 255, 0.94) !important;
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12),
-              0 0 0 1px rgba(255, 255, 255, 0.6) inset;
-}
-
-html[data-theme="light"] .ai-expert-subtitle-strip.ai-expert-speaking {
-  border-color: rgba(124, 77, 255, 0.28);
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12),
-              0 0 24px rgba(124, 77, 255, 0.12),
-              0 0 0 1px rgba(124, 77, 255, 0.10);
-}
-
-html[data-theme="light"] .ai-expert-subtitle-text {
-  color: #1f2937 !important;
-}
-
-html[data-theme="light"] .ai-expert-stop-btn {
-  background: rgba(15, 23, 42, 0.06);
-  color: #475569;
-}
-
-html[data-theme="light"] .ai-expert-stop-btn:hover {
-  background: rgba(225, 29, 72, 0.12);
-  color: #e11d48;
 }

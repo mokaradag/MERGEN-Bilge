@@ -5,13 +5,17 @@
  *           ÖNEMLİ: Modalın KRİTİK davranışları (anahtar girişi, merkezleme,
  *           arka plan bulanıklığı, giriş hareketi) tamamen R/CSS/HTML ile
  *           çalışır ve bu dosyaya BAĞIMLI DEĞİLDİR. Bu dosya yalnızca
- *           "Bu ekranı bir daha gösterme" kolaylık tercihini yönetir:
+ *           "Bir daha sorma" kolaylık tercihini yönetir:
  *             1) Tercihi kullanıcı etiketine özgü ayrı localStorage anahtarında
  *                sürümüyle birlikte tek kayıt olarak saklar (eski mergen_settings
  *                kayıtları okunmaz ve yeniden yazılmaz),
  *             2) Modal içindeki onay kutusu ve Yapılandırma anahtarını eşitler,
  *             3) Tercihi etiketiyle sunucuya bildirir (R modalı tekrar
  *                göstermesin diye); modal kutusu seçim yapılana dek bekler.
+ *
+ *           Ayrıca yalnız görünüm yardımcıları: ilk açılışta pencereyi
+ *           kurulum adımına çevirir (.akc-kurulum, adım sayacı) ve anahtar
+ *           girilene dek kişisel "Devam"ı pasif tutar.
  *
  *           Tercih yalnızca hassas OLMAYAN bir bayraktır
  *           (api_key_onboarding_suppressed): "1" = seçim ekranı bastırıldı,
@@ -240,6 +244,50 @@
     }
   }
 
+  // ---- İlk açılış kurulumu: aynı içerik lacivert sahnede adım olarak ----
+  // Başlangıç penceresi, şerit seçicide seçim yapıldıysa (ya da seçici
+  // açıksa) veya deneyim modu ekranı gösterilecekse kurulum adımıdır;
+  // aksi halde küçük pencere olarak kalır. Davranış değişmez, yalnız görünüm.
+  function kurulumAdimi() {
+    var serit = window.MergenStartupLane;
+    var mod = window.MergenModEkrani;
+    var seciciden = !!serit && (serit.getSource() === "selector" || serit.isSelectorOpen());
+    var modVar = !!mod && mod.gerekliMi() && !(serit && serit.isFast());
+    if (!seciciden && !modVar) return null;
+    return { sira: seciciden ? 2 : 1, toplam: (seciciden ? 2 : 1) + (modVar ? 1 : 0) };
+  }
+
+  function kurulumHazirla(root) {
+    if (root.getAttribute("data-akc-onboarding") !== "1") return;
+    var adim = kurulumAdimi();
+    if (!adim) return;
+    root.classList.add("akc-kurulum", "mb-lacivert-yuzey");
+    var kaydet = root.querySelector(".akc-devam--kisisel .action-label");
+    if (kaydet) kaydet.textContent = "Devam";
+    var etiket = root.querySelector(".akc-adim");
+    if (etiket && adim.toplam > 1) {
+      var sira = document.createElement("b");
+      sira.textContent = String(adim.sira);
+      etiket.textContent = "";
+      etiket.appendChild(sira);
+      etiket.appendChild(document.createTextNode(" / " + adim.toplam));
+      etiket.hidden = false;
+    }
+    // Şerit henüz seçilmediyse adım sayısı seçimden sonra yeniden hesaplanır.
+    var serit = window.MergenStartupLane;
+    if (serit && serit.needsSelection()) {
+      serit.whenResolved(function () { kurulumHazirla(root); });
+    }
+  }
+
+  // Kişisel anahtar boşken kişisel "Devam" pasiftir; sunucu boş anahtarı
+  // zaten reddeder, bu yalnız sessiz tıklamayı önler.
+  function kisiselDevamEsitle(root) {
+    var alan = root.querySelector("[data-api-key-password-input]");
+    var devam = root.querySelector(".akc-devam--kisisel");
+    if (alan && devam) devam.disabled = !alan.value.trim();
+  }
+
   // ---- Olay delegasyonu: zamanlamadan bağımsız, güvenilir ----
 
   // Modal düğmesine basılınca kutunun güncel durumu düğme olayından ÖNCE
@@ -260,6 +308,19 @@
     true
   );
 
+  // Anahtar yazıldıkça kişisel "Devam" etkinleşir; kişisel satır seçilince
+  // odak anahtar alanına geçer.
+  document.addEventListener("input", function (e) {
+    var root = e.target && e.target.closest ? e.target.closest(".api-key-choice-modal-root") : null;
+    if (root) kisiselDevamEsitle(root);
+  });
+  document.addEventListener("change", function (e) {
+    var el = e.target;
+    if (!el || !el.classList || !el.classList.contains("akc-secim--kisisel") || !el.checked) return;
+    var alan = el.closest(".api-key-choice-modal-root").querySelector("[data-api-key-password-input]");
+    if (alan) alan.focus();
+  });
+
   // Tüm checkbox değişikliklerini tek noktadan yakala.
   document.addEventListener(
     "change",
@@ -270,7 +331,7 @@
       }
 
       // Modal içindeki "bir daha gösterme" kutusu: işaret beklemede kalır;
-      // "Daha Sonra Karar Ver" ile kapatılırsa hiçbir şey yazılmaz.
+      // "Daha sonra" ile kapatılırsa hiçbir şey yazılmaz.
       if (el.classList && el.classList.contains("akc-dontshow-input")) {
         reportDontShowPending(el.checked);
         return;
@@ -339,6 +400,8 @@
         if (root) {
           syncDontShowBox();
           syncSettingsToggle();
+          kurulumHazirla(root);
+          kisiselDevamEsitle(root);
           clearInterval(timer);
         } else if (tries >= 20) {
           clearInterval(timer);

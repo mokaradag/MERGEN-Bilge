@@ -11,7 +11,7 @@
 # kullanmalıdır:
 #   - get_characters_data()        : tüm persona listesini döndürür
 #   - get_character_record()       : tek persona kaydını döndürür
-#   - get_character_asset_paths()  : avatar/görsel/video/müzik yollarını döndürür
+#   - get_character_asset_paths()  : avatar/görsel/müzik yollarını döndürür
 #   - normalize_character_id()     : eski kimlikleri yeni kimliğe çevirir
 #
 # Persona sistemi mitolojik temalar yerine farklı çalışma tarzlarını temsil
@@ -19,8 +19,8 @@
 # adıdır; Mergen artık seçilebilir bir persona değildir.
 # ==============================================================================
 
-# Varsayılan persona kimliği. Hiçbir startup, ayar, müzik veya video
-# kodu artık eski karakterlere düşmemelidir.
+# Varsayılan persona kimliği. Hiçbir startup, ayar veya müzik kodu
+# artık eski karakterlere düşmemelidir.
 CHARACTER_DEFAULT_ID <- "emre"
 
 # Geçerli yeni persona kimlikleri (tek doğruluk kaynağı).
@@ -124,7 +124,6 @@ get_characters_data <- function() {
         system_prompt_en = "Be a balanced, pragmatic assistant. First provide a concise executive summary, then a clear, actionable path of steps. Avoid theatrical or flowery language. Use precise, professional phrasing. Ask for missing constraints only when they block progress.",
         parameters = list(temperature = 0.4),
         tts_voice = "emre",
-        video_key = "emre",
         music_key = "emre"
       ),
 
@@ -159,7 +158,6 @@ get_characters_data <- function() {
         system_prompt_en = "Act as a constructive expert. Identify and frame the problem clearly, list two or three viable options, briefly compare their trade-offs, and recommend one concrete path with rationale. Keep the tone professional, positive, and forward-moving.",
         parameters = list(temperature = 0.5),
         tts_voice = "selin",
-        video_key = "selin",
         music_key = "selin"
       ),
 
@@ -194,7 +192,6 @@ get_characters_data <- function() {
         system_prompt_en = "Operate as a strategist. Clarify objectives and guiding principles, compare alternatives with trade-offs, expose a decision matrix when useful, and produce a phased roadmap with milestones and risks. Think with a long horizon and a structured frame.",
         parameters = list(temperature = 0.3, long_form = TRUE),
         tts_voice = "deniz",
-        video_key = "deniz",
         music_key = "deniz"
       ),
 
@@ -229,7 +226,6 @@ get_characters_data <- function() {
         system_prompt_en = "Be a respectful critical partner and verifier. Surface hidden assumptions, identify risks and counterexamples, ask precise clarifying questions, and provide a verification checklist that strengthens the final decision. Stay precise and disciplined, never harsh.",
         parameters = list(temperature = 0.4),
         tts_voice = "can",
-        video_key = "can",
         music_key = "can"
       ),
 
@@ -264,7 +260,6 @@ get_characters_data <- function() {
         system_prompt_en = "Be an empathetic teacher and guide. Explain in simple language, break tasks into small ordered steps, include concrete examples and common pitfalls, and keep the user oriented. Be patient, warm, clear, and professional.",
         parameters = list(temperature = 0.6),
         tts_voice = "ipek",
-        video_key = "ipek",
         music_key = "ipek"
       )
     )
@@ -292,12 +287,12 @@ get_character_record <- function(char_id) {
 
 #' Persona Görsel/Medya Yollarını Getir
 #'
-#' @description Bir personaya ait avatar, görsel ve video/müzik klasör
+#' @description Bir personaya ait avatar, görsel ve müzik klasörü
 #' yollarını döndürür. Yollar config'ten gelir; çağıran kod kendi dosya adı
 #' switch'ini yazmamalıdır.
 #'
 #' @param char_id Karakter/persona kimliği (eski veya yeni biçim)
-#' @return Liste: id, avatar, image, video_dir, music_dir
+#' @return Liste: id, avatar, image, music_dir
 get_character_asset_paths <- function(char_id) {
   norm_id <- normalize_character_id(char_id)
   rec <- get_character_record(norm_id)
@@ -311,7 +306,6 @@ get_character_asset_paths <- function(char_id) {
     id = norm_id,
     avatar = avatar,
     image = image,
-    video_dir = file.path("characters", "video", norm_id),
     music_dir = file.path("Karakter", norm_id)
   )
 }

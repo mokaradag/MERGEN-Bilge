@@ -119,7 +119,7 @@ test_that("seçim modalı iki yollu/tek yollu mantığı, input id'leri ve donts
     sep = "\n"
   )
 
-  # Mevcut kaydet/temizle observer'larının bağlanabilmesi için aynı input id'leri.
+  # Mevcut kaydet observer'ının bağlanabilmesi için aynı input id'leri.
   expect_true(grepl("api_key_plain_input", helper_text, fixed = TRUE))
   expect_true(grepl("tags$form", helper_text, fixed = TRUE))
   expect_true(grepl("data-akc-password-form", helper_text, fixed = TRUE))
@@ -131,16 +131,23 @@ test_that("seçim modalı iki yollu/tek yollu mantığı, input id'leri ve donts
   expect_true(grepl("autocomplete = \"username\"", helper_text, fixed = TRUE))
   expect_true(grepl("hidden = \"hidden\"", helper_text, fixed = TRUE))
   expect_true(grepl("api_key_save_btn", helper_text, fixed = TRUE))
-  expect_true(grepl("api_key_clear_btn", helper_text, fixed = TRUE))
+  # Temizle düğmesi ve sunucu işleyicisi kaldırıldı; hayalet kimlik kalmaz.
+  expect_false(grepl("api_key_clear_btn", helper_text, fixed = TRUE))
+  expect_false(grepl("api_key_clear_btn", .akc_text("R/module_api_key.R"), fixed = TRUE))
   # Varsayılan kurum anahtarı yolu için ayrı eylem.
   expect_true(grepl("api_key_use_default_btn", helper_text, fixed = TRUE))
   # default_available bayrağına göre dallanma korunur.
   expect_true(grepl("default_available", helper_text, fixed = TRUE))
-  # "Bu ekranı bir daha gösterme" kutusu (yalnızca varsayılan anahtar varken).
+  # "Bir daha sorma" kutusu (yalnızca varsayılan anahtar varken).
   expect_true(grepl("akc-dontshow", helper_text, fixed = TRUE))
-  # Anahtar giriş alanı her zaman görünür olmalı (JS'e bağlı aç/kapa yok);
-  # kullanıcı anahtarını doğrudan girip kaydedebilmeli.
+  # Anahtar alanı JS'e bağlı aç/kapa taşımaz; kişisel satır seçilince yalnız
+  # CSS kardeş seçicisiyle açılır, böylece betik gecikse de kullanılabilir.
   expect_false(grepl("akc-reveal", helper_text, fixed = TRUE))
+  css_text <- .akc_text("www/css/api_key_choice_modal.css")
+  expect_true(grepl(".akc-secim--kisisel:checked ~ .akc-liste .akc-key-entry", css_text, fixed = TRUE))
+  # Seçili olmayan yolun "Devam" düğmesi ve kişisel yolda "Bir daha sorma" gizlenir.
+  expect_true(grepl(".akc-secim--kurum:checked ~ .akc-foot .akc-devam--kisisel", css_text, fixed = TRUE))
+  expect_true(grepl(".akc-secim--kisisel:checked ~ .akc-foot .akc-dontshow", css_text, fixed = TRUE))
 })
 
 test_that("onboarding kararı istemci bastırma bayrağı için tolerans penceresi kullanır", {
@@ -174,11 +181,11 @@ test_that("seçim modalı yatay kaydırma taşmasını önler", {
   expect_true(grepl("scrollbar-gutter: stable", css_text, fixed = TRUE))
 })
 
-test_that("seçim modalı madde metinlerini iki temada kontrast güvenli belirteçle boyar", {
+test_that("seçim modalı satır açıklamalarını iki temada kontrast güvenli belirteçle boyar", {
   css_text <- .akc_text("www/css/api_key_choice_modal.css")
   dikkat <- regmatches(
     css_text,
-    regexpr("\\.akc-list--con li \\{[^}]*\\}", css_text, perl = TRUE)
+    regexpr("\\.api-key-choice-modal-root \\.akc-slogan \\{[^}]*\\}", css_text, perl = TRUE)
   )
 
   expect_length(dikkat, 1L)
@@ -201,6 +208,26 @@ test_that("seçim modalı dekoratif video, poster veya arka plan katmanı taşı
   }
   # Başlıkta paylaşılan marka işareti kullanılır.
   expect_true(grepl("mb_brand_mark_svg()", helper_text, fixed = TRUE))
+})
+
+test_that("ilk açılış kurulum adımı lacivert sahneyi paylaşır ve yalnız onboarding penceresinde açılır", {
+  js_text <- .akc_text("www/js/api_key_choice_modal.js")
+  css_text <- .akc_text("www/css/api_key_choice_modal.css")
+  mod_css <- .akc_text("www/css/startup_mode_screen.css")
+
+  # Ayarlar'dan açılan pencere kurulum adımına dönüşmez.
+  expect_true(grepl("root.getAttribute(\"data-akc-onboarding\") !== \"1\"", js_text, fixed = TRUE))
+  expect_true(grepl("root.classList.add(\"akc-kurulum\", \"mb-lacivert-yuzey\")", js_text, fixed = TRUE))
+  # Adım sayacı metin düğümleriyle yazılır (innerHTML yok).
+  kurulum_govdesi <- regmatches(js_text, regexpr("function kurulumHazirla\\(root\\) \\{[\\s\\S]*?\\n  \\}\\n", js_text, perl = TRUE))
+  expect_length(kurulum_govdesi, 1L)
+  expect_false(grepl("innerHTML", kurulum_govdesi, fixed = TRUE))
+  expect_true(grepl("textContent", kurulum_govdesi, fixed = TRUE))
+  # Boş kişisel anahtarla "Devam/Kaydet" pasiftir.
+  expect_true(grepl("devam.disabled = !alan.value.trim()", js_text, fixed = TRUE))
+  # Sahne belirteçleri mod ekranıyla ortak sınıftan gelir.
+  expect_true(grepl(".mb-lacivert-yuzey {", mod_css, fixed = TRUE))
+  expect_true(grepl("var(--mbm-zemin)", css_text, fixed = TRUE))
 })
 
 test_that("module_api_key.R seçim modalını çağırır ve bastırma bayrağını okur", {

@@ -1,401 +1,276 @@
 # R/module_startup_screen_ui.R
 # Dosya Yolu: R/module_startup_screen_ui.R
-# Açıklama: Derin uzay giriş ekranının UI tanımı. createStartupScreenUI() ince
-#            bir kompozitördür; her bölüm (sürüm rozeti/modalı, Keşfet butonu,
-#            mod seçim modalı, karakter adımı) odaklı saf bir .startup_*()
-#            yapıcısına bölünmüştür. Üç deneyim-modu kartı, tekrarı önlemek için
-#            tek bir veri-odaklı .startup_mode_card() üzerinden üretilir.
-#            Sunucu mantığı R/module_startup_screen.R içinde kalır.
-#            Üretilen tag ağacı birebir korunur
-#            (bkz. tests/testthat/test-startup-screen-ui-refactor-contract.R).
+# Açıklama: Zengin Deneyim açılışındaki deneyim modu ekranının UI tanımı
+#            ("Nasıl çalışmak istersiniz?"). Solda tek çerçeveli mod listesi
+#            (Bütünleşik satırında persona avatarları), Görünüm (Koyu/Açık)
+#            ve "Başla"; sağda seçime ve temaya göre değişen küçük Ana Söyleşi
+#            önizlemesi bulunur. Ekran yalnız ilk Zengin Deneyim
+#            açılışında gösterilir (www/js/startup_mode_screen.js); sunucu
+#            mantığı R/module_startup_screen.R içindedir.
 
-#' Giriş Ekranı UI Oluşturma
-#' @description Derin uzay giriş ekranının HTML yapısını oluşturur
-#' @return HTML tagList nesnesi
-createStartupScreenUI <- function() {
-  tagList(
-    # Giriş müzik verisi (istemci tarafında hemen erişilebilir)
-    .startup_intro_music_tag(),
-
-    # Ana konteyner
-    tags$div(
-      id = "deep-space-container",
-
-      # Film tanecikli katman
-      tags$div(class = "deep-space-overlay"),
-
-      # Yükleme göstergesi
-      tags$div(id = "deep-space-loading", "SİSTEM BAŞLATILIYOR..."),
-
-      # Three.js tuval konteyneri
-      tags$div(id = "deep-space-canvas"),
-
-      # Şirket logosu (sol üst köşe)
-      .startup_company_logo(),
-
-      # Sürüm bilgilendirme rozeti (sağ üst köşe)
-      .startup_version_badge(),
-
-      # Sürüm bilgilendirme modalı
-      .startup_version_modal(),
-
-      # MERGEN BİLGE yazısı (sağ alt köşe)
-      .startup_branding(),
-
-      # Sinematik Keşfet butonu (alt orta)
-      .startup_explore_button(),
-
-      # Animasyonu bir daha gösterme onay kutusu (sol alt köşe)
-      .startup_skip_checkbox(),
-
-      # Sinematik mod seçim modalı
-      .startup_mode_modal()
-    )
+#' Deneyim modlarının ayar karşılıkları
+#' @description Her modun açtığı/kapattığı ayarların tek kaynağıdır;
+#'   apply_experience_mode() ve açılış ekranındaki özellik listesi bunu okur.
+#' @return Adlandırılmış liste (odak/denge/kesif)
+mb_deneyim_modu_ayarlari <- function() {
+  list(
+    odak = list(enable_followups = FALSE, enable_background_music = FALSE,
+                enable_tts_audio = FALSE, enable_ai_expert = FALSE),
+    denge = list(enable_followups = TRUE, enable_background_music = TRUE,
+                 enable_tts_audio = FALSE, enable_ai_expert = FALSE),
+    kesif = list(enable_followups = TRUE, enable_background_music = TRUE,
+                 enable_tts_audio = TRUE, enable_ai_expert = TRUE)
   )
 }
 
-#' Giriş müziği veri etiketini üret
-#' @description www/music/intro altındaki .mp3 dosyalarını istemciye taşıyan
-#'   JSON script etiketini üretir; dosya yoksa NULL döner (tagList'te düşürülür).
-#' @return tags$script veya NULL
-.startup_intro_music_tag <- function() {
-  # Giriş müzik dosyalarını ön yükle (sunucu mesajını beklemeden çalabilmesi için)
-  intro_music_urls <- character(0)
-  intro_dir <- file.path("www", "music", "intro")
-  if (dir.exists(intro_dir)) {
-    intro_files <- list.files(intro_dir, pattern = "\\.mp3$", full.names = FALSE, ignore.case = TRUE)
-    if (length(intro_files) > 0) {
-      intro_music_urls <- vapply(intro_files, function(f) {
-        utils::URLencode(paste0("music/intro/", f))
-      }, character(1), USE.NAMES = FALSE)
-    }
+#' Açılış ekranındaki mod seçenekleri
+#' @return Liste (her biri mod/ad/slogan)
+.startup_mod_secenekleri <- function() {
+  list(
+    list(mod = "odak", ad = "Odak", slogan = "Yalnızca siz ve yanıtlar."),
+    list(mod = "denge", ad = "Dinamik", slogan = "Akışta kalın."),
+    list(mod = "kesif", ad = "Bütünleşik", slogan = "Hepsi bir arada.")
+  )
+}
+
+#' Önizlemede gösterilen özellikler ve ayar anahtarları
+#' @return Liste (her biri anahtar/ayar/ad)
+.startup_mod_ozellikleri <- function() {
+  list(
+    list(anahtar = "takip", ayar = "enable_followups", ad = "Takip soruları"),
+    list(anahtar = "muzik", ayar = "enable_background_music", ad = "Arka plan müziği"),
+    list(anahtar = "ses", ayar = "enable_tts_audio", ad = "Sesli yanıtlar"),
+    list(anahtar = "uzman", ayar = "enable_ai_expert", ad = "Proaktif uzman")
+  )
+}
+
+#' Bir modun özellik durumunu ekran okuyucu için tek cümleye çevir
+#' @param mod Mod anahtarı
+#' @return Karakter
+.startup_mod_ozet <- function(mod) {
+  ayar <- mb_deneyim_modu_ayarlari()[[mod]]
+  ozellikler <- .startup_mod_ozellikleri()
+  acik <- vapply(ozellikler, function(o) isTRUE(ayar[[o$ayar]]), logical(1))
+  adlar <- vapply(ozellikler, function(o) o$ad, character(1))
+  if (all(acik)) return("Tüm özellikler açık.")
+  if (!any(acik)) return("Tüm ek özellikler kapalı.")
+  # "A, b ve c" biçiminde birleştirir.
+  birlestir <- function(x) {
+    x <- c(x[1], tolower(x[-1]))
+    if (length(x) < 2) return(x)
+    paste(paste(x[-length(x)], collapse = ", "), "ve", x[length(x)])
   }
-
-  if (length(intro_music_urls) > 0) {
-    tags$script(type = "application/json", id = "intro-music-data",
-      jsonlite::toJSON(list(files = intro_music_urls, volume = 0.25), auto_unbox = TRUE)
-    )
-  } else {
-    NULL
-  }
+  paste0(birlestir(adlar[acik]), " açık; ", tolower(birlestir(adlar[!acik])), " kapalı.")
 }
 
-#' Şirket logosu (sol üst köşe)
-#' @description Logo yalnız kurum sunucusunda bulunur; yoksa alan gizlenir.
-#' @return tags$div
-.startup_company_logo <- function() {
-  tags$div(
-    class = "deep-space-company-logo",
-    tags$img(
-      src = "img/company_logo.svg",
-      alt = "Şirket Logosu",
-      onerror = "this.parentNode.hidden = true;"
-    )
+#' Tek bir mod seçeneği (role="radio")
+#' @param secenek .startup_mod_secenekleri() öğesi
+#' @return tags$button
+.startup_mod_secenegi <- function(secenek) {
+  ozet_id <- paste0("mb-mod-ozet-", secenek$mod)
+  tags$button(
+    type = "button",
+    class = "mb-mod-secenek",
+    role = "radio",
+    `aria-checked` = "false",
+    tabindex = "-1",
+    `data-mode` = secenek$mod,
+    `aria-describedby` = ozet_id,
+    tags$span(class = "mb-mod-radyo", `aria-hidden` = "true"),
+    tags$span(
+      class = "mb-mod-secenek-metin",
+      tags$span(class = "mb-mod-secenek-ad", secenek$ad),
+      tags$span(class = "mb-mod-secenek-slogan", secenek$slogan)
+    ),
+    tags$span(id = ozet_id, class = "sr-only", .startup_mod_ozet(secenek$mod))
   )
 }
 
-#' Sürüm bilgilendirme rozeti (sağ üst köşe)
-#' @return tags$div
-.startup_version_badge <- function() {
-  tags$div(
-    class = "deep-space-version-badge",
-    tags$div(class = "version-badge-dot"),
-    tags$i(class = "fas fa-bell version-badge-icon"),
-    tags$span(class = "version-badge-text",
-      paste0("v", get_current_version(), " - Yeni!")
-    )
-  )
-}
+#' Bütünleşik mod için persona satırı
+#' @description Persona verisi yapılandırmadan okunur; okunamazsa satır
+#'   üretilmez ve varsayılan persona kullanılır. Avatar görseli yüklenemezse
+#'   baş harf görünür (Ayarlar > Persona ile aynı desen).
+#' @return tags$div veya NULL
+.startup_persona_satiri <- function() {
+  veri <- tryCatch(get_characters_data(), error = function(e) NULL)
+  if (is.null(veri) || length(veri$styles) == 0) return(NULL)
 
-#' Sürüm bilgilendirme modalı
-#' @return tags$div
-.startup_version_modal <- function() {
-  tags$div(
-    id = "surum-modal-overlay",
-    class = "surum-modal-overlay",
-    tags$div(
-      class = "surum-modal-container",
-      tags$div(
-        class = "surum-modal-header",
-        tags$div(
-          class = "surum-modal-title-area",
-          tags$div(class = "surum-modal-icon",
-            tags$i(class = "fas fa-rocket")
-          ),
-          tags$h3(class = "surum-modal-title", "Yenilikler")
-        ),
-        tags$button(
-          class = "surum-modal-close",
-          tags$i(class = "fas fa-times")
-        )
-      ),
-      tags$div(id = "surum-modal-content")
-    )
-  )
-}
-
-#' MERGEN Bilge markalaması (sağ alt köşe)
-#' @return tags$div
-.startup_branding <- function() {
-  tags$div(
-    class = "deep-space-branding",
-    tags$div(
-      class = "deep-space-branding-inner",
-      # Modern welcome ile aynı yazım: "MERGEN" + "Bilge"
-      # (BİLGE değil, "Bilge" - büyük/küçük harf modern welcome ile eşleşir).
-      tags$h1(class = "deep-space-title", "MERGEN"),
-      tags$h2(class = "deep-space-subtitle", "Bilge")
-    )
-  )
-}
-
-#' Sinematik Keşfet butonu (alt orta)
-#' @return tags$div
-.startup_explore_button <- function() {
-  tags$div(
-    class = "deep-space-explore-btn",
+  dugmeler <- lapply(veri$styles, function(ch) {
+    tam_ad <- ch$full_name %||% ch$label
+    avatar <- tryCatch(get_character_asset_paths(ch$id)$avatar, error = function(e) "")
     tags$button(
-      id = "explore-btn",
-      class = "explore-cinematic-btn",
-      tags$i(class = "fas fa-compass explore-btn-icon"),
-      tags$span(class = "explore-btn-text", "KEŞFET"),
-      tags$span(class = "explore-btn-arrow", tags$i(class = "fas fa-arrow-right"))
+      type = "button",
+      class = "mb-mod-persona",
+      role = "radio",
+      `aria-checked` = "false",
+      tabindex = "-1",
+      `aria-label` = tam_ad,
+      title = tam_ad,
+      `data-character` = ch$id,
+      `data-ad` = tam_ad,
+      `data-aciklama` = ch$selection_card_tr %||% "",
+      tags$span(
+        class = "mb-mod-persona-avatar", `aria-hidden` = "true",
+        toupper(substr(ch$label, 1, 1)),
+        if (nzchar(avatar)) tags$img(src = avatar, alt = "", onerror = "this.remove();")
+      )
     )
-  )
-}
-
-#' Animasyonu bir daha gösterme onay kutusu (sol alt köşe)
-#' @return tags$div
-.startup_skip_checkbox <- function() {
-  tags$div(
-    class = "deep-space-skip-checkbox",
-    tags$label(
-      tags$input(type = "checkbox", id = "skip-intro-checkbox"),
-      tags$span(class = "skip-checkbox-text", "Bir daha gösterme")
-    )
-  )
-}
-
-#' Deneyim-modu kartlarının özellik göstergesi tanımları
-#' @description Beş özellik göstergesinin sabit sırası ve açık/kapalı ikonları.
-#'   tts/sound/character açık-kapalı için farklı ikon kullanır; followup/music
-#'   ise aynı ikonu (yalnızca durum sınıfı/ipucu değişir).
-#' @return Liste (her biri key/label/icon_off/icon_on)
-.startup_mode_feature_defs <- function() {
-  list(
-    list(key = "tts",       label = "Sesli Yanıt",       icon_off = "fa-volume-mute", icon_on = "fa-volume-up"),
-    list(key = "followup",  label = "Takip Soruları",    icon_off = "fa-comments",    icon_on = "fa-comments"),
-    list(key = "music",     label = "Arka Plan Müziği",  icon_off = "fa-music",       icon_on = "fa-music"),
-    list(key = "sound",     label = "Ses Efektleri",     icon_off = "fa-bell-slash",  icon_on = "fa-bell"),
-    list(key = "character", label = "Asistan Karakteri", icon_off = "fa-user-slash",  icon_on = "fa-user-astronaut")
-  )
-}
-
-#' Üç deneyim modu kartının veri tanımları
-#' @description odak/denge/kesif kartlarının başlık, ikon ve
-#'   beş özelliğin açık/kapalı durumlarını tutar (özellik sırası feature_defs
-#'   ile aynıdır).
-#' @return Liste (her biri mode/title/short/icon/states)
-.startup_mode_card_defs <- function() {
-  list(
-    list(
-      mode = "odak", title = "Odak", short = "Maksimum hız, mutlak sadelik.",
-      icon = "fa-bolt",
-      states = c(tts = FALSE, followup = FALSE, music = FALSE, sound = FALSE, character = FALSE)
-    ),
-    list(
-      mode = "denge", title = "Dinamik", short = "Akıllı asistan desteği.",
-      icon = "fa-wand-magic-sparkles",
-      states = c(tts = FALSE, followup = TRUE, music = TRUE, sound = TRUE, character = FALSE)
-    ),
-    list(
-      mode = "kesif", title = "Bütünleşik", short = "Tüm sistemlerin kilidini açın.",
-      icon = "fa-microchip",
-      states = c(tts = TRUE, followup = TRUE, music = TRUE, sound = TRUE, character = TRUE)
-    )
-  )
-}
-
-#' Tek bir özellik göstergesi (ikon) üret
-#' @param feature feature_defs öğesi (key/label/icon_off/icon_on)
-#' @param on Özelliğin açık olup olmadığı
-#' @return tags$div
-.startup_mode_feature_icon <- function(feature, on) {
-  state_class <- if (isTRUE(on)) "on" else "off"
-  state_word <- if (isTRUE(on)) "Aktif" else "Kapalı"
-  icon_class <- if (isTRUE(on)) feature$icon_on else feature$icon_off
-
-  # Etiketli satır: özelliğin adı ve durumu ikon ipucuna gizlenmeden okunur.
-  tags$div(class = paste("cinematic-feature-icon", state_class), `data-feature` = feature$key,
-    `data-tooltip` = paste0(feature$label, ": ", state_word),
-    tags$i(class = paste("fas", icon_class), `aria-hidden` = "true"),
-    tags$span(class = "cinematic-feature-label", feature$label),
-    tags$span(class = "cinematic-feature-state", state_word)
-  )
-}
-
-#' Tek bir deneyim modu kartı üret (veri-odaklı)
-#' @param def mode_card_defs öğesi
-#' @return tags$div
-.startup_mode_card <- function(def) {
-  feature_defs <- .startup_mode_feature_defs()
-  indicators <- lapply(feature_defs, function(f) {
-    .startup_mode_feature_icon(f, isTRUE(def$states[[f$key]]))
   })
 
-  # Klavyeyle de seçilebilir: odaklanır, Enter/Boşluk ile seçer (explore_cinematic.js).
   tags$div(
-    class = "cinematic-mode-card spotlight-card",
-    `data-mode` = def$mode,
-    role = "button",
-    tabindex = "0",
-    # Erişilebilir ad görünen eylem metnini ("Bu modu seç") içerir (sesli komut).
-    `aria-label` = paste(def$title, "\u2014 Bu modu seç"),
-    # Ekran okuyucu kısa/uzun açıklamayı ve özellik durumlarını da duyar.
-    `aria-describedby` = paste(sprintf("mode-card-%s-%s", def$mode, c("short", "desc", "features")),
-                               collapse = " "),
+    class = "mb-mod-persona-kap",
     tags$div(
-      class = "cinematic-card-inner",
-      tags$div(
-        class = "cinematic-card-icon-box",
-        tags$i(class = paste("fas", def$icon, "cinematic-card-icon"))
-      ),
-      tags$h3(class = "cinematic-card-title", def$title),
-      tags$p(class = "cinematic-card-short", id = sprintf("mode-card-%s-short", def$mode), def$short),
-      tags$div(class = "cinematic-card-desc-area",
-        tags$div(class = "cinematic-card-desc", id = sprintf("mode-card-%s-desc", def$mode))
-      ),
-      tags$div(
-        class = "cinematic-feature-indicators",
-        id = sprintf("mode-card-%s-features", def$mode),
-        indicators
-      ),
-      tags$div(class = "cinematic-card-arrow",
-        tags$span("Bu modu seç"),
-        tags$i(class = "fas fa-arrow-right")
+      class = "mb-mod-persona-ic",
+      tags$div(class = "mb-mod-personalar", role = "radiogroup",
+               `aria-label` = "Asistan", dugmeler),
+      tags$p(
+        class = "mb-mod-persona-bilgi", `aria-live` = "polite",
+        tags$strong(class = "mb-mod-persona-bilgi-ad"),
+        tags$span(class = "mb-mod-persona-bilgi-metin")
       )
     )
   )
 }
 
-#' Karakter seçim adımı (2. adım) - sadece Bütünleşik mod için
+#' Görünüm seçimi (Koyu/Açık)
+#' @description Seçim uygulamanın gerçek temasını değiştirir; lacivert sahne
+#'   iki temada da aynı kaldığı için yalnız sağdaki önizleme değişir.
 #' @return tags$div
-.startup_character_step <- function() {
+.startup_gorunum_secimi <- function() {
+  tema_dugmesi <- function(tema, ad) {
+    tags$button(
+      type = "button",
+      class = "mb-mod-tema",
+      role = "radio",
+      `aria-checked` = "false",
+      tabindex = "-1",
+      `data-tema` = tema,
+      tags$span(class = "mb-mod-tema-ornek", `aria-hidden` = "true", tags$i(), tags$b()),
+      ad
+    )
+  }
   tags$div(
-    id = "cinematic-character-step",
-    class = "cinematic-character-step",
-    # Başlık satırı - karakter butonları sağ tarafta
+    class = "mb-mod-gorunum", role = "radiogroup", `aria-labelledby` = "mb-mod-gorunum-ad",
+    tags$span(id = "mb-mod-gorunum-ad", class = "mb-mod-gorunum-ad", "Görünüm"),
+    tema_dugmesi("dark", "Koyu"),
+    tema_dugmesi("light", "Açık")
+  )
+}
+
+#' Sağdaki Ana Söyleşi önizlemesi (dekoratif, ekran okuyucudan gizli)
+#' @return tags$div
+.startup_onizleme <- function() {
+  ozellikler <- .startup_mod_ozellikleri()
+  dalga <- lapply(seq_len(24), function(i) tags$i(style = sprintf("--i:%d", i %% 7)))
+
+  tags$div(
+    class = "mb-mod-sag",
     tags$div(
-      class = "cinematic-char-step-header",
+      class = "mb-mod-pencere", `aria-hidden` = "true",
       tags$div(
-        tags$h2(id = "cinematic-char-step-title", class = "cinematic-char-step-title", "Asistanınızı Seçin"),
-        tags$p(class = "cinematic-char-step-subtitle", "Her asistanın kendine özgü bir çalışma tarzı var.")
+        class = "mb-mod-pencere-ust",
+        tags$span(class = "mb-mod-pencere-isaret"),
+        tags$span(class = "mb-mod-pencere-ad", "MERGEN Bilge"),
+        tags$span(class = "mb-mod-onizleme-muzik", `data-ozellik` = "muzik",
+                  icon("music"), "Arka plan müziği")
       ),
-      # Karakter butonları - başlık satırının sağ tarafında
       tags$div(
-        class = "cinematic-char-buttons",
-        id = "cinematic-char-buttons-row"
-      ),
-      tags$button(
-        class = "cinematic-char-close-btn",
-        title = "Kapat (Esc)",
-        tags$i(class = "fas fa-times")
-      )
-    ),
-    # Karakter içerik alanı (görsel + bilgi) - Kişiselleştirme sayfası ile aynı düzen
-    tags$div(
-      class = "cinematic-character-layout",
-      # Sol: Görsel (video + statik resim)
-      tags$div(
-        class = "cinematic-char-visual",
+        class = "mb-mod-pencere-govde",
+        tags$div(class = "mb-mod-onizleme-soru", "Geçen çeyreğin satış özetini çıkarır mısın?"),
         tags$div(
-          class = "cinematic-char-image-wrapper",
-          # Video oynatıcı (giriş ekranı karakter seçimi için)
-          tags$video(
-            id = "explore-char-video",
-            class = "explore-char-video-player",
-            autoplay = FALSE,
-            playsinline = TRUE,
-            muted = TRUE,
-            preload = "auto",
-            style = "display: none;"
+          class = "mb-mod-onizleme-yanit",
+          # Uygulamadaki gibi: personasız modlarda marka işareti, Bütünleşik'te
+          # seçili personanın baş harfi görünür.
+          tags$span(
+            class = "mb-mod-onizleme-avatar",
+            if (exists("mb_brand_mark_svg", mode = "function")) {
+              tags$span(class = "mb-mod-onizleme-avatar-isaret", mb_brand_mark_svg())
+            },
+            tags$span(class = "mb-mod-onizleme-avatar-harf", "E")
           ),
-          tags$img(
-            id = "cinematic-char-preview-img",
-            src = "characters/resim/emre/portrait.png",
-            alt = "Asistan"
+          tags$div(
+            class = "mb-mod-onizleme-satirlar",
+            tags$i(), tags$i(), tags$i(), tags$i(),
+            tags$div(class = "mb-mod-onizleme-dalga", `data-ozellik` = "ses", dalga)
           )
-        )
-      ),
-      # Sağ: Bilgi (isim ve alt başlık üst kısımda, hikaye yazma efektiyle)
-      tags$div(
-        class = "cinematic-char-info",
-        tags$h3(class = "cinematic-char-display-name", "EMRE ONAT"),
-        tags$p(class = "cinematic-char-subtitle-text", "Ana Asistan"),
-        tags$div(class = "cinematic-char-lore"),
-        tags$div(class = "cinematic-char-metrics"),
-        tags$div(class = "cinematic-char-signatures")
+        ),
+        tags$div(
+          class = "mb-mod-onizleme-oneriler", `data-ozellik` = "takip",
+          tags$span("Bölgelere göre ayır"), tags$span("Grafikle göster"),
+          tags$span("Önceki yılla karşılaştır")
+        ),
+        tags$div(
+          class = "mb-mod-onizleme-uzman", `data-ozellik` = "uzman",
+          tags$b(class = "mb-mod-onizleme-uzman-ad", "UZMAN · EMRE"),
+          "İsterseniz en çok büyüyen üç ürünü de ayrıca inceleyebilirim."
+        ),
+        tags$div(class = "mb-mod-onizleme-yazma")
       )
     ),
-    # Alt butonlar
-    tags$div(
-      class = "cinematic-char-actions",
-      tags$button(
-        class = "cinematic-char-back-btn",
-        tags$i(class = "fas fa-chevron-left"),
-        tags$span("Geri")
-      ),
-      tags$button(
-        class = "cinematic-char-select-btn",
-        tags$span("Başlayalım"),
-        tags$i(class = "fas fa-arrow-right")
-      )
+    tags$ul(
+      class = "mb-mod-ozellikler", `aria-hidden` = "true",
+      lapply(ozellikler, function(o) tags$li(`data-ozellik` = o$anahtar, o$ad))
     )
   )
 }
 
-#' Sinematik mod seçim modalı
+#' Giriş Ekranı UI Oluşturma
+#' @description Deneyim modu ekranının HTML yapısını üretir. Varsayılan
+#'   gizlidir; görünürlüğü ve seçimi www/js/startup_mode_screen.js yönetir.
 #' @return tags$div
-.startup_mode_modal <- function() {
+createStartupScreenUI <- function() {
+  ayarlar <- mb_deneyim_modu_ayarlari()
+  # Her modun açtığı özellik anahtarları (önizleme bu haritayla güncellenir).
+  ozellik_haritasi <- lapply(ayarlar, function(a) {
+    as.character(unlist(lapply(.startup_mod_ozellikleri(), function(o) {
+      if (isTRUE(a[[o$ayar]])) o$anahtar
+    })))
+  })
+
   tags$div(
-    id = "mode-modal-overlay",
-    class = "cinematic-modal-overlay",
+    id = "mb-mod-ekrani",
+    class = "mb-mod-ekrani mb-lacivert-yuzey",
+    hidden = "hidden",
+    role = "dialog",
+    `aria-modal` = "true",
+    `aria-labelledby` = "mb-mod-baslik",
+    `data-ozellikler` = jsonlite::toJSON(ozellik_haritasi, auto_unbox = FALSE),
+    if (exists("mb_hept_contour", mode = "function")) {
+      tags$div(class = "mb-sahne-motif", `aria-hidden` = "true", mb_hept_contour("sidebar"))
+    },
+    # Şirket logosu yalnız kurum sunucusunda bulunur; yoksa alan gizlenir.
     tags$div(
-      class = "cinematic-modal-container",
-      # Diyalog semantiği: odak açılışta içeri taşınır ve Tab içeride tutulur.
-      # Erişilebilir ad görünen adımın başlığıdır (JS 2. adımda değiştirir).
-      role = "dialog",
-      `aria-modal` = "true",
-      `aria-labelledby` = "mode-modal-title",
-      # Adım gösterge çubuğu (mod seçimi + karakter seçimi)
+      class = "mb-sahne-sirket",
+      tags$img(src = "img/company_logo.svg", alt = "Şirket Logosu",
+               onerror = "this.parentNode.hidden = true;")
+    ),
+    tags$div(
+      class = "mb-mod-duzen",
       tags$div(
-        class = "cinematic-step-indicator",
-        tags$div(class = "cinematic-step-dot active"),
-        tags$div(class = "cinematic-step-line"),
-        tags$div(class = "cinematic-step-dot")
-      ),
-      # Başlık ve kapatma butonu
-      tags$div(
-        class = "cinematic-modal-header",
+        class = "mb-mod-sol",
+        if (exists("mb_brand_mark_svg", mode = "function")) {
+          tags$span(class = "mb-mod-isaret", `aria-hidden` = "true", mb_brand_mark_svg())
+        },
+        tags$h2(id = "mb-mod-baslik", class = "mb-mod-baslik", "Nasıl çalışmak istersiniz?"),
+        # Tek çerçeveli liste: persona avatarları Bütünleşik satırının altında
+        # aynı çerçevenin içinde açılır.
         tags$div(
-          tags$h2(id = "mode-modal-title", class = "cinematic-modal-title", "Deneyim Seviyenizi Seçin"),
-          tags$p(class = "cinematic-modal-subtitle", "Çalışma tarzınıza en uygun modu belirleyin; daha sonra Ayarlar'dan değiştirebilirsiniz.")
+          class = "mb-mod-liste",
+          tags$div(
+            class = "mb-mod-secenekler", role = "radiogroup",
+            `aria-labelledby` = "mb-mod-baslik",
+            lapply(.startup_mod_secenekleri(), .startup_mod_secenegi)
+          ),
+          .startup_persona_satiri()
         ),
-        tags$button(
-          type = "button",
-          class = "cinematic-modal-close",
-          title = "Kapat (Esc)",
-          `aria-label` = "Kapat",
-          tags$i(class = "fas fa-times", `aria-hidden` = "true")
+        .startup_gorunum_secimi(),
+        tags$div(
+          class = "mb-mod-eylem",
+          tags$button(type = "button", class = "mb-mod-basla", "Başla"),
+          tags$p(class = "mb-mod-not", "Ayarlar'dan dilediğinizde değiştirebilirsiniz.")
         )
       ),
-      # Mod kartları (3 sütun) - 1. adım (veri-odaklı üretim)
-      tags$div(
-        class = "cinematic-cards-grid",
-        lapply(.startup_mode_card_defs(), .startup_mode_card)
-      ),
-      # Karakter seçim adımı (2. adım) - sadece Bütünleşik mod için
-      .startup_character_step()
+      .startup_onizleme()
     )
   )
 }

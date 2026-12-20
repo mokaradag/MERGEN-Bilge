@@ -43,25 +43,6 @@
   flex: 0 0 auto;
 }
 
-/* İstatistik ve sayaçlar */
-.chat-stats {
-  display: flex;
-  gap: 16px;
-}
-
-.stat-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-dim);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-item i {
-  color: var(--color-selection-ink);
-}
-
 /* Karakter ve model adı rozeti */
 .header-stat-item {
   display: inline-flex;
@@ -78,10 +59,6 @@
   box-shadow: none;
   cursor: default;
   white-space: nowrap;
-}
-
-.header-stat-item img {
-  flex-shrink: 0;
 }
 
 /* Şerit düğmeleri: kompakt nötr düğme ailesi (Rota araç şeridi). */
@@ -119,13 +96,26 @@
   white-space: nowrap;
 }
 
-/* Mobil Uyumluluk: yalnız Ana Söyleşi şeridi iki satıra iner; sabit 50px
-   sayfa şeritleri (settings-header-fixed) her genişlikte tek satırdır. */
+/* Mobil Uyumluluk: yalnız Ana Söyleşi şeridi iki satıra iner (üstte başlık,
+   altta konuşma hapı ve eylemler); sabit 50px sayfa şeritleri
+   (settings-header-fixed) her genişlikte tek satırdır. */
 @media (max-width: 1200px) {
   .chat-header:not(.settings-header-fixed) {
-    flex-direction: column;
+    flex-wrap: wrap;
     gap: 16px;
-    align-items: flex-start;
+    align-items: center;
+  }
+
+  .chat-header:not(.settings-header-fixed) > .chat-header-left {
+    flex: 1 1 100%;
+  }
+
+  .chat-header:not(.settings-header-fixed) > .tts-visualizer-floating-wrapper {
+    margin: 0;
+  }
+
+  .chat-header:not(.settings-header-fixed) > .chat-header-right {
+    margin-left: auto;
   }
 
   /* İki satırın da yerini ayır: taşan eylemleri sohbet gövdesi örtemez. */
@@ -145,15 +135,25 @@
     min-height: 44px;
   }
 
-  .header-stat-item {
-    padding: 6px 10px;
-    margin-right: 8px;
-    font-size: 10px;
+  /* Dokunma hedefleri aynı boyda: simge düğmeleri de 44px. */
+  .chat-header-right .chat-icon-btn {
+    width: 44px;
+    min-height: 44px;
   }
-  
-  .header-stat-item img {
-    width: 16px !important;
-    height: 16px !important;
+
+  /* Uzun model adı satırı taşırmaz; tam ad title ile okunur. */
+  .chat-header-left > .shiny-panel-conditional {
+    min-width: 0;
+  }
+
+  .header-stat-item > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-stat-item {
+    max-width: 100%;
   }
 }
 

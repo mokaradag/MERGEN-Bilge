@@ -136,7 +136,7 @@ testthat::test_that("browser UX smoke harness gerçek UI anchor'larıyla hizalı
 		"Reasoning testi sentetiktir",
 		"prepareFreshAppStorage",
 		"restoreSmokeStorage",
-		"skip_intro",
+		"experience_mode_chosen",
 		"mergen_current_chat",
 		"intro görünürlüğü SSO production smoke'ta atlandı",
 		"ux_smoke_target=",

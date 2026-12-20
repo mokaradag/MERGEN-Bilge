@@ -328,7 +328,8 @@
   # 6L -> 7L bilinçli güncelleme: STT ses parçası çevirisi SAF worker-güvenli
   # yardımcısı (R/helpers_stt_transcription.R) module_stt.R'den ÖNCE eklendi;
   # ağır av dönüştürme + HTTP POST arka plana (tracked_future_promise) taşındı.
-  module_ai_audio = list(first = "R/module_ai_processing.R", last = "R/module_character_video.R", n = 7L),
+  # 7L -> 6L: persona videoları kaldırıldı (R/module_character_video.R silindi).
+  module_ai_audio = list(first = "R/module_ai_processing.R", last = "R/module_stt.R", n = 6L),
   # Bilinçli güncelleme: başlangıç şeridi (startup lane) için saf çözümleme
   # yardımcıları (R/helpers_startup_lane.R; appLoadingUI ortam varsayılanını
   # gömer) ve şerit sunucu gözlemcileri (R/module_startup_lane.R;
@@ -789,7 +790,9 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # arka planı ve ayarı tamamen silindi).
   # 522L -> 523L: R/module_settings_bolum_ui.R (Ayarlar bölüm listesi
   # iskeleti; Yapılandırma UI fonksiyon bütçesi korunur).
-  expect_equal(length(runtime), 523L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  # 523L -> 522L: R/module_character_video.R kaldırıldı (persona videoları
+  # tamamen silindi).
+  expect_equal(length(runtime), 522L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

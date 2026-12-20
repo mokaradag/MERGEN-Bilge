@@ -1,9 +1,10 @@
 # ==============================================================================
 # Dosya Yolu: tests/testthat/test-startup-screen-module-behavior.R
-# Açıklama: R/module_startup_screen.R derin uzay giriş ekranı modülünün
+# Açıklama: R/module_startup_screen.R deneyim modu ekranı modülünün
 #           davranışsal testleri. UI yapısı/Türkçe metinler, apply_experience_mode
-#           mod->ayar eşlemesi ve startup_skip_intro gözlemci kararı doğrulanır.
-#           Gerçek Three.js/tarayıcı/müzik gerektirmez.
+#           mod->ayar eşlemesi, ekran kararı (startup_mode_screen) ve mod seçimi
+#           (selected_experience_mode) gözlemcileri doğrulanır. Tarayıcı veya
+#           müzik gerektirmez.
 # ==============================================================================
 
 testthat::local_edition(3)
@@ -39,43 +40,81 @@ source(
   local = .startup_env
 )
 
-# UI ve gözlemci yardımcı bağımlılıklarını yalıtılmış ortamda stub'la.
-.startup_env$get_current_version <- function() "1.0"
-.startup_env$get_version_history <- function() {
-  list(versions = list(), current_version = "1.0")
-}
-
 # -----------------------------------------------------------------------------
 # createStartupScreenUI
 # -----------------------------------------------------------------------------
 
-test_that("createStartupScreenUI derin uzay yapısını ve Türkçe öğeleri üretir", {
+test_that("createStartupScreenUI deneyim modu ekranını ve Türkçe öğeleri üretir", {
   skip_if_not_installed("shiny")
 
   html <- paste(as.character(.startup_env$createStartupScreenUI()), collapse = "\n")
 
-  expect_true(grepl("deep-space-container", html, fixed = TRUE))
-  expect_true(grepl("explore-btn", html, fixed = TRUE))
-  expect_true(grepl("KEŞFET", html, fixed = TRUE))
-  # Sürüm rozeti stub sürümünü yansıtmalı.
-  expect_true(grepl("v1.0 - Yeni!", html, fixed = TRUE))
-  # Atlama onay kutusu metni.
-  expect_true(grepl("Bir daha gösterme", html, fixed = TRUE))
-  expect_true(grepl("Deneyim Seviyenizi Seçin", html, fixed = TRUE))
+  expect_true(grepl('id="mb-mod-ekrani"', html, fixed = TRUE))
+  expect_true(grepl('role="dialog"', html, fixed = TRUE))
+  expect_true(grepl('aria-labelledby="mb-mod-baslik"', html, fixed = TRUE))
+  expect_true(grepl("Nasıl çalışmak istersiniz?", html, fixed = TRUE))
+  expect_true(grepl(">Başla<", html, fixed = TRUE))
+  expect_true(grepl("dilediğinizde değiştirebilirsiniz", html, fixed = TRUE))
+  # Görünüm seçimi iki tema düğmesi sunar; Bütünleşik persona grubu etiketlidir.
+  expect_true(grepl('data-tema="dark"', html, fixed = TRUE))
+  expect_true(grepl('data-tema="light"', html, fixed = TRUE))
+  expect_true(grepl('aria-label="Asistan"', html, fixed = TRUE))
+  # Ekran varsayılan gizlidir; görünürlüğü istemci betiği yönetir.
+  expect_true(grepl("hidden", html, fixed = TRUE))
+  # Kaldırılan derin uzay/video öğeleri geri gelmemeli.
+  expect_false(grepl("deep-space", html, fixed = TRUE))
+  expect_false(grepl("Bir daha gösterme", html, fixed = TRUE))
+  expect_false(grepl("<video", html, fixed = TRUE))
 })
 
-test_that("createStartupScreenUI üç deneyim modu kartını doğru data-mode ile içerir", {
+test_that("createStartupScreenUI üç mod seçeneğini radyo grubu olarak üretir", {
   skip_if_not_installed("shiny")
 
   html <- paste(as.character(.startup_env$createStartupScreenUI()), collapse = "\n")
 
-  expect_true(grepl("data-mode=\"odak\"", html, fixed = TRUE))
-  expect_true(grepl("data-mode=\"denge\"", html, fixed = TRUE))
-  expect_true(grepl("data-mode=\"kesif\"", html, fixed = TRUE))
-  # Kart başlıkları (kullanıcıya görünen Türkçe etiketler).
+  expect_true(grepl('role="radiogroup"', html, fixed = TRUE))
+  for (mod in c("odak", "denge", "kesif")) {
+    expect_true(grepl(sprintf('data-mode="%s"', mod), html, fixed = TRUE), info = mod)
+    expect_true(grepl(sprintf('aria-describedby="mb-mod-ozet-%s"', mod), html, fixed = TRUE), info = mod)
+  }
   expect_true(grepl("Odak", html, fixed = TRUE))
   expect_true(grepl("Dinamik", html, fixed = TRUE))
   expect_true(grepl("Bütünleşik", html, fixed = TRUE))
+})
+
+test_that("mod özellik haritası tek kaynaktaki ayarlarla tutarlıdır", {
+  skip_if_not_installed("shiny")
+
+  html <- paste(as.character(.startup_env$createStartupScreenUI()), collapse = "\n")
+  harita_ham <- regmatches(html, regexpr("data-ozellikler=\"[^\"]*\"", html))
+  harita_ham <- gsub("&quot;", "\"", sub("^data-ozellikler=\"(.*)\"$", "\\1", harita_ham), fixed = TRUE)
+  harita <- jsonlite::fromJSON(harita_ham)
+
+  expect_length(harita$odak, 0L)
+  expect_setequal(harita$denge, c("takip", "muzik"))
+  expect_setequal(harita$kesif, c("takip", "muzik", "ses", "uzman"))
+
+  ayarlar <- .startup_env$mb_deneyim_modu_ayarlari()
+  expect_true(isTRUE(ayarlar$denge$enable_background_music))
+  expect_false(isTRUE(ayarlar$denge$enable_tts_audio))
+})
+
+test_that("mod özeti ekran okuyucu için doğal Türkçe cümle üretir", {
+  expect_identical(.startup_env$.startup_mod_ozet("odak"), "Tüm ek özellikler kapalı.")
+  expect_identical(.startup_env$.startup_mod_ozet("kesif"), "Tüm özellikler açık.")
+  expect_identical(
+    .startup_env$.startup_mod_ozet("denge"),
+    "Takip soruları ve arka plan müziği açık; sesli yanıtlar ve proaktif uzman kapalı."
+  )
+})
+
+test_that("persona satırı yapılandırılmış personalardan üretilir", {
+  skip_if_not_installed("shiny")
+
+  html <- paste(as.character(.startup_env$createStartupScreenUI()), collapse = "\n")
+  for (ch in get_characters_data()$styles) {
+    expect_true(grepl(sprintf('data-character="%s"', ch$id), html, fixed = TRUE), info = ch$id)
+  }
 })
 
 # -----------------------------------------------------------------------------
@@ -176,64 +215,139 @@ test_that("apply_experience_mode localStorage'a mod tercihini yazar", {
 })
 
 # -----------------------------------------------------------------------------
-# startupScreenObserversInit (startup_skip_intro kararı)
+# startupScreenObserversInit (ekran kararı ve mod seçimi)
 # -----------------------------------------------------------------------------
 
-test_that("startup_skip_intro FALSE iken initDeepSpace mesajı gönderilir, atlama işaretlenmez", {
+# Sunucu modülünü sahte mesaj kaydıyla testServer içinde kurar.
+.gozlemci_kur <- function(kayit) {
+  function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) kayit$msgs[[type]] <- message
+    sd <- shiny::reactiveValues(selected_character = "emre", enable_background_music = TRUE)
+    session$userData$sd <- sd
+    .startup_env$startupScreenObserversInit(input, session, sd)
+  }
+}
+
+test_that("ekran gösterilecekse açılış tamamlanmış sayılmaz", {
   skip_if_not_installed("shiny")
-
   kayit <- new.env(); kayit$msgs <- list()
-
   testthat::local_mocked_bindings(
     runjs = function(code, ...) invisible(NULL),
     delay = function(ms, expr) expr,
     .package = "shinyjs"
   )
 
-	shiny::testServer(
-	  function(input, output, session) {
-		session$sendCustomMessage <- function(type, message) kayit$msgs[[type]] <- message
-		sd <- shiny::reactiveValues(selected_character = "emre", enable_background_music = TRUE)
-		.startup_env$startupScreenObserversInit(input, session, sd)
-	  },
-	  {
-		# once = TRUE gözlemci: tek setInputs ile gerçek değeri okuyarak bir kez tetiklenir.
-		session$setInputs(startup_skip_intro = FALSE)
-		session$flushReact()
+  shiny::testServer(.gozlemci_kur(kayit), {
+    session$setInputs(startup_mode_screen = list(goster = TRUE))
+    session$flushReact()
 
-		expect_true("initDeepSpace" %in% names(kayit$msgs))
-		expect_false(isTRUE(session$userData$deep_space_dismissed))
-	  }
-	)
+    expect_false(isTRUE(session$userData$startup_screen_dismissed))
+    expect_false("toggleMusic" %in% names(kayit$msgs))
+  })
 })
 
-test_that("startup_skip_intro TRUE iken giriş ekranı atlanır ve initDeepSpace gönderilmez", {
+test_that("ekran gösterilmiyorsa kayıtlı ayarlarla devam edilir", {
   skip_if_not_installed("shiny")
-
   kayit <- new.env(); kayit$msgs <- list()
-
   testthat::local_mocked_bindings(
     runjs = function(code, ...) invisible(NULL),
     delay = function(ms, expr) expr,
     .package = "shinyjs"
   )
 
-	shiny::testServer(
-	  function(input, output, session) {
-		session$sendCustomMessage <- function(type, message) kayit$msgs[[type]] <- message
-		sd <- shiny::reactiveValues(selected_character = "emre", enable_background_music = TRUE)
-		.startup_env$startupScreenObserversInit(input, session, sd)
-	  },
-	  {
-		# once = TRUE gözlemci: tek setInputs ile gerçek değeri okuyarak bir kez tetiklenir.
-		session$setInputs(startup_skip_intro = TRUE)
-		session$flushReact()
+  shiny::testServer(.gozlemci_kur(kayit), {
+    session$setInputs(startup_mode_screen = list(goster = FALSE))
+    session$flushReact()
 
-		# Atlama işaretlenmeli ve derin uzay sahnesi başlatılmamalı.
-		expect_true(isTRUE(session$userData$deep_space_dismissed))
-		expect_false("initDeepSpace" %in% names(kayit$msgs))
-		# Varsayılan persona rengi/güncellemesi yayınlanmalı.
-		expect_true("updateCharacterButtons" %in% names(kayit$msgs))
-	  }
-	)
+    expect_true(isTRUE(session$userData$startup_screen_dismissed))
+    expect_true("updateCharacterButtons" %in% names(kayit$msgs))
+    expect_true(isTRUE(kayit$msgs$toggleMusic$enabled))
+  })
+})
+
+test_that("Hızlı Başlangıç şeridinde açılış müziği başlatılmaz", {
+  skip_if_not_installed("shiny")
+  kayit <- new.env(); kayit$msgs <- list()
+  testthat::local_mocked_bindings(
+    runjs = function(code, ...) invisible(NULL),
+    delay = function(ms, expr) expr,
+    .package = "shinyjs"
+  )
+
+  shiny::testServer(.gozlemci_kur(kayit), {
+    session$setInputs(startup_lane_resolved = list(lane = "fast_lane", source = "stored"))
+    session$setInputs(startup_mode_screen = list(goster = FALSE))
+    session$flushReact()
+
+    expect_true(isTRUE(session$userData$startup_screen_dismissed))
+    expect_false("toggleMusic" %in% names(kayit$msgs))
+  })
+})
+
+test_that("Bütünleşik seçimi ekrandan gelen personayı normalleştirip uygular", {
+  skip_if_not_installed("shiny")
+  kayit <- new.env(); kayit$msgs <- list()
+  testthat::local_mocked_bindings(
+    runjs = function(code, ...) invisible(NULL),
+    delay = function(ms, expr) expr,
+    .package = "shinyjs"
+  )
+  testthat::local_mocked_bindings(updateCheckboxInput = function(...) invisible(NULL), .package = "shiny")
+
+  shiny::testServer(.gozlemci_kur(kayit), {
+    # Gerçek oturumda ilk flush, kullanıcı seçiminden önce gerçekleşir.
+    session$flushReact()
+    session$setInputs(selected_experience_mode = list(mode = "kesif", character = "selin", source = "welcome"))
+    session$flushReact()
+
+    sd <- session$userData$sd
+    expect_true(isTRUE(session$userData$startup_screen_dismissed))
+    expect_identical(shiny::isolate(sd$experience_mode), "kesif")
+    expect_identical(shiny::isolate(sd$selected_character), "selin")
+    expect_identical(kayit$msgs$updateSettingsMode$mode, "kesif")
+    expect_identical(kayit$msgs$updateCharacterButtons$character, "selin")
+  })
+})
+
+test_that("Bütünleşik dışı modda ekrandan gelen persona yok sayılır", {
+  skip_if_not_installed("shiny")
+  kayit <- new.env(); kayit$msgs <- list()
+  testthat::local_mocked_bindings(
+    runjs = function(code, ...) invisible(NULL),
+    delay = function(ms, expr) expr,
+    .package = "shinyjs"
+  )
+  testthat::local_mocked_bindings(updateCheckboxInput = function(...) invisible(NULL), .package = "shiny")
+
+  shiny::testServer(.gozlemci_kur(kayit), {
+    # Gerçek oturumda ilk flush, kullanıcı seçiminden önce gerçekleşir.
+    session$flushReact()
+    session$setInputs(selected_experience_mode = list(mode = "denge", character = "selin", source = "welcome"))
+    session$flushReact()
+
+    sd <- session$userData$sd
+    expect_identical(shiny::isolate(sd$experience_mode), "denge")
+    expect_identical(shiny::isolate(sd$selected_character), "emre")
+  })
+})
+
+test_that("geçersiz mod seçimi hiçbir ayarı değiştirmez", {
+  skip_if_not_installed("shiny")
+  kayit <- new.env(); kayit$msgs <- list()
+  testthat::local_mocked_bindings(
+    runjs = function(code, ...) invisible(NULL),
+    delay = function(ms, expr) expr,
+    .package = "shinyjs"
+  )
+
+  shiny::testServer(.gozlemci_kur(kayit), {
+    # Gerçek oturumda ilk flush, kullanıcı seçiminden önce gerçekleşir.
+    session$flushReact()
+    session$setInputs(selected_experience_mode = list(mode = "uzay", source = "welcome"))
+    session$flushReact()
+
+    expect_false(isTRUE(session$userData$startup_screen_dismissed))
+    expect_null(shiny::isolate(session$userData$sd$experience_mode))
+    expect_false("updateSettingsMode" %in% names(kayit$msgs))
+  })
 })

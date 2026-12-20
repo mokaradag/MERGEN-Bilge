@@ -261,9 +261,6 @@ testthat::test_that("TTS, STT ve müzik state guardrail sözleşmeleri korunur",
   messaging_r <- .ux_guard_read_text("R/helpers_messaging.R")
   module_tts_r <- .ux_guard_read_text("R/module_tts.R")
   audio_guard_js <- .ux_guard_read_text("www/js/audio_lifecycle_guard.js")
-  intro_music_js <- .ux_guard_read_text("www/js/space_intro_music.js")
-  cinematic_js <- .ux_guard_read_text("www/js/explore_cinematic.js")
-  character_step_js <- .ux_guard_read_text("www/js/explore_character_step.js")
   visualizer_js <- .ux_guard_read_text("www/js/tts_visualizer.js")
   ai_expert_js <- .ux_guard_read_text("www/js/ai_expert_manager.js")
 
@@ -456,43 +453,11 @@ testthat::test_that("TTS, STT ve müzik state guardrail sözleşmeleri korunur",
       "window.MergenAudioLifecycle",
       "duckOwners",
       "activeDuckOwners",
-      "stopIntroBeforeMain",
       "cleanupTransient",
       "markAudio",
       "getAudioOwner"
     ),
     "Audio lifecycle sahiplik koruması sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    intro_music_js,
-    c(
-      "_failedTrackUrls",
-      "_consecutiveTrackErrors",
-      "_maxConsecutiveTrackErrors",
-      "_errorRetryDelay",
-      "fadeOutAndStop: function(callback)"
-    ),
-    "Intro müzik sonsuz hata döngüsü/handoff sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    cinematic_js,
-    c(
-      "dismissDeepSpace(function()",
-      "stopIntroBeforeMain",
-      "afterIntroStopped"
-    ),
-    "Cinematic intro-main müzik handoff sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    character_step_js,
-    c(
-      "sendSelectionToShiny",
-      "dismissDeepSpace(sendSelectionToShiny)"
-    ),
-    "Karakter seçim intro-main müzik handoff sözleşmesi eksik:"
   )
 
   testthat::expect_false(
@@ -553,22 +518,4 @@ testthat::test_that("reasoning panel ve chat scroll davranışı korunur", {
     ),
     "Input/stop/scroll sözleşmesi eksik:"
   )
-})
-
-testthat::test_that("Keşfet karakter adımı erişilebilir adı ve odağı günceller; iptal gönderim hatasında da tamamlanır", {
-  js <- .ux_guard_read_text("www/js/explore_character_step.js")
-  ui <- .ux_guard_read_text("R/module_startup_screen_ui.R")
-  testthat::expect_true(grepl('id = "cinematic-char-step-title"', ui, fixed = TRUE))
-  goster <- regmatches(js, regexpr("function showCharacterStep\\(\\) \\{[\\s\\S]*?\\n  \\}", js, perl = TRUE))
-  testthat::expect_length(goster, 1L)
-  testthat::expect_true(grepl("setDialogLabel('cinematic-char-step-title')", goster, fixed = TRUE))
-  testthat::expect_true(grepl("focusFirst(['.cinematic-char-btn.active'", goster, fixed = TRUE))
-  for (fn in c("showModeStep", "resetCharStep")) {
-    govde <- regmatches(js, regexpr(paste0("function ", fn, "\\(\\) \\{[\\s\\S]*?\\n  \\}"), js, perl = TRUE))
-    testthat::expect_length(govde, 1L)
-    testthat::expect_true(grepl("setDialogLabel('mode-modal-title')", govde, fixed = TRUE), info = fn)
-  }
-  iptal <- regmatches(js, regexpr("function cancelPendingSelection\\(\\) \\{[\\s\\S]*?\\n  \\}", js, perl = TRUE))
-  testthat::expect_length(iptal, 1L)
-  testthat::expect_true(grepl("try {\n        Shiny.setInputValue('explore_preheat_initial_greeting'", iptal, fixed = TRUE))
 })

@@ -2,11 +2,11 @@
 # Dosya Yolu: R/helpers_startup_lane.R
 # Açıklama: Başlangıç deneyimi şeridi (startup lane) çözümleme yardımcıları.
 #   İki şerit vardır:
-#     - "fast_lane"  : Hızlı Başlangıç. Sinematik giriş, medya ön yükleme ve
-#                      açılış müziği atlanır; kullanıcı doğrudan Ana Söyleşi'ye
-#                      iner. Özellik SİLİNMEZ; yalnızca açılış yükü ertelenir.
-#     - "rich_lane"  : Zengin Deneyim. Mevcut derin uzay girişi, Keşfet akışı,
-#                      deneyim modları ve medya ön yükleme davranışı korunur.
+#     - "fast_lane"  : Hızlı Başlangıç. Deneyim modu ekranı ve açılış müziği
+#                      atlanır; kullanıcı doğrudan Ana Söyleşi'ye iner.
+#                      Özellik SİLİNMEZ; yalnızca açılış yükü ertelenir.
+#     - "rich_lane"  : Zengin Deneyim. İlk açılışta deneyim modu ekranı
+#                      gösterilir; Söyleşi Yönetimi açılışta hazırlanır.
 #   Üçüncü değer "ask_once" bir şerit değildir: kayıtlı tercih yoksa ilk
 #   açılışta kullanıcıya tek seferlik şerit seçici gösterilmesini ifade eder.
 #
@@ -105,8 +105,8 @@ mergen_startup_lane_is_fast <- function(lane) {
 #' Hızlı Başlangıç hazır-olma sözleşmesi (istemci kapanış anahtarları)
 #' @description Hızlı şeritte açılış katmanı yalnızca sohbet kabuğunun
 #'   hazır olmasını bekler: bağlantı, kimlik ve Ana Söyleşi istemci
-#'   bileşenleri. Kayıtlı sohbetler, dosya indeksi, galeri ve medya ön
-#'   yüklemesi bu sözleşmenin PARÇASI DEĞİLDİR (arka planda sürebilir).
+#'   bileşenleri. Kayıtlı sohbetler, dosya indeksi ve galeri bu
+#'   sözleşmenin PARÇASI DEĞİLDİR (arka planda sürebilir).
 #'   www/js/app_loading.js içindeki FAST_LANE_REQUIRED listesi ile aynı
 #'   olmalıdır.
 #' @return Karakter vektörü (kontrol noktası anahtarları)
@@ -124,7 +124,6 @@ mergen_rich_lane_required_boot_keys <- function() {
     "auth_ready",
     "saved_chats_preview_ready",
     "file_index_ready",
-    "character_media_ready",
     "welcome_client_ready",
     "management_pages_ready"
   )

@@ -162,11 +162,11 @@ aiExpertHandlersInit <- function(input, session, values, settings_data,
     ""
   }
 
-  # Persona onaylandığı anda (Başlayalım düğmesi) kişisel karşılama önekini
-  # sentezlemeye başla ve seçilecek karşılama klibini tarayıcıya önden ısıt.
-  # Önek deterministiktir (LLM ÇAĞRILMAZ) ve statik karşılamayı asla
-  # geciktirmez; süre sınırını hibrit konuşma çalışma zamanı uygular.
-  # İptal edilen onay (Geri/Kapat/Esc) bekleyen önek sonucunu geçersiz kılar.
+  # Bütünleşik mod deneyim modu ekranında onaylandığı anda ("Başla") kişisel
+  # karşılama önekini sentezlemeye başla ve seçilecek karşılama klibini
+  # tarayıcıya önden ısıt. Önek deterministiktir (LLM ÇAĞRILMAZ) ve statik
+  # karşılamayı asla geciktirmez; süre sınırını hibrit konuşma çalışma zamanı
+  # uygular. cancel = TRUE bekleyen önek sonucunu geçersiz kılar.
   observeEvent(input$explore_preheat_initial_greeting, {
     req(is.list(input$explore_preheat_initial_greeting))
     req(identical(input$explore_preheat_initial_greeting$mode %||% "", "kesif"))

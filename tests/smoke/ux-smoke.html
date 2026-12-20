@@ -91,9 +91,10 @@
       var settings = raw ? JSON.parse(raw) : {};
 
       // Browser smoke gerçek Ana Söyleşi welcome ekranını test eder.
-      // Deep Space intro insan etkileşimi gerektirdiği için smoke sırasında atlanır.
-      settings.skip_intro = true;
-      // Kalıcı profilin Hızlı Başlangıç/seçici tercihi video testini değiştirmesin.
+      // Deneyim modu ekranı insan etkileşimi gerektirdiği için smoke sırasında
+      // seçim yapılmış sayılır (ekran gösterilmez).
+      settings.experience_mode_chosen = true;
+      // Kalıcı profilin Hızlı Başlangıç/seçici tercihi smoke akışını değiştirmesin.
       settings.startup_lane = "rich_lane";
 
       localStorage.setItem("mergen_settings", JSON.stringify(settings));

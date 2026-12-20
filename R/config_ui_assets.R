@@ -25,7 +25,6 @@ ui_asset_flatten_groups <- function(groups) {
 
 ui_asset_css_groups <- list(
   critical = c(
-    "css/fonts.css",
     "css/welcome_modern.css",
     "css/all.min.css",
     "css/model_selector.css",
@@ -81,9 +80,7 @@ ui_asset_css_groups <- list(
       "css/date_picker.css"
     ),
     navigation_and_tools = c(
-      "css/cinematic_intro.css",
-      "css/deep_space_intro.css",
-      "css/explore_cinematic.css",
+      "css/startup_mode_screen.css",
       "css/mcp_indicator.css",
       "css/file_manager.css",
       "css/history_saved_chats.css",
@@ -127,7 +124,6 @@ ui_asset_css_groups <- list(
       "css/admin_destek_analytics.css",
       "css/admin_yanit_analizi.css",
       "css/admin_documentation.css",
-      "css/explore_character_step.css",
       "css/surum_bilgilendirme.css",
       "css/ortak_oturumlar.css",
       "css/ortak_oturumlar_room.css",
@@ -177,18 +173,6 @@ ui_asset_js_groups <- list(
     "codemirror/addon/fold/xml-fold.js",
     "codemirror/addon/fold/markdown-fold.min.js"
   ),
-  threejs = c(
-    "lib/threejs/three.min.js",
-    "lib/threejs/OrbitControls.js",
-    "lib/threejs/CopyShader.js",
-    "lib/threejs/LuminosityHighPassShader.js",
-    "lib/threejs/Pass.js",
-    "lib/threejs/ShaderPass.js",
-    "lib/threejs/EffectComposer.js",
-    "lib/threejs/RenderPass.js",
-    "lib/threejs/UnrealBloomPass.js",
-    "lib/threejs/Lensflare.js"
-  ),
   sso = c(
     "js/sso_auth.js"
   ),
@@ -225,7 +209,6 @@ ui_asset_js_groups <- list(
       "js/audio_lifecycle_guard.js",
       "js/speech_controller.js",
       "js/stt_client.js",
-      "js/intro_animation.js",
       "js/tts_manager.js",
       "js/character_manager.js",
       "js/shortcuts_manager.js"
@@ -238,12 +221,8 @@ ui_asset_js_groups <- list(
       "js/summarization_tools.js",
       "js/process_tools.js",
       "js/chat_search_modal.js",
-      "js/deep_space_intro_earth_shader.js",
-      "js/deep_space_intro_solar.js",
-      "js/deep_space_intro_lifecycle.js",
-      "js/deep_space_intro.js",
       "js/mode_selection.js",
-      "js/explore_cinematic.js",
+      "js/startup_mode_screen.js",
       "js/settings_bolumler.js",
       "js/settings_tools.js",
       "js/settings_model_info.js",
@@ -259,9 +238,6 @@ ui_asset_js_groups <- list(
       "js/destek_yardim_chatbot.js",
       "js/health_dashboard.js",
       "js/admin_documentation.js",
-      "js/space_intro_music.js",
-      "js/explore_character_video.js",
-      "js/explore_character_step.js",
       "js/surum_bilgilendirme.js",
       "js/claude_code.js",
       "js/claude_code_streaming.js",
@@ -272,14 +248,13 @@ ui_asset_js_groups <- list(
   ))
 )
 
-ui_asset_deferred_js_groups <- c("threejs", "deferred")
+ui_asset_deferred_js_groups <- c("deferred")
 
 ui_asset_js_render_plan <- list(
   list(group = "diagnostics", defer = FALSE),
   list(group = "codemirror_core", defer = FALSE),
   list(group = "codemirror_modes", defer = FALSE),
   list(group = "codemirror_addons", defer = FALSE),
-  list(group = "threejs", defer = TRUE),
   list(group = "sso", defer = FALSE),
   list(group = "critical", defer = FALSE),
   list(group = "deferred", defer = TRUE)
@@ -297,17 +272,6 @@ ui_asset_js_order_rules <- list(
   c("codemirror/codemirror.min.js", "codemirror/addon/fold/foldcode.min.js"),
   c("codemirror/addon/mode/simple.min.js", "codemirror/mode/rust.min.js"),
   c("codemirror/addon/mode/simple.min.js", "codemirror/mode/dockerfile.min.js"),
-
-  c("lib/threejs/three.min.js", "lib/threejs/OrbitControls.js"),
-  c("lib/threejs/three.min.js", "lib/threejs/Pass.js"),
-  c("lib/threejs/Pass.js", "lib/threejs/ShaderPass.js"),
-  c("lib/threejs/Pass.js", "lib/threejs/RenderPass.js"),
-  c("lib/threejs/Pass.js", "lib/threejs/UnrealBloomPass.js"),
-  c("lib/threejs/ShaderPass.js", "lib/threejs/EffectComposer.js"),
-  c("lib/threejs/ShaderPass.js", "lib/threejs/UnrealBloomPass.js"),
-  c("lib/threejs/LuminosityHighPassShader.js", "lib/threejs/UnrealBloomPass.js"),
-  c("lib/threejs/three.min.js", "lib/threejs/EffectComposer.js"),
-  c("lib/threejs/three.min.js", "lib/threejs/UnrealBloomPass.js"),
 
   c("js/sso_auth.js", "js/utils.js"),
   c("js/utils.js", "js/encoding_utils.js"),
@@ -331,7 +295,6 @@ ui_asset_js_order_rules <- list(
   c("js/audio_lifecycle_guard.js", "js/stt_client.js"),
   c("js/audio_lifecycle_guard.js", "js/tts_manager.js"),
   c("js/audio_lifecycle_guard.js", "js/ai_expert_manager.js"),
-  c("js/audio_lifecycle_guard.js", "js/space_intro_music.js"),
   # Konuşma denetleyicisi (token kaydı + PCM oynatıcı) tüketicilerinden önce
   c("js/audio_lifecycle_guard.js", "js/speech_controller.js"),
   c("js/speech_controller.js", "js/tts_manager.js"),

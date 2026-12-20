@@ -94,10 +94,6 @@ html[data-theme="light"] .health-dashboard table tbody tr:hover {
   background: rgba(0, 48, 135, 0.04) !important;
 }
 
-/* .surum-modal-container (başlangıç ekranı Yenilikler modalı) bu gruptan
- * çıkarıldı: sinematik başlangıç yüzeyleri koyu-tema kilidiyle her zaman
- * koyu kalır. .destek-surum-container (Destek > Yenilikler sayfası) açık
- * temada okunur kalmaya devam eder. */
 html[data-theme="light"] .destek-surum-container {
   background: #ffffff !important;
   color: var(--color-text, #0f1c33) !important;
@@ -545,17 +541,6 @@ html[data-theme="light"] .destek-surum ul {
 html[data-theme="light"] .destek-surum ul li::marker {
   color: var(--mb-brand-accent, #FF5620) !important;
   font-weight: 700;
-}
-
-html[data-theme="light"] .version-badge {
-  background: linear-gradient(135deg, var(--mb-brand-primary, #003087) 0%, var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid var(--mb-brand-primary, #003087) !important;
-  border-radius: 999px;
-  font-weight: 700;
-  padding: 3px 12px;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-  box-shadow: 0 2px 6px rgba(0, 48, 135, 0.22);
 }
 
 html[data-theme="light"] #file_manager_module-clear_all {

@@ -43,16 +43,6 @@ ui_asset_ownership_zones <- list(
     guard_tests = c("tests/testthat/test-ui-asset-manifest-contract.R")
   ),
 
-  vendor_threejs = list(
-    title = "Three.js (vendor)",
-    owner_seam = "frontend_varlik",
-    css_groups = character(0),
-    js_groups = c("threejs"),
-    css = character(0),
-    js = character(0),
-    guard_tests = c("tests/testthat/test-ui-asset-manifest-contract.R")
-  ),
-
   vendor_ikon_fontlari = list(
     title = "İkon fontları (vendor, çevrimdışı)",
     owner_seam = "frontend_varlik",
@@ -92,7 +82,6 @@ ui_asset_ownership_zones <- list(
     css_groups = character(0),
     js_groups = character(0),
     css = c(
-      "css/fonts.css",
       "css/animations.css",
       "css/layout.css",
       "css/components.css",
@@ -224,29 +213,19 @@ ui_asset_ownership_zones <- list(
   ),
 
   karsilama_intro = list(
-    title = "Karşılama ekranı, intro ve persona deneyimi",
+    title = "Karşılama ekranı, deneyim modu ve persona",
     owner_seam = "kimlik_sso",
     css_groups = character(0),
     js_groups = character(0),
     css = c(
       "css/welcome_modern.css",
-      "css/cinematic_intro.css",
-      "css/deep_space_intro.css",
-      "css/explore_cinematic.css",
-      "css/quick_templates.css",
-      "css/explore_character_step.css"
+      "css/startup_mode_screen.css",
+      "css/quick_templates.css"
     ),
     js = c(
-      "js/intro_animation.js",
       "js/character_manager.js",
-      "js/deep_space_intro_earth_shader.js",
-      "js/deep_space_intro_solar.js",
-      "js/deep_space_intro_lifecycle.js",
-      "js/deep_space_intro.js",
       "js/mode_selection.js",
-      "js/explore_cinematic.js",
-      "js/explore_character_video.js",
-      "js/explore_character_step.js"
+      "js/startup_mode_screen.js"
     ),
     guard_tests = c(
       "tests/testthat/test-e2e-boot-welcome-regression.R",
@@ -273,8 +252,7 @@ ui_asset_ownership_zones <- list(
       "js/stt_client.js",
       "js/tts_manager.js",
       "js/ai_expert_manager.js",
-      "js/ai_expert_handlers.js",
-      "js/space_intro_music.js"
+      "js/ai_expert_handlers.js"
     ),
     guard_tests = c(
       "tests/testthat/test-e2e-media-audio-state-regression.R",
@@ -460,10 +438,6 @@ ui_asset_unmanifested_ownership <- list(
   "js/app_loading_lane.js" = list(
     owner_seam = "kimlik_sso",
     reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer (başlangıç şeridi çözümleyici + ilk açılış seçicisi)."
-  ),
-  "js/app_loading_media.js" = list(
-    owner_seam = "kimlik_sso",
-    reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer."
   ),
   # optional_in_checkout = TRUE: dosya yalnızca on-prem VM çalışma kopyasında
   # bulunur (renv.lock provenance deseni). Cloud checkout'unda yokluğu hata

@@ -3,9 +3,9 @@
 # Açıklama: R/module_tts_visualizer.R TTS görselleştirici modülünün DAVRANIŞSAL
 #           testleri. Bu dosya davranışsal olarak daha önce test edilmiyordu.
 #
-#           ttsVisualizerUI(): avatar/isim/canvas yapısı.
+#           ttsVisualizerUI(): avatar/isim/ses çubukları/durdur düğmesi yapısı.
 #           ttsVisualizerServer(): trigger/stop kapanışları "updateTTSVisualizer"
-#           custom message'ı gönderir; isim ve aksan rengi seçili personadan
+#           custom message'ı gönderir; ad, baş harf ve avatar seçili personadan
 #           türetilir (eski kimlikler normalize edilir). Mesajlar modül
 #           session_proxy'si yerine kök MockShinySession üzerinden yakalanır.
 #           Persona tek kaynağı helper_bootstrap.R ile yüklüdür. Ağ/DB/ses GEREKMEZ.
@@ -60,14 +60,17 @@
 # ------------------------------------------------------------------------------
 # UI yapısı
 # ------------------------------------------------------------------------------
-testthat::test_that("ttsVisualizerUI ad alanlı konteyner, avatar ve canvas üretir", {
+testthat::test_that("ttsVisualizerUI ad alanlı konteyner, avatar, ses çubukları ve durdur düğmesi üretir", {
   testthat::skip_if_not_installed("shiny")
   suppressMessages(library(shiny))
   env <- .source_tts_visualizer_for_test()
   html <- paste(as.character(env$ttsVisualizerUI("tv")), collapse = "\n")
   testthat::expect_true(grepl("tv-container", html, fixed = TRUE))
   testthat::expect_true(grepl("tv-char_avatar", html, fixed = TRUE))
-  testthat::expect_true(grepl("tts-canvas", html, fixed = TRUE))
+  testthat::expect_true(grepl("tts-cubuklar", html, fixed = TRUE))
+  testthat::expect_true(grepl('class="tts-dur"', html, fixed = TRUE))
+  # Canvas tabanlı parıltı animasyonu geri gelmemeli.
+  testthat::expect_false(grepl("<canvas", html, fixed = TRUE))
   testthat::expect_true(grepl("Seslendirmeyi durdur", html, fixed = TRUE))
   # Boş src yerine şeffaf 1x1 GIF data URI kullanılmalı.
   testthat::expect_true(grepl("data:image/gif;base64", html, fixed = TRUE))
@@ -92,9 +95,11 @@ testthat::test_that("trigger 'talking' durumu ve süreyi persona temasıyla gön
   testthat::expect_false(is.null(msg))
   testthat::expect_identical(msg$state, "talking")
   testthat::expect_identical(msg$duration, 7)
-  # İsim ve aksan rengi persona kaydından gelmeli (boş olmamalı).
-  testthat::expect_true(is.character(msg$name) && nzchar(msg$name))
-  testthat::expect_true(grepl("^#", msg$color))
+  # Ad, baş harf ve avatar persona kaydından gelmeli; renk gönderilmez.
+  testthat::expect_identical(msg$name, get_character_record("emre")$full_name)
+  testthat::expect_identical(msg$initial, toupper(substr(msg$name, 1, 1)))
+  testthat::expect_identical(msg$avatar, get_character_record("emre")$avatar)
+  testthat::expect_null(msg$color)
 })
 
 testthat::test_that("stop 'stop' durumunu gönderir", {
@@ -109,8 +114,8 @@ testthat::test_that("stop 'stop' durumunu gönderir", {
 # ------------------------------------------------------------------------------
 testthat::test_that("görselleştirici eski persona kimliğini normalize ederek isim türetir", {
   env <- .source_tts_visualizer_for_test()
-  # 'kayra' -> 'deniz' (göç sözleşmesi); deniz'in görünen adı gelmeli.
-  beklenen <- get_character_record(normalize_character_id("kayra"))$display_name
+  # 'kayra' -> 'deniz' (göç sözleşmesi); deniz'in tam adı gelmeli.
+  beklenen <- get_character_record(normalize_character_id("kayra"))$full_name
   rec <- .run_visualizer(env, "kayra", function(r) r$trigger(duration = 3))
   msg <- .last_visualizer_msg(rec)
   testthat::expect_identical(msg$name, beklenen)

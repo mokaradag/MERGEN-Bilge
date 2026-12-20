@@ -61,7 +61,6 @@ settingsInit <- function(session, parent_session = NULL) {
     ai_expert_talk_style    = "profesyonel",
     music_volume            = 0.3,
     experience_mode         = "odak",
-    show_intro_animation    = TRUE,
     # Başlangıç şeridi: fast_lane/rich_lane/ask_once (ask_once = seçici sor)
     startup_lane            = "ask_once",
     claude_code_timeout     = claude_code_config$timeout_seconds,
@@ -288,11 +287,6 @@ settingsInit <- function(session, parent_session = NULL) {
     if (!is.null(loaded$coding_deep_level) && loaded$coding_deep_level %in% c("low", "high")) {
       settings$coding_deep_level <- loaded$coding_deep_level
     }
-
-    # Giriş animasyonu ayarı
-    if (!is.null(loaded$skip_intro)) {
-      settings$show_intro_animation <- !isTRUE(loaded$skip_intro)
-    }
   }, ignoreInit = TRUE)
 
   # ---- Süreç Yönetimi akış seçimi kalıcılığı ----
@@ -456,7 +450,6 @@ settingsInit <- function(session, parent_session = NULL) {
     # localStorage'a kaydet
     to_save <- reactiveValuesToList(settings)
     to_save$experience_mode        <- settings$experience_mode
-    to_save$skip_intro             <- !isTRUE(settings$show_intro_animation)
     # Tema: settings$theme istemci olaylarıyla zaten senkronize. Yine de
     # geçersiz değerleri ayıklayıp saveSettings içine yalnızca onaylı
     # değerleri yaz. Belirsiz/eksik durumda anahtarı tamamen atla; bu
@@ -523,7 +516,6 @@ settingsInit <- function(session, parent_session = NULL) {
     settings$ai_expert_talk_style     <- "profesyonel"
     settings$music_volume             <- 0.3
     settings$experience_mode          <- "odak"
-    settings$show_intro_animation     <- TRUE
     # Şerit ask_once'a döner; sonraki açılışta seçici yeniden sorulur.
     settings$startup_lane             <- "ask_once"
     settings$image_size               <- "1024x1024"
@@ -617,8 +609,7 @@ settingsInit <- function(session, parent_session = NULL) {
       "enable_animations",
       "enable_widescreen",
       "enable_streaming",
-      "enable_followups",
-      "show_intro_animation"
+      "enable_followups"
     )
     for (input_id in reset_true_checkboxes) {
       updateCheckboxInput(session, paste0(ycfg_ns, input_id), value = TRUE)

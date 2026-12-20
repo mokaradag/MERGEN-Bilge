@@ -198,10 +198,10 @@
   )
 }
 
-#' Açılış grubu (Hızlı Başlangıç / Zengin Deneyim + giriş animasyonu)
-#' @description Başlangıç şeridi seçimi. Hızlı Başlangıç sinematik girişi,
-#'   açılış müziğini ve zengin medya ön yüklemesini atlar; Zengin Deneyim
-#'   sinematik açılışı korur. Tercih localStorage'a
+#' Açılış grubu (Hızlı Başlangıç / Zengin Deneyim)
+#' @description Başlangıç şeridi seçimi. Hızlı Başlangıç deneyim modu
+#'   ekranını ve açılış müziğini atlar; Zengin Deneyim ilk açılışta deneyim
+#'   modu ekranını gösterir ve sayfaları açılışta hazırlar. Tercih localStorage'a
 #'   (mergen_settings.startup_lane) kaydedilir ve bir sonraki açılışta
 #'   uygulanır. Saf UI; sunucu gözlemcisi R/module_settings_yapilandirma.R
 #'   içindedir.
@@ -220,25 +220,20 @@
             tags$span(class = "mb-secenek-ad", "Hızlı Başlangıç"),
             tags$span(
               class = "mb-secenek-aciklama",
-              "Doğrudan Ana Söyleşi açılır; zengin medya gerektiğinde yüklenir."
+              "Doğrudan Ana Söyleşi açılır; diğer sayfalar gerektiğinde yüklenir."
             )
           ),
           tagList(
             tags$span(class = "mb-secenek-ad", "Zengin Deneyim"),
             tags$span(
               class = "mb-secenek-aciklama",
-              "Sinematik açılış, Keşfet akışı ve deneyim modları."
+              "Çalışma modunuzu seçin; tüm sayfalar açılışta hazırlanır."
             )
           )
         ),
         choiceValues = list("fast_lane", "rich_lane"),
         selected = character(0)
       )
-    ),
-    mb_ayar_satir(
-      "Giriş animasyonu",
-      "Zengin Deneyim açılışında derin uzay girişini gösterir.",
-      mb_ayar_anahtar(ns("show_intro_animation"), "Giriş animasyonunu göster", TRUE)
     )
   )
 }

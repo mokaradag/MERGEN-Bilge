@@ -19,7 +19,7 @@ ui <- dashboardPage(
           span("MERGEN", class = "brand-text-primary"),
           span("Bilge", class = "brand-text-secondary")
         ),
-        span(class = "brand-sub", "Kurumsal Yapay Zekâ")
+        span(class = "brand-sub", "Bilginin ötesinde")
       ),
       span(class = "mb-topbar-motif", mb_hept_contour("masthead"))
     ),
@@ -145,7 +145,7 @@ ui <- dashboardPage(
     # SSO kimlik doğrulama katmanı (SSO_ENABLED=TRUE ise görünür)
     ssoAuthUI("sso_module"),
 
-    # Derin uzay giriş ekranı
+    # Deneyim modu ekranı (zengin şerit, yalnız ilk açılış)
     createStartupScreenUI(),
     
     # Geri bildirim modalı
@@ -183,13 +183,6 @@ ui <- dashboardPage(
                 condition = "!output.show_welcome_screen",
                 # Karakter avatarı, karakter adı ve model adını göster
                 uiOutput("current_model_display")
-              ),
-              conditionalPanel(
-                condition = "!output.show_welcome_screen",
-                div(
-                  class = "chat-stats",
-                  tags$span(class = "stat-item", textOutput("message_count", inline = TRUE))
-                )
               )
             ),
 

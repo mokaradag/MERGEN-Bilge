@@ -1695,7 +1695,7 @@ testthat::test_that("kimlik düşüp aynı kullanıcı dönse de eski nesle ait 
   sonuc <- new.env()
   shiny::testServer(function(input, output, session) {
     cizim <- 0L
-    session$userData$deep_space_dismissed <- TRUE
+    session$userData$startup_screen_dismissed <- TRUE
     values <- shiny::reactiveValues(show_welcome = TRUE, saved_chats = list())
     startupObserversInit(input = input, session = session, values = values,
                          render_welcome_screen = function(...) { cizim <<- cizim + 1L; invisible(NULL) },
@@ -1873,7 +1873,7 @@ testthat::test_that("giriş kapanmadan tamamlanan ön izleme bağlı karşılama
     session$setInputs(startup_lane_resolved = list(lane = "fast_lane"))
     session$setInputs(welcome_client_ready = list(fast_lane = TRUE))
     for (i in 1:5) later::run_now(0.02)
-    testthat::expect_false(isTRUE(session$userData$deep_space_dismissed))
+    testthat::expect_false(isTRUE(session$userData$startup_screen_dismissed))
     testthat::expect_identical(rec$gosterilen, "10")
     testthat::expect_identical(rec$preview, 1L)
     testthat::expect_identical(rec$full, 1L)

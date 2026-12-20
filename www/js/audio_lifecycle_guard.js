@@ -1,7 +1,7 @@
 // www/js/audio_lifecycle_guard.js
 // Dosya Yolu: www/js/audio_lifecycle_guard.js
-// Açıklama: TTS, STT, AI Uzman ve intro/main müzik geçişleri için küçük
-//           sahiplik tabanlı ses yaşam döngüsü koruması.
+// Açıklama: TTS, STT, AI Uzman ve arka plan müziği için küçük sahiplik
+//           tabanlı ses yaşam döngüsü koruması.
 
 (function() {
   'use strict';
@@ -131,30 +131,6 @@
     logThrottled('log', 'releaseAll:' + reason, ['releaseAll', reason || '']);
   }
 
-  function stopIntroBeforeMain(callback) {
-    var doneCalled = false;
-
-    function done() {
-      if (doneCalled) return;
-      doneCalled = true;
-      if (typeof callback === 'function') {
-        callback();
-      }
-    }
-
-    var intro = window.SpaceIntroMusic;
-    if (intro &&
-        typeof intro.isActive === 'function' &&
-        intro.isActive() &&
-        typeof intro.fadeOutAndStop === 'function') {
-      logThrottled('log', 'intro_handoff', ['intro music stopping before main music']);
-      intro.fadeOutAndStop(done);
-      return;
-    }
-
-    done();
-  }
-
   function markAudio(audio, owner) {
     if (audio && audio.dataset) {
       audio.dataset.mergenAudioOwner = normalizeOwner(owner);
@@ -183,7 +159,6 @@
     releaseMany: releaseMany,
     activeDuckOwners: ownerList,
     applyMusicDuckState: applyMusicDuckState,
-    stopIntroBeforeMain: stopIntroBeforeMain,
     markAudio: markAudio,
     getAudioOwner: getAudioOwner,
     cleanupTransient: cleanupTransient
@@ -209,4 +184,4 @@
       cleanupTransient('shiny_disconnected');
     });
   }
-})();
+})();

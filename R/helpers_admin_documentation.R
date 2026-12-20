@@ -116,14 +116,6 @@ admin_doc_registry <- function() {
       )
     ),
     list(
-      id = "varliklar", title = "Varlıklar", icon = "cubes",
-      docs = list(
-        belge("threejs_assets", "Three.js Yerel Dosyaları",
-              "www/lib/threejs/INDIRME_TALIMATLARI.md",
-              "Three.js yerel dosyalarının indirme talimatları.")
-      )
-    ),
-    list(
       id = "urun", title = "Ürün ve Davranış", icon = "compass",
       docs = list(
         belge("ai_rehber", "Asistan Davranış Rehberi", "ai_rehber.md",

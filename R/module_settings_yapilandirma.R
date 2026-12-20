@@ -208,15 +208,6 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
       session$sendCustomMessage("setMusicVolume", input$music_volume)
     }, ignoreInit = TRUE)
 
-    # Giriş animasyonu ayarı
-    observeEvent(input$show_intro_animation, {
-      settings$show_intro_animation <- isTRUE(input$show_intro_animation)
-      shinyjs::runjs(sprintf(
-        "try { var s = JSON.parse(localStorage.getItem('mergen_settings') || '{}'); s.skip_intro = %s; localStorage.setItem('mergen_settings', JSON.stringify(s)); } catch(e) {}",
-        tolower(as.character(!isTRUE(input$show_intro_animation)))
-      ))
-    }, ignoreInit = TRUE)
-
     # Görsel ayarları değişiklik observer'ları - sadece geçici değişkenleri güncelle
     observeEvent(input$image_size, {
       temp_image_size(input$image_size)

@@ -13,18 +13,22 @@
  *           TANIMLAMAYIN; mevcut kuralı genişletin.
  * ============================================================ */
 
-html[data-theme="light"] h1,
-html[data-theme="light"] h2,
-html[data-theme="light"] h3,
-html[data-theme="light"] h4,
-html[data-theme="light"] h5,
-html[data-theme="light"] h6 {
+/* Her iki temada lacivert kalan başlangıç yüzeyleri (.mb-lacivert-yuzey: şerit
+   seçici ve deneyim modu ekranı) kendi belirteçleriyle renklenir; genel açık
+   tema metin, etiket ve odak kuralları bu yüzeylere uygulanmaz.
+   :where() özgüllüğü değiştirmez. */
+html[data-theme="light"] h1:not(:where(.mb-lacivert-yuzey *)),
+html[data-theme="light"] h2:not(:where(.mb-lacivert-yuzey *)),
+html[data-theme="light"] h3:not(:where(.mb-lacivert-yuzey *)),
+html[data-theme="light"] h4:not(:where(.mb-lacivert-yuzey *)),
+html[data-theme="light"] h5:not(:where(.mb-lacivert-yuzey *)),
+html[data-theme="light"] h6:not(:where(.mb-lacivert-yuzey *)) {
   color: var(--color-text) !important;
 }
 
-html[data-theme="light"] p,
-html[data-theme="light"] span,
-html[data-theme="light"] div {
+html[data-theme="light"] p:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-lacivert-yuzey *)),
+html[data-theme="light"] span:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-lacivert-yuzey *)),
+html[data-theme="light"] div:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-lacivert-yuzey *)) {
   color: inherit;
 }
 
@@ -124,8 +128,8 @@ html[data-theme="light"] .selectize-control.single .selectize-input:after {
   border-top-color: var(--color-muted) !important;
 }
 
-html[data-theme="light"] label,
-html[data-theme="light"] .control-label {
+html[data-theme="light"] label:not(:where(.mb-lacivert-yuzey *)),
+html[data-theme="light"] .control-label:not(:where(.mb-lacivert-yuzey *)) {
   color: var(--color-text) !important;
 }
 
@@ -139,7 +143,7 @@ html[data-theme="light"] .radio input[type="radio"] {
   accent-color: var(--mb-brand-primary);
 }
 
-html[data-theme="light"] :focus-visible {
+html[data-theme="light"] :focus-visible:not(:where(.mb-lacivert-yuzey *)) {
   outline: 2px solid var(--mb-brand-primary) !important;
   outline-offset: 2px;
 }
@@ -237,22 +241,6 @@ html[data-theme="light"] #chat_input_wrapper:focus-within {
   background: #ffffff !important;
   border-color: var(--mb-brand-primary, #003087) !important;
   box-shadow: 0 0 0 3px rgba(0, 48, 135, 0.15), 0 12px 32px rgba(15, 28, 51, 0.12) !important;
-}
-
-html[data-theme="light"] .mode-modal {
-  background: #ffffff !important;
-  color: var(--color-text, #0f1c33) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-  box-shadow: 0 22px 52px rgba(15, 28, 51, 0.20) !important;
-}
-
-html[data-theme="light"] .mode-modal * {
-  color: inherit;
-}
-
-html[data-theme="light"] .mode-modal-overlay {
-  background: rgba(15, 28, 51, 0.55) !important;
-  backdrop-filter: blur(6px);
 }
 
 .highcharts-grid-line {

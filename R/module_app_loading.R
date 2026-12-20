@@ -8,7 +8,6 @@
 #     www/css/app_loading.css
 #     www/js/app_loading_lane.js
 #     www/js/app_loading.js
-#     www/js/app_loading_media.js
 #   Bu dosyalar derleme anında okunup ilk boyamada satır içine gömülür; bu
 #   sayede harici varlık yüklenmesini beklemeden ekran tutarlı görünür ve
 #   R dosyası küçük/okunabilir kalır. Bu varlıklar bilinçli olarak normal
@@ -169,10 +168,11 @@ app_loading_shell_gate_head_tags <- function() {
 }
 
 #' İlk açılış başlangıç şeridi seçicisi işaretlemesi
-#' @description Kayıtlı şerit tercihi yoksa gösterilen tam ekran, koyu temalı
-#'   iki kartlı seçici. Video, Three.js veya persona medyası GEREKTİRMEZ;
-#'   kartlar sade, ince çerçevelidir. Görünürlüğü
-#'   www/js/app_loading_lane.js yönetir (varsayılan gizli).
+#' @description Kayıtlı şerit tercihi yoksa gösterilen tam ekran seçici.
+#'   Deneyim modu ekranıyla (R/module_startup_screen_ui.R) aynı dili taşır:
+#'   büyük başlık ve ince çerçeveli seçenek satırları; satıra tıklamak
+#'   seçimi hemen uygular. Altta Görünüm (Koyu/Açık) seçimi bulunur. Görünürlüğü www/js/app_loading_lane.js yönetir
+#'   (varsayılan gizli).
 #' @return tags$div
 app_loading_lane_selector_ui <- function() {
   lane_card <- function(lane, title, desc, svg_path) {
@@ -182,7 +182,7 @@ app_loading_lane_selector_ui <- function() {
       role = "button",
       tabindex = "0",
       `aria-label` = paste0(title, ": ", desc),
-      tags$div(
+      tags$span(
         class = "mlane-card-icon",
         `aria-hidden` = "true",
         HTML(paste0(
@@ -191,14 +191,20 @@ app_loading_lane_selector_ui <- function() {
           'aria-hidden="true" focusable="false">', svg_path, '</svg>'
         ))
       ),
-      tags$h3(class = "mlane-card-title", title),
-      tags$p(class = "mlane-card-desc", desc)
+      tags$span(
+        class = "mlane-card-text",
+        tags$span(class = "mlane-card-title", title),
+        tags$span(class = "mlane-card-desc", desc)
+      ),
+      tags$span(class = "mlane-card-chevron", `aria-hidden` = "true", HTML(
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m9 6 6 6-6 6"/></svg>'
+      ))
     )
   }
 
   tags$div(
     id = "mergen-lane-select",
-    class = "mlane-overlay",
+    class = "mlane-overlay mb-lacivert-yuzey",
     hidden = "hidden",
     role = "dialog",
     `aria-modal` = "true",
@@ -210,29 +216,42 @@ app_loading_lane_selector_ui <- function() {
       } else {
         NULL
       },
-      tags$h2(id = "mlane-title", class = "mlane-title", "Başlangıç Deneyiminizi Seçin"),
+      tags$h2(id = "mlane-title", class = "mlane-title", tabindex = "-1",
+              "Nasıl başlamak istersiniz?"),
       tags$p(
         class = "mlane-subtitle",
-        "Tercihiniz kaydedilir; Ayarlar > Yapılandırma bölümünden dilediğinizde değiştirebilirsiniz."
+        "Tercihiniz kaydedilir; Ayarlar > Genel bölümünden dilediğinizde değiştirebilirsiniz."
       ),
       tags$div(
         class = "mlane-cards",
         lane_card(
           "fast_lane",
           "Hızlı Başlangıç",
-          "Doğrudan Ana Söyleşi'ye geç. Zengin medya ve diğer sayfalar gerektiğinde yüklenir.",
+          "Doğrudan Ana Söyleşi'ye geçin; diğer sayfalar gerektiğinde yüklenir.",
           '<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/>'
         ),
         lane_card(
           "rich_lane",
           "Zengin Deneyim",
-          "MERGEN Bilge'nin sinematik açılışını, Keşfet akışını ve gelişmiş deneyim modlarını kullan.",
+          "Çalışma modunuzu seçin; tüm sayfalar açılışta hazırlanır.",
           paste0(
-            '<circle cx="12" cy="12" r="8.2"/>',
-            '<path d="M12 3.8v2.2M12 18v2.2M3.8 12H6M18 12h2.2"/>',
-            '<path d="m14.6 9.4-1.7 3.5-3.5 1.7 1.7-3.5 3.5-1.7Z"/>'
+            '<circle cx="12" cy="12" r="3"/>',
+            '<circle cx="12" cy="12" r="6.5" opacity=".7"/>',
+            '<circle cx="12" cy="12" r="10" opacity=".4"/>'
           )
         )
+      ),
+      # İlk açılışta tema da sorulur; seçim uygulamanın temasını hemen değiştirir.
+      tags$div(
+        class = "mlane-gorunum", role = "group", `aria-labelledby` = "mlane-gorunum-ad",
+        tags$span(id = "mlane-gorunum-ad", class = "mlane-gorunum-ad", "Görünüm"),
+        lapply(list(c("dark", "Koyu"), c("light", "Açık")), function(t) {
+          tags$button(
+            type = "button", class = "mlane-tema", `data-tema` = t[[1]], `aria-pressed` = "false",
+            tags$span(class = "mlane-tema-ornek", `aria-hidden` = "true", tags$i(), tags$b()),
+            t[[2]]
+          )
+        })
       )
     )
   )
@@ -276,7 +295,6 @@ appLoadingUI <- function() {
           onerror = "this.parentNode.hidden = true;"
         )
       ),
-      tags$style(HTML(".deep-space-company-logo img { height: 32px; }")),
       tags$div(
         class = "alo-stage",
         if (exists("mb_brand_mark_svg", mode = "function")) {
@@ -312,8 +330,7 @@ appLoadingUI <- function() {
         jsonlite::toJSON(lane_env_default, auto_unbox = TRUE)
       ))),
       tags$script(HTML(app_loading_asset("js/app_loading_lane.js"))),
-      tags$script(HTML(app_loading_asset("js/app_loading.js"))),
-      tags$script(HTML(app_loading_asset("js/app_loading_media.js")))
+      tags$script(HTML(app_loading_asset("js/app_loading.js")))
     )
   )
 }

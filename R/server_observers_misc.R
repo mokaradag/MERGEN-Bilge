@@ -139,8 +139,7 @@ miscObserversInit <- function(input, output, session, values,
     adminDokumantasyonServer("admin_dokumantasyon_module")
   }, ignoreInit = FALSE)
 
-  # Araç şeridi: ileti sayısı ve açık söyleşinin başlığı (renderText kaçışlıdır).
-  output$message_count <- renderText({ paste(length(values$messages), "ileti") })
+  # Araç şeridi: açık söyleşinin başlığı (renderText kaçışlıdır).
   output$current_chat_title <- renderText({
     id <- values$current_chat_id
     baslik <- if (is.null(id)) NULL else values$saved_chats[[as.character(id)]]$title

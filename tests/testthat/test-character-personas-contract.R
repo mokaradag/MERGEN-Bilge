@@ -95,7 +95,7 @@ test_that("her persona uygulamanın beklediği tüm alanlara sahiptir", {
     "avatar", "image", "accent", "accent_hover", "accent_active",
     "selection_card_tr", "lore_tr", "style_tr", "profile_metrics",
     "signature_moves", "system_prompt_en", "parameters", "tts_voice",
-    "video_key", "music_key"
+    "music_key"
   )
 
   chars <- get_characters_data()
@@ -111,9 +111,9 @@ test_that("her persona uygulamanın beklediği tüm alanlara sahiptir", {
     expect_true(nzchar(persona$full_name))
     expect_true(nzchar(persona$display_name))
     expect_true(nzchar(persona$lore_tr))
-    # video_key ve music_key kimlikle aynı olmalı
-    expect_identical(persona$video_key, persona$id)
+    # music_key kimlikle aynı olmalı; kaldırılan video alanı geri gelmemeli
     expect_identical(persona$music_key, persona$id)
+    expect_false("video_key" %in% names(persona))
   }
 })
 
@@ -163,45 +163,37 @@ test_that("get_character_asset_paths yeni dizin yapısını kullanır", {
     expect_identical(paths$id, id)
     expect_identical(paths$avatar, paste0("characters/avatar/", id, "/avatar.png"))
     expect_identical(paths$image, paste0("characters/resim/", id, "/portrait.png"))
-    expect_identical(paths$video_dir, file.path("characters", "video", id))
     expect_identical(paths$music_dir, file.path("Karakter", id))
+    expect_null(paths$video_dir)
   }
 })
 
 test_that("get_character_asset_paths eski kimliği yeni yola taşır", {
   paths <- get_character_asset_paths("kayra")
   expect_identical(paths$id, "deniz")
-  expect_identical(paths$video_dir, file.path("characters", "video", "deniz"))
+  expect_identical(paths$music_dir, file.path("Karakter", "deniz"))
 })
 
 # --- Dizin yapısı ---
 
 test_that("yeni persona varlık dizinleri mevcut, eskileri kaldırılmış", {
   for (id in .new_persona_ids) {
-    for (t in c("intro", "loop", "select")) {
-      expect_true(
-        dir.exists(file.path(.personas_repo_root, "www", "characters", "video", id, t)),
-        info = paste0("www/characters/video/", id, "/", t, " mevcut olmalı")
-      )
-    }
     expect_true(dir.exists(file.path(.personas_repo_root, "www", "music", "Karakter", id)))
   }
 
   for (old_id in .old_character_ids) {
-    expect_false(
-      dir.exists(file.path(.personas_repo_root, "www", "characters", "video", old_id)),
-      info = paste0("Eski video klasörü www/characters/video/", old_id, " kaldırılmış olmalı")
-    )
     expect_false(dir.exists(file.path(.personas_repo_root, "www", "music", "Karakter", old_id)))
   }
 })
 
 # --- JavaScript statik sözleşmeleri ---
 
-test_that("explore_character_step.js varsayılan persona olarak emre kullanır", {
-  js_path <- file.path(.personas_repo_root, "www", "js", "explore_character_step.js")
-  js <- .read_file_bytes_safe(js_path)
-  expect_true(grepl("_selectedCharId = 'emre'", js, fixed = TRUE))
+test_that("deneyim modu ekranının yedek personası varsayılan persona olur", {
+  # startup_mode_screen.js kayıtlı persona yoksa ilk persona düğmesini seçer;
+  # düğmeler get_characters_data() sırasıyla üretilir.
+  expect_identical(get_characters_data()$styles[[1]]$id, CHARACTER_DEFAULT_ID)
+  js <- .read_file_bytes_safe(file.path(.personas_repo_root, "www", "js", "startup_mode_screen.js"))
+  expect_true(grepl("|| liste[0]", js, fixed = TRUE))
 })
 
 # --- Dokümantasyon ---

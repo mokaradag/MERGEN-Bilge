@@ -3,13 +3,14 @@
 # Açıklama: Başlangıç deneyimi şeridi (Hızlı Başlangıç / Zengin Deneyim)
 #           statik sözleşme testleri. İki şerit modelinin parçalarını korur:
 #
-#           1) İlk açılış şerit seçicisi: koyu, iki kartlı, medyasız
-#           2) Hızlı şerit: sohbet-kabuğu hazır-olma sözleşmesi; intro/medya/
-#              müzik atlanır; hiçbir özellik silinmez
-#           3) Zengin şerit: mevcut sinematik akış korunur; ilerleme ekranı
+#           1) İlk açılış şerit seçicisi: lacivert zemin, iki seçenek
+#              satırı, medyasız
+#           2) Hızlı şerit: sohbet-kabuğu hazır-olma sözleşmesi; mod ekranı ve
+#              açılış müziği atlanır; hiçbir özellik silinmez
+#           3) Zengin şerit: ilk açılışta deneyim modu ekranı; ilerleme ekranı
 #              alt-ilerleme/etkin-aşama metni kazanır
-#           4) Sinematik başlangıç yüzeyleri HER ZAMAN koyu (tema kilidi)
-#           5) Ayarlar entegrasyonu: Yapılandırma kartı + Kişiselleştirme notu
+#           4) Ayarlar entegrasyonu: Yapılandırma kartı + Kişiselleştirme notu
+#           5) Manifest ve varlık sahipliği kaydı
 #
 #           Testler statiktir: tarayıcı/DB/LLM/ağ GEREKMEZ. Dosyalar Windows
 #           VM güvenli bayt-okuma deseniyle taranır.
@@ -86,7 +87,8 @@ testthat::test_that("appLoadingUI ilk açılış şerit seçicisini iki kartla �
 
   # Kart açıklamaları (ürün metni)
   testthat::expect_true(grepl("Doğrudan Ana Söyleşi'ye geç", html, fixed = TRUE))
-  testthat::expect_true(grepl("sinematik açılışını", html, fixed = TRUE))
+  testthat::expect_true(grepl("Çalışma modunuzu seçin", html, fixed = TRUE))
+  testthat::expect_true(grepl("Nasıl başlamak istersiniz?", html, fixed = TRUE))
 
   # Klavye erişimi: kartlar buton rolü ve tabindex taşır
   testthat::expect_true(grepl('role="button"', html, fixed = TRUE))
@@ -139,13 +141,11 @@ testthat::test_that("app_loading_lane.js şerit çözümleme sözleşmesini uygu
   testthat::expect_true(.startup_lane_has(txt, "persist: true"))
   testthat::expect_true(.startup_lane_has(txt, "startup_lane_resolved"))
 
-  # Hızlı şeritte intro atlama sınıfları erken uygulanır; zengin şeride
-  # dönüldüğünde skip-intro yalnızca gerçek kullanıcı tercihi varsa korunur.
-  testthat::expect_true(.startup_lane_has(txt, "mergen-fast-lane"))
-  testthat::expect_true(.startup_lane_has(txt, "mergen-skip-intro"))
-  testthat::expect_true(.startup_lane_has(txt, "settingsSkipIntroEnabled"))
-  testthat::expect_true(.startup_lane_has(txt, "settings.skip_intro === true"))
-  testthat::expect_true(.startup_lane_has(txt, 'html.classList.remove("mergen-skip-intro")'))
+  # Hızlı şerit sınıfı erken uygulanır; kaldırılan giriş atlama sınıfı
+  # ve tercihi geri gelmemeli.
+  testthat::expect_true(.startup_lane_has(txt, 'html.classList.toggle("mergen-fast-lane", lane === "fast_lane")'))
+  testthat::expect_false(.startup_lane_has(txt, "mergen-skip-intro"))
+  testthat::expect_false(.startup_lane_has(txt, "skip_intro"))
 
   # Dış API yüzeyi
   testthat::expect_true(.startup_lane_has(txt, "window.MergenStartupLane"))
@@ -187,20 +187,16 @@ testthat::test_that("app_loading.js hızlı ve zengin şerit ilerleme sözleşme
   testthat::expect_true(.startup_lane_has(txt, "maybeFinishFastLane"))
   testthat::expect_true(.startup_lane_has(txt, "isFastLane"))
 
-  # Hızlı şeritte medya bandı ilerleme sözleşmesine dahil değildir
-  testthat::expect_true(.startup_lane_has(txt, "if (isFastLane()) return;"))
-
-  # Hızlı şeritte plan dışı kontrol noktaları (örn. ertelenen
-  # character_media_ready) yüzde/etiket ilerletemez; çubuk zengin medya
-  # bandına sıçrayamaz ve sohbet kabuğu aşamaları gölgelenemez (Codex P2).
+  # Hızlı şeritte plan dışı kontrol noktaları yüzde/etiket ilerletemez;
+  # sohbet kabuğu aşamaları gölgelenemez (Codex P2).
   testthat::expect_true(.startup_lane_has(
     txt, 'if (isFastLane() && typeof FAST_LANE_PCT[key] !== "number")'
   ))
 
-  # Zengin şerit alt-ilerleme sayaçları (ör. "4 / 12") ve etkin-aşama metni
-  testthat::expect_true(.startup_lane_has(txt, "reportMediaProgress(fraction, done, total)"))
-  testthat::expect_true(.startup_lane_has(txt, '" / "'))
+  # Uzun aşamalarda etkin-aşama metni; kaldırılan medya bandı geri gelmemeli.
   testthat::expect_true(.startup_lane_has(txt, "sürüyor"))
+  testthat::expect_false(.startup_lane_has(txt, "reportMediaProgress"))
+  testthat::expect_false(.startup_lane_has(txt, "character_media_ready"))
 
   # Seçici açıkken yalnızca boot-ready kapanışı ertelenir; ready=true
   # seçimi atlayıp kabuğu açamaz, ancak SSO/disconnect/watchdog emniyet
@@ -214,27 +210,7 @@ testthat::test_that("app_loading.js hızlı ve zengin şerit ilerleme sözleşme
   ))
 })
 
-testthat::test_that("app_loading_media.js hızlı şeritte ön yüklemeyi erteler, zengin şeridi korur", {
-  txt <- .read_repo_text_startup_lane("www/js/app_loading_media.js")
-
-  # Şerit çözümüne göre başlatma
-  testthat::expect_true(.startup_lane_has(txt, "startForLane"))
-  testthat::expect_true(.startup_lane_has(txt, "whenResolved"))
-  testthat::expect_true(.startup_lane_has(txt, "fast_lane_deferred"))
-
-  # Zengin şerit davranışı korunur: seri tam-tampon + tek yetkili handler
-  testthat::expect_true(.startup_lane_has(txt, "canplaythrough"))
-  testthat::expect_true(.startup_lane_has(txt, "loadExploreAllCharVideos"))
-  handler_kayit_sayisi <- length(gregexpr(
-    'addCustomMessageHandler("loadExploreAllCharVideos"', txt, fixed = TRUE
-  )[[1]])
-  testthat::expect_identical(handler_kayit_sayisi, 1L)
-
-  # Alt-ilerleme sayaçları ilerleme çubuğuna iletilir
-  testthat::expect_true(.startup_lane_has(txt, "reportMediaProgress(frac, bufferedCount, totalKnown)"))
-})
-
-testthat::test_that("başlangıç şeridi sunucu gözlemcisi çözümü işler ve hızlı şeritte medyayı erteler", {
+testthat::test_that("başlangıç şeridi sunucu gözlemcisi çözümü işler ve mod ekranı kararını bildirir", {
   lane_txt <- .read_repo_text_startup_lane("R/module_startup_lane.R")
 
   # Şerit gözlemcisi ve oturum durumu
@@ -242,9 +218,8 @@ testthat::test_that("başlangıç şeridi sunucu gözlemcisi çözümü işler v
   testthat::expect_true(.startup_lane_has(lane_txt, "session$userData$startup_lane"))
   testthat::expect_true(.startup_lane_has(lane_txt, "mergen_normalize_startup_lane"))
 
-  # Hızlı şeritte character_media_ready 'ertelendi' olarak işaretlenir
-  testthat::expect_true(.startup_lane_has(lane_txt, '"character_media_ready"'))
-  testthat::expect_true(.startup_lane_has(lane_txt, "deferred = TRUE"))
+  # Kaldırılan persona medyası kontrol noktası geri gelmemeli.
+  testthat::expect_false(.startup_lane_has(lane_txt, "character_media_ready"))
 
   # Yalnızca gerçek kullanıcı tercihleri (stored/selector) ayar durumuna
   # yazılır; env_default kalıcılaştırılmaz (Codex P2). Sunucu köprüsü de
@@ -258,9 +233,9 @@ testthat::test_that("başlangıç şeridi sunucu gözlemcisi çözümü işler v
   testthat::expect_true(.startup_lane_has(lane_js, "resolvedSource"))
   testthat::expect_true(.startup_lane_has(lane_js, 'resolvedSource = opts.source || "stored"'))
 
-  # Şerit çözülmeden intro kararı gönderilmez; hızlı şerit intro'yu atlar
+  # Şerit çözülmeden mod ekranı kararı gönderilmez; hızlı şerit ekranı atlar
   testthat::expect_true(.startup_lane_has(lane_txt, "window.MergenStartupLane"))
-  testthat::expect_true(.startup_lane_has(lane_txt, "lane === 'fast_lane' ? true"))
+  testthat::expect_true(.startup_lane_has(lane_txt, "lane !== 'fast_lane' && !!ekran && ekran.gerekliMi()"))
 
   # Başlangıç ekranı modülü şerit gözlemcilerini delege eder ve hızlı
   # şeritte açılış müziğini başlatmaz (katı varsayılan).
@@ -269,12 +244,8 @@ testthat::test_that("başlangıç şeridi sunucu gözlemcisi çözümü işler v
   testthat::expect_true(.startup_lane_has(screen_txt, "fast_lane_active"))
   testthat::expect_true(.startup_lane_has(screen_txt, "if (!fast_lane_active)"))
 
-  # Şerit kaynaklı atlama, kalıcı "Bir daha gösterme" (skip_intro/
-  # show_intro_animation) tercihine dönüştürülmez (Codex P2): eski onay
-  # kutusu senkronizasyonu yalnızca hızlı şerit AKTİF DEĞİLKEN yapılır.
-  guard_pos <- regexpr("if (!fast_lane_active) {", screen_txt, fixed = TRUE)
-  chk_pos <- regexpr('updateCheckboxInput(session, "settings_yapilandirma_module-show_intro_animation", value = FALSE)', screen_txt, fixed = TRUE)
-  testthat::expect_true(guard_pos > 0 && chk_pos > 0 && guard_pos < chk_pos)
+  # Kaldırılan giriş animasyonu ayarı geri gelmemeli.
+  testthat::expect_false(.startup_lane_has(screen_txt, "show_intro_animation"))
 })
 
 testthat::test_that("kayıtlı sohbet açılış yüklemesi şerit çözümüne kilitlidir", {
@@ -320,104 +291,61 @@ testthat::test_that("karşılama hazır-olma kontrolü yalnız çizilmiş DOM'u 
   testthat::expect_true(guard_pos > 0 && attempts_pos > 0 && guard_pos < attempts_pos)
 })
 
-testthat::test_that("karşılama iki şeritte de statiktir; derin uzay hızlı şeritte görünmez", {
+testthat::test_that("karşılama iki şeritte de statiktir", {
   # Karşılamada ağır medya yoktur; şeride özel karşılama kuralı gerekmez.
   css <- .read_repo_text_startup_lane("www/css/welcome_modern.css")
   testthat::expect_false(.startup_lane_has(css, "mergen-fast-lane"))
   testthat::expect_false(.startup_lane_has(css, "video"))
 
-  # Derin uzay sahnesi hızlı şeritte hiç görünmez
+  # Kaldırılan derin uzay sahnesinin açılış kuralları geri gelmemeli.
   loading_css <- .read_repo_text_startup_lane("www/css/app_loading.css")
-  testthat::expect_true(.startup_lane_has(loading_css, "html.mergen-fast-lane #deep-space-container"))
+  testthat::expect_false(.startup_lane_has(loading_css, "deep-space"))
 })
 
 # ------------------------------------------------------------------------------
-# 3) Zengin şerit korunumu (non-regression çapaları)
+# 3) Zengin şerit deneyim modu ekranı
 # ------------------------------------------------------------------------------
 
-testthat::test_that("zengin şerit sinematik akışı eksiksiz kalır", {
+testthat::test_that("zengin şerit deneyim modu ekranı üç modu, personayı ve görünümü sunar", {
   ui_txt <- .read_repo_text_startup_lane("R/module_startup_screen_ui.R")
 
-  # Keşfet butonu, skip-intro onay kutusu, sürüm rozeti/modali
-  testthat::expect_true(.startup_lane_has(ui_txt, '"explore-btn"'))
-  testthat::expect_true(.startup_lane_has(ui_txt, "KEŞFET"))
-  testthat::expect_true(.startup_lane_has(ui_txt, "skip-intro-checkbox"))
-  testthat::expect_true(.startup_lane_has(ui_txt, "Bir daha gösterme"))
-  testthat::expect_true(.startup_lane_has(ui_txt, "surum-modal-overlay"))
-
-  # Üç deneyim modu kartı (Odak / Dinamik / Bütünleşik) ve karakter adımı
+  testthat::expect_true(.startup_lane_has(ui_txt, "Nasıl çalışmak istersiniz?"))
   testthat::expect_true(.startup_lane_has(ui_txt, '"Odak"'))
   testthat::expect_true(.startup_lane_has(ui_txt, '"Dinamik"'))
   testthat::expect_true(.startup_lane_has(ui_txt, '"Bütünleşik"'))
-  testthat::expect_true(.startup_lane_has(ui_txt, "cinematic-character-step"))
+  testthat::expect_true(.startup_lane_has(ui_txt, '`aria-label` = "Asistan"'))
+  # Görünüm seçimi iki temayı sunar; seçim uygulama temasını değiştirir.
+  testthat::expect_true(.startup_lane_has(ui_txt, '"Görünüm"'))
+  testthat::expect_true(.startup_lane_has(ui_txt, 'tema_dugmesi("dark", "Koyu")'))
+  testthat::expect_true(.startup_lane_has(ui_txt, 'tema_dugmesi("light", "Açık")'))
+  js_txt <- .read_repo_text_startup_lane("www/js/startup_mode_screen.js")
+  testthat::expect_true(.startup_lane_has(js_txt, "window.MergenTheme.set(tema, { persist: true })"))
 
-  # Giriş müziği veri etiketi korunur
-  testthat::expect_true(.startup_lane_has(ui_txt, "intro-music-data"))
+  # Kaldırılan derin uzay, sürüm modalı ve "Bir daha gösterme" geri gelmemeli.
+  for (eski in c("explore-btn", "KEŞFET", "skip-intro-checkbox", "Bir daha gösterme",
+                 "surum-modal-overlay", "cinematic-character-step", "intro-music-data")) {
+    testthat::expect_false(.startup_lane_has(ui_txt, eski), info = eski)
+  }
 })
 
-# ------------------------------------------------------------------------------
-# 4) Sinematik başlangıç koyu-tema kilidi
-# ------------------------------------------------------------------------------
-
-testthat::test_that("theme_manager.js sinematik koyu-tema kilidini uygular", {
+testthat::test_that("tema yöneticisinde başlangıç için koyu-tema kilidi kalmaz", {
+  # Mod ekranı lacivert sahneyi kendi taşır; önizleme uygulama temasını izler.
   txt <- .read_repo_text_startup_lane("www/js/theme_manager.js")
-  testthat::expect_true(.startup_lane_has(txt, "holdCinematicDark"))
-  testthat::expect_true(.startup_lane_has(txt, "releaseCinematicDark"))
-  testthat::expect_true(.startup_lane_has(txt, "isCinematicDarkHeld"))
-  # Yaşam döngüsü sinyalleri body sınıflarından izlenir
-  testthat::expect_true(.startup_lane_has(txt, "deep-space-active"))
-  testthat::expect_true(.startup_lane_has(txt, "app-ready"))
-  # Kilit bırakılınca kullanıcı teması geri uygulanır (pendingTheme)
-  testthat::expect_true(.startup_lane_has(txt, "pendingTheme"))
-  # get() kilit sırasında GÖRSEL 'dark' yerine kullanıcı temasını raporlar;
-  # aksi halde mergen_theme_initial 'dark' bildirir ve sonraki kaydetme
-  # açık tema tercihini kaybederdi (Codex P2).
-  testthat::expect_true(.startup_lane_has(txt, "if (cinematicDarkHold && isValidTheme(pendingTheme))"))
-})
-
-testthat::test_that("sinematik başlangıç yüzeylerinde açık tema override'ı kalmaz", {
-  # Başlangıç mod seçim modalı: theme_light_* zincirinde light kuralı olmamalı
-  theme_files <- c(
-    "www/css/theme_light_core.css",
-    "www/css/theme_light_welcome.css",
-    "www/css/theme_light_chat.css",
-    "www/css/theme_light_modals.css",
-    "www/css/theme_light_bilge_yolac.css",
-    "www/css/theme_light_personalization.css",
-    "www/css/theme_light_pages.css"
-  )
-  for (f in theme_files) {
-    txt <- .read_repo_text_startup_lane(f)
-    testthat::expect_false(
-      .startup_lane_has(txt, 'html[data-theme="light"] .cinematic-modal'),
-      info = paste0(f, " sinematik başlangıç modalına light override uygulayamaz.")
-    )
-    testthat::expect_false(
-      .startup_lane_has(txt, 'html[data-theme="light"] .surum-modal-container'),
-      info = paste0(f, " başlangıç Yenilikler modalına light override uygulayamaz.")
-    )
+  for (eski in c("holdCinematicDark", "releaseCinematicDark", "deep-space-active", "pendingTheme")) {
+    testthat::expect_false(.startup_lane_has(txt, eski), info = eski)
   }
 
-  # Bileşen CSS'i: başlangıç rozeti/modalının açık tema kabuğu kaldırıldı
+  # Destek > Yenilikler SAYFASI rozetleri açık temada okunur kalmaya devam eder.
   surum_txt <- .read_repo_text_startup_lane("www/css/surum_bilgilendirme.css")
-  testthat::expect_false(
-    .startup_lane_has(surum_txt, 'html[data-theme="light"] .surum-modal-container')
-  )
-  testthat::expect_false(
-    .startup_lane_has(surum_txt, 'html[data-theme="light"] .deep-space-version-badge {')
-  )
-  testthat::expect_false(
-    .startup_lane_has(surum_txt, 'html[data-theme="light"] #surum-modal-content')
-  )
-  # Destek > Yenilikler SAYFASI rozetleri açık temada okunur kalmaya devam eder
-  # (CLAUDE.md 1E sözleşmesi): .destek-surum-tab light kuralları korunur.
   testthat::expect_true(
     .startup_lane_has(surum_txt, 'html[data-theme="light"] .destek-surum-tab')
   )
+  testthat::expect_false(.startup_lane_has(surum_txt, "surum-modal"))
+  testthat::expect_false(.startup_lane_has(surum_txt, "deep-space-version-badge"))
 })
 
 # ------------------------------------------------------------------------------
-# 5) Ayarlar entegrasyonu
+# 4) Ayarlar entegrasyonu
 # ------------------------------------------------------------------------------
 
 testthat::test_that("Yapılandırma Başlangıç Deneyimi kartını ve gözlemcisini içerir", {
@@ -482,7 +410,7 @@ testthat::test_that("Kişiselleştirme hızlı şeritte Deneyim Modu kartların�
 })
 
 # ------------------------------------------------------------------------------
-# 6) Manifest / varlık sahipliği
+# 5) Manifest / varlık sahipliği
 # ------------------------------------------------------------------------------
 
 testthat::test_that("şerit yardımcıları manifest ve varlık sahipliğinde kayıtlıdır", {
