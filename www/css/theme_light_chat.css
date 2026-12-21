@@ -38,6 +38,15 @@ html[data-theme="light"] .input-wrapper:focus-within {
     0 14px 36px -18px rgb(8 24 64 / 0.38);
 }
 
+/* Odak halkası düzenleyici kutusunda; metin alanında ikinci bir çerçeve ya da
+   anahat çizilmez (genel açık tema odak kuralları burada uygulanmaz). */
+html[data-theme="light"] .input-wrapper .chat-input:focus,
+html[data-theme="light"] .input-wrapper .chat-input:focus-visible {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
 html[data-theme="light"] .chat-search-modal {
   background: var(--color-surface, #ffffff) !important;
   color: var(--color-text, #0f1c33) !important;

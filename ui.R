@@ -164,7 +164,9 @@ ui <- dashboardPage(
 
     # --- Sekme İçerikleri (Tab Content) ---
     # Yan menüde tanımlanan her bir sekme için gösterilecek içerikler.
-    tabItems(
+    # Sayfalar tema belirteçleriyle renklenir: .mb-belirtec-yuzey genel açık
+    # tema metin kurallarını (theme_light_core.css) sayfa gövdelerinden kaldırır.
+    tagAppendAttributes(class = "mb-belirtec-yuzey", tabItems(
       # Ana Söyleşi Sekmesi (Çekirdek UI, modül değil)
       tabItem(
         tabName = "chat",
@@ -472,7 +474,7 @@ ui <- dashboardPage(
 
       # Sistem Durumu Sekmesi (Yönetici paneli altında)
       tabItem(tabName = "health", healthUI("health_module"))
-    ),
+    )),
     
     # JavaScript iletişimi için gizli girdiler (Hidden inputs)
     tags$div(

@@ -131,9 +131,8 @@ destekUI <- function(id, sayfa = "yardim") {
   }
 
   div(
-    # Sayfa yalnız tema belirteçleriyle renklenir (genel açık tema metin
-    # kurallarından muaf); merkez sayfası üst boşluğu ayrı sınıfla alır.
-    class = paste("destek-container mb-belirtec-yuzey", if (identical(sayfa, "yardim")) "destek-sayfa-yardim"),
+    # Merkez sayfası üst boşluğu ayrı sınıfla alır (sınıf adı sabit yazılır).
+    class = paste("destek-container", if (identical(sayfa, "yardim")) "destek-sayfa-yardim"),
     # Görünür sayfa adı üst çubuktadır; ekran okuyucu için sayfa başlığı.
     h1(class = "sr-only", baslik),
     div(

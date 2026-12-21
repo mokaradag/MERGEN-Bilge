@@ -30,7 +30,10 @@
   outline-offset: 0;
 }
 
-.dataTables_wrapper .dataTables_paginate .paginate_button {
+/* DT'nin kendi stil dosyası bizden sonra yüklenir ve rengi aynı özgüllükte
+   !important ile ezer (inherit / white / #666); öğe niteleyicisi (a) bu
+   kuralların belirteç renklerini korur. */
+.dataTables_wrapper .dataTables_paginate a.paginate_button {
   background: var(--color-surface) !important;
   border: 1px solid var(--color-border-strong) !important;
   color: var(--color-text-soft) !important;
@@ -40,21 +43,21 @@
   transition: background-color var(--transition-fast), color var(--transition-fast) !important;
 }
 
-.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+.dataTables_wrapper .dataTables_paginate a.paginate_button:hover {
   background: color-mix(in oklab, var(--color-selection-line) 10%, var(--color-surface)) !important;
   border-color: var(--color-selection-line) !important;
   color: var(--color-text) !important;
 }
 
-.dataTables_wrapper .dataTables_paginate .paginate_button.current,
-.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+.dataTables_wrapper .dataTables_paginate a.paginate_button.current,
+.dataTables_wrapper .dataTables_paginate a.paginate_button.current:hover {
   background: var(--color-selection-fill) !important;
   border-color: var(--color-selection-fill) !important;
   color: var(--color-selection-fg) !important;
 }
 
-.dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
-.dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover {
+.dataTables_wrapper .dataTables_paginate a.paginate_button.disabled,
+.dataTables_wrapper .dataTables_paginate a.paginate_button.disabled:hover {
   opacity: 0.5;
   background: var(--color-surface) !important;
   color: var(--color-text-dim) !important;

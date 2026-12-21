@@ -438,54 +438,9 @@ table.dataTable.admin-bos-tablo tbody tr {
   overflow-x: hidden !important;
 }
 
-.dataTables_wrapper .dataTables_filter input {
-  background: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-  border-radius: 8px !important;
-  padding: 8px 12px !important;
-}
-
-.dataTables_wrapper .dataTables_filter label {
-  color: var(--text-muted) !important;
-}
-
-.dataTables_wrapper .dataTables_info {
-  color: var(--text-muted) !important;
-  font-size: 13px !important;
-}
-
-.dataTables_wrapper .dataTables_paginate .paginate_button {
-  background: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-  border-radius: 6px !important;
-  margin: 0 2px !important;
-}
-
-.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-  background: var(--primary-color) !important;
-  color: white !important;
-  border-color: var(--primary-color) !important;
-}
-
-.dataTables_wrapper .dataTables_paginate .paginate_button.current {
-  background: var(--primary-color) !important;
-  color: white !important;
-  border-color: var(--primary-color) !important;
-}
-
-.dataTables_wrapper .dataTables_length select {
-  background: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-  border-radius: 6px !important;
-  padding: 4px 8px !important;
-}
-
-.dataTables_wrapper .dataTables_length label {
-  color: var(--text-muted) !important;
-}
+/* Tablo arama, sayfalama ve kayıt sayısı denetimleri datatables.css'te tema
+   belirteçleriyle tanımlıdır; bu dosya onları ezmez (sayfa-yerel yüklense de
+   kurallar tüm sayfalara yayılır). */
 
 .highcharts-background {
   fill: transparent !important;

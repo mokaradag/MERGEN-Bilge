@@ -132,15 +132,12 @@ testthat::test_that("Destek stil dosyaları sabit renk yerine tema belirteçleri
   }
 })
 
-testthat::test_that("belirteçle renklenen sayfalar genel açık tema metin kurallarından muaftır", {
-  css <- .destek_sade_oku("www/css/theme_light_core.css")
-  # Başlıklar ve satır içi metin genel kuralları .mb-belirtec-yuzey alt ağacını atlar;
-  # aksi halde soluk açıklamalar açık temada gövde rengine döner.
-  testthat::expect_match(css, 'html[data-theme="light"] h3:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *))', fixed = TRUE)
-  testthat::expect_match(css, 'html[data-theme="light"] span:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *))', fixed = TRUE)
-  # Destek kabı işaretlidir ve temel metin rengini belirteçten alır.
+testthat::test_that("Destek kabı temel metin rengini tema belirtecinden alır", {
+  # Genel açık tema metin muafiyeti (.mb-belirtec-yuzey) artık tüm sayfa
+  # gövdelerini kapsar; Destek kabı ayrıca işaretlenmez (bkz. sayfa gövdesi
+  # tema eşliği sözleşmesi).
   destek <- .destek_sade_oku("R/module_destek.R")
-  testthat::expect_match(destek, '"destek-container mb-belirtec-yuzey"', fixed = TRUE)
+  testthat::expect_false(grepl("mb-belirtec-yuzey", destek, fixed = TRUE))
   sayfa <- .destek_sade_oku("www/css/destek_page.css")
   testthat::expect_match(sayfa, "color: var(--color-text);", fixed = TRUE)
 })

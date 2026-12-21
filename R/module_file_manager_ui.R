@@ -175,7 +175,7 @@ fileManagerUI <- function(id) {
           h3("Yüklenen Dosyalar", class = "section-title"),
           div(
             id = ns("attach_rule_hint"),
-            style = "margin: 6px 0 12px 0; font-size: 12px; color: #a3a3a3;",
+            class = "files-secim-kurali",
             "Seçim kuralı: MCP açıkken yalnızca 1 dosya eklenebilir; kapalıyken birden fazla seçim yapabilirsiniz."
           ),
           DT::DTOutput(ns("files_table"))

@@ -118,8 +118,8 @@ html[data-theme="light"] #file_manager_page_header {
   padding: 0 !important;
   box-shadow: none !important;
   text-decoration: none !important;
-  color: var(--mb-brand-support-teal, #077780) !important;
-  font-weight: 600 !important;
+  color: var(--color-muted) !important;
+  font-weight: 500 !important;
   font-size: 14px !important;
   margin-left: 8px !important;
   letter-spacing: 0;
@@ -130,7 +130,7 @@ html[data-theme="light"] #file_manager_page_header {
 .gallery-month-group > h4,
 .saved-chats-month-group > h4,
 .image-gallery-month-group > h4 {
-  color: var(--mb-brand-support-teal, #077780) !important;
+  color: var(--color-text) !important;
   text-decoration: none !important;
   text-decoration-line: none !important;
   text-decoration-color: transparent !important;
@@ -162,7 +162,6 @@ html[data-theme="light"] .image-gallery-month-group h4 > span {
   vertical-align: middle;
   text-shadow: none !important;
   letter-spacing: 0.01em;
-  color: var(--mb-brand-support-teal, #077780) !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -177,15 +176,6 @@ html[data-theme="light"] .gallery-month-group .gallery-month-count {
   font-size: 14px !important;
   display: inline-block;
   vertical-align: middle;
-  color: var(--mb-brand-support-teal, #077780) !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-html[data-theme="light"] .saved-chats-month-count,
-html[data-theme="light"] .month-count-badge {
-  color: var(--mb-brand-support-teal, #077780) !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -196,7 +186,6 @@ html[data-theme="light"] .gallery-month-group > h4,
 html[data-theme="light"] .saved-chats-month-group > h4,
 html[data-theme="light"] .image-gallery-month-group > h4 {
   text-decoration-color: rgba(255, 86, 32, 0.55) !important;
-  color: var(--mb-brand-support-teal, #077780) !important;
   text-shadow: none !important;
   text-decoration: none !important;
 }

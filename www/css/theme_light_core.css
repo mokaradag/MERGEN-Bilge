@@ -16,9 +16,10 @@
 /* Her iki temada lacivert kalan başlangıç yüzeyleri (.mb-lacivert-yuzey: şerit
    seçici ve deneyim modu ekranı) kendi belirteçleriyle renklenir; genel açık
    tema metin, etiket ve odak kuralları bu yüzeylere uygulanmaz.
-   Tamamen tema belirteçleriyle renklenen sayfalar (.mb-belirtec-yuzey) de
-   genel başlık/metin rengi kurallarından muaftır; aksi halde soluk açıklama
-   ve grup başlıkları açık temada gövde rengine döner (koyu/açık eşliği bozulur).
+   Sayfa gövdeleri (.mb-belirtec-yuzey: ui.R'deki sekme kabı) tema
+   belirteçleriyle renklenir ve genel başlık/metin rengi kurallarından muaftır;
+   aksi halde soluk açıklama ve grup başlıkları açık temada gövde rengine
+   döner (koyu/açık eşliği bozulur). Açılır pencereler bu kabın dışındadır.
    :where() özgüllüğü değiştirmez. */
 html[data-theme="light"] h1:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
 html[data-theme="light"] h2:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
@@ -675,13 +676,6 @@ html[data-theme="light"] #bulk_upload_div .input-group .btn:hover {
   background: linear-gradient(135deg, var(--mb-brand-primary-alt, #002D7A) 0%, #001f54 100%) !important;
   border-color: #001f54 !important;
   box-shadow: 0 4px 12px rgba(0, 48, 135, 0.32) !important;
-}
-
-html[data-theme="light"] #bulk_upload_div input[type="text"][readonly],
-html[data-theme="light"] #bulk_upload_div .form-control[readonly] {
-  background-color: #ffffff !important;
-  border: 1px solid rgba(0, 48, 135, 0.20) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
 }
 
 html[data-theme="light"] #shiny-tab-health {

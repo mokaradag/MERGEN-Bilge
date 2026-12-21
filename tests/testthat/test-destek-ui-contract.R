@@ -61,8 +61,8 @@ testthat::test_that("destekUI 'yardim' sayfası Yardım Merkezi başlığını v
   for (grup in c("Bize ulaşın", "Bildir", "MERGEN Bilge")) {
     testthat::expect_match(html, sprintf('<h3 class="destek-grup-baslik">%s</h3>', grup), fixed = TRUE)
   }
-  # Sayfa tema belirteçleriyle renklenir; genel açık tema metin kuralları uygulanmaz.
-  testthat::expect_match(html, 'class="destek-container mb-belirtec-yuzey destek-sayfa-yardim"', fixed = TRUE)
+  # Merkez sayfası üst boşluğu ayrı ve sabit adlı sınıfla alır.
+  testthat::expect_match(html, 'class="destek-container destek-sayfa-yardim"', fixed = TRUE)
   # Merkez sayfasında dönüş bağlantısı olmaz.
   testthat::expect_false(grepl("destek-geri", html, fixed = TRUE))
 })
