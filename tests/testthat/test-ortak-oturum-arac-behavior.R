@@ -656,7 +656,7 @@ test_that("statik kablolama: oda UI/sunucu, üretim motoru ve JS köprüsü yeni
   # Sohbeti temizleme açık onay modalı olmadan çalışmaz.
   expect_true(grepl("oda_sohbet_temizle_onay", temizle_modul, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl("showModal", temizle_modul, fixed = TRUE, useBytes = TRUE))
-  expect_true(grepl(enc2utf8("Kalıcı Olarak Temizle"), temizle_modul, fixed = TRUE, useBytes = TRUE))
+  expect_true(grepl(enc2utf8("Kalıcı olarak temizle"), temizle_modul, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl("ortak_db_sohbet_temizle", temizle_modul, fixed = TRUE, useBytes = TRUE))
 
   yz_motor <- oku(file.path(repo_root, "R", "module_ortak_oturum_yz.R"))

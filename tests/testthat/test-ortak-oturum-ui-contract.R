@@ -77,7 +77,7 @@ test_that("davet paneli ve belge eylemleri sözleşmeli metinleri taşır", {
   expect_true(grepl("oo_davet_hiz_siniri_asildi_mi", davetler, fixed = TRUE, useBytes = TRUE))
 
   # E-posta otomatik gönderilmez; taslak modalı vardır.
-  expect_true(grepl(enc2utf8("E-posta Taslağını Aç"), davetler, fixed = TRUE, useBytes = TRUE))
+  expect_true(grepl(enc2utf8("E-posta taslağını aç"), davetler, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl("ortak_davet_eposta_taslak_href", davetler, fixed = TRUE, useBytes = TRUE))
 })
 

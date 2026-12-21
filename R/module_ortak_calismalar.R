@@ -333,8 +333,8 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
           )))
         ),
         footer = tagList(
-          actionButton(ns("bildirim_reddet"), "Reddet", class = "oo-oda-btn oo-oda-btn-tehlike"),
-          actionButton(ns("bildirim_sonra"), "Daha sonra", class = "oo-oda-btn"),
+          actionButton(ns("bildirim_reddet"), "Reddet", class = "oo-oda-btn oo-oda-btn-tehlike modal-footer-aside"),
+          actionButton(ns("bildirim_sonra"), "Daha sonra", class = "oo-oda-btn oo-oda-btn-sessiz"),
           actionButton(ns("bildirim_katil"), "Katıl", class = "oo-oda-btn oo-oda-btn-birincil",
                        `data-oo-bildirim-id` = as.character(ilk$BildirimID[1]))
         )
@@ -632,7 +632,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
           uiOutput(ns("yeni_paylasim_alani"))
         ),
         footer = tagList(
-          modalButton("Vazgeç"),
+          modalButton("İptal"),
           actionButton(ns("yeni_olustur"), "Oluştur", class = "oo-oda-btn oo-oda-btn-birincil")
         )
       ))
@@ -754,7 +754,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
           )
         },
         footer = tagList(
-          actionButton(ns("gecmis_kopya_atla"), "Boş başla", class = "oo-oda-btn"),
+          actionButton(ns("gecmis_kopya_atla"), "Boş başla", class = "oo-oda-btn oo-oda-btn-sessiz"),
           if (length(secenekler) > 0L) {
             actionButton(ns("gecmis_kopya_onayla"), "Kopyala ve odaya gir", class = "oo-oda-btn oo-oda-btn-birincil")
           }

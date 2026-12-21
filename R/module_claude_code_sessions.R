@@ -297,15 +297,16 @@ claudeCodeSessionsServer <- function(id,
         ),
         size = "l",
         easyClose = TRUE,
+        # Sessiz Kapat solda, birincil eylem sağda (ortak pencere düzeni).
         footer = tagList(
+          modalButton("Kapat"),
           if (!silinmis) {
             actionButton(
               ns("detail_resume"),
               label = tagList(icon("play"), span("Devam Et")),
               class = "btn-modern btn-primary"
             )
-          },
-          modalButton("Kapat")
+          }
         )
       ))
 
@@ -347,21 +348,18 @@ claudeCodeSessionsServer <- function(id,
     observeEvent(input$session_archive, {
       rv$pending_archive_id <- suppressWarnings(as.integer(input$session_archive))
 
+      # Sade onay: arşiv geri alınabilir olduğu için birincil (kırmızı değil) eylem.
       showModal(modalDialog(
-        title = tagList(icon("box-archive"), "Oturumu Arşivle"),
-        p(paste(
-          "Bu oturum arşivlenecek. Kalıcı geçmiş silinmez; oturum",
-          "'Arşiv' sekmesinde görünmeye devam eder."
+        title = "Oturum arşivlensin mi?",
+        tags$p(class = "modal-lead", paste(
+          "Kalıcı geçmiş silinmez; oturum 'Arşiv' sekmesinde görünmeye",
+          "devam eder."
         )),
         size = "s",
         easyClose = TRUE,
         footer = tagList(
-          actionButton(
-            ns("archive_confirm"),
-            label = tagList(icon("box-archive"), span("Arşivle")),
-            class = "btn-modern btn-danger"
-          ),
-          modalButton("Vazgeç")
+          modalButton("İptal"),
+          actionButton(ns("archive_confirm"), "Arşivle", class = "btn-modern btn-primary")
         )
       ))
     })
@@ -429,20 +427,16 @@ claudeCodeSessionsServer <- function(id,
       rv$pending_delete_id <- suppressWarnings(as.integer(input$session_delete))
 
       showModal(modalDialog(
-        title = tagList(icon("triangle-exclamation"), "Oturumu Kalıcı Sil"),
-        p(paste(
-          "Bu oturum ve tüm çalıştırma geçmişi KALICI olarak silinecek.",
-          "Bu işlem geri alınamaz."
+        title = "Oturum kalıcı olarak silinsin mi?",
+        tags$p(class = "modal-lead", paste(
+          "Oturum ve tüm çalıştırma geçmişi silinir. Bu işlem geri",
+          "alınamaz."
         )),
         size = "s",
         easyClose = TRUE,
         footer = tagList(
-          actionButton(
-            ns("delete_confirm"),
-            label = tagList(icon("trash"), span("Kalıcı Sil")),
-            class = "btn-modern btn-danger"
-          ),
-          modalButton("Vazgeç")
+          modalButton("İptal"),
+          actionButton(ns("delete_confirm"), "Kalıcı olarak sil", class = "btn-danger")
         )
       ))
     })

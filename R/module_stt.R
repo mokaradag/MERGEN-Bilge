@@ -71,7 +71,7 @@ sttServer <- function(id, parent_session, settings) {
 
     # Kimlik kaybında/değişiminde kabul kilitlenir, uçuştaki sonuçlar ve kuyruk
     # düşer, kayıt penceresi kapanır: sonraki yetkili deneme start_session()
-    # ile tarayıcı kaydedicisini baştan kurar (yarım kalmış "Devam Et" olmaz).
+    # ile tarayıcı kaydedicisini baştan kurar (yarım kalmış "Devam et" olmaz).
     # Gecikmeli initSTT yalnızca kendi açılışına aittir; kilit ya da yeni açılış
     # jetonu ilerletir, bayat geri çağrı başka sahibin modalında mikrofonu açmaz.
     stt_acilis_jetonu <- 0L
@@ -270,87 +270,54 @@ sttServer <- function(id, parent_session, settings) {
                            "xlarge" = "stt-font-xlarge",
                            "stt-font-medium")
 
+      # Sade pencere: başlık + tek satır açıklama, persona ve ses çubuklu durum
+      # satırı, metin alanı; alt satırda kayıt eylemleri solda, "İptal" ve
+      # "Gönder" sağda. Ses düzeyi beş çubukla gösterilir (dalga çizimi yok).
       showModal(modalDialog(
         id = ns("stt_modal"),
-        # Sade başlık: renk ve yazı tipi ortak modal biçiminden gelir
-        title = tags$span(
-          class = "stt-modal-header",
-          tags$i(class = "fas fa-microphone-lines", `aria-hidden` = "true"),
-          "Sesli İletişim"
+        title = "Sesli giriş",
+        footer = tagList(
+          div(
+            class = "modal-footer-aside stt-kayit-eylemleri",
+            actionButton(ns("toggle_record_btn"), "Durdur", icon = icon("stop"), class = "btn-stt-record recording"),
+            actionButton(ns("clear_btn"), "Temizle", class = "btn-stt-clear"),
+            if (!is.null(onceki_ret)) actionButton(ns("onceki_btn"), "Önceki metni getir", class = "btn-stt-clear")
+          ),
+          actionButton(ns("dismiss_btn"), "İptal", class = "btn-stt-cancel"),
+          actionButton(ns("accept_btn"), "Gönder", class = "btn-stt-confirm")
         ),
-        footer = NULL,
-        size = "l",
+        size = "m",
         easyClose = FALSE,
         fade = TRUE,
         class = "stt-modal-dialog",
 
+        tags$p(class = "modal-lead", "Konuşun; sözleriniz metne dönüşür. Göndermeden önce düzenleyebilirsiniz."),
+
+        # Durum satırı: persona, ses çubukları, durum ve süre
         div(
-          class = "stt-modal-body",
+          class = "stt-visualizer-wrapper",
+          # Persona görseli yoksa kırık resim yerine yalnız ad görünür
+          tags$img(src = char_info$image, class = "stt-avatar", alt = "",
+                   onerror = "this.hidden = true;"),
+          tags$span(class = "stt-char-name", char_info$display_name),
+          tags$span(id = ns("stt_bars"), class = "stt-cubuklar", `aria-hidden` = "true",
+                    tags$i(), tags$i(), tags$i(), tags$i(), tags$i()),
+          tags$span(id = ns("stt_status"), class = "stt-status recording", role = "status", "Dinleniyor"),
+          tags$span(id = ns("stt_timer"), class = "stt-sure", "00:00")
+        ),
 
-          # --- YENİ GÖRSELLEŞTİRİCİ ALANI ---
-          div(
-            class = "stt-visualizer-wrapper",
-
-            # Sol: Modern Dalga Formu
-            div(
-              class = "stt-vis-canvas-container",
-              tags$canvas(id = ns("visualizer_canvas"))
-            ),
-
-            # Sağ: Karakter Bilgi Paneli (Boşluğu doldurur)
-            div(
-              class = "stt-vis-info-panel",
-              div(
-                class = "stt-char-badge",
-                # Persona görseli yoksa kırık resim yerine yalnız ad görünür
-                tags$img(src = char_info$image, class = "stt-avatar", alt = "",
-                         onerror = "this.hidden = true;"),
-                div(
-                  class = "stt-char-text",
-                  div(class = "stt-char-name", char_info$display_name),
-                  # Tek durum satırı: kayıt sırasında kırmızı nokta, duraklatınca gri
-                  div(id = ns("stt_status"), class = "stt-status recording", role = "status", "Mikrofon Açık")
-                )
-              ),
-              # Teknik veriler
-              div(
-                class = "stt-tech-stats",
-                div(id = ns("stt_timer"), class = "stt-stat-item", icon("clock"), "00:00"),
-                div(id = ns("stt_db_indicator"), class = "stt-stat-item", icon("wave-square"), "-Inf dB")
+        div(
+          class = "stt-editor-container",
+          div(class = font_class, # Font sınıfı buraya uygulanır
+              textAreaInput(
+                ns("transcribed_text"),
+                label = NULL,
+                value = "",
+                placeholder = "Konuşmanız burada metne dönüşecek…",
+                width = "100%",
+                rows = 6,
+                resize = "vertical"
               )
-            )
-          ),
-
-          # --- METİN ALANI ---
-          div(
-            class = "stt-editor-container",
-            div(class = font_class, # Font sınıfı buraya uygulanır
-                textAreaInput(
-                  ns("transcribed_text"),
-                  label = NULL,
-                  value = "",
-                  placeholder = "Konuşmanız burada metne dönüşecek...",
-                  width = "100%",
-                  rows = 6,
-                  resize = "vertical"
-                )
-            )
-          ),
-
-          # --- KONTROLLER ---
-          div(
-            class = "stt-controls",
-            div(
-              class = "stt-controls-left",
-              if (!is.null(onceki_ret)) actionButton(ns("onceki_btn"), "Önceki metni getir", class = "btn-stt-clear"),
-              actionButton(ns("clear_btn"), "Temizle", class = "btn-stt-clear"),
-              actionButton(ns("toggle_record_btn"), "Durdur", icon = icon("stop"), class = "btn-stt-record recording")
-            ),
-            div(
-              class = "stt-controls-right",
-              actionButton(ns("dismiss_btn"), "İptal", class = "btn-stt-cancel"),
-              actionButton(ns("accept_btn"), "Onayla ve Gönder", class = "btn-stt-confirm")
-            )
           )
         )
       ))
@@ -363,9 +330,8 @@ sttServer <- function(id, parent_session, settings) {
       shinyjs::delay(500, {
         if (identical(acilis_jetonu, stt_acilis_jetonu) && stt_yetkili()) {
           session$sendCustomMessage("initSTT", list(
-            canvasId = ns("visualizer_canvas"),
+            barsId = ns("stt_bars"),
             timerId = ns("stt_timer"),
-            dbId = ns("stt_db_indicator"),
             nsPrefix = id
           ))
         }
@@ -415,19 +381,19 @@ sttServer <- function(id, parent_session, settings) {
         # Temizle/İptal/Yeni Oturum akışlarında yapılır (kullanıcı bilerek
         # vazgeçtiği için).
 
-        updateActionButton(session, "toggle_record_btn", label = "Devam Et", icon = icon("microphone"))
+        updateActionButton(session, "toggle_record_btn", label = "Devam et", icon = icon("microphone"))
         shinyjs::runjs(sprintf("$('#%s').removeClass('recording').addClass('paused');", ns("toggle_record_btn")))
         shinyjs::runjs(sprintf("window.STT_Client.stopRecording('%s');", id))
         shinyjs::runjs(sprintf("$('#%s').text('Duraklatıldı').removeClass('recording').addClass('paused');", ns("stt_status")))
         shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').addClass('paused-mode');"))
       } else {
-        # --- BAŞLATMA İŞLEMİ (Devam Et) ---
+        # --- BAŞLATMA İŞLEMİ (Devam et) ---
         if (!stt_yetkili()) {
           stt_kilitle()
           showNotification("Sesli giriş için oturum kimliği doğrulanmalıdır.", type = "warning", duration = 6)
           return(invisible(NULL))
         }
-        # Kilitlenen açılış "Devam Et" ile canlanmaz; yeni açılış start_session() ister.
+        # Kilitlenen açılış "Devam et" ile canlanmaz; yeni açılış start_session() ister.
         if (isTRUE(stt_kilitli)) return(invisible(NULL))
         # Duraklatma sırasında kullanıcı metin alanını elle düzenlemiş olabilir;
         # devam etmeden önce sunucu geçmişini görünen metinle eşitle. Duraklama
@@ -444,7 +410,7 @@ sttServer <- function(id, parent_session, settings) {
         updateActionButton(session, "toggle_record_btn", label = "Durdur", icon = icon("stop"))
         shinyjs::runjs(sprintf("$('#%s').removeClass('paused').addClass('recording');", ns("toggle_record_btn")))
         shinyjs::runjs(sprintf("window.STT_Client.startRecording('%s');", id))
-        shinyjs::runjs(sprintf("$('#%s').text('Mikrofon Açık').removeClass('paused').addClass('recording');", ns("stt_status")))
+        shinyjs::runjs(sprintf("$('#%s').text('Dinleniyor').removeClass('paused').addClass('recording');", ns("stt_status")))
         shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').removeClass('paused-mode');"))
       }
     })
@@ -568,7 +534,7 @@ sttServer <- function(id, parent_session, settings) {
       error = function(e) {
         cat("[STT] Parça gönderimi başarısız:", conditionMessage(e), "\n")
         # Sessiz kayıp yerine görünür uyarı: kullanıcı aksi hâlde eksik metni
-        # fark etmeden "Onayla ve Gönder" diyebiliyordu.
+        # fark etmeden "Gönder" diyebiliyordu.
         showNotification(
           "Ses işleme başlatılamadı; bir parça metne eklenmedi.",
           type = "warning",
@@ -582,7 +548,7 @@ sttServer <- function(id, parent_session, settings) {
         # Aksi hâlde flush_completed_stt_chunks() beklediği anahtarı hiç
         # göremiyor, next_append_seq o numarada kilitleniyor ve sonraki tüm
         # parçalar metin alanına hiç yazılmıyordu (kullanıcı konuşmaya devam
-        # ediyor, hiçbir metin görmüyor, "Onayla ve Gönder" boş metin üretiyor).
+        # ediyor, hiçbir metin görmüyor, "Gönder" boş metin üretiyor).
         if (identical(dispatch_gen, isolate(rv$transcribe_gen))) {
           completed <- isolate(rv$completed_stt_chunks)
           completed[[as.character(chunk_seq)]] <- ""
@@ -592,7 +558,7 @@ sttServer <- function(id, parent_session, settings) {
 
         rv$pending_stt_chunks <- max(0L, isolate(rv$pending_stt_chunks) - 1L)
         # Promise dalları gibi: son bekleyen parça düştüğünde onaylama akışı
-        # tamamlanmalı; aksi hâlde "Onayla ve Gönder" kalıcı kilitli kalıyordu.
+        # tamamlanmalı; aksi hâlde "Gönder" kalıcı kilitli kalıyordu.
         if (isTRUE(isolate(rv$accept_after_pending)) &&
             isolate(rv$pending_stt_chunks) == 0L) {
           finish_accept()

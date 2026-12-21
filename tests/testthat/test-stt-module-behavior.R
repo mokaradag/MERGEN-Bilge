@@ -107,10 +107,12 @@ test_that("start_session: modal-active 'true' yayını ve ns önekli initSTT mes
 
       session$returned$start_session()
 
-      # initSTT mesajı doğru ns öneki ve canvas id'siyle gitmeli.
+      # initSTT mesajı doğru ns öneki ve ses çubuğu kabı id'siyle gitmeli.
       expect_true("initSTT" %in% names(kayit$msgs))
       expect_equal(kayit$msgs$initSTT$nsPrefix, "stt")
-      expect_equal(kayit$msgs$initSTT$canvasId, "stt-visualizer_canvas")
+      expect_equal(kayit$msgs$initSTT$barsId, "stt-stt_bars")
+      expect_null(kayit$msgs$initSTT$canvasId)
+      expect_null(kayit$msgs$initSTT$dbId)
 
       # Modal açıldığında stt_modal_active TRUE yayını yapılmalı.
       aktif_kod <- kayit$codes[grepl("stt_modal_active", kayit$codes, fixed = TRUE)]

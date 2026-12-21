@@ -402,13 +402,13 @@ moduleServer(id, function(input, output, session) {
       } else if (input$file_action$action == "delete") {
         module_values$file_id_to_delete <- info$id
         showModal(modalDialog(
-          title = "Dosyayı Sil",
-          paste0("'", info$name, "' adlı dosyayı silmek istediğinizden emin misiniz?"),
+          title = "Dosya silinsin mi?",
+          tags$p(class = "modal-lead", paste0("'", info$name, "' kalıcı olarak silinir.")),
           footer = tagList(
-            actionButton(ns("confirm_delete_file"), "Evet, Sil", class = "btn-modern btn-danger"),
-            modalButton("İptal", icon = icon("ban"))
+            modalButton("İptal"),
+            actionButton(ns("confirm_delete_file"), "Sil", class = "btn-danger")
           ),
-          easyClose = TRUE
+          size = "s", easyClose = TRUE
         ))
       }
     }, ignoreInit = TRUE)
@@ -465,13 +465,13 @@ moduleServer(id, function(input, output, session) {
       if (nrow(module_values$files) == 0) return(showToast(session, "Temizlenecek dosya yok.", "info"))
       module_values$temizlik_nesli <- fm_owner_generation(session)  # onay açıldığı kimliğe bağlıdır
       showModal(modalDialog(
-        title = "Tüm Dosyaları Temizle",
-        "Tüm yüklenmiş dosyaları silmek istediğinizden emin misiniz?",
+        title = "Tüm dosyalar silinsin mi?",
+        tags$p(class = "modal-lead", "Yüklediğiniz tüm dosyalar kalıcı olarak silinir."),
         footer = tagList(
-          actionButton(ns("confirm_clear_files"), "Evet, Tümünü Sil", class = "btn-modern btn-danger"),
-          modalButton("İptal", icon = icon("ban"))
+          modalButton("İptal"),
+          actionButton(ns("confirm_clear_files"), "Tümünü sil", class = "btn-danger")
         ),
-        easyClose = TRUE
+        size = "s", easyClose = TRUE
       ))
     })
 

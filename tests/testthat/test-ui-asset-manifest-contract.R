@@ -192,8 +192,9 @@ test_that("UI CSS katman/kaskad sıra kuralları manifest düzeyinde doğrulanı
   expect_true("css/theme_tokens.css -> css/theme_light_core.css" %in% rule_keys)
   expect_true("css/theme_light_core.css -> css/theme_light_welcome.css" %in% rule_keys)
   expect_true("css/theme_light_welcome.css -> css/theme_light_chat.css" %in% rule_keys)
-  expect_true("css/theme_light_chat.css -> css/theme_light_modals.css" %in% rule_keys)
-  expect_true("css/theme_light_modals.css -> css/theme_light_bilge_yolac.css" %in% rule_keys)
+  expect_true("css/theme_light_chat.css -> css/theme_light_bilge_yolac.css" %in% rule_keys)
+  # Kaldırılan açık tema pencere katmanı sıra kurallarında yer almaz.
+  expect_false(any(grepl("theme_light_modals", rule_keys, fixed = TRUE)))
   expect_true("css/theme_light_bilge_yolac.css -> css/theme_light_personalization.css" %in% rule_keys)
   expect_true("css/theme_light_personalization.css -> css/theme_light_pages.css" %in% rule_keys)
   expect_true("css/theme_light_pages.css -> css/brand_title.css" %in% rule_keys)
@@ -238,7 +239,6 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/theme_light_core.css",
     "css/theme_light_welcome.css",
     "css/theme_light_chat.css",
-    "css/theme_light_modals.css",
     "css/theme_light_bilge_yolac.css",
     "css/theme_light_personalization.css",
     "css/theme_light_pages.css",

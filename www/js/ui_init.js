@@ -47,4 +47,20 @@ $(document).ready(function() {
 
   // Uygulama başlığı; sekme simgesi ui.R'deki statik marka işaretidir.
   document.title = 'MERGEN Bilge';
+
+  // "Sade pencere": başlıklı ve Esc/perde ile zaten kapanabilen Shiny
+  // pencerelerine küçük yuvarlak kapat düğmesi eklenir. Sunucu kararı
+  // bekleyen pencereler (data-keyboard="false") olduğu gibi kalır.
+  $(document).on('show.bs.modal', '#shiny-modal', function() {
+    if (this.getAttribute('data-keyboard') === 'false') return;
+    const baslik = this.querySelector('.modal-header');
+    if (!baslik || baslik.querySelector('.close')) return;
+    const kapat = document.createElement('button');
+    kapat.type = 'button';
+    kapat.className = 'close';
+    kapat.setAttribute('data-dismiss', 'modal');
+    kapat.setAttribute('aria-label', 'Kapat');
+    kapat.textContent = '\u00d7';
+    baslik.appendChild(kapat);
+  });
 });

@@ -16,13 +16,15 @@
   overflow: auto !important;
 }
 
-/* Klavye kısayolları penceresi: ortak modal yüzeyi, sakin tuş etiketleri */
+/* Klavye kısayolları penceresi ("Sade pencere"): ortak modal kabuğuyla aynı
+   kart, yumuşak lacivert perde, küçük yuvarlak kapat ve sakin tuş etiketleri */
 .shortcuts-backdrop {
   position: fixed;
   inset: 0;
   z-index: 9999;
   background: oklch(18% 0.03 262 / 0.5);
-  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 .shortcuts-modal {
@@ -30,21 +32,55 @@
   top: 50%;
   left: 50%;
   z-index: 10000;
-  width: min(440px, calc(100vw - 32px));
-  padding: 20px 22px 18px;
+  width: min(460px, calc(100vw - 32px));
+  padding: 22px 24px 18px;
   transform: translate(-50%, -50%);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: 16px;
   background: var(--color-surface);
   box-shadow: var(--shadow-elevated);
-  color: var(--color-text);
+  color: var(--color-text-soft);
 }
 
 .shortcuts-title {
-  margin: 0 0 12px;
+  margin: 0;
+  padding-right: 40px;
   color: var(--color-text);
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  line-height: 1.35;
+}
+
+.shortcuts-alt {
+  margin: 6px 0 12px;
+  color: var(--color-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* Kapat: küçük yuvarlak sessiz simge düğmesi */
+.shortcuts-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-dim);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.shortcuts-close:hover,
+.shortcuts-close:focus-visible {
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
 .shortcuts-table {
@@ -77,31 +113,4 @@
   color: var(--color-text);
   font-family: var(--font-mono);
   font-size: 12px;
-}
-
-.shortcuts-footer {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 14px;
-}
-
-.shortcuts-close {
-  min-height: 34px;
-  padding: 0 16px !important;
-  border: 1px solid var(--color-border-strong) !important;
-  border-radius: var(--radius-md) !important;
-  background: var(--color-surface) !important;
-  color: var(--color-text) !important;
-  font-weight: 600;
-}
-
-.shortcuts-close:hover,
-.shortcuts-close:focus {
-  border-color: var(--color-control-border-hover) !important;
-  background: var(--color-hover) !important;
-}
-
-.shortcuts-close:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }

@@ -104,7 +104,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
     # API Anahtarı güncelleme modalı
     observeEvent(input$update_api_key_btn, {
       showModal(modalDialog(
-        title = "API Anahtarı Güncelleme",
+        title = "API anahtarını güncelle",
         easyClose = TRUE, size = "m",
         div(
           class = "api-key-update-modal",
@@ -117,7 +117,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
           )
         ),
         footer = tagList(
-          tags$button("Kapat", class = "btn-modern btn-secondary", `data-dismiss` = "modal"),
+          modalButton("İptal"),
           actionButton(ns("api_key_save_btn"), "Kaydet", class = "btn-modern btn-primary")
         )
       ))

@@ -360,7 +360,7 @@ ortakOturumBelgePaneliBind <- function(input, output, session, ctx) {
     }
 
     showModal(modalDialog(
-      title = tagList(icon("eye"), span(HTML(htmltools::htmlEscape(ad)))),
+      title = ad,
       size = "l",
       easyClose = TRUE,
       div(class = "oo-belge-onizleme", govde),
@@ -497,29 +497,18 @@ ortakOturumSohbetTemizleBind <- function(input, output, session, ctx) {
     req(ctx$aktif_oturum())
 
     showModal(modalDialog(
-      title = "Sohbeti kalıcı olarak temizle",
-      size = "m",
+      title = "Oda sohbeti kalıcı olarak temizlensin mi?",
+      size = "s",
       easyClose = TRUE,
-      div(
-        class = "oo-sohbet-temizle-modal",
-        p(
-          "Bu işlem odadaki ", tags$strong("TÜM mesajları kalıcı olarak siler"),
-          " ve ", tags$strong("geri alınamaz"), "."
-        ),
-        p(
-          class = "oo-sohbet-temizle-notu",
-          "Not: Bu, yeni bağlam başlatmaktan (sihirli değnek) farklıdır; bağlam temizleme",
-          " transkripti korurken bu eylem tüm katılımcıların sohbet geçmişini siler.",
-          " Ortak belgeler silinmez."
-        )
+      tags$p(class = "modal-lead",
+        "Odadaki tüm mesajlar tüm katılımcılar için silinir; bu işlem geri alınamaz. Ortak belgeler silinmez."),
+      p(
+        class = "oo-sohbet-temizle-notu",
+        "Yeni bağlam başlatmak (sihirli değnek) ise transkripti korur."
       ),
       footer = tagList(
-        modalButton("Vazgeç"),
-        actionButton(
-          ns("oda_sohbet_temizle_onay"),
-          tagList(icon("trash-can"), span("Kalıcı Olarak Temizle")),
-          class = "oo-oda-btn oo-oda-btn-tehlike"
-        )
+        modalButton("İptal"),
+        actionButton(ns("oda_sohbet_temizle_onay"), "Kalıcı olarak temizle", class = "btn-danger")
       )
     ))
   })

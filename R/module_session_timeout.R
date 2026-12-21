@@ -65,13 +65,17 @@ sessionTimeoutServer <- function(id, idle_minutes = 30, activity_inputs = charac
       if (idle_time > idle_minutes && !warning_shown()) {
         session_active(FALSE)
         warning_shown(TRUE)
+        # Sade pencere: sessiz "Çıkış yap" ve birincil "Devam et".
         showModal(modalDialog(
-          title = "Oturum Zaman Aşımı",
-          paste0("Oturumunuz ", round(idle_time, 1), " dakika hareketsizlik nedeniyle sona erecek. Devam etmek için Tamam'a tıklayın."),
+          title = "Oturumunuz sona ermek üzere",
+          tags$p(class = "modal-lead", paste0(
+            round(idle_time, 1), " dakikadır işlem yapılmadı. Çalışmaya devam etmek için Devam et'i seçin."
+          )),
           footer = tagList(
-            actionButton(ns("continue_session"), "Tamam"),
-            actionButton(ns("logout_session"), "Çıkış Yap")
+            actionButton(ns("logout_session"), "Çıkış yap", class = "btn-secondary"),
+            actionButton(ns("continue_session"), "Devam et", class = "btn-primary")
           ),
+          size = "s",
           easyClose = FALSE
         ))
       }

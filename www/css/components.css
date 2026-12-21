@@ -131,46 +131,68 @@
   font-size: 14.5px !important;
 }
 
-/* Modal pencereler (iki tema, Rota iletişim kutusu): tek yüzey kart;
-   renkli şerit ve ayrı alt çubuk yok. Başlık, açıklama, alanlar ve sağa
-   yaslı eylemler aynı yüzeyde akar. */
+/* Yer tutucular: tarayıcı ve Bootstrap varsayılanı (#999) açık zeminde
+   okunmaz; iki temada sessiz metin belirteci kullanılır. */
+input::placeholder,
+textarea::placeholder,
+.form-control::placeholder {
+  color: var(--color-text-dim);
+  opacity: 1;
+}
+
+/* Modal pencereler (iki tema, "Sade pencere"): tek yüzey kart, yumuşak
+   lacivert perde. Başlık ve tek satır açıklama, küçük yuvarlak kapat; ayraç
+   çizgisi yok. Alt satırda sessiz "İptal" ve hap biçimli ana eylem. */
 .modal-content {
   background-color: var(--color-surface) !important;
   color: var(--color-text-soft) !important;
   border: 1px solid var(--color-border) !important;
-  border-radius: var(--radius-lg);
+  border-radius: 16px;
   box-shadow: var(--shadow-elevated);
 }
 
 .modal-header {
+  position: relative;
   background: transparent !important;
   color: var(--color-text);
   border-bottom: 0 !important;
-  padding: 20px 22px 4px;
+  padding: 22px 24px 4px;
+}
+
+/* Kapat düğmesi olan başlık, düğmenin altına taşmaz. */
+.modal-header:has(> .close) {
+  padding-right: 60px;
 }
 
 .modal-header .modal-title,
 .modal-header h4 {
   color: var(--color-text);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  line-height: 1.35;
 }
 
 .modal-header .modal-title i {
   color: var(--color-selection-ink);
 }
 
-/* Kapat: sessiz simge düğmesi */
+/* Kapat: küçük yuvarlak sessiz simge düğmesi */
 .modal-header .close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  float: none;
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  margin: -4px -6px 0 0;
-  border-radius: var(--radius-md);
-  color: var(--color-muted) !important;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: 50%;
+  color: var(--color-text-dim) !important;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
   opacity: 1;
   text-shadow: none;
 }
@@ -183,22 +205,28 @@
 
 .modal-body {
   background-color: var(--color-surface) !important;
-  padding: 10px 22px 16px;
+  padding: 10px 24px 4px;
+  line-height: 1.6;
 }
 
 /* Başlığın altındaki kısa açıklama */
 .modal-body > .modal-lead {
   margin: 0 0 16px;
   color: var(--color-muted) !important;
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.5;
+}
+
+/* Onay pencerelerinde açıklama tek içeriktir; alt boşluk eklenmez. */
+.modal-body > .modal-lead:last-child {
+  margin-bottom: 0;
 }
 
 .modal-body .control-label {
   margin-bottom: 6px;
   color: var(--color-text);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .modal-body textarea.form-control {
@@ -212,40 +240,78 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px 14px;
   background-color: var(--color-surface) !important;
   border-top: 0 !important;
-  border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px);
-  padding: 4px 22px 20px;
+  border-radius: 0 0 15px 15px;
+  padding: 22px 24px 24px;
+}
+
+/* Bootstrap'in clearfix sözde öğeleri esnek satırda boş öğe olup kenarlara
+   fazladan boşluk ekler; esnek düzende gerekmez. */
+.modal-footer::before,
+.modal-footer::after {
+  content: none;
 }
 
 .modal-footer .btn + .btn {
   margin-left: 0;
 }
 
-/* Kapat/Vazgeç (modalButton) iki temada nötr ikincil düğmedir; koyu temada
-   beyaz Bootstrap düğmesi olarak kalmaz. Kendi sınıfı olan düğmeler etkilenmez. */
-.modal-footer .btn-default[data-dismiss="modal"] {
-  min-height: 32px;
-  border: 1px solid var(--color-border-strong) !important;
-  border-radius: var(--radius-md) !important;
-  background: var(--color-surface) !important;
-  color: var(--color-text) !important;
-  font-size: 13px;
-  font-weight: 550;
+/* Alt satır düğmeleri hap biçimlidir; renk düğme ailesinden gelir. */
+.modal-footer .btn,
+.modal-footer .btn-modern {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  font-size: 14px;
+  font-weight: 650 !important;
   box-shadow: none !important;
   text-shadow: none !important;
 }
 
-.modal-footer .btn-default[data-dismiss="modal"]:hover,
-.modal-footer .btn-default[data-dismiss="modal"]:focus {
-  border-color: var(--color-control-border-hover) !important;
-  background: var(--color-hover) !important;
+/* Kapat/Vazgeç/İptal (pencereyi kapatan düğme) ve ikincil eylemler iki temada
+   sessiz metin düğmesidir. */
+.modal-footer [data-dismiss="modal"],
+.modal-footer .btn-secondary {
+  padding: 0 12px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--color-text-soft) !important;
+  font-weight: 600 !important;
 }
 
-.modal-footer .btn-default[data-dismiss="modal"]:focus-visible {
+.modal-footer [data-dismiss="modal"]:hover,
+.modal-footer [data-dismiss="modal"]:focus,
+.modal-footer .btn-secondary:hover,
+.modal-footer .btn-secondary:focus {
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
+}
+
+.modal-footer [data-dismiss="modal"]:focus-visible,
+.modal-footer .btn-secondary:focus-visible {
   outline: 2px solid var(--color-focus) !important;
   outline-offset: 2px;
+}
+
+/* Onay pencerelerinde yıkıcı eylem dolu kırmızı haptır; beyaz yazı iki
+   temada da okunur kalsın diye dolgu koyulaştırılır. */
+.modal-footer .btn-danger {
+  background: color-mix(in oklab, var(--color-danger) 80%, black) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+.modal-footer .btn-danger:hover,
+.modal-footer .btn-danger:focus {
+  background: color-mix(in oklab, var(--color-danger) 68%, black) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
 }
 
 /* Yan eylem (ör. yeniden dene) solda, ana eylemlerden ayrı durur. */
@@ -253,19 +319,32 @@
   margin-right: auto;
 }
 
-/* Pencere üst çubuğun altında, görüş alanının üst üçte birinde açılır. */
+/* Pencere üst çubuğun altında, görüş alanının üst üçte birinde açılır;
+   orta boy pencere onay ve kısa formlar için daralır. */
 @media (min-width: 768px) {
   .modal-dialog {
+    width: 520px;
     margin-top: max(72px, 10vh);
+  }
+
+  .modal-sm {
+    width: 420px;
+  }
+
+  .modal-lg {
+    width: min(900px, calc(100vw - 48px));
   }
 }
 
-.modal-backdrop.in {
-  opacity: 0.55;
+/* Perde: yumuşak lacivert ton ve hafif bulanıklık (API anahtarı penceresiyle aynı) */
+.modal-backdrop {
+  background-color: oklch(18% 0.03 262 / 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
-.modal-backdrop {
-  background-color: oklch(18% 0.03 262);
+.modal-backdrop.in {
+  opacity: 1;
 }
 
 .close {

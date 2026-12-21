@@ -86,14 +86,16 @@
   "www/css/theme_light_core.css",
   "www/css/theme_light_welcome.css",
   "www/css/theme_light_chat.css",
-  "www/css/theme_light_modals.css",
   "www/css/theme_light_bilge_yolac.css",
   "www/css/theme_light_personalization.css",
   "www/css/theme_light_pages.css"
 )
 
 # Kaldırılan eski patch-zinciri dosyaları: geri getirilemez (tombstone).
+# Açılır pencereler iki temada components.css kabuğundan çizildiği için
+# kaldırılan pencere alan dosyası da bu listededir.
 .theme_light_tombstoned_files <- c(
+  "www/css/theme_light_modals.css",
   "www/css/theme_light.css",
   "www/css/theme_light_extras.css",
   "www/css/theme_light_refinements.css",
@@ -179,7 +181,6 @@ test_that("UI varlık manifesti tema alan dosyalarını doğru sırayla yükler"
   pos_core <- position_of('"css/theme_light_core.css"')
   pos_welcome <- position_of('"css/theme_light_welcome.css"')
   pos_chat <- position_of('"css/theme_light_chat.css"')
-  pos_modals <- position_of('"css/theme_light_modals.css"')
   pos_bilge <- position_of('"css/theme_light_bilge_yolac.css"')
   pos_personal <- position_of('"css/theme_light_personalization.css"')
   pos_pages <- position_of('"css/theme_light_pages.css"')
@@ -190,7 +191,6 @@ test_that("UI varlık manifesti tema alan dosyalarını doğru sırayla yükler"
     list(name = "theme_light_core", v = pos_core),
     list(name = "theme_light_welcome", v = pos_welcome),
     list(name = "theme_light_chat", v = pos_chat),
-    list(name = "theme_light_modals", v = pos_modals),
     list(name = "theme_light_bilge_yolac", v = pos_bilge),
     list(name = "theme_light_personalization", v = pos_personal),
     list(name = "theme_light_pages", v = pos_pages)
@@ -207,10 +207,8 @@ test_that("UI varlık manifesti tema alan dosyalarını doğru sırayla yükler"
               info = "core welcome'dan önce yüklenmeli.")
   expect_true(pos_welcome < pos_chat,
               info = "welcome chat'ten önce yüklenmeli.")
-  expect_true(pos_chat < pos_modals,
-              info = "chat modals'tan önce yüklenmeli.")
-  expect_true(pos_modals < pos_bilge,
-              info = "modals bilge_yolac'tan önce yüklenmeli.")
+  expect_true(pos_chat < pos_bilge,
+              info = "chat bilge_yolac'tan önce yüklenmeli.")
   expect_true(pos_bilge < pos_personal,
               info = "bilge_yolac personalization'dan önce yüklenmeli.")
   expect_true(pos_personal < pos_pages,
@@ -278,7 +276,7 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
   #   .modern-welcome-motif    -> R/welcome_screen_modern.R
   #   .input-wrapper           -> chat giriş alanı
   #   .message-actions         -> R mesaj eylem butonları
-  #   .tag-like                -> geri bildirim modalı (feedback_modal.css)
+  #   .feedback-tag-btn        -> geri bildirim modalı (feedback_modal.css)
   #   .cc-tool-block           -> Bilge Yolaç araç blokları (claude_code.js)
   #   .mode-card               -> deneyim modu kartları
   #   .month-group             -> kayıtlı söyleşi/galeri ay grupları
@@ -306,25 +304,25 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
               info = "Söyleşi konteyneri kuralı chat dosyasında olmalı.")
 
   # Geri bildirim ve sesli giriş pencereleri iki temada kendi dosyalarında
-  # belirteçlerle çizilir; açık tema dosyası onlar için geçersiz kılma taşımaz.
-  modals_txt <- .read_repo_text_theme_light("www/css/theme_light_modals.css")
-  expect_false(grepl(".feedback-modal", modals_txt, fixed = TRUE))
-  expect_false(grepl(".stt-", modals_txt, fixed = TRUE))
+  # belirteçlerle çizilir; hiçbir açık tema alan dosyası onları ezmez.
+  for (rel in .theme_light_canonical_files) {
+    alan_txt <- .read_repo_text_theme_light(rel)
+    expect_false(grepl(".feedback-modal", alan_txt, fixed = TRUE), info = rel)
+    expect_false(grepl(".stt-", alan_txt, fixed = TRUE), info = rel)
+  }
   feedback_txt <- .read_repo_text_theme_light("www/css/feedback_modal.css")
-  like_rule <- regmatches(
+  secili_kural <- regmatches(
     feedback_txt,
-    regexpr("\\.tag-like\\.active \\{[^}]*\\}", feedback_txt)
+    regexpr("\\.feedback-tag-btn\\.active \\{[^}]*\\}", feedback_txt)
   )
-  dislike_rule <- regmatches(
-    feedback_txt,
-    regexpr("\\.tag-dislike\\.active \\{[^}]*\\}", feedback_txt)
-  )
-  expect_length(like_rule, 1L)
-  expect_length(dislike_rule, 1L)
-  expect_true(grepl("var(--color-success", like_rule, fixed = TRUE),
-              info = "Olumlu etiket yeşil başarı belirtecini kullanmalı.")
-  expect_true(grepl("var(--color-danger", dislike_rule, fixed = TRUE),
-              info = "Olumsuz etiket kırmızı tehlike belirtecini kullanmalı.")
+  expect_length(secili_kural, 1L)
+  expect_true(grepl("var(--color-selection-soft)", secili_kural, fixed = TRUE),
+              info = "Seçili etiket uygulamanın seçim yüzey belirtecini kullanmalı.")
+  expect_true(grepl("var(--color-selection-ink)", secili_kural, fixed = TRUE),
+              info = "Seçili etiket yazısı seçim mürekkep belirtecini kullanmalı.")
+  # Beğeni/eleştiri ayrımı başlıktadır; renkli etiket sınıfları kalmamalı.
+  expect_false(grepl(".tag-like", feedback_txt, fixed = TRUE))
+  expect_false(grepl(".tag-dislike", feedback_txt, fixed = TRUE))
 
   bilge_txt <- .read_repo_text_theme_light("www/css/theme_light_bilge_yolac.css")
   # Araç satırları iki temada belirteçlerle çizilir; açık tema dosyası cam

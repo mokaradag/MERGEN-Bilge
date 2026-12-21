@@ -147,12 +147,15 @@ test_that("ön yüz seçici sözleşmeleri güncel UI ile hizalı kalır", {
   expect_true(.frontend_selector_has_text(file_manager_attach_client_r, "Shiny.addCustomMessageHandler(nsPrefix + 'setAttachState'"))
   expect_true(.frontend_selector_has_text(shiny_handlers_js, "input.attach-checkbox[data-filename]"))
 
-  expect_true(.frontend_selector_has_text(stt_module_r, 'canvasId = ns("visualizer_canvas")'))
+  # Sesli giriş penceresi dalga tuvali yerine beş ses çubuğu kullanır.
+  expect_true(.frontend_selector_has_text(stt_module_r, 'barsId = ns("stt_bars")'))
+  expect_true(.frontend_selector_has_text(stt_module_r, 'id = ns("stt_bars"), class = "stt-cubuklar"'))
   expect_true(.frontend_selector_has_text(stt_module_r, 'timerId = ns("stt_timer")'))
-  expect_true(.frontend_selector_has_text(stt_module_r, 'dbId = ns("stt_db_indicator")'))
-  expect_true(.frontend_selector_has_text(stt_client_js, "document.getElementById(canvasId)"))
+  expect_true(.frontend_selector_has_text(stt_client_js, "document.getElementById(barsId)"))
   expect_true(.frontend_selector_has_text(stt_client_js, "document.getElementById(timerId)"))
-  expect_true(.frontend_selector_has_text(stt_client_js, "document.getElementById(dbId)"))
+  expect_true(.frontend_selector_lacks_text(stt_module_r, "tags$canvas"))
+  expect_true(.frontend_selector_lacks_text(stt_module_r, "stt_db_indicator"))
+  expect_true(.frontend_selector_lacks_text(stt_client_js, "getContext"))
   expect_true(.frontend_selector_has_text(stt_client_js, 'nsPrefix + "-audio_chunk"'))
 
   expect_true(.frontend_selector_has_text(ui_text, 'id = "tts_visualizer_floating"'))

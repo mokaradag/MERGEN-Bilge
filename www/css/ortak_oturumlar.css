@@ -228,6 +228,20 @@
   color: var(--color-selection-fg);
 }
 
+/* Açılır pencerelerde birincil eylem, diğer pencerelerdeki gibi vurgu hapıdır. */
+.modal-footer .oo-oda-btn-birincil {
+  border-color: var(--color-accent-fill);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-fg);
+}
+
+.modal-footer .oo-oda-btn-birincil:hover,
+.modal-footer .oo-oda-btn-birincil:focus {
+  border-color: color-mix(in oklab, var(--color-accent-fill) 88%, black);
+  background: color-mix(in oklab, var(--color-accent-fill) 88%, black);
+  color: var(--color-accent-fg);
+}
+
 .oo-oda-btn-tehlike {
   color: var(--color-danger-ink);
 }

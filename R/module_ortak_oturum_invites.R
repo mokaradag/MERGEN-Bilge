@@ -302,7 +302,7 @@ ortakOturumInvitesBind <- function(input, output, session, ctx) {
     ortak_db_olay_ekle(oturum_id, "DavetGönderildi", ctx$current_user_id())
 
     showModal(modalDialog(
-      title = "E-posta Taslağı Hazır",
+      title = "E-posta taslağı hazır",
       p(class = "oo-eposta-notu", paste(
         "Taslak yalnızca davet bilgisini içerir; oturum içeriği, yapay zekâ",
         "yanıtı veya belge bağlantısı e-postaya EKLENMEZ. Gözden geçirip",
@@ -310,14 +310,14 @@ ortakOturumInvitesBind <- function(input, output, session, ctx) {
       )),
       tags$pre(class = "oo-eposta-taslagi", htmltools::htmlEscape(taslak$govde)),
       footer = tagList(
+        modalButton("Kapat"),
         tags$a(
           href = href,
           class = "btn btn-primary oo-btn-eposta-ac",
           target = "_blank",
           rel = "noopener",
-          "E-posta Taslağını Aç"
-        ),
-        modalButton("Kapat")
+          "E-posta taslağını aç"
+        )
       )
     ))
   })

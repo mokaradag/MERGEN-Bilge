@@ -139,17 +139,10 @@
 /* Dosya önizleme penceresi: başlık, metin, görsel ve durum iletileri.
    Renkler iki temada belirteçlerden gelir. */
 .file-preview-title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
-}
-
-.file-preview-title-label {
-  flex: 0 0 auto;
-  color: var(--color-text-dim);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .file-preview-title-name {
@@ -157,6 +150,14 @@
   color: var(--color-text);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Tür ve boyut: başlığın altında tek satır sessiz bilgi */
+.file-preview-title-label {
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .file-preview-scroll {

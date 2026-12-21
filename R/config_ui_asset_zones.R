@@ -124,7 +124,6 @@ ui_asset_ownership_zones <- list(
       "css/theme_light_core.css",
       "css/theme_light_welcome.css",
       "css/theme_light_chat.css",
-      "css/theme_light_modals.css",
       "css/theme_light_bilge_yolac.css",
       "css/theme_light_personalization.css",
       "css/theme_light_pages.css",

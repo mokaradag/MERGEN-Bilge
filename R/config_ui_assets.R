@@ -55,14 +55,14 @@ ui_asset_css_groups <- list(
     #   1. core (kabuk: gövde, kenar çubuğu, üst şerit, genel widget'lar)
     #   2. welcome (karşılama cam yüzeyi, hızlı eylemler, son konuşmalar)
     #   3. chat (söyleşi konteyneri, baloncuklar, giriş alanı, reasoning)
-    #   4. modals (feedback / dosya önizleme / STT / arama / toast)
-    #   5. bilge_yolac (AJAN-karakter rozetleri, tool blokları, akış)
-    #   6. personalization (Kişiselleştirme + Yapılandırma kart yüzeyleri)
-    #   7. pages (Dosya Yönetimi, geçmiş/galeri, Destek, Yönetici, Sağlık)
+    #   4. bilge_yolac (AJAN-karakter rozetleri, tool blokları, akış)
+    #   5. personalization (Kişiselleştirme + Yapılandırma kart yüzeyleri)
+    #   6. pages (Dosya Yönetimi, geçmiş/galeri, Destek, Yönetici, Sağlık)
+    # Açılır pencereler iki temada components.css kabuğu ve kendi dosyalarıyla
+    # belirteçlerden çizilir; ayrı bir açık tema pencere katmanı yoktur.
     theme_light_modules = c(
       "css/theme_light_welcome.css",
       "css/theme_light_chat.css",
-      "css/theme_light_modals.css",
       "css/theme_light_bilge_yolac.css",
       "css/theme_light_personalization.css",
       "css/theme_light_pages.css"
@@ -329,8 +329,7 @@ ui_asset_css_order_rules <- list(
 
   c("css/theme_light_core.css", "css/theme_light_welcome.css"),
   c("css/theme_light_welcome.css", "css/theme_light_chat.css"),
-  c("css/theme_light_chat.css", "css/theme_light_modals.css"),
-  c("css/theme_light_modals.css", "css/theme_light_bilge_yolac.css"),
+  c("css/theme_light_chat.css", "css/theme_light_bilge_yolac.css"),
   c("css/theme_light_bilge_yolac.css", "css/theme_light_personalization.css"),
   c("css/theme_light_personalization.css", "css/theme_light_pages.css"),
 

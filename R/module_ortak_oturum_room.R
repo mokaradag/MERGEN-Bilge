@@ -659,7 +659,7 @@ ortakOturumRoomServer <- function(id,
       }
 
       showModal(modalDialog(
-        title = "Katılımcıyı Yönet",
+        title = "Katılımcıyı yönet",
         size = "m",
         div(
           class = "oo-katilimci-yonet-modal",
@@ -677,14 +677,18 @@ ortakOturumRoomServer <- function(id,
           p(class = "oo-yonet-notu",
             "Rol değişikliği veya çıkarma işlemi anında uygulanır.")
         ),
+        # Yan eylemler solda; İptal ve Rolü kaydet sağda (ortak pencere düzeni).
         footer = tagList(
-          actionButton(ns("katilimci_cikar"), "Odadan çıkar", class = "oo-oda-btn oo-oda-btn-tehlike"),
-          if (sahibim) {
-            actionButton(ns("sahiplik_devret"), "Sahipliği devret", class = "oo-oda-btn")
-          } else {
-            NULL
-          },
-          modalButton("Vazgeç"),
+          div(
+            class = "modal-footer-aside oo-yonet-yan-eylemler",
+            actionButton(ns("katilimci_cikar"), "Odadan çıkar", class = "oo-oda-btn oo-oda-btn-tehlike"),
+            if (sahibim) {
+              actionButton(ns("sahiplik_devret"), "Sahipliği devret", class = "oo-oda-btn oo-oda-btn-sessiz")
+            } else {
+              NULL
+            }
+          ),
+          modalButton("İptal"),
           actionButton(ns("rol_kaydet"), "Rolü kaydet", class = "oo-oda-btn oo-oda-btn-birincil")
         )
       ))

@@ -15,32 +15,28 @@
 
     var overlay = document.createElement('div');
     overlay.id = 'chat-search-overlay';
-    overlay.className = 'chat-search-overlay';
+    overlay.className = 'chat-search-overlay mb-belirtec-yuzey';
+    // Sade pencere: başlık + kapat, arama alanı, tek satırlık durum ve sonuç satırları.
     overlay.innerHTML =
-      '<div class="chat-search-modal">' +
+      '<div class="chat-search-modal" role="dialog" aria-modal="true" aria-labelledby="chat-search-title">' +
         '<div class="chat-search-header">' +
-          '<i class="fas fa-search chat-search-icon"></i>' +
-          '<input type="text" class="chat-search-input" placeholder="Söyleşi içeriklerinde ara..." autocomplete="off" />' +
-          '<button class="chat-search-close" title="Kapat (Esc)"><i class="fas fa-times"></i></button>' +
+          '<h2 id="chat-search-title" class="chat-search-title">Söyleşilerde ara</h2>' +
+          '<button type="button" class="chat-search-close" aria-label="Kapat" title="Kapat (Esc)"><i class="fas fa-xmark" aria-hidden="true"></i></button>' +
         '</div>' +
-        '<div class="chat-search-info" style="display:none;">' +
-          '<span><span class="chat-search-count">0</span> sonuç bulundu</span>' +
-          '<span class="chat-search-hint">Söyleşiye gitmek için tıklayın</span>' +
+        '<div class="chat-search-field">' +
+          '<i class="fas fa-magnifying-glass chat-search-icon" aria-hidden="true"></i>' +
+          '<input type="text" class="chat-search-input" placeholder="Söyleşi içeriklerinde ara…" aria-label="Söyleşi içeriklerinde ara" autocomplete="off" />' +
+        '</div>' +
+        '<div class="chat-search-info" style="display:none;" aria-live="polite">' +
+          '<span><span class="chat-search-count">0</span> sonuç</span>' +
+          '<span class="chat-search-hint">Açmak için bir söyleşi seçin</span>' +
         '</div>' +
         '<div class="chat-search-loading">' +
-          '<div class="chat-search-spinner"></div>' +
-          '<p>Aranıyor...</p>' +
+          '<span class="chat-search-spinner" aria-hidden="true"></span>' +
+          '<span>Aranıyor…</span>' +
         '</div>' +
-        '<div class="chat-search-initial">' +
-          '<i class="fas fa-search"></i>' +
-          '<p>Tüm söyleşi içeriklerinde arama yapın</p>' +
-          '<p style="font-size:12px; color:#444;">En az 2 karakter girin</p>' +
-        '</div>' +
-        '<div class="chat-search-empty">' +
-          '<i class="fas fa-inbox"></i>' +
-          '<p>Sonuç bulunamadı</p>' +
-          '<p style="font-size:12px;">Farklı anahtar kelimeler deneyin</p>' +
-        '</div>' +
+        '<p class="chat-search-initial">Kayıtlı söyleşilerinizin tüm içeriğinde arar. En az 2 karakter girin.</p>' +
+        '<p class="chat-search-empty" aria-live="polite">Sonuç bulunamadı. Farklı anahtar kelimeler deneyin.</p>' +
         '<div class="chat-search-results"></div>' +
       '</div>';
 
@@ -63,8 +59,8 @@
       handleSearchInput(term);
     });
 
-    // Enter tuşuyla anında arama
-    searchInput.addEventListener('keydown', function(e) {
+    // Esc pencerenin her yerinden kapatır
+    overlay.addEventListener('keydown', function(e) {
       if (e.key === 'Escape') {
         closeSearchModal();
       }
@@ -172,6 +168,20 @@
     return div.innerHTML;
   }
 
+  // Önizleme parçasındaki Markdown işaretlerini sadeleştirir; sonuç düz
+  // metindir ve vurgulamadan önce yine kaçışlanır.
+  function sadeMetin(str) {
+    return String(str || '')
+      .replace(/\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?/g, ' ')
+      .replace(/\*\*|__|`/g, '')
+      .replace(/(^|\s)#{1,6}\s+/g, '$1')
+      .replace(/\s*\|\s*/g, ' · ')
+      .replace(/(\s*·\s*){2,}/g, ' · ')
+      .replace(/^\s*·\s*|\s*·\s*$/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
   // Regex özel karakterlerini güvenli hale getir
   function escapeRegExp(str) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -210,11 +220,11 @@
     // Sonuç kartlarını oluştur
     var html = '';
     items.forEach(function(item) {
-      html += '<div class="chat-search-result-card" data-chat-id="' + escapeHtml(item.chat_id) + '">';
+      html += '<div class="chat-search-result-card" role="button" tabindex="0" data-chat-id="' + escapeHtml(item.chat_id) + '">';
       html += '<div class="chat-search-result-header">';
       html += '<span class="chat-search-result-title">' + escapeHtml(item.chat_title || 'Söyleşi') + '</span>';
       html += '<div class="chat-search-result-meta">';
-      html += '<span class="chat-search-match-badge">' + item.match_count + ' eşleşme</span>';
+      html += '<span class="chat-search-match-badge">' + escapeHtml(String(item.match_count)) + ' eşleşme</span>';
       html += '</div>';
       html += '</div>';
       html += '<div class="chat-search-snippets">';
@@ -229,7 +239,7 @@
           if (snippet.timestamp) {
             html += '<span class="chat-search-snippet-timestamp">' + escapeHtml(snippet.timestamp) + '</span> ';
           }
-          html += highlightTerm(snippet.snippet, term);
+          html += highlightTerm(sadeMetin(snippet.snippet), term);
           html += '</div>';
         });
       }
@@ -242,11 +252,19 @@
 
     // Sonuç kartlarına tıklama olayı ekle
     results.querySelectorAll('.chat-search-result-card').forEach(function(card) {
-      card.addEventListener('click', function() {
+      function sohbetiAc() {
         var chatId = card.getAttribute('data-chat-id');
         if (chatId && typeof Shiny !== 'undefined' && Shiny.setInputValue) {
           Shiny.setInputValue('chat_search_load_chat', chatId, { priority: 'event' });
           closeSearchModal();
+        }
+      }
+      card.addEventListener('click', sohbetiAc);
+      // Klavyeyle seçim: Enter veya boşluk
+      card.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          sohbetiAc();
         }
       });
     });

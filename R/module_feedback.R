@@ -3,50 +3,41 @@
 
 feedbackUI <- function(id) {
   ns <- NS(id)
-  
+
+  # Sade pencere: başlık + tek satır açıklama, etiket çipleri, yorum alanı ve
+  # sessiz "İptal" + hap biçimli "Gönder". Renkler tema belirteçlerinden gelir.
   tags$div(
     id = ns("feedback_modal_container"),
-    class = "feedback-modal-overlay hidden",
+    class = "feedback-modal-overlay mb-belirtec-yuzey hidden",
     onclick = sprintf("if(event.target === this) Shiny.setInputValue('%s', true, {priority: 'event'})", ns("close_modal")),
-    
+
     div(
       class = "feedback-modal-content",
-      
-      # Başlık
-	  div(
+      role = "dialog",
+      `aria-modal` = "true",
+      `aria-labelledby` = ns("modal_title"),
+
+      div(
         class = "feedback-modal-header",
-        tags$h3(id = ns("modal_title"), HTML('<i class="fas fa-comment-dots"></i> Geri Bildirim')),
-        actionButton(ns("close_modal"), "", icon = icon("times"), class = "feedback-close-btn")
+        tags$h3(id = ns("modal_title"), "Geri bildirim"),
+        tags$p(class = "feedback-alt", "Geri bildiriminiz yanıt kalitesini iyileştirmek için kullanılır."),
+        actionButton(ns("close_modal"), "", icon = icon("xmark"), class = "feedback-close-btn",
+                     `aria-label` = "Kapat")
       ),
-      
+
       div(
         class = "feedback-modal-body",
-        
-        div(
-          class = "feedback-info-note",
-          icon("info-circle"),
-          span("Geri bildiriminiz MERGEN Bilge uygulamasının geliştirilmesi için kullanılacaktır.")
-        ),
-        
-        div(
-          class = "feedback-tags-section",
-          h4("Bu yanıtla ilgili"),
-          div(id = ns("tag_buttons"), class = "feedback-tag-buttons")
-        ),
-        
-        div(
-          class = "feedback-comment-section",
-          h4("Ek yorumunuz"),
-          tags$textarea(
-            id = ns("feedback_comment"),
-            class = "form-control feedback-textarea",
-            placeholder = "Düşüncelerinizi buraya yazabilirsiniz...",
-            rows = 4
-          )
+        div(id = ns("tag_buttons"), class = "feedback-tag-buttons", role = "group",
+            `aria-label` = "Yanıtla ilgili etiketler"),
+        tags$label(`for` = ns("feedback_comment"), class = "feedback-etiket", "Ek yorum"),
+        tags$textarea(
+          id = ns("feedback_comment"),
+          class = "form-control feedback-textarea",
+          placeholder = "İsterseniz ayrıntı ekleyin…",
+          rows = 3
         )
       ),
-      
-      # Alt butonlar
+
       div(
         class = "feedback-modal-footer",
         actionButton(ns("cancel"), "İptal", class = "btn-feedback-cancel"),
@@ -86,25 +77,23 @@ feedbackServer <- function(id, current_user_id) {
       session$userData$feedback_cancel_callback <- on_cancel
       
 	  # Modal başlığını güncelle
-      icon_class <- if (feedback_type == "like") "fas fa-thumbs-up" else "fas fa-comment-dots"
-      title_text <- if (feedback_type == "like") "Bu Yanıtı Beğendiniz" else "Bu Yanıt Hakkında Geri Bildirim"
-      
-      full_html <- sprintf('<i class="%s"></i> %s', icon_class, title_text)
-      
+      title_text <- if (feedback_type == "like") "Bu yanıtta neyi beğendiniz?" else "Bu yanıtta ne eksikti?"
+
+      # Başlık düz metin olarak gönderilir (istemci textContent ile yazar).
       session$sendCustomMessage("updateFeedbackTitle", list(
         ns = ns("modal_title"),
-        html = full_html
+        text = title_text
       ))
       
       # Etiket butonlarını oluştur
       tags_to_use <- if (feedback_type == "like") like_tags else dislike_tags
-      button_class <- if (feedback_type == "like") "tag-like" else "tag-dislike"
-      
+
+      # Etiketler sabit listeden gelir; seçim durumu aria-pressed ile bildirilir.
       buttons_html <- paste(
         sapply(tags_to_use, function(tag) {
           sprintf(
-            '<button class="feedback-tag-btn %s" data-tag="%s" onclick="Shiny.setInputValue(\'%s\', \'%s\', {priority: \'event\'})">%s</button>',
-            button_class, tag, ns("tag_clicked"), tag, tag
+            '<button type="button" class="feedback-tag-btn" aria-pressed="false" data-tag="%s" onclick="Shiny.setInputValue(\'%s\', \'%s\', {priority: \'event\'})">%s</button>',
+            tag, ns("tag_clicked"), tag, tag
           )
         }),
         collapse = ""

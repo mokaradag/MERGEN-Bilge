@@ -259,8 +259,8 @@ imageGalleryServer <- function(id, current_user_id) {
       onay_sahibi$tumu <- NULL
       belirtec <- sprintf("%s-%d", tur, onay_sahibi$sayac)
       onay_sahibi[[tur]] <- list(sahip = sahip, belirtec = belirtec, bilgi = bilgi)
-      tags$button(if (identical(tur, "tumu")) "Evet, Tümünü Sil" else "Evet, Sil",
-                  id = ns("gallery_confirmation"), type = "button", class = "btn btn-default btn-modern btn-danger",
+      tags$button(if (identical(tur, "tumu")) "Tümünü sil" else "Sil",
+                  id = ns("gallery_confirmation"), type = "button", class = "btn btn-danger",
                   onclick = sprintf("Shiny.setInputValue('%s', '%s', {priority: 'event'});",
                                     ns(paste0("confirm_", if (identical(tur, "tumu")) "clear_all_images" else "delete_image")),
                                     belirtec))
@@ -534,13 +534,15 @@ imageGalleryServer <- function(id, current_user_id) {
       info <- input$delete_image_request
       fname <- info$filename %||% "Bu görsel"
 
+      # Sade onay: soru başlığı, tek satır sonuç; önce İptal, sonra kırmızı Sil.
       showModal(modalDialog(
-        title = "Görseli Sil",
-        paste0("'", fname, "' görselini silmek istediğinizden emin misiniz? İlgili söyleşideki mesajda görselin silindiği belirtilecektir."),
+        title = "Görsel silinsin mi?",
+        tags$p(class = "modal-lead", paste0("'", fname, "' kalıcı olarak silinir. İlgili söyleşideki mesajda görselin silindiği belirtilir.")),
         footer = tagList(
-          onay_penceresi_ac("tekil", acan_sahip, info),
-          tags$button("İptal", type = "button", class = "btn-modern btn-success", `data-dismiss` = "modal", `data-bs-dismiss` = "modal")
+          modalButton("İptal"),
+          onay_penceresi_ac("tekil", acan_sahip, info)
         ),
+        size = "s",
         easyClose = TRUE
       ))
     })
@@ -577,12 +579,13 @@ imageGalleryServer <- function(id, current_user_id) {
         acan_sahip <- silme_sahibi()
         if (is.na(acan_sahip)) return(silme_reddedildi())
         showModal(modalDialog(
-          title = "Tüm Görselleri Sil",
-          sprintf("Toplam %d görselinizi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz. İlgili söyleşilerdeki mesajlarda görsellerin silindiği belirtilecektir.", nrow(imgs)),
+          title = "Tüm görseller silinsin mi?",
+          tags$p(class = "modal-lead", sprintf("%d görselin tümü kalıcı olarak silinir; bu işlem geri alınamaz. İlgili söyleşilerdeki mesajlarda görsellerin silindiği belirtilir.", nrow(imgs))),
           footer = tagList(
-            onay_penceresi_ac("tumu", acan_sahip, as.character(imgs$file_path)),
-            tags$button("İptal", type = "button", class = "btn-modern btn-success", `data-dismiss` = "modal", `data-bs-dismiss` = "modal")
+            modalButton("İptal"),
+            onay_penceresi_ac("tumu", acan_sahip, as.character(imgs$file_path))
           ),
+          size = "s",
           easyClose = TRUE
         ))
       } else {

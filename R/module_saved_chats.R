@@ -418,14 +418,16 @@ savedChatsServer <- function(id, saved_chats) {
       match_idx <- match(chat_id, meta$chat_id)
       chat_title <- if (!is.na(match_idx)) meta$title[match_idx] else "Bu söyleşi"
       
+      # Sade onay: soru başlığı, tek satır sonuç; önce İptal, sonra kırmızı Sil.
       showModal(modalDialog(
-        title = "Söyleşiyi Sil",
-        paste0("'", chat_title, "' başlıklı söyleşiyi silmek istediğinizden emin misiniz?"),
+        title = "Söyleşi silinsin mi?",
+        tags$p(class = "modal-lead", paste0("'", chat_title, "' kalıcı olarak silinir.")),
         footer = tagList(
-          actionButton(ns("confirm_delete_chat"), "Evet, Sil", class = "btn-modern btn-danger",
-                      `data-chat-id` = chat_id),
-          tags$button("İptal", class = "btn-modern btn-success", `data-dismiss` = "modal")
+          modalButton("İptal"),
+          actionButton(ns("confirm_delete_chat"), "Sil", class = "btn-danger",
+                      `data-chat-id` = chat_id)
         ),
+        size = "s",
         easyClose = TRUE
       ))
     })
@@ -443,12 +445,13 @@ savedChatsServer <- function(id, saved_chats) {
     observeEvent(input$clear_all_chats, {
       if (nrow(filtered_saved_chats()) > 0) {
         showModal(modalDialog(
-          title = "Tüm Söyleşileri Temizle",
-          "Tüm kayıtlı söyleşileri silmek istediğinizden emin misiniz? Bu işlem geri alınamaz!",
+          title = "Tüm söyleşiler silinsin mi?",
+          tags$p(class = "modal-lead", "Kayıtlı tüm söyleşileriniz kalıcı olarak silinir. Bu işlem geri alınamaz."),
           footer = tagList(
-            actionButton(ns("confirm_clear_all_chats"), "Evet, Tümünü Sil", class = "btn-modern btn-danger"),
-            tags$button("İptal", class = "btn-modern btn-success", `data-dismiss` = "modal")
+            modalButton("İptal"),
+            actionButton(ns("confirm_clear_all_chats"), "Tümünü sil", class = "btn-danger")
           ),
+          size = "s",
           easyClose = TRUE
         ))
       } else {

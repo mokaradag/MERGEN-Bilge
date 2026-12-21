@@ -4,7 +4,8 @@
 Shiny.addCustomMessageHandler('updateFeedbackTitle', function(data) {
   const titleEl = document.getElementById(data.ns);
   if (titleEl) {
-    titleEl.innerHTML = data.html;
+    // Başlık düz metindir; HTML yorumlanmaz.
+    titleEl.textContent = data.text || '';
   }
 });
 
@@ -18,6 +19,7 @@ Shiny.addCustomMessageHandler('updateFeedbackTags', function(data) {
 Shiny.addCustomMessageHandler('toggleFeedbackTag', function(data) {
   const buttons = document.querySelectorAll('.feedback-tag-btn[data-tag="' + data.tag + '"]');
   buttons.forEach(btn => {
-    btn.classList.toggle('active');
+    const secili = btn.classList.toggle('active');
+    btn.setAttribute('aria-pressed', secili ? 'true' : 'false');
   });
 });

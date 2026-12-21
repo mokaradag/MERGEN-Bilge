@@ -169,17 +169,26 @@ filePreviewServer <- function(id) {
 
         # Dosya adındaki && ayırıcısını " - " ile değiştir; renkler temadan gelir
         display_name <- gsub("\\s*&&\\s*", " - ", file_storage$preview_file$name)
+        # Başlık dosya adıdır; altında tür ve boyutu veren sessiz bir satır durur.
+        boyut <- suppressWarnings(as.numeric(file_storage$preview_file$size %||% NA_real_)[1])
+        boyut_metni <- if (is.na(boyut)) NULL else if (boyut >= 1024^2) {
+          paste(format(round(boyut / 1024^2, 1), nsmall = 1, decimal.mark = ","), "MB")
+        } else {
+          paste(format(max(1, round(boyut / 1024))), "KB")
+        }
+        meta_metni <- paste(c("Dosya önizleme", if (nzchar(file_ext)) toupper(file_ext), boyut_metni),
+                            collapse = " · ")
         modalTitle <- tags$span(
           class = "file-preview-title",
-          tags$span(class = "file-preview-title-label", "Dosya Önizleme"),
-          tags$span(class = "file-preview-title-name", display_name)
+          tags$span(class = "file-preview-title-name", display_name),
+          tags$span(class = "file-preview-title-label", meta_metni)
         )
 
-        # Modal alt bilgi (footer) tasarımı
+        # Alt satır: sessiz Kapat, birincil İndir
         footer <- tagList(
+          modalButton("Kapat"),
           if (is_docx) uiOutput(ns("docx_download_ui")) else
-            downloadButton(ns("download_preview_file"), "İndir", class = "btn-modern btn-primary"),
-          modalButton("Kapat")
+            downloadButton(ns("download_preview_file"), "İndir", class = "btn-modern btn-primary")
         )
 
         if (file_ext == "pdf") {

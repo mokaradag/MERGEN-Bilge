@@ -31,11 +31,14 @@ $(document).ready(function() {
         .append($('<td>').text(k[1]));
     });
 
-    const kapat = $('<button type="button" class="btn shortcuts-close">Kapat</button>');
-    const pencere = $('<div id="shortcuts_modal" class="shortcuts-modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts_modal_title">')
+    // Sade pencere: başlık + tek satır açıklama, küçük yuvarlak kapat düğmesi.
+    const kapat = $('<button type="button" class="shortcuts-close" aria-label="Kapat" title="Kapat (Esc)">')
+      .append($('<i class="fas fa-xmark" aria-hidden="true">'));
+    const pencere = $('<div id="shortcuts_modal" class="shortcuts-modal mb-belirtec-yuzey" role="dialog" aria-modal="true" aria-labelledby="shortcuts_modal_title">')
       .append($('<h3 id="shortcuts_modal_title" class="shortcuts-title">').text('Klavye kısayolları'))
-      .append($('<table class="shortcuts-table">').append($('<tbody>').append(satirlar)))
-      .append($('<div class="shortcuts-footer">').append(kapat));
+      .append($('<p class="shortcuts-alt">').text('Ana Söyleşi’de kullanabileceğiniz tuşlar.'))
+      .append(kapat)
+      .append($('<table class="shortcuts-table">').append($('<tbody>').append(satirlar)));
     const perde = $('<div class="shortcuts-backdrop">');
 
     function kapatPencere() {

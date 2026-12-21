@@ -1,7 +1,7 @@
 /* ============================================================
  * Başlık: Açık Tema — Çekirdek Kabuk
  * Dosya: www/css/theme_light_core.css
- * Katman: tema 2/8 (theme_tokens.css sonrası ilk katman)
+ * Katman: tema 2/7 (theme_tokens.css sonrası ilk katman)
  * Açıklama: Açık temanın uygulama kabuğu: gövde/arka plan, kenar çubuğu,
  *           üst gezinme şeridi, kaydırma çubukları, genel Bootstrap
  *           bileşenleri (buton, form, dropdown, tablo, tooltip) ve
@@ -19,20 +19,21 @@
    Sayfa gövdeleri (.mb-belirtec-yuzey: ui.R'deki sekme kabı) tema
    belirteçleriyle renklenir ve genel başlık/metin rengi kurallarından muaftır;
    aksi halde soluk açıklama ve grup başlıkları açık temada gövde rengine
-   döner (koyu/açık eşliği bozulur). Açılır pencereler bu kabın dışındadır.
+   döner (koyu/açık eşliği bozulur). Açılır pencere kartları (.modal-content)
+   da aynı nedenle muaftır; içerikleri belirteçlerle renklenir.
    :where() özgüllüğü değiştirmez. */
-html[data-theme="light"] h1:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
-html[data-theme="light"] h2:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
-html[data-theme="light"] h3:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
-html[data-theme="light"] h4:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
-html[data-theme="light"] h5:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
-html[data-theme="light"] h6:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)) {
+html[data-theme="light"] h1:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)):not(:where(.modal-content *)),
+html[data-theme="light"] h2:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)):not(:where(.modal-content *)),
+html[data-theme="light"] h3:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)):not(:where(.modal-content *)),
+html[data-theme="light"] h4:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)):not(:where(.modal-content *)),
+html[data-theme="light"] h5:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)):not(:where(.modal-content *)),
+html[data-theme="light"] h6:not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)):not(:where(.modal-content *)) {
   color: var(--color-text) !important;
 }
 
-html[data-theme="light"] p:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
-html[data-theme="light"] span:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)),
-html[data-theme="light"] div:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)) {
+html[data-theme="light"] p:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)):not(:where(.modal-content *)),
+html[data-theme="light"] span:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)):not(:where(.modal-content *)),
+html[data-theme="light"] div:not(:where(.mb-lacivert-yuzey)):not(:where(.mb-belirtec-yuzey)):not(:where(.mb-lacivert-yuzey *)):not(:where(.mb-belirtec-yuzey *)):not(:where(.modal-content *)) {
   color: inherit;
 }
 
@@ -172,37 +173,6 @@ html[data-theme="light"] *::-webkit-scrollbar-thumb {
 
 html[data-theme="light"] *::-webkit-scrollbar-thumb:hover {
   background: var(--mb-brand-primary-60);
-}
-
-html[data-theme="light"] #chat_search_modal {
-  background: var(--color-surface, #ffffff) !important;
-  color: var(--color-text, #0f1c33) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-  box-shadow: 0 18px 40px rgba(15, 28, 51, 0.18) !important;
-}
-
-html[data-theme="light"] .search-result-card {
-  background: var(--color-surface, #ffffff) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1px solid var(--color-border-soft, rgba(0, 48, 135, 0.10)) !important;
-}
-
-html[data-theme="light"] .search-result-card:hover {
-  background: rgba(0, 48, 135, 0.04) !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-}
-
-html[data-theme="light"] #sttModal {
-  background: var(--color-surface, #ffffff) !important;
-  color: var(--color-text, #0f1c33) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-  box-shadow: 0 18px 40px rgba(15, 28, 51, 0.18) !important;
-}
-
-html[data-theme="light"] #sttVisualizer {
-  background: linear-gradient(180deg, #f7f8fc 0%, #eef1f7 100%) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-  border-radius: 12px;
 }
 
 html[data-theme="light"] #cc_command_output {
