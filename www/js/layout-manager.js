@@ -260,7 +260,13 @@
   });
 
   document.addEventListener('focusin', function (event) {
-    setPeek(inShellEdge(event.target));
+    if (inShellEdge(event.target)) setPeek(true);
+  });
+
+  // Başlık gibi odak almayan bir yüzeye tıklanınca yeni bir focusin gelmez.
+  document.addEventListener('focusout', function (event) {
+    if (inShellEdge(event.target) && !inShellEdge(event.relatedTarget) &&
+        !document.querySelector('.main-sidebar:hover, .main-header .logo:hover')) setPeek(false);
   });
 
   document.addEventListener('keydown', function (event) {

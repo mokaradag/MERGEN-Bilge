@@ -1038,6 +1038,25 @@
   async function testNavigationAndFileManagerSmoke(app) {
     assert(!!window.MergenUxSmokeProbes, "UX smoke probe API var");
 
+    var doc = app.doc;
+    var kok = doc.documentElement.classList;
+    var dar = kok.contains("mb-sidebar-rail");
+    var acik = kok.contains("mb-sidebar-peek");
+    var baglanti = doc.querySelector(".sidebar-menu a[data-value='chat']");
+    if (app.win.matchMedia("(min-width: 768px)").matches) {
+      try {
+        kok.add("mb-sidebar-rail");
+        baglanti.focus();
+        assert(kok.contains("mb-sidebar-peek"), "Odak kenar çubuğunu genişletir");
+        baglanti.blur();
+        assert(!kok.contains("mb-sidebar-peek") || !!doc.querySelector(".main-sidebar:hover, .main-header .logo:hover"),
+          "Odak belgeye dönünce işaretçi dışarıdaysa kenar çubuğu daralır");
+      } finally {
+        kok.toggle("mb-sidebar-rail", dar);
+        kok.toggle("mb-sidebar-peek", acik);
+      }
+    }
+
     await window.MergenUxSmokeProbes.runNavigationAndFileManagerSmoke(app, {
       assert: assert,
       pass: pass,
