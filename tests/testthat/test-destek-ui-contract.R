@@ -96,7 +96,7 @@ testthat::test_that("merkez satırlarının hedef sekmeleri kenar çubuğunda ge
 
 testthat::test_that("Yenilikler satırı en yeni sürümü gösterir, geçmiş yoksa sade açıklamaya düşer", {
   env <- .source_destek_for_test()
-  testthat::expect_match(.destek_html(env, "yardim"), "v1.4 \u00b7 Kurumsal tasarım", fixed = TRUE)
+  testthat::expect_match(.destek_html(env, "yardim"), paste0("v1.4 \u00b7 ", "Kurumsal tasarım"), fixed = TRUE)
 
   bos <- .source_destek_for_test(surum_gecmisi = function() NULL)
   testthat::expect_match(.destek_html(bos, "yardim"), "Sürüm notları ve güncellemeler", fixed = TRUE)

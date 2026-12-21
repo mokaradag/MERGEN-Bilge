@@ -7,7 +7,7 @@
 #           - "Odaya Yaz" ve "Yapay Zekâya Sor" ayrı Shiny eylemleri olarak
 #             kalır; bölümlü seçici sunucuya bağlanmaz, yalnızca görünen gönder
 #             düğmesini seçer.
-#           - Çekmece ve "⋯" menüsü visibility ile gizlenir; içlerindeki
+#           - Çekmece ve üç nokta menüsü visibility ile gizlenir; içlerindeki
 #             çıktılar askıya alınmaz.
 #           Testler render tabanlı + statiktir: tarayıcı/DB/LLM/ağ GEREKMEZ.
 # ==============================================================================

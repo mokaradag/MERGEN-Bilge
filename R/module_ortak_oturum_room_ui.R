@@ -18,7 +18,7 @@ ortakOturumRoomUI <- function(id) {
     `data-oo-role` = "oda",
 
     # Oda başlığı (Odak oda): geri, başlık + kısa meta, katılımcı yığını,
-    # çekmece düğmesi, "Davet et" ve sessiz "⋯" menüsü.
+    # çekmece düğmesi, "Davet et" ve sessiz üç nokta menüsü.
     div(
       class = "oo-oda-baslik",
       actionButton(
