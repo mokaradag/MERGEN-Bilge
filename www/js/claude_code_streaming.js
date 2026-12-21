@@ -74,31 +74,19 @@
   // ---------------------------------------------------------------------------
   window.ccToggleShellVisibility = function(el) {
     shellVisible = !shellVisible;
-    var icon = el ? el.querySelector('i') : null;
-
-    // Tüm araç bloklarını bul
-    var allBlocks = document.querySelectorAll('.cc-shell-block');
-    allBlocks.forEach(function(block) {
-      if (shellVisible) {
-        block.classList.remove('cc-shell-hidden');
-      } else {
-        block.classList.add('cc-shell-hidden');
-      }
-    });
-
-    // İkonu güncelle
-    if (icon) {
-      if (shellVisible) {
-        icon.classList.remove('fa-terminal');
-        icon.classList.add('fa-terminal');
-        el.title = 'Kabuk komutlarını gizle';
-        el.classList.remove('cc-shell-toggle-off');
-      } else {
-        el.title = 'Kabuk komutlarını göster';
-        el.classList.add('cc-shell-toggle-off');
-      }
-    }
+    kabukGorunumunuGuncelle(document);
   };
+
+  function kabukGorunumunuGuncelle(kap) {
+    for (var blok of kap.querySelectorAll('.cc-shell-block')) {
+      blok.classList.toggle('cc-shell-hidden', !shellVisible);
+    }
+    for (var dugme of kap.querySelectorAll('.cc-shell-visibility-toggle')) {
+      dugme.title = shellVisible ? 'Kabuk komutlarını gizle' : 'Kabuk komutlarını göster';
+      dugme.classList.toggle('cc-shell-toggle-off', !shellVisible);
+      dugme.setAttribute('aria-expanded', String(shellVisible));
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // CANLI AKIŞ PARÇASI EKLEME
@@ -166,6 +154,7 @@
         'title="Kabuk komutlarını gizle/göster" aria-label="Kabuk komutlarını gizle/göster">' +
         '<i class="fas fa-terminal"></i></span>' +
         '</div>';
+      kabukGorunumunuGuncelle(toolSection);
       // Araç bölümünü mesaj gövdesinin önüne ekle
       var body = msgContainer.querySelector('.cc-message-body');
       if (body) {
@@ -192,12 +181,6 @@
         var countEl = toolSection.querySelector('.cc-tool-count');
         if (countEl) {
           countEl.textContent = '(' + count + ')';
-        }
-
-        // Tıklama ile açma/kapama
-        var header = block.querySelector('.cc-tool-header');
-        if (header) {
-          header.style.cursor = 'pointer';
         }
       }
     }
@@ -533,9 +516,17 @@
         if (trimmedFinal.length > 0) {
           // Var olan canlı akış bölümünü kaldır ve sunucudan gelen final
           // HTML ile değiştir. Böylece sayaç gerçek tool_use sayısını yansıtır.
-          if (existingSection) {
-            existingSection.remove();
+          var odak = document.activeElement;
+          var secici = '';
+          var sira = -1;
+          if (existingSection && existingSection.contains(odak)) {
+            if (odak.matches('.cc-shell-visibility-toggle')) secici = '.cc-shell-visibility-toggle';
+            else if (odak.matches('.cc-tool-toggle-all')) secici = '.cc-tool-toggle-all';
+            else if (odak.matches('.cc-tool-header')) {
+              sira = Array.prototype.indexOf.call(existingSection.querySelectorAll('.cc-tool-header'), odak);
+            }
           }
+          if (existingSection) existingSection.remove();
 
           var wrapper = document.createElement('div');
           wrapper.innerHTML = fixHtmlMojibake(trimmedFinal);
@@ -547,6 +538,12 @@
               streamingMsg.insertBefore(newSection, bodyEl);
             } else {
               streamingMsg.appendChild(newSection);
+            }
+            kabukGorunumunuGuncelle(newSection);
+            if (secici || sira >= 0) {
+              var hedef = secici ? newSection.querySelector(secici) : newSection.querySelectorAll('.cc-tool-header')[sira];
+              if (!hedef || hedef.tabIndex < 0) hedef = newSection.querySelector('.cc-tool-toggle-all');
+              if (hedef) hedef.focus();
             }
           }
         } else if (existingSection) {
@@ -573,9 +570,14 @@
       // Araç bloklarındaki bekleyen sonuçları temizle
       var pendingResults = streamingMsg.querySelectorAll('.cc-tool-result-pending');
       pendingResults.forEach(function(r) {
-        r.classList.remove('cc-tool-result-pending');
-        var loading = r.querySelector('.cc-tool-result-loading');
-        if (loading) loading.remove();
+        var baslik = r.closest('.cc-tool-block').querySelector('.cc-tool-header');
+        if (document.activeElement === baslik) r.closest('.cc-tool-section').querySelector('.cc-shell-visibility-toggle').focus();
+        baslik.removeAttribute('role');
+        baslik.removeAttribute('tabindex');
+        baslik.removeAttribute('aria-expanded');
+        var ok = baslik.querySelector('.cc-tool-toggle-icon');
+        if (ok) ok.remove();
+        r.remove();
       });
 
       // Çalışıyor ikonlarını güncelle
@@ -683,6 +685,7 @@
   function scrollToBottom(target) {
     var wrapper = target.closest('.cc-output-wrapper');
     if (wrapper) {
+      if (target.contains(document.activeElement) && document.activeElement.closest('.cc-tool-section')) return;
       wrapper.scrollTop = wrapper.scrollHeight;
     }
   }

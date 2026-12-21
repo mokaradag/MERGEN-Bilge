@@ -149,7 +149,8 @@ api_key_choice_modal_dialog <- function(ns,
   # Radyolar liste ve alt satırla kardeştir: seçili satır, açılan anahtar
   # alanı ve doğru "Devam" düğmesi yalnız CSS kardeş seçicileriyle gösterilir.
   shell <- div(
-    class = "akc-shell",
+    class = "akc-shell", role = "radiogroup",
+    `aria-labelledby` = ns("api_key_choice_title"),
     # Kurulum adımının lacivert sahne öğeleri (köşe kesiti, şirket logosu);
     # küçük pencerede CSS ile gizlidir. Şirket logosu yalnız kurum
     # sunucusunda bulunur; yoksa alan gizlenir.
@@ -175,8 +176,6 @@ api_key_choice_modal_dialog <- function(ns,
     .api_key_choice_radio(ns, "kisisel", checked = !default_available),
     div(
       class = "akc-liste",
-      role = "radiogroup",
-      `aria-labelledby` = ns("api_key_choice_title"),
       if (default_available) {
         .api_key_choice_row(ns, "kurum", "Kurum anahtarı", "Hemen başlayın; kota paylaşımlı.")
       },

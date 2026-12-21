@@ -33,7 +33,9 @@
 /* Yazma alanıyla hizalı konum (ölçüm varsa) */
 .ai-expert-subtitle-strip.ai-expert-hizali {
   right: auto;
-  bottom: var(--ai-expert-alt);
+  bottom: min(var(--ai-expert-alt), calc(100vh - 72px));
+  max-height: max(64px, calc(100vh - var(--ai-expert-alt) - 8px));
+  overflow-y: auto;
   left: var(--ai-expert-sol);
   width: var(--ai-expert-genislik);
   max-width: none;

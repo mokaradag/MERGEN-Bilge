@@ -27,28 +27,23 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # Günlük trend (beğeni / beğenmeme yığılmış alan)
     output$ya_gunluk_trend_chart <- admin_renderHighchart({
       data <- ya_data()$gunluk_trend
+      if (!NROW(data)) return(highcharter::highchart())
 
       tum_gunler <- data.frame(
         tarih = seq(Sys.Date() - 29, Sys.Date(), by = "day")
       )
 
-      if (nrow(data) > 0) {
-        data$tarih <- as.Date(data$tarih)
-        data$begeni <- as.numeric(data$begeni)
-        data$begenmeme <- as.numeric(data$begenmeme)
+      data$tarih <- as.Date(data$tarih)
+      data$begeni <- as.numeric(data$begeni)
+      data$begenmeme <- as.numeric(data$begenmeme)
 
-        data <- merge(
-          tum_gunler,
-          data[, c("tarih", "begeni", "begenmeme")],
-          by = "tarih",
-          all.x = TRUE,
-          sort = TRUE
-        )
-      } else {
-        data <- tum_gunler
-        data$begeni <- 0
-        data$begenmeme <- 0
-      }
+      data <- merge(
+        tum_gunler,
+        data[, c("tarih", "begeni", "begenmeme")],
+        by = "tarih",
+        all.x = TRUE,
+        sort = TRUE
+      )
 
       data$begeni[is.na(data$begeni)] <- 0
       data$begenmeme[is.na(data$begenmeme)] <- 0
@@ -138,6 +133,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # Yanıt süresine göre beğeni (yığılmış yatay çubuk)
     output$ya_sure_chart <- admin_renderHighchart({
       data <- ya_data()$sure_analiz
+      if (!NROW(data)) return(highcharter::highchart())
       sira <- c("0-5 sn", "5-10 sn", "10-20 sn", "20+ sn")
 
       tam <- data.frame(
@@ -147,17 +143,15 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
         stringsAsFactors = FALSE
       )
 
-      if (nrow(data) > 0) {
-        data$sure_grubu <- as.character(data$sure_grubu)
-        data$begeni <- as.numeric(data$begeni)
-        data$begenmeme <- as.numeric(data$begenmeme)
+      data$sure_grubu <- as.character(data$sure_grubu)
+      data$begeni <- as.numeric(data$begeni)
+      data$begenmeme <- as.numeric(data$begenmeme)
 
-        idx <- match(data$sure_grubu, tam$sure_grubu)
-        gecerli <- !is.na(idx)
+      idx <- match(data$sure_grubu, tam$sure_grubu)
+      gecerli <- !is.na(idx)
 
-        tam$begeni[idx[gecerli]] <- data$begeni[gecerli]
-        tam$begenmeme[idx[gecerli]] <- data$begenmeme[gecerli]
-      }
+      tam$begeni[idx[gecerli]] <- data$begeni[gecerli]
+      tam$begenmeme[idx[gecerli]] <- data$begenmeme[gecerli]
 
       highcharter::highchart() %>%
         highcharter::hc_chart(type = "bar") %>%
@@ -261,7 +255,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
           categories = as.list(data$label)
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Beğeni Oranı (%)"),
+          title = list(text = "Beğeni Oranı (%)"), allowDecimals = TRUE,
           labels = list(format = "{value}%"),
           min = 0, max = 100
         ) %>%

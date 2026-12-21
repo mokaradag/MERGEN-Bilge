@@ -302,6 +302,7 @@ cc_persist_detach_session <- function(rv) {
   rv$claude_session_owner_id <- NULL
   rv$claude_session_title <- NULL
   rv$claude_session_loaded <- FALSE
+  rv$claude_session_workdir <- NULL
   invisible(TRUE)
 }
 

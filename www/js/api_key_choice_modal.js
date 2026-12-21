@@ -308,13 +308,21 @@
     true
   );
 
-  // Anahtar yazıldıkça kişisel "Devam" etkinleşir; kişisel satır seçilince
-  // odak anahtar alanına geçer.
+  if (window.jQuery) {
+    window.jQuery(document).on("shown.bs.modal", ".api-key-choice-modal-root .modal", function () {
+      if (this.contains(document.activeElement) && this !== document.activeElement) return;
+      var secili = this.querySelector(".akc-secim:checked");
+      if (secili) secili.focus();
+    });
+  }
+
+  // Anahtar yazıldıkça kişisel "Devam" etkinleşir. Ok tuşları odağı radyoda tutar.
   document.addEventListener("input", function (e) {
     var root = e.target && e.target.closest ? e.target.closest(".api-key-choice-modal-root") : null;
     if (root) kisiselDevamEsitle(root);
   });
-  document.addEventListener("change", function (e) {
+  document.addEventListener("click", function (e) {
+    if (!e.detail) return;
     var el = e.target;
     if (!el || !el.classList || !el.classList.contains("akc-secim--kisisel") || !el.checked) return;
     var alan = el.closest(".api-key-choice-modal-root").querySelector("[data-api-key-password-input]");

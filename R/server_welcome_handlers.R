@@ -111,10 +111,15 @@ welcomeHandlersInit <- function(session, values, saved_chats_data, session_files
 		})
 	}
  
-  # Geç tamamlanan kayıt yalnız görünür listenin alt bölümünü günceller.
+  # Tam çizim yapmadan güncel kimliği, saati ve son söyleşileri yansıt.
   refresh_recent_chats <- function(saved_chats) {
     if (!isTRUE(shiny::isolate(values$show_welcome)) ||
         !isTRUE(session$userData$welcome_screen_attached)) return(invisible(NULL))
+    shiny::withReactiveDomain(session, shinyjs::html(
+      selector = "#welcome_fullscreen_container .modern-welcome-greeting",
+      html = htmltools::htmlEscape(mergen_welcome_greeting(resolve_user_first_name()))
+    ))
+    if (missing(saved_chats)) return(invisible(NULL))
     shiny::removeUI(
       selector = "#welcome_fullscreen_container .modern-welcome-footer-section",
       session = session,

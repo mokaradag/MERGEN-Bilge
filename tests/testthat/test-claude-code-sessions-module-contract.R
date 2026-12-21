@@ -79,13 +79,13 @@ test_that("Oturumlar sayfası UI'si beklenen seçicileri üretir ve id çakışm
   # Erişilebilirlik: ana eylemler aria-label taşır.
   expect_true(grepl('aria-label="Yeni oturum başlat"', html, fixed = TRUE))
   # Durum süzgeci yerel radyo grubudur ("Tümü" her zaman seçilebilir) ve
-  # sekmeler Türkçe etiketlerle dört görünümü sunar.
+  # sekmeler Türkçe etiketlerle altı görünümü sunar.
   expect_true(grepl('role="radiogroup"', html, fixed = TRUE))
   expect_true(grepl("mb-segmented ccs-status-tabs", html, fixed = TRUE))
-  for (etiket in c("Tümü", "Devam edilebilir", "Başarısız", "Arşiv")) {
+  for (etiket in c("Tümü", "Devam edilebilir", "Tamamlandı", "Durduruldu", "Başarısız", "Arşiv")) {
     expect_true(grepl(paste0("<span>", etiket, "</span>"), html, fixed = TRUE), info = etiket)
   }
-  for (deger in c('value=""', 'value="resumable"', 'value="failed"', 'value="archived"')) {
+  for (deger in c('value=""', 'value="resumable"', 'value="completed"', 'value="stopped"', 'value="failed"', 'value="archived"')) {
     expect_true(grepl(deger, html, fixed = TRUE), info = deger)
   }
   # Eski renkli özet kutuları ve "Claude Code tarzı" tanıtım satırı yoktur.
@@ -132,12 +132,18 @@ test_that("oturum satırı üreticisi XSS kaçışlaması ve eylem girişleri i�
   # Son komut önizlemesi satırda gösterilmez (sade satır); yalnız detayda.
   expect_false(grepl("onerror", kart, fixed = TRUE))
 
-  # Satır klasörün yalnız son adını gösterir (Windows ayırıcısı dahil); tam yol
-  # kaçışlanmış ipucu olarak kalır.
-  expect_true(grepl("<span>Satış &lt;b&gt;Analizi</span>", kart, fixed = TRUE))
-  expect_identical(ui_env$ccs_folder_name("C:/a/b/Proje/"), "Proje")
-  expect_identical(ui_env$ccs_folder_name("/srv/veri"), "veri")
-  expect_identical(ui_env$ccs_folder_name(NA), "")
+  # Aynı adlı klasörlerin üst dizinleri de görünür, dosya sayısı korunur.
+  expect_true(grepl("1 dosyalı", kart, fixed = TRUE))
+  expect_true(grepl("<span>C:\\kurum\\Satış &lt;b&gt;Analizi</span>", kart, fixed = TRUE))
+  for (yol in c("C:/a/b/Proje/", "/srv/veri", "D:/A/app", "D:/B/app")) {
+    ornek <- satir
+    ornek$SourceWorkdir <- NA_character_
+    ornek$Workdir <- yol
+    satir_html <- as.character(ui_env$ccs_session_row(ornek, ns = shiny::NS("test_ccs")))
+    expect_true(grepl(paste0("<span>", yol, "</span>"), satir_html, fixed = TRUE))
+  }
+  ornek$Workdir <- NA_character_
+  expect_false(grepl("ccs-row-folder", as.character(ui_env$ccs_session_row(ornek, ns = shiny::NS("test_ccs")))))
 
   # Satır klavye odağı almaz (iç içe etkileşim yok); klavye yolu düğmelerdir.
   expect_false(grepl("tabindex", kart, fixed = TRUE))
@@ -161,8 +167,11 @@ test_that("oturum satırı üreticisi XSS kaçışlaması ve eylem girişleri i�
   expect_false(grepl("session_restore", kart, fixed = TRUE))
   expect_false(grepl("session_delete", kart, fixed = TRUE))
 
-  # Arşivlenmiş kart: devam/arşivle eylemleri gizlenir; geri yükle + kalıcı sil
-  # eylemleri görünür olur.
+  # CLI kimliği yoksa düğme yalnız geçmişin yükleneceğini bildirir.
+  satir$ClaudeCliSessionID <- NA_character_
+  gecmis <- as.character(ui_env$ccs_session_row(satir, ns = shiny::NS("test_ccs")))
+  expect_true(grepl('class="sr-only">Geçmişi yükle', gecmis, fixed = TRUE))
+  # Arşivde yalnız geri yükleme ve kalıcı silme eylemleri kalır.
   satir$IsDeleted <- 1L
   arsiv_kart <- as.character(ui_env$ccs_session_row(satir, ns = shiny::NS("test_ccs")))
   expect_true(grepl("Arşivlendi", arsiv_kart, fixed = TRUE))
@@ -442,23 +451,38 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       is_latest = function(id) identical(id, sayac)
     )
   }
-  test_env$cc_require_ready_user_id <- function(...) list(ok = TRUE, user_id = 7L)
+  test_env$kimlik <- list(ok = TRUE, user_id = 7L)
+  test_env$cc_require_ready_user_id <- function(...) test_env$kimlik
+  test_env$mergen_session_on_owner_change <- function(session, fn) {
+    session$userData$sahip_degisti <- fn
+    function() invisible(NULL)
+  }
+  baglanti <- new.env()
+  test_env$with_db_transaction <- function(fn) {
+    baglanti$sayildi <- FALSE
+    fn(baglanti)
+  }
   test_env$cc_db_claude_tables_available <- function(...) TRUE
   test_env$cc_db_load_session <- function(...) NULL
   test_env$cc_db_soft_delete_session <- function(...) TRUE
-  test_env$cc_db_count_sessions <- function(...) {
+  test_env$cc_db_count_sessions <- function(conn, ...) {
+    stopifnot(identical(conn, baglanti))
+    conn$sayildi <- TRUE
     list(all = 1L, resumable = 1L, failed = 0L, archived = 0L)
   }
   test_env$cc_session_hydration_plan <- function(...) list(resume = list(ok = FALSE))
-  test_env$cc_db_list_sessions <- function(...) data.frame(
-    ClaudeSessionRecordID = 1L, UserID = 7L, ClaudeCliSessionID = "cli-1",
-    SessionTitle = "Türkçe oturum başlığı", Workdir = "C:/proje",
-    SourceWorkdir = "C:/proje", RuntimeWorkdir = "", ModelUsed = "m1",
-    RuntimeModel = "m1", CharacterID = "emre", Status = "completed",
-    CreatedAt = "2026-07-01 10:00:00", LastRunAt = "2026-07-01 11:00:00",
-    IsDeleted = 0L, RunCount = 2L, FailedRunCount = 0L, RunsWithFiles = 1L,
-    LastPrompt = "son komut", stringsAsFactors = FALSE
-  )
+  test_env$cc_db_list_sessions <- function(conn, ...) {
+    stopifnot(identical(conn, baglanti), isTRUE(conn$sayildi))
+    data.frame(
+      ClaudeSessionRecordID = 1L, UserID = 7L, ClaudeCliSessionID = "cli-1",
+      SessionTitle = "Türkçe oturum başlığı", Workdir = "C:/proje",
+      SourceWorkdir = "C:/proje", RuntimeWorkdir = "", ModelUsed = "m1",
+      RuntimeModel = "m1", CharacterID = "emre", Status = "completed",
+      CreatedAt = "2026-07-01 10:00:00", LastRunAt = "2026-07-01 11:00:00",
+      IsDeleted = 0L, RunCount = 2L, FailedRunCount = 0L, RunsWithFiles = 1L,
+      LastPrompt = "son komut", stringsAsFactors = FALSE
+    )
+  }
 
   # Modül fonksiyonunun ortamını stub'lu test ortamına bağla.
   server_fn <- test_env$claudeCodeSessionsServer
@@ -496,6 +520,24 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       testthat::expect_identical(output$count_all, "1")
       testthat::expect_identical(output$count_resumable, "1")
       testthat::expect_identical(output$count_failed, "0")
+      session$userData$sahip_degisti("sahip_degisti")
+      session$flushReact()
+      testthat::expect_identical(output$count_all, "")
+      testthat::expect_null(rv$sessions)
+      testthat::expect_length(rv$known_models, 0L)
+
+      session$returned$refresh("test")
+      session$flushReact()
+      testthat::expect_identical(output$count_all, "1")
+      test_env$kimlik <- list(ok = FALSE)
+      session$returned$refresh("test")
+      session$flushReact()
+      testthat::expect_true(rv$auth_pending)
+      testthat::expect_null(rv$sessions)
+      testthat::expect_identical(output$count_all, "")
+      testthat::expect_identical(output$count_resumable, "")
+      testthat::expect_identical(output$count_failed, "")
+      testthat::expect_identical(output$count_archived, "")
     }
   )
 })

@@ -90,7 +90,8 @@ test_that("admin_page_layout sade pano araç satırını kimlikleri koruyarak ü
     NS("ya"), "Yanıt Geri Bildirimi Analizi",
     tab_panels = list(tabPanel("Genel Bakış", value = "ya_overview"))
   ))
-  # Sayfa adı yalnız bölgenin erişilebilir adıdır; ikinci başlık ve rozet yoktur.
+  # Dar ekranda üst çubukta yer kalmayan başlık araç satırında görünür.
+  expect_match(html, 'class="admin-dar-baslik">Yanıt Geri Bildirimi Analizi<', fixed = TRUE)
   expect_true(grepl('role="region" aria-label="Yanıt Geri Bildirimi Analizi"', html, fixed = TRUE))
   expect_false(grepl("page-title", html, fixed = TRUE))
   expect_false(grepl("ADMIN", html, fixed = TRUE))

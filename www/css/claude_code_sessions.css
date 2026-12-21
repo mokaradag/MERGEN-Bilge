@@ -99,7 +99,10 @@
 
 /* --- Oturum listesi ------------------------------------------------------ */
 
+.ccs-status-tabs .shiny-options-group { flex-wrap: wrap; }
+
 .ccs-session-table {
+  container-type: inline-size;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -177,11 +180,7 @@
   font-size: 11px;
 }
 
-.ccs-row-folder span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.ccs-row-folder span { overflow-wrap: anywhere; }
 
 .ccs-row-archived .ccs-row-title {
   color: var(--color-text-soft);
@@ -628,6 +627,9 @@
     max-width: none;
   }
 
+}
+
+@container (max-width: 800px) {
   .ccs-list-head {
     display: none;
   }
@@ -656,6 +658,16 @@
   .ccs-cell-time,
   .ccs-session-row .ccs-status {
     font-size: 12px;
+  }
+}
+
+@container (max-width: 500px) {
+  .ccs-session-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main actions"
+      "status time"
+      "runs runs";
   }
 }
 

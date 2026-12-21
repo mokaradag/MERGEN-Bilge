@@ -22,7 +22,8 @@ $(document).ready(function() {
   });
 
   function showKeyboardShortcuts() {
-    if (document.getElementById('shortcuts_modal')) return;
+    if ($('.modal:visible, [aria-modal="true"]:visible').length) return;
+    $('.mb-topbar-tool.open .dropdown-toggle').each(function() { this.click(); this.focus(); });
     const onceki = document.activeElement;
 
     const satirlar = KISAYOLLAR.map(function(k) {
@@ -44,14 +45,17 @@ $(document).ready(function() {
     function kapatPencere() {
       pencere.remove();
       perde.remove();
-      $(document).off('keydown.kisayolPenceresi');
       if (onceki && typeof onceki.focus === 'function') onceki.focus();
     }
 
     kapat.on('click', kapatPencere);
     perde.on('click', kapatPencere);
-    $(document).on('keydown.kisayolPenceresi', function(e) {
-      if (e.key === 'Escape') kapatPencere();
+    pencere.on('keydown', function(e) {
+      if (!['Escape', 'Tab', 'Enter'].includes(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Tab') kapat.trigger('focus');
+      else if (!e.originalEvent?.repeat) kapatPencere();
     });
 
     $('body').append(perde).append(pencere);

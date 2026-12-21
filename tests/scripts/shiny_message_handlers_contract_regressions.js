@@ -55,11 +55,11 @@ for (const ad of fs.readdirSync(jsDir).filter(f => f.endsWith('.js'))) {
   }
 }
 assert.deepEqual(tekArgumanIhlali, [], 'Shiny işleyicileri tek argüman almalı');
-// Yönetici araç satırı yalnız saat:dakika gösterir; tam damga ipucunda kalır.
+// Tam tarih ve saniye fare gerektirmeden okunabilir.
 const zamanAlani = { textContent: '', title: '' };
 context.document.getElementById = id => (id === 'adm-admin_last_update' ? zamanAlani : null);
 handlers.get('updateAdminTimestamp')({ id: 'adm-admin_last_update', time: '20.12.2026 21:09:26' });
-assert.equal(zamanAlani.textContent, 'Son güncelleme 21:09');
+assert.equal(zamanAlani.textContent, 'Son güncelleme 20.12.2026 21:09:26');
 assert.equal(zamanAlani.title, '20.12.2026 21:09:26');
 // Saat biçimi tanınmazsa damga olduğu gibi yazılır.
 handlers.get('updateAdminTimestamp')({ id: 'adm-admin_last_update', time: 'bilinmiyor' });
@@ -78,11 +78,12 @@ async function testPromptIsolation() {
   const listeners = [];
   const history = ['operatörün gerçek mesajı'];
   let llmCalls = 0;
+  let acikPencere = false;
   const classes = new Set();
   const send = { classList: { add: x => classes.add(x), remove: x => classes.delete(x) }, click() {
     listeners.filter(x => x.event === 'click' && x.selector === '#send_stop_btn').forEach(x => x.fn.call(send, {}));
   } };
-  const input = { value: '', matches: () => true, dispatchEvent(e) {
+  const input = { value: '', matches: () => true, focus() { doc.activeElement = this; }, dispatchEvent(e) {
     listeners.filter(x => x.event === e.type && x.selector && x.selector.includes('#user_input')).forEach(x => x.fn.call(input, e));
   } };
   const doc = {
@@ -93,10 +94,10 @@ async function testPromptIsolation() {
   const c = vm.createContext({
     document: doc, console, setTimeout: () => 0, shinyEvents: [],
     Shiny: { setInputValue: original, addCustomMessageHandler(name, fn) { this[name] = fn; } }, isNearBottom: true,
-    Event: class { constructor(type, options) { this.type = type; Object.assign(this, options); } preventDefault() { this.defaultPrevented = true; } },
+    Event: class { constructor(type, options) { this.type = type; Object.assign(this, options); } isDefaultPrevented() { return !!this.defaultPrevented; } preventDefault() { this.defaultPrevented = true; } },
     assert: (ok, label) => assert.ok(ok, label), wait: async () => {},
     $(target) { return {
-      0: input, length: 1, ready: fn => fn(),
+      0: input, length: String(target).includes('aria-modal') ? Number(acikPencere) : 1, ready: fn => fn(),
       on: (event, selector, fn) => listeners.push({ event, selector: typeof selector === 'string' ? selector : null, fn: fn || selector }),
       hasClass: name => classes.has(name), children: () => ({ length: 0 }),
       val(value) { if (value !== undefined) input.value = value; return input.value; }, focus() {}
@@ -112,6 +113,15 @@ async function testPromptIsolation() {
   const undo = new c.Event('beforeinput', { target: input, inputType: 'historyUndo' });
   listeners.find(x => x.event === 'beforeinput').fn(undo);
   assert.equal(undo.defaultPrevented, true);
+  input.value = 'Korunacak taslak';
+  acikPencere = true;
+  for (const key of ['Enter', 'Escape']) input.dispatchEvent(new c.Event('keydown', { key }));
+  acikPencere = false;
+  for (const originalEvent of [{ repeat: true }, { isComposing: true }]) {
+    input.dispatchEvent(new c.Event('keydown', { key: 'Enter', originalEvent }));
+  }
+  assert.equal(input.value, 'Korunacak taslak', 'Pencere, tuş tekrarı ve bileşim sırasında taslak korunmalı');
+  assert.equal(llmCalls, 0, 'Pencere, tuş tekrarı ve bileşim sırasında istem gönderilmemeli');
   vm.runInContext(eventFunction + chatFunctions, c);
   await c.testChatInput({ win: c, doc });
   assert.deepEqual(history, ['operatörün gerçek mesajı'], 'smoke gerçek geçmişi değiştirmemeli');

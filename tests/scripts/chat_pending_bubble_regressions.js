@@ -146,7 +146,7 @@ function $(target) {
   return w;
 }
 function trigger(evt, sel, target, extra = {}) {
-  const e = Object.assign({ key: '', shiftKey: false, target, preventDefault() { this.prevented = true; } }, extra);
+  const e = Object.assign({ key: '', shiftKey: false, target, isDefaultPrevented() { return !!this.prevented; }, preventDefault() { this.prevented = true; } }, extra);
   (handlers[evt + '|' + sel] || []).forEach(fn => fn.call(target, e));
   return e;
 }
@@ -261,7 +261,12 @@ const gorunurBekleyen = () => pending().filter(n => n.style.display !== 'none');
 const visibleUserBubbles = () => all(chat, '.user-message').filter(n => {
   let p = n; while (p && p !== chat) { if (p.style && p.style.display === 'none') return false; p = p.parentNode; } return true;
 });
-const enter = text => { input.value = text; trigger('keyup', '#user_input, .chat-input, textarea[name="user_input"]', input, { key: 'Enter' }); };
+const tusaBas = key => {
+  for (const olay of ['keydown', 'keyup']) {
+    trigger(olay, '#user_input, .chat-input, textarea[name="user_input"]', input, { key });
+  }
+};
+const enter = text => { input.value = text; tusaBas('Enter'); };
 const sendClick = text => { input.value = text; trigger('click', '#send_stop_btn', btn); };
 const lastId = () => sent[sent.length - 1].value.client_id;
 const result = (id, durum, mesajId) => shinyHandlers.mergenIstemSonucu(Object.assign({ client_id: id, durum }, mesajId ? { mesaj_id: mesajId } : {}));
@@ -836,7 +841,7 @@ sendClick('escape istemi');
 const idEscape = lastId();
 tumZamanlayicilariCalistir();
 assert.equal(input.value, 'escape istemi');
-trigger('keyup', '#user_input, .chat-input, textarea[name="user_input"]', input, { key: 'Escape' });
+tusaBas('Escape');
 assert.equal(input.value, '');
 userType('escape istemi');
 result(idEscape, 'kabul', '1064');

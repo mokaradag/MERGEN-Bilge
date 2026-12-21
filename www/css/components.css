@@ -211,6 +211,7 @@ textarea::placeholder,
 
 /* Başlığın altındaki kısa açıklama */
 .modal-body > .modal-lead {
+  overflow-wrap: anywhere;
   margin: 0 0 16px;
   color: var(--color-muted) !important;
   font-size: 13.5px;

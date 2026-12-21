@@ -6,6 +6,7 @@
   'use strict';
 
   // Debounce yardımcısı (çift tetiklenmeyi önle)
+  var acan = null;
   var _searchTimeout = null;
   var _lastTerm = '';
 
@@ -61,7 +62,17 @@
 
     // Esc pencerenin her yerinden kapatır
     overlay.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') {
+      if (e.key === 'Tab') {
+        var odaklar = overlay.querySelectorAll('button, input, [tabindex="0"]');
+        var son = odaklar[odaklar.length - 1];
+        if (e.target === (e.shiftKey ? closeBtn : son)) {
+          e.preventDefault();
+          (e.shiftKey ? son : closeBtn).focus();
+        }
+      }
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
         closeSearchModal();
       }
     });
@@ -118,6 +129,8 @@
     var overlay = document.getElementById('chat-search-overlay');
     if (!overlay) return;
 
+    if (overlay.classList.contains('active')) return;
+    acan = document.activeElement;
     overlay.classList.add('active');
     _lastTerm = '';
 
@@ -137,9 +150,7 @@
     input.value = '';
 
     // Arama kutusuna odaklan
-    setTimeout(function() {
-      input.focus();
-    }, 100);
+    input.focus();
   }
 
   // Modal'ı kapat
@@ -147,6 +158,8 @@
     var overlay = document.getElementById('chat-search-overlay');
     if (overlay) {
       overlay.classList.remove('active');
+      if (acan && acan.isConnected) acan.focus();
+      acan = null;
     }
     _lastTerm = '';
     clearTimeout(_searchTimeout);
@@ -155,10 +168,12 @@
   // Metindeki arama terimini vurgula
   function highlightTerm(text, term) {
     if (!text || !term) return escapeHtml(text || '');
-    var escaped = escapeHtml(text);
     var escapedTerm = escapeRegExp(term);
     var regex = new RegExp('(' + escapedTerm + ')', 'gi');
-    return escaped.replace(regex, '<span class="chat-search-highlight">$1</span>');
+    return text.split(regex).map(function(kisim, i) {
+      var metin = escapeHtml(kisim);
+      return i % 2 ? '<span class="chat-search-highlight">' + metin + '</span>' : metin;
+    }).join('');
   }
 
   // HTML özel karakterlerini güvenli hale getir
@@ -239,7 +254,9 @@
           if (snippet.timestamp) {
             html += '<span class="chat-search-snippet-timestamp">' + escapeHtml(snippet.timestamp) + '</span> ';
           }
-          html += highlightTerm(sadeMetin(snippet.snippet), term);
+          var ham = String(snippet.snippet || '');
+          var sade = sadeMetin(ham);
+          html += highlightTerm(new RegExp(escapeRegExp(term), 'i').test(sade) ? sade : ham, term);
           html += '</div>';
         });
       }

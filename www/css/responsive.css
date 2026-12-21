@@ -35,7 +35,9 @@
     height: 40px !important;
   }
 
-  /* Mobil düzenlemeler */
+}
+
+@media (max-width: 767px) {
   .input-container {
     left: 0 !important;
   }

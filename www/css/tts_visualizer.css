@@ -19,6 +19,13 @@
   gap: 16px;
 }
 
+.destek-page > .tts-visualizer-floating-wrapper {
+  position: sticky;
+  top: 0;
+  justify-content: flex-end;
+  margin: 0 0 8px;
+}
+
 .tts-outer-wrapper {
   display: flex;
   align-items: center;

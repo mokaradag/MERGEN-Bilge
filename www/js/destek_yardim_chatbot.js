@@ -85,7 +85,9 @@ function destekChatbotFormatMessage(text) {
   formatted = formatted.replace(/<br>\s*(<h[34] class="destek-chat-heading">)/g, '$1');
   formatted = formatted.replace(/(<\/h[34]>)\s*<br>/g, '$1');
   // Kod bloklarının kendi boşluğu vardır; çevresindeki boş satırlar atılır
-  formatted = formatted.replace(/(?:<br>\s*)+(\u0000DESTEK_KOD_\d+\u0000)/g, '$1');
+  formatted = formatted.replace(/(?:<br>\s*)+(\u0000DESTEK_KOD_\d+\u0000)?/g, function(tumu, kod) {
+    return kod || tumu;
+  });
   formatted = formatted.replace(/(\u0000DESTEK_KOD_\d+\u0000)(?:\s*<br>)+/g, '$1');
 
   kodBloklari.forEach(function(blok, i) {

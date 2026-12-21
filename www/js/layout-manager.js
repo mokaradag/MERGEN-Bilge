@@ -165,7 +165,10 @@
     if (!item) return;
     event.preventDefault();
     var link = sidebarLinkFor(item.getAttribute('data-mb-target'));
-    if (link) link.click();
+    if (link) {
+      link.click();
+      item.closest('.mb-topbar-tool').querySelector('.mb-topbar-tool-btn').focus();
+    }
   });
 
   if (window.jQuery) {
@@ -253,7 +256,7 @@
   document.addEventListener('mouseout', function (event) {
     if (!inShellEdge(event.target) || inShellEdge(event.relatedTarget)) return;
     window.clearTimeout(leaveTimer);
-    leaveTimer = window.setTimeout(function () { setPeek(false); }, 120);
+    leaveTimer = window.setTimeout(function () { setPeek(inShellEdge(document.activeElement)); }, 120);
   });
 
   document.addEventListener('focusin', function (event) {
@@ -261,7 +264,7 @@
   });
 
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && root.classList.contains('mb-sidebar-peek')) {
+    if (!event.defaultPrevented && event.key === 'Escape' && root.classList.contains('mb-sidebar-peek')) {
       setPeek(false);
       if (inShellEdge(document.activeElement)) document.activeElement.blur();
     }

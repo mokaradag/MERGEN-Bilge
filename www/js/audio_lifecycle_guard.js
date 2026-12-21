@@ -58,10 +58,7 @@
       targetVolume = 0;
       duration = 300;
     } else if (hasOwners) {
-      targetVolume = Math.max(
-        0.02,
-        manager.state.normalVolume * manager.config.duckedVolumeRatio
-      );
+      targetVolume = manager.state.normalVolume * manager.config.duckedVolumeRatio;
     }
 
     if (typeof manager._fadeToVolume === 'function') {
@@ -184,4 +181,4 @@
       cleanupTransient('shiny_disconnected');
     });
   }
-})();
+})();

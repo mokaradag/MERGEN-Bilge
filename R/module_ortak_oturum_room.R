@@ -201,7 +201,7 @@ ortakOturumRoomServer <- function(id,
       ) && identical(as.character(satir$CanliDurum[1]), "Çevrimİçi")
     }
 
-    # --- Oda başlığı --------------------------------------------------------
+    baslik_katilimcilari <- reactive(oo_katilanlar(katilimcilar()))
 
     output$oda_baslik_alani <- renderUI({
       bilgi <- oturum_bilgisi()
@@ -209,12 +209,7 @@ ortakOturumRoomServer <- function(id,
 
       by_odasi <- identical(bilgi$KaynakTuru[1], "BilgeYolaç")
       durum <- as.character(bilgi$OturumDurumu[1] %||% "")
-      kisiler <- katilimcilar()
-      kisi_sayisi <- if (is.data.frame(kisiler)) {
-        if ("KatilimDurumu" %in% names(kisiler)) sum(kisiler$KatilimDurumu == "Katıldı") else nrow(kisiler)
-      } else {
-        0L
-      }
+      kisi_sayisi <- nrow(baslik_katilimcilari())
       belge_df <- belgeler()
       belge_sayisi <- if (is.data.frame(belge_df)) nrow(belge_df) else 0L
 
@@ -246,7 +241,7 @@ ortakOturumRoomServer <- function(id,
       tags$button(
         type = "button",
         class = "oo-oda-btn oo-oda-btn-sessiz oo-btn-cekmece",
-        `data-oo-cekmece-ac` = "1",
+        `data-oo-cekmece-ac` = if (by_odasi) "calisma" else "belgeler",
         `aria-label` = if (by_odasi) "Çalışma alanını ve katılımcıları göster" else "Ortak belgeleri ve katılımcıları göster",
         icon(if (by_odasi) "folder-tree" else "file-lines"),
         span(if (by_odasi) "Çalışma alanı" else "Belgeler"),
@@ -255,16 +250,15 @@ ortakOturumRoomServer <- function(id,
     })
 
     output$oda_katilimci_yigini <- renderUI({
-      df <- katilimcilar()
-      if (!is.data.frame(df) || nrow(df) == 0L) {
+      df <- baslik_katilimcilari()
+      if (!nrow(df)) {
         return(NULL)
       }
       kisiler <- lapply(seq_len(nrow(df)), function(i) {
         kid <- as.integer(df$KullaniciID[i])
         rozet <- ortak_sunum_rozeti(
           kullanici_canli_durumu(kid),
-          ayni_odada = kullanici_bu_odada_mi(kid),
-          davet_bekliyor = identical(as.character(df$KatilimDurumu[i] %||% ""), "DavetEdildi")
+          ayni_odada = kullanici_bu_odada_mi(kid)
         )
         list(
           ad = as.character(df$KaynakAdi[i] %||% df$KullaniciAdi[i] %||% "Kullanıcı"),
@@ -465,23 +459,18 @@ ortakOturumRoomServer <- function(id,
 
     # --- Mesaj gönderme eylemleri --------------------------------------------
 
-    mesaj_metnini_al <- function() {
-      metin <- trimws(as.character(input$oda_mesaj_metni %||% "")[1])
-      if (!nzchar(metin)) {
-        oo_bildir("Önce bir mesaj yazın.", tur = "warning")
-        return(NULL)
-      }
-      metin
+    # Onay yalnızca gönderilen taslağı temizler. Yeni metin ve oda korunur.
+    gonderimi_bildir <- function(eylem, kabul) {
+      session$sendInputMessage("oda_mesaj_metni", list(ooGonderim = eylem$nonce, kabul = kabul))
     }
 
     observeEvent(input$odaya_yaz, {
       oturum_id <- aktif_oturum()
       req(oturum_id)
 
-      metin <- mesaj_metnini_al()
-      if (is.null(metin)) {
-        return(invisible(NULL))
-      }
+      eylem <- input$odaya_yaz
+      metin <- oo_gonderim_metni(eylem, oturum_id)
+      req(metin)
 
       mesaj_id <- ortak_db_mesaj_ekle(
         oturum_id = oturum_id,
@@ -490,13 +479,13 @@ ortakOturumRoomServer <- function(id,
         mesaj_metni = metin
       )
 
+      gonderimi_bildir(eylem, !is.null(mesaj_id))
       if (is.null(mesaj_id)) {
         oo_bildir("Mesaj gönderilemedi: bu odada yazma yetkiniz yok.", tur = "error")
         return(invisible(NULL))
       }
 
       ortak_db_olay_ekle(oturum_id, "MesajEklendi", current_user_id())
-      updateTextAreaInput(session, "oda_mesaj_metni", value = "")
       oo_yenile()
     })
 
@@ -569,13 +558,11 @@ ortakOturumRoomServer <- function(id,
       oturum_id <- aktif_oturum()
       req(oturum_id)
 
-      metin <- mesaj_metnini_al()
-      if (is.null(metin)) {
-        return(invisible(NULL))
-      }
-
-      updateTextAreaInput(session, "oda_mesaj_metni", value = "")
-      motor$soru_gonder(oturum_id, current_user_id(), metin)
+      eylem <- input$yapay_zekaya_sor
+      metin <- oo_gonderim_metni(eylem, oturum_id)
+      req(metin)
+      kabul <- motor$soru_gonder(oturum_id, current_user_id(), metin)
+      gonderimi_bildir(eylem, isTRUE(kabul))
     })
 
     # --- Katılımcı çağırma paneli (ayrı bağlayıcı dosyada) ---------------------

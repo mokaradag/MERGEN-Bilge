@@ -166,3 +166,20 @@ testthat::test_that("boş dosya yükleyenler tablosu boş kart yerine sessiz not
     }
   )
 })
+
+testthat::test_that("aynı görünen adlar hesapla ayrılır, boş adın yerine kullanıcı adı gelir", {
+  env <- .admin_users_env()
+  veri <- function() {
+    d <- .admin_users_data()
+    d$top_users$full_name <- c("Aynı Ad", "Aynı Ad", "")
+    d
+  }
+  shiny::testServer(function(input, output, session) {
+    env$admin_users_outputs(output, veri, list(), c("Pzt"))
+  }, {
+    opts <- jsonlite::fromJSON(as.character(output$top_users_chart), simplifyVector = FALSE)$x$hc_opts
+    adlar <- c("Aynı Ad (veli)", "Aynı Ad (ali)", "ayse")
+    testthat::expect_identical(unlist(opts$xAxis$categories), adlar)
+    testthat::expect_identical(vapply(opts$series[[1]]$data, function(p) p$full_name, character(1)), adlar)
+  })
+})

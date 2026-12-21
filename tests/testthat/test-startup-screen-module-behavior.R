@@ -200,18 +200,11 @@ test_that("apply_experience_mode geçersiz mod için hiçbir ayarı değiştirme
   expect_false("toggleMusic" %in% names(k$kayit$msgs))
 })
 
-test_that("apply_experience_mode localStorage'a mod tercihini yazar", {
+test_that("mod uygulaması tamamlanmadan ayrı bir tercih kaydı oluşturulmaz", {
   k <- .kurulum()
-  kod <- new.env(); kod$js <- character(0)
-  testthat::local_mocked_bindings(
-    runjs = function(code, ...) kod$js <- c(kod$js, code),
-    .package = "shinyjs"
-  )
   testthat::local_mocked_bindings(updateCheckboxInput = function(...) invisible(NULL), .package = "shiny")
-
   .startup_env$apply_experience_mode(k$session, k$settings, "kesif", sync_music = FALSE)
-
-  expect_true(any(grepl("experience_mode = 'kesif'", kod$js, fixed = TRUE)))
+  expect_null(k$kayit$msgs$saveSettings)
 })
 
 # -----------------------------------------------------------------------------
@@ -301,7 +294,15 @@ test_that("Bütünleşik seçimi ekrandan gelen personayı normalleştirip uygul
     session$flushReact()
 
     sd <- session$userData$sd
+    expect_false(isTRUE(session$userData$startup_screen_dismissed))
+    expect_null(kayit$msgs$toggleMusic)
+    expect_identical(kayit$msgs$saveSettings, c(
+      list(experience_mode_chosen = TRUE, experience_mode = "kesif", selected_character = "selin"),
+      .startup_env$mb_deneyim_modu_ayarlari()$kesif
+    ))
+    session$setInputs(startup_mode_screen = list(goster = FALSE))
     expect_true(isTRUE(session$userData$startup_screen_dismissed))
+    expect_true(kayit$msgs$toggleMusic$enabled)
     expect_identical(shiny::isolate(sd$experience_mode), "kesif")
     expect_identical(shiny::isolate(sd$selected_character), "selin")
     expect_identical(kayit$msgs$updateSettingsMode$mode, "kesif")

@@ -110,9 +110,9 @@ test_that("önizleme dekoratiftir ve ekran okuyucudan gizlenir", {
 
 test_that("ekran yalnız ilk Zengin Deneyim açılışında gösterilir", {
   js <- .startup_js()
-  expect_true(grepl("window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir };", js, fixed = TRUE))
-  expect_true(grepl("ayarlariOku().experience_mode_chosen !== true", js, fixed = TRUE))
-  expect_true(grepl("experience_mode_chosen: true", js, fixed = TRUE))
+  expect_true(grepl("window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir, kayitSonucu: kayitSonucu };", js, fixed = TRUE))
+  expect_true(grepl("ayar.experience_mode_chosen !== true", js, fixed = TRUE))
+  expect_false(grepl("localStorage.setItem", js, fixed = TRUE))
 
   kopru <- .startup_read_bytes(file.path(.startup_repo_root, "R", "module_startup_lane.R"))
   expect_true(grepl("lane !== 'fast_lane' && !!ekran && ekran.gerekliMi()", kopru, fixed = TRUE))
@@ -128,7 +128,7 @@ test_that("Başla seçimi sunucuya olay önceliğiyle bildirilir", {
   expect_true(grepl("window.jQuery(document).one('shiny:connected', gonder);", js, fixed = TRUE))
   expect_false(grepl("document.addEventListener('shiny:", js, fixed = TRUE))
   # Çift tıklama ikinci kez göndermez.
-  expect_true(grepl("if (!el || durum.bitti || !durum.mod) return;", js, fixed = TRUE))
+  expect_true(grepl("if (!el || durum.bitti || durum.bekliyor || !durum.mod) return;", js, fixed = TRUE))
 })
 
 test_that("klavye: ok tuşları radyo seçimini taşır, Tab ekranda kalır", {

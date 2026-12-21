@@ -360,11 +360,19 @@ sttServer <- function(id, parent_session, settings) {
       push_transcription(onceki_ret$metin)
     })
 
+    duraklat <- function() {
+      rv$is_recording <- FALSE
+      rv$accept_chunks <- FALSE
+      updateActionButton(session, "toggle_record_btn", label = "Devam et", icon = icon("microphone"))
+      shinyjs::runjs(sprintf("$('#%s').removeClass('recording').addClass('paused');", ns("toggle_record_btn")))
+      shinyjs::runjs(sprintf("window.STT_Client.stopRecording('%s');", id))
+      shinyjs::runjs(sprintf("$('#%s').text('Duraklatıldı').removeClass('recording').addClass('paused');", ns("stt_status")))
+      shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').addClass('paused-mode');"))
+    }
+
     observeEvent(input$toggle_record_btn, {
       if (rv$is_recording) {
         # --- DURDURMA İŞLEMİ ---
-        rv$is_recording <- FALSE
-        rv$accept_chunks <- FALSE # KİLİT: Artık YENİ ses paketi kabul etme/gönderme
         # Kayıtçının stop() sonrası tetiklenen 'stop' olayı, henüz dispatch
         # edilmemiş TEK bir final ses parçası daha gönderebilir (bkz.
         # observeEvent(input$audio_chunk) kapısı). Bu parçanın kapıda
@@ -381,11 +389,7 @@ sttServer <- function(id, parent_session, settings) {
         # Temizle/İptal/Yeni Oturum akışlarında yapılır (kullanıcı bilerek
         # vazgeçtiği için).
 
-        updateActionButton(session, "toggle_record_btn", label = "Devam et", icon = icon("microphone"))
-        shinyjs::runjs(sprintf("$('#%s').removeClass('recording').addClass('paused');", ns("toggle_record_btn")))
-        shinyjs::runjs(sprintf("window.STT_Client.stopRecording('%s');", id))
-        shinyjs::runjs(sprintf("$('#%s').text('Duraklatıldı').removeClass('recording').addClass('paused');", ns("stt_status")))
-        shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').addClass('paused-mode');"))
+        duraklat()
       } else {
         # --- BAŞLATMA İŞLEMİ (Devam et) ---
         if (!stt_yetkili()) {
@@ -433,15 +437,17 @@ sttServer <- function(id, parent_session, settings) {
 
       api_url <- Sys.getenv("LOCAL_STT_ENDPOINT")
       api_model <- Sys.getenv("LOCAL_STT_MODEL")
-      api_key <- Sys.getenv("LOCAL_STT_API_KEY", "")
-
+      api_key <- trimws(Sys.getenv("LOCAL_STT_API_KEY", ""))
       if (!nzchar(api_key)) {
-        api_key <- session$userData$ai_api_key
+        api_key <- mb_api_key_get_effective_key_value(kimlik_oturumu, require_auth = TRUE)
       }
-      # Kurum anahtarıyla girişte yuva NULL olabilir; NULL/skaler olmayan değer
-      # if() içinde oturumu düşürmemeli, boş anahtar gibi ele alınır.
       if (!is.character(api_key) || length(api_key) != 1L ||
-          is.na(api_key) || !nzchar(api_key)) return(NULL)
+          is.na(api_key) || !nzchar(trimws(api_key))) {
+        rv$expect_final_chunk <- FALSE
+        if (isTRUE(rv$is_recording) && !isTRUE(rv$accept_after_pending)) duraklat()
+        showNotification("Sesli giriş için geçerli bir API anahtarı bulunamadı.", type = "warning", duration = 6)
+        return(NULL)
+      }
       api_key <- trimws(api_key)
 
       # Çeviri, gönderim anındaki üretim jetonu ile ilişkilendirilir; böylece

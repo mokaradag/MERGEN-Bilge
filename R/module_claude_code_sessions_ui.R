@@ -85,10 +85,12 @@ claudeCodeSessionsUI <- function(id) {
               choiceNames = list(
                 sekme("Tümü", "count_all"),
                 sekme("Devam edilebilir", "count_resumable"),
+                tags$span("Tamamlandı"),
+                tags$span("Durduruldu"),
                 sekme("Başarısız", "count_failed"),
                 sekme("Arşiv", "count_archived")
               ),
-              choiceValues = list("", "resumable", "failed", "archived"),
+              choiceValues = list("", "resumable", "completed", "stopped", "failed", "archived"),
               selected = "",
               inline = TRUE
             )
@@ -196,14 +198,6 @@ ccs_time_label <- function(x, now = Sys.time()) {
   }
 }
 
-# Yol metninden son klasör adını çıkarır (Windows ve POSIX ayırıcıları).
-ccs_folder_name <- function(yol) {
-  yol <- as.character(yol %||% "")[1]
-  if (is.na(yol)) return("")
-  yol <- sub("[/\\\\]+$", "", yol)
-  sub("^.*[/\\\\]", "", yol)
-}
-
 # Tek bir oturum kaydından liste satırı üretir (saf fonksiyon). Kullanıcı
 # metinleri düz metin düğümü / öznitelik olarak verilir; htmltools kaçışlar
 # (XSS sınırı). Satır tıklaması fare kısayoludur; klavye yolu eylem düğmeleridir.
@@ -212,9 +206,10 @@ ccs_session_row <- function(row, ns) {
   baslik <- as.character(row$SessionTitle %||% "Adsız Oturum")[1]
   if (is.na(baslik) || !nzchar(baslik)) baslik <- "Adsız Oturum"
   klasor_yolu <- as.character(row$SourceWorkdir %||% row$Workdir %||% "")[1]
+  if (is.na(klasor_yolu) || !nzchar(klasor_yolu)) klasor_yolu <- as.character(row$Workdir %||% "")[1]
   if (is.na(klasor_yolu)) klasor_yolu <- ""
-  klasor_adi <- ccs_folder_name(klasor_yolu)
 
+  dosyali <- suppressWarnings(as.integer(row$RunsWithFiles %||% 0L)[1])
   run_sayisi <- suppressWarnings(as.integer(row$RunCount %||% 0L))
   if (!length(run_sayisi) || is.na(run_sayisi)) run_sayisi <- 0L
   silinmis <- isTRUE(as.logical(row$IsDeleted %||% FALSE)) ||
@@ -269,17 +264,20 @@ ccs_session_row <- function(row, ns) {
     div(
       class = "ccs-cell-main",
       div(class = "ccs-row-title", title = baslik, baslik),
-      if (nzchar(klasor_adi)) {
+      if (nzchar(klasor_yolu)) {
         div(
           class = "ccs-row-folder",
           title = klasor_yolu,
           icon("folder"),
-          tags$span(klasor_adi)
+          tags$span(klasor_yolu)
         )
       }
     ),
     div(class = "ccs-cell-status", ccs_status_dot(rozet)),
-    div(class = "ccs-cell-runs", paste0(run_sayisi, " çalıştırma")),
+    div(
+      class = "ccs-cell-runs", paste0(run_sayisi, " çalıştırma"),
+      if (isTRUE(dosyali > 0L)) div(paste0(dosyali, " dosyalı"))
+    ),
     div(
       class = "ccs-cell-time",
       title = as.character(son_zaman %||% "")[1],
@@ -291,7 +289,8 @@ ccs_session_row <- function(row, ns) {
       ikon_dugme("ccs-open-btn", "eye", "Aç", "session_open", "Oturum detayını aç"),
       if (!silinmis) {
         ikon_dugme(
-          "ccs-resume-btn", "play", "Devam Et", "session_resume",
+          "ccs-resume-btn", if (devam_edilebilir) "play" else "clock-rotate-left",
+          if (devam_edilebilir) "Devam Et" else "Geçmişi yükle", "session_resume",
           if (devam_edilebilir) {
             "Devam edilebilir: çalışma alanında sürdür"
           } else {

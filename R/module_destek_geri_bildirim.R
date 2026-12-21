@@ -292,6 +292,8 @@ destekGeriBildirimServer <- function(id, current_user_id) {
 
     observeEvent(input$aktif_sekme, {
       sekmeler <- c("geri_bildirim", "hata")
+      req(input$aktif_sekme %in% sekmeler)
+      shinyjs::hide("basari_ekrani")
 
       for (s in sekmeler) {
         shinyjs::hide(paste0("sekme_", s))
@@ -352,7 +354,7 @@ destekGeriBildirimServer <- function(id, current_user_id) {
 
         shinyjs::delay(4000, {
           shinyjs::hide("basari_ekrani")
-          shinyjs::show("sekme_geri_bildirim")
+          if (identical(isolate(input$aktif_sekme) %||% "geri_bildirim", "geri_bildirim")) shinyjs::show("sekme_geri_bildirim")
           shinyjs::runjs(sprintf("destekResetFeedbackForm('%s');", ns("")))
         })
 
@@ -375,7 +377,7 @@ destekGeriBildirimServer <- function(id, current_user_id) {
 
       shinyjs::delay(4000, {
         shinyjs::hide("basari_ekrani")
-        shinyjs::show("sekme_hata")
+        if (identical(isolate(input$aktif_sekme), "hata")) shinyjs::show("sekme_hata")
       })
     }, ignoreInit = TRUE)
 

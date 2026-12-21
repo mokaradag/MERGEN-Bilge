@@ -19,7 +19,11 @@ const belge = {
   getElementById() { return null; }
 };
 const kopyalananlar = [];
+const uyarilar = [];
 const pencere = {
+  confirm() { return false; },
+  showToast(metin) { uyarilar.push(metin); },
+  extractMessageTextFromNode(govde) { return govde.textContent; },
   copyMessageContent(btn, metin) { kopyalananlar.push({ btn, metin }); }
 };
 const baglam = vm.createContext({
@@ -48,8 +52,9 @@ function sahteKutu() {
   };
 }
 function sahteMesaj(tur, metin, kap, onceki) {
-  const govde = { innerText: metin };
+  const govde = { textContent: metin };
   return {
+    dataset: { ccWorkdir: 'C:/A' },
     classList: { contains: (s) => s === 'cc-message-' + tur },
     previousElementSibling: onceki || null,
     querySelector: (s) => (s === '.cc-message-body' ? govde : null),
@@ -67,7 +72,8 @@ const tikla = (hedef) => tiklamaDinleyicileri.forEach(fn => fn({ target: hedef }
 
 const kutu = sahteKutu();
 const calistir = { disabled: false, tiklama: 0, click() { this.tiklama += 1; } };
-const kap = { querySelector: (s) => (s === '.cc-prompt-input' ? kutu : s === '.cc-run-btn' ? calistir : null) };
+const dizin = { value: "C:/A" };
+const kap = { querySelector: (s) => (s === '.cc-prompt-input' ? kutu : s === '.cc-run-btn' ? calistir : s.includes('.cc-folder-popover') ? dizin : null) };
 const kullanici = sahteMesaj('user', '  Satış dosyasını özetle (çğıİöşü)  ', kap);
 const arada = sahteMesaj('error', 'Uyarı', kap, kullanici);
 const yanit = sahteMesaj('assistant', 'Özet hazır.', kap, arada);
@@ -98,6 +104,25 @@ calistir.disabled = true;
 tikla(sahteDugme('yeniden', yanit));
 assert.equal(kutu.value, 'taslak', 'çalışma sürerken taslak korunmalı');
 assert.equal(calistir.tiklama, 1);
+
+// Düzenleme ve yeniden çalıştırma iptal edilince farklı taslak değişmez.
+calistir.disabled = false;
+tikla(sahteDugme('duzenle', kullanici));
+tikla(sahteDugme('yeniden', yanit));
+assert.equal(kutu.value, 'taslak');
+assert.equal(calistir.tiklama, 1);
+kutu.value = '';
+dizin.value = 'C:/B';
+tikla(sahteDugme('yeniden', yanit));
+dizin.value = 'C:/A';
+kullanici.dataset.ccProjeEksik = 'true';
+tikla(sahteDugme('yeniden', yanit));
+delete kullanici.dataset.ccProjeEksik;
+kullanici.querySelector('.cc-message-body').textContent = '[[MERGEN-REDACTED]]';
+tikla(sahteDugme('yeniden', yanit));
+assert.equal(uyarilar.length, 3);
+assert.equal(kutu.value, '');
+assert.equal(calistir.tiklama, 1, 'yanlış proje veya maskeli komut gönderilmemeli');
 
 // Eylem dışındaki tıklamalar yok sayılır.
 tikla({ closest: () => null });

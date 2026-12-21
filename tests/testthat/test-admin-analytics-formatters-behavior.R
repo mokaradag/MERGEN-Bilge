@@ -330,3 +330,34 @@ testthat::test_that("admin_create_info_button ipucu metnini ve tooltip tetiğini
   testthat::expect_true(grepl("data-admin-tooltip", html, fixed = TRUE))
   testthat::expect_true(grepl("Bu metrik neyi", html, fixed = TRUE))
 })
+
+testthat::test_that("oran başlığı, açıklama ve erişilebilir ad uç değerleri ayırır", {
+  env <- .source_admin_analytics_for_test()
+  cubuk <- function(x) as.character(env$admin_oran_cubugu(
+    c("Beğeni", "Beğenmeme"), x, env$admin_grafik_renk$seri[1:2], 1L
+  ))
+  kucuk <- cubuk(c(249, 1))
+  testthat::expect_match(kucuk, 'class="admin-oran-deger">%99,6<', fixed = TRUE)
+  testthat::expect_match(kucuk, 'class="admin-oran-yuzde">%0,4<', fixed = TRUE)
+  testthat::expect_match(kucuk, 'aria-label="Beğeni 249 (%99,6), Beğenmeme 1 (%0,4)"', fixed = TRUE)
+  tam <- cubuk(c(250, 0))
+  testthat::expect_match(tam, 'class="admin-oran-deger">%100<', fixed = TRUE)
+  testthat::expect_match(tam, 'class="admin-oran-yuzde">%0<', fixed = TRUE)
+  testthat::expect_match(tam, 'aria-label="Beğeni 250 (%100), Beğenmeme 0 (%0)"', fixed = TRUE)
+  testthat::expect_match(cubuk(c(1, 999)), 'class="admin-oran-deger">%0,1<', fixed = TRUE)
+  testthat::expect_match(cubuk(c(1, 100000)), "100.000 (&gt;%99,9)", fixed = TRUE)
+  testthat::expect_match(cubuk(c(1, 100000)), 'class="admin-oran-yuzde">&lt;%0,1<', fixed = TRUE)
+  testthat::expect_match(cubuk(c(10, NA_real_)), "Veri eksik", fixed = TRUE)
+})
+
+testthat::test_that("boş nokta listesi ve gerçek sıfır ayrı işlenir, yığın etiketi temayı izler", {
+  env <- .source_admin_analytics_for_test()
+  grafik <- function(veri) {
+    opts <- list(series = list(list(data = veri)), yAxis = list(stackLabels = list(enabled = TRUE)))
+    hc <- structure(list(x = list(hc_opts = opts)), class = "highchart")
+    env$admin_hc_sade(hc)$x$hc_opts
+  }
+  testthat::expect_identical(grafik(list())$subtitle$text, "Henüz veri yok")
+  testthat::expect_null(grafik(list(0))$subtitle)
+  testthat::expect_identical(grafik(list(0))$yAxis$stackLabels$style$color, "var(--color-text)")
+})

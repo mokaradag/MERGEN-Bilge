@@ -94,6 +94,11 @@
       // Deneyim modu ekranı insan etkileşimi gerektirdiği için smoke sırasında
       // seçim yapılmış sayılır (ekran gösterilmez).
       settings.experience_mode_chosen = true;
+      settings.experience_mode = "odak";
+      settings.enable_followups = false;
+      settings.enable_background_music = false;
+      settings.enable_tts_audio = false;
+      settings.enable_ai_expert = false;
       // Kalıcı profilin Hızlı Başlangıç/seçici tercihi smoke akışını değiştirmesin.
       settings.startup_lane = "rich_lane";
 
@@ -326,10 +331,20 @@
     }, "ana DOM anchor'ları hazır", 15000);
 
     await waitFor(function () {
-      return doc.querySelector(".modern-welcome-root") ||
-             doc.querySelector(".message-bubble");
+      // Hızlı eylem, karşılama hazır sinyalini ve kapak kapanışını geçmemeli.
+      return !doc.querySelector("#app-loading-overlay:not(.app-loading-hidden)") &&
+             (doc.querySelector(".modern-welcome-root") || doc.querySelector(".message-bubble"));
     }, "welcome veya chat görünümü hazır", 60000);
 
+    var serit = doc.querySelector("#mergen-lane-select[hidden]");
+    assert(!serit || !serit.getClientRects().length, "Gizli başlangıç seçicisi yer kaplamaz");
+    var kapat = doc.querySelector('.api-key-choice-modal-root [data-dismiss="modal"]');
+    if (kapat) {
+      kapat.click();
+      await waitFor(function () {
+        return !doc.querySelector(".api-key-choice-modal-root");
+      }, "Anahtar penceresi kapandı");
+    }
     return { win: win, doc: doc };
   }
 
@@ -576,8 +591,19 @@
 
     shinyEvents = [];
 
+    input.value = "Korunacak taslak";
+    for (var tus of ["Enter", "Escape"]) {
+      input.dispatchEvent(new app.win.KeyboardEvent("keyup", { key: tus, bubbles: true }));
+    }
+    assert(input.value === "Korunacak taslak" && eventCount("send_prompt_from_js") === 0,
+      "Pencereden dönen tuş bırakma olayı taslağı korur");
+    input.focus();
+    assert(doc.activeElement === input, "Gönderim öncesi odak söyleşi alanındadır");
     input.value = "Merhaba UX smoke";
     input.dispatchEvent(new app.win.Event("input", { bubbles: true }));
+    input.dispatchEvent(new app.win.KeyboardEvent("keydown", {
+      key: "Enter", bubbles: true, cancelable: true
+    }));
     input.dispatchEvent(new app.win.KeyboardEvent("keyup", {
       key: "Enter",
       bubbles: true,

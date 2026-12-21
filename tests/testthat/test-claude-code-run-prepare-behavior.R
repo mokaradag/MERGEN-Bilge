@@ -1273,3 +1273,42 @@ test_that("hazırlık deadline'ı reaktif bağlam dışında sonlandırır ve ye
     expect_identical(finalized, if (successor) 0L else 1L)
   }
 })
+
+test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni alanı kaldırır", {
+  env <- .cc_dispatch_env()
+  for (dosya in c("bounded_scan", "runtime_prepare", "runtime_lease", "runtime_workdir", "run_prepare_task")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", dosya, ".R")),
+           encoding = "UTF-8", local = env)
+  }
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  env$cc_run_prepare_worker_globals <- function() list()
+  env$cc_fail_run_preparation <- function(...) NULL
+  env$cc_start_streaming_run <- function(...) FALSE
+  env$cc_persist_run_result <- function(...) NULL
+  session <- list(token = "test", userData = new.env(), sendCustomMessage = function(...) NULL)
+  for (durum in c("iptal", "gec", "engel", "ret")) {
+    rv <- new.env()
+    rv$is_running <- TRUE
+    rv$active_request_id <- durum
+    kok <- NULL
+    env$tracked_future_promise <- function(globals, task_fn, cancel_check, ...) {
+      if (is.null(globals$istek)) {
+        expect_true(cancel_check())
+        environment(task_fn) <- list2env(globals, parent = env)
+        return(promises::promise_resolve(task_fn()))
+      }
+      kira <- env$cc_reserve_fresh_runtime(globals$istek)
+      kok <<- dirname(dirname(kira))
+      if (durum %in% c("iptal", "gec")) rv$active_request_id <- "yeni"
+      if (durum == "iptal") return(promises::promise_reject(simpleError("iptal")))
+      promises::promise_resolve(list(runtime_lease = kira, blocked = durum == "engel"))
+    }
+    ctx <- list(session = session, rv = rv, run_request_id = durum, ns = identity,
+                workdir = tempdir(), user_id = 7L, prompt = "oku")
+    expect_true(env$cc_dispatch_run_preparation(ctx))
+    expect_true(dir.exists(kok))
+    for (i in 1:30) later::run_now(0)
+    expect_false(dir.exists(kok), info = durum)
+    if (durum %in% c("iptal", "gec")) expect_identical(rv$active_request_id, "yeni")
+  }
+})

@@ -134,11 +134,8 @@ $(document).ready(function() {
     }
 
     if (el) {
-      // Araç satırında yalnız saat:dakika; tam zaman damgası title'da okunur.
-      var damga = normalizeMessageText(data.time);
-      var saat = /(\d{1,2}:\d{2})(?::\d{2})?\s*$/.exec(damga);
-      el.textContent = 'Son güncelleme ' + (saat ? saat[1] : damga);
-      el.title = damga;
+      el.title = normalizeMessageText(data.time);
+      el.textContent = 'Son güncelleme ' + el.title;
     }
   }
 
@@ -219,14 +216,7 @@ $(document).ready(function() {
   });
 
   Shiny.addCustomMessageHandler('toggleWidescreen', function(data) {
-    const container = document.querySelector('.chat-container');
-    if (!container) return;
-    
-    if (data.enabled === true) {
-      container.classList.add('widescreen-mode');
-    } else {
-      container.classList.remove('widescreen-mode');
-    }
+    window.applyWidescreen(data.enabled === true);
   });
 
   // NOT: initStreamingMessage, streamingUpdate ve finalizeStreamingMessage

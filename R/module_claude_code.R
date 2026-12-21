@@ -143,6 +143,19 @@ claudeCodeServer <- function(id, current_user_id, settings_data = NULL,
 
       effective_user_id <- user_check$user_id
 
+      # Geçmiş yüklenirken önceki projenin girdisi hâlâ tarayıcıda olabilir.
+      if (isTRUE(rv$claude_session_loaded) &&
+          (is.null(rv$claude_session_workdir) ||
+           !identical(rv$claude_session_workdir, calisma_dizini) ||
+           !identical(rv$claude_session_owner_id, effective_user_id))) {
+        cc_abort_run_before_streaming(rv, run_request_id)
+        cc_send_run_blocked_message(
+          session = session, ns = ns,
+          message = "Kayıtlı proje geri yüklenemedi. Proje klasörünü seçin veya yeni oturum açın."
+        )
+        return()
+      }
+
       api_key_plan <- cc_resolve_runtime_api_key(session)
       if (!isTRUE(api_key_plan$ok)) {
         cc_abort_run_before_streaming(rv, run_request_id)
@@ -213,6 +226,7 @@ claudeCodeServer <- function(id, current_user_id, settings_data = NULL,
           target = ns("output_area"),
           type = "user",
           content = htmltools::htmlEscape(kullanici_prompt),
+          workdir = input$workdir %||% "",
           timestamp = format(Sys.time(), "%H:%M:%S"),
           senderName = ad,
           welcomeId = ns("welcome_screen")

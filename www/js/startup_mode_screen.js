@@ -3,7 +3,7 @@
 // Açıklama: Zengin Deneyim açılışındaki deneyim modu ekranı ("Nasıl çalışmak
 //   istersiniz?"). Ekran yalnız ilk Zengin Deneyim açılışında gösterilir;
 //   karar R/module_startup_lane.R köprüsünden window.MergenModEkrani ile
-//   verilir. "Başla" seçimi localStorage'a yazar ve selected_experience_mode
+//   verilir. "Başla" seçimi selected_experience_mode
 //   olarak sunucuya bildirir (R/module_startup_screen.R). Görünüm (Koyu/Açık)
 //   seçimi uygulamanın temasını MergenTheme ile hemen değiştirir. Ayarlar >
 //   Persona mod seçeneklerinin eşitlenmesi (updateSettingsMode) de buradadır.
@@ -16,7 +16,7 @@
   var VARSAYILAN_MOD = 'denge';
   var KAPI_SINIFI = 'mergen-boot-shell-gate';
 
-  var durum = { mod: null, persona: null, acik: false, bitti: false };
+  var durum = { mod: null, persona: null, acik: false, bekliyor: false, bitti: false };
 
   function ekran() {
     return document.getElementById('mb-mod-ekrani');
@@ -30,14 +30,6 @@
     } catch (e) {
       return {};
     }
-  }
-
-  function ayarlariYaz(ek) {
-    try {
-      var veri = ayarlariOku();
-      Object.keys(ek).forEach(function (k) { veri[k] = ek[k]; });
-      window.localStorage.setItem(AYAR_ANAHTARI, JSON.stringify(veri));
-    } catch (e) { /* depolama kapalıysa seçim yalnız bu oturumda geçerlidir */ }
   }
 
   function ozellikHaritasi(el) {
@@ -147,13 +139,10 @@
 
   function basla() {
     var el = ekran();
-    if (!el || durum.bitti || !durum.mod) return;
-    durum.bitti = true;
-
+    if (!el || durum.bitti || durum.bekliyor || !durum.mod) return;
+    durum.bekliyor = true;
+    el.setAttribute('aria-busy', 'true');
     var butunlesik = durum.mod === 'kesif';
-    var kayit = { experience_mode_chosen: true, experience_mode: durum.mod };
-    if (butunlesik && durum.persona) kayit.selected_character = durum.persona;
-    ayarlariYaz(kayit);
 
     // Bütünleşik modda karşılama konuşması ekran kapanırken hazırlanır.
     if (butunlesik && durum.persona) {
@@ -167,6 +156,20 @@
       source: 'welcome',
       timestamp: Date.now()
     });
+  }
+
+  // Yalnızca sunucunun uyguladığı değerler birlikte yazıldıktan sonra kapanır.
+  function kayitSonucu(basarili) {
+    var el = ekran();
+    if (!el || !durum.bekliyor) return;
+    durum.bekliyor = false;
+    el.removeAttribute('aria-busy');
+    if (!basarili) {
+      el.querySelector('.mb-mod-not').textContent = 'Seçiminiz kaydedilemedi. Yeniden deneyin.';
+      return;
+    }
+    durum.bitti = true;
+    shinyGonder('startup_mode_screen', { goster: false, ts: Date.now() });
     kapat(el);
   }
 
@@ -179,7 +182,7 @@
     window.setTimeout(function () {
       if (el.parentNode) el.parentNode.removeChild(el);
       var girdi = document.getElementById('user_input');
-      if (girdi && typeof girdi.focus === 'function') {
+      if (girdi && !document.querySelector('.modal.in') && typeof girdi.focus === 'function') {
         try { girdi.focus({ preventScroll: true }); } catch (e) { /* odak zorunlu değil */ }
       }
     }, sure);
@@ -187,6 +190,8 @@
 
   // Ok tuşları radyo grubunda seçimi taşır; Tab odak döngüsü ekranda kalır.
   function klavye(el, olay) {
+    // Üstteki ekranın tuşları alttaki söyleşi kısayollarını çalıştırmaz.
+    olay.stopPropagation();
     if (olay.key === 'Tab') {
       var odaklanabilir = dugmeler(el, 'button:not([tabindex="-1"])').filter(function (d) {
         return !d.closest('[inert]') && d.offsetParent !== null;
@@ -205,7 +210,7 @@
     }
 
     var yon = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[olay.key];
-    if (!yon || !olay.target.closest) return;
+    if (!yon || durum.bekliyor || !olay.target.closest) return;
     var mod = olay.target.closest('.mb-mod-secenek');
     var persona = olay.target.closest('.mb-mod-persona');
     var tema = olay.target.closest('.mb-mod-tema');
@@ -224,7 +229,7 @@
     if (el.__mbModBagli) return;
     el.__mbModBagli = true;
     el.addEventListener('click', function (olay) {
-      if (!olay.target.closest) return;
+      if (!olay.target.closest || durum.bekliyor || durum.bitti) return;
       var mod = olay.target.closest('.mb-mod-secenek');
       if (mod) { modSec(el, mod.getAttribute('data-mode')); return; }
       var persona = olay.target.closest('.mb-mod-persona');
@@ -236,15 +241,19 @@
     el.addEventListener('keydown', function (olay) { klavye(el, olay); });
   }
 
+  function secimeOdaklan() {
+    var el = ekran();
+    if (!el || !durum.acik || document.querySelector('.modal.in')) return;
+    var secili = el.querySelector('.mb-mod-secenek.mb-secili');
+    if (secili) secili.focus();
+  }
+
   // Giriş hareketi, açılış katmanı kalktığında (kabuk kapısı bırakılınca) oynar.
   function kapiBirakilincaGoster(el) {
     var kok = document.documentElement;
     function goster() {
       el.classList.add('mb-gorunur');
-      var secili = el.querySelector('.mb-mod-secenek.mb-secili');
-      if (secili) {
-        try { secili.focus({ preventScroll: true }); } catch (e) { /* odak zorunlu değil */ }
-      }
+      secimeOdaklan();
     }
     if (!kok.classList.contains(KAPI_SINIFI) || typeof window.MutationObserver !== 'function') {
       window.requestAnimationFrame(goster);
@@ -286,10 +295,22 @@
   }
 
   function gerekliMi() {
-    return !!ekran() && ayarlariOku().experience_mode_chosen !== true;
+    if (!ekran()) return false;
+    var ayar = ayarlariOku();
+    var gecerliMod = MODLAR.indexOf(ayar.experience_mode) !== -1;
+    // Eski sürümde seçim ve giriş atlama tercihi ayrı saklanıyordu.
+    if (ayar.experience_mode_chosen !== true) return !gecerliMod && ayar.skip_intro !== true;
+    return !gecerliMod || ['enable_followups', 'enable_background_music', 'enable_tts_audio', 'enable_ai_expert']
+      .some(function (ad) { return typeof ayar[ad] !== 'boolean'; });
   }
 
-  window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir };
+  window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir, kayitSonucu: kayitSonucu };
+  if (window.jQuery) {
+    window.jQuery(document).on('shiny:disconnected', function () { kayitSonucu(false); })
+      .on('hidden.bs.modal', function (olay) {
+        if (olay.target.closest('.api-key-choice-modal-root')) secimeOdaklan();
+      });
+  }
 
   // Sunucudan gelen mod değişimi Ayarlar > Persona seçeneklerini eşitler.
   function ayarModuIsleyicisi() {

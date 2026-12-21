@@ -318,20 +318,31 @@ ortak_sunum_canli_onizleme_metni <- function(kismi_yanit, canli, aktif_istek_id)
   kismi
 }
 
-# Mesaj zamanı etiketi (SAF): bugün yazılan mesajda yalnızca "SS:DD", önceki
-# günlerde "GG.AA.YYYY SS:DD". Zaman damgaları Türkiye saatiyle saklanır;
-# "bugün" de aynı sabit +3 sözleşmesiyle hesaplanır. Ayrıştırılamayan değer
-# olduğu gibi döner.
-oo_mesaj_zaman_etiketi <- function(zaman, simdi = Sys.time()) {
+# Başlıktaki sayaç ve avatarlar aynı kişileri gösterir. Davetler çekmecede kalır.
+oo_katilanlar <- function(kisiler) {
+  if (!is.data.frame(kisiler)) return(data.frame())
+  if (!"KatilimDurumu" %in% names(kisiler)) return(kisiler)
+  kisiler[kisiler$KatilimDurumu %in% "Katıldı", , drop = FALSE]
+}
+
+# Oda kimliği yalnızca eşleşme denetimidir. Hedefi ve yetkiyi sunucu belirler.
+oo_gonderim_metni <- function(eylem, oturum_id) {
+  if (!is.list(eylem) || !identical(eylem$oda, as.character(oturum_id)) ||
+      !is.character(eylem$metin) || length(eylem$metin) != 1L || is.na(eylem$metin) ||
+      !is.numeric(eylem$nonce) || length(eylem$nonce) != 1L || !is.finite(eylem$nonce)) {
+    return(NULL)
+  }
+  metin <- trimws(eylem$metin)
+  if (nzchar(metin)) metin else NULL
+}
+
+# Oda gece yarısı açık kalsa da damga değişmez. Kayıtlar Türkiye saatindedir.
+oo_mesaj_zaman_etiketi <- function(zaman) {
   zaman <- trimws(sub("T", " ", as.character(zaman %||% "")[1], fixed = TRUE))
   if (is.na(zaman) || !grepl("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}", zaman)) {
     return(if (is.na(zaman)) "" else zaman)
   }
   gun <- substr(zaman, 1L, 10L)
   saat <- substr(zaman, 12L, 16L)
-  bugun <- format(as.POSIXct(simdi, tz = "UTC") + 3L * 3600L, "%Y-%m-%d", tz = "UTC")
-  if (identical(gun, bugun)) {
-    return(saat)
-  }
   paste(paste(rev(strsplit(gun, "-", fixed = TRUE)[[1]]), collapse = "."), saat)
 }

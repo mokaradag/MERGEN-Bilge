@@ -175,7 +175,7 @@ destekHataBildirUI <- function(id) {
           tabindex = "0",
           `aria-label` = "Dosya ekleyin: sürükleyip bırakın veya göz atın",
           onkeydown = sprintf(
-            "if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); document.getElementById('%s').click(); }",
+            "if(!event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); document.getElementById('%s').click(); }",
             ns("dosya_input")
           ),
           ondragover = "event.preventDefault(); this.classList.add('destek-drag-over');",

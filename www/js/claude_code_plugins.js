@@ -29,6 +29,7 @@
   function paneliKapat(panel, odakGeri) {
     if (!panel || !panel.classList.contains('cc-popover-open')) return;
     panel.classList.remove('cc-popover-open');
+    if (panel.boyutIzleyici) panel.boyutIzleyici.disconnect();
     var cip = document.querySelector('[data-cc-popover="' + panel.id + '"]');
     if (cip) {
       cip.setAttribute('aria-expanded', 'false');
@@ -42,15 +43,28 @@
     });
     // Panel çipin soluna hizalanır ve komut kutusunun içinde kalır.
     var alan = panel.offsetParent;
-    if (alan) {
+    var terminal = panel.closest('.cc-terminal-panel');
+    function hizala() {
       var sol = cip.getBoundingClientRect().left - alan.getBoundingClientRect().left;
       var sinir = Math.max(8, alan.clientWidth - panel.offsetWidth - 8);
       panel.style.left = Math.min(Math.max(8, sol), sinir) + 'px';
+      if (terminal) {
+        var bosluk = alan.getBoundingClientRect().top - terminal.getBoundingClientRect().top - 6;
+        panel.style.setProperty('--cc-panel-bosluk', Math.max(0, bosluk) + 'px');
+      }
+    }
+    if (alan) {
+      hizala();
+      if (typeof ResizeObserver === 'function') {
+        panel.boyutIzleyici = new ResizeObserver(hizala);
+        panel.boyutIzleyici.observe(alan);
+        if (terminal) panel.boyutIzleyici.observe(terminal);
+      }
     }
     panel.classList.add('cc-popover-open');
     cip.setAttribute('aria-expanded', 'true');
-    var ilk = panel.querySelector('input[type="text"], .cc-model-tier-btn.active, button');
-    if (ilk) ilk.focus({ preventScroll: true });
+    var ilk = panel.querySelector('.cc-model-tier-btn.active') || panel.querySelector('input[type="text"], button');
+    if (ilk) ilk.focus();
   }
 
   document.addEventListener('click', function(e) {
@@ -74,9 +88,9 @@
   });
 
   document.addEventListener('keydown', function(e) {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
     var acik = document.querySelector('.cc-popover.cc-popover-open');
-    if (acik) {
+    if (acik && acik.contains(e.target)) {
       e.preventDefault();
       paneliKapat(acik, true);
     }
@@ -94,6 +108,9 @@
         klasorCip.classList.toggle('cc-chip-set', !!ad);
         klasorCip.title = ad ? 'Proje klasörü: ' + giris.value : 'Proje klasörü';
       }
+      kap.querySelectorAll('.cc-model-tier-btn').forEach(function(dugme) {
+        dugme.setAttribute('aria-pressed', String(dugme.classList.contains('active')));
+      });
       var aktif = kap.querySelector('.cc-model-tier-btn.active .cc-tier-label');
       var modelEtiket = kap.querySelector('[data-cc-chip="model"] .cc-chip-label');
       if (modelEtiket) modelEtiket.textContent = aktif ? aktif.textContent : 'Model';

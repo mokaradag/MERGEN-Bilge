@@ -71,7 +71,7 @@ source(
 
 .yao_empty <- function() {
   bos <- data.frame()
-  list(gunluk_trend = bos, tip_dagilim = bos, model_performans = bos,
+  list(gunluk_trend = bos, sure_analiz = bos, tip_dagilim = bos, model_performans = bos,
        saatlik_dagilim = bos, gunluk_dagilim = bos)
 }
 .yao_etiket_empty <- function() data.frame()
@@ -162,7 +162,8 @@ test_that("boş veri grafikleri hatasız boş highchart, oran çubuğu boş duru
 
   shiny::testServer(.yao_server(.yao_empty, .yao_etiket_empty), args = list(id = "ya"), {
     expect_true(grepl("Henüz veri yok", as.character(output$ya_tip_pie_chart$html), fixed = TRUE))
-    for (out in list(output$ya_model_bar_chart, output$ya_etiket_diverging_chart, output$ya_saatlik_chart)) {
+    for (out in list(output$ya_model_bar_chart, output$ya_etiket_diverging_chart, output$ya_saatlik_chart,
+                     output$ya_gunluk_trend_chart, output$ya_sure_chart)) {
       expect_error(force(out), NA)
       j <- jsonlite::fromJSON(as.character(out), simplifyVector = FALSE)
       expect_true(is.null(j$x$hc_opts$series) || length(j$x$hc_opts$series) == 0)

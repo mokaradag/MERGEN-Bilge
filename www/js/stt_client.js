@@ -99,8 +99,7 @@ window.STT_Client = (function() {
     // azaltıldığında çubuklar CSS'teki sabit basamaklarda kalır.
     const BAR_COUNT = 5;
     const BAR_MIN = 0.22;
-    const hareketAzaltilmis = !!(window.matchMedia &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const azHareket = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 
     let currentMode = MODES.IDLE;
     let frameNo = 0;
@@ -215,7 +214,11 @@ window.STT_Client = (function() {
 
         // Hareket azaltıldığında ya da her ikinci karede DOM'a yazılmaz.
         frameNo++;
-        if (hareketAzaltilmis || barItems.length === 0 || (frameNo % 2) !== 0) return;
+        if (barItems.length === 0 || (frameNo % 2) !== 0) return;
+        if ((azHareket && azHareket.matches) || !document.body.classList.contains('animations-enabled')) {
+            if (barItems[0].style.transform) barItems.forEach(function (bar) { bar.style.removeProperty('transform'); });
+            return;
+        }
 
         const dinliyor = currentMode === MODES.LISTENING;
         for (let b = 0; b < barItems.length; b++) {

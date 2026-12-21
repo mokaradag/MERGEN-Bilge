@@ -220,11 +220,13 @@
         // Simge ve etiket iki saniye "Kopyalandı" durumunu gösterir.
         const i = btn.querySelector('i');
         const etiket = btn.querySelector('.code-btn-label');
-        const originalClass = i.className;
+        if (!btn.kopyaSuresi) btn.ilkSimge = i.className;
+        clearTimeout(btn.kopyaSuresi);
         i.className = 'fas fa-check';
         if (etiket) etiket.textContent = 'Kopyalandı';
-        setTimeout(() => {
-          i.className = originalClass;
+        btn.kopyaSuresi = setTimeout(() => {
+          i.className = btn.ilkSimge;
+          btn.kopyaSuresi = null;
           if (etiket) etiket.textContent = 'Kopyala';
         }, 2000);
       });

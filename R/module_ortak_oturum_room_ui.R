@@ -10,12 +10,13 @@
 # metinler htmlEscape'ten geçer (XSS sınırı).
 # ==============================================================================
 
-ortakOturumRoomUI <- function(id) {
+ortakOturumRoomUI <- function(id, oturum_id = NULL) {
   ns <- NS(id)
 
   div(
     class = "oo-oda-yerlesim",
     `data-oo-role` = "oda",
+    `data-oo-oda` = as.character(oturum_id %||% ""),
 
     # Oda başlığı (Odak oda): geri, başlık + kısa meta, katılımcı yığını,
     # çekmece düğmesi, "Davet et" ve sessiz üç nokta menüsü.
@@ -38,7 +39,7 @@ ortakOturumRoomUI <- function(id) {
         tags$button(
           type = "button",
           class = "oo-avatar-yigini",
-          `data-oo-cekmece-ac` = "1",
+          `data-oo-cekmece-ac` = "katilimcilar",
           title = "Katılımcılar",
           `aria-label` = "Katılımcıları göster",
           uiOutput(ns("oda_katilimci_yigini"), inline = TRUE)
@@ -167,16 +168,16 @@ ortakOturumRoomUI <- function(id) {
                   `aria-label` = "Yeni yapay zekâ bağlamı başlat"
                 ),
                 uiOutput(ns("oda_sohbet_temizle_alani"), inline = TRUE),
-                actionButton(
-                  ns("odaya_yaz"),
-                  label = icon("arrow-up"),
+                tags$button(
+                  type = "button", id = ns("odaya_yaz"),
+                  icon("arrow-up"),
                   class = "oo-gonder-btn oo-btn-odaya-yaz",
                   title = "Mesajı yalnızca katılımcılara gönder; yapay zekâya GİTMEZ",
                   `aria-label` = "Odaya Yaz: mesaj yalnızca katılımcılara gider, yapay zekâya gönderilmez"
                 ),
-                actionButton(
-                  ns("yapay_zekaya_sor"),
-                  label = icon("arrow-up"),
+                tags$button(
+                  type = "button", id = ns("yapay_zekaya_sor"),
+                  icon("arrow-up"),
                   class = "oo-gonder-btn oo-btn-yz-sor",
                   title = "Bu mesaj yapay zekâya gönderilecek ve yanıt tüm katılımcılar tarafından görülecek.",
                   `aria-label` = "Yapay Zekâya Sor: yanıtı tüm katılımcılar görür"
@@ -209,12 +210,12 @@ ortakOturumRoomUI <- function(id) {
           class = "oo-cekmece-icerik",
           uiOutput(ns("by_alani")),
           div(
-            class = "oo-cekmece-bolum",
+            class = "oo-cekmece-bolum oo-katilimcilar",
             h5(class = "oo-bolum-baslik", "Katılımcılar"),
             div(class = "oo-katilimci-listesi", uiOutput(ns("katilimcilar_alani")))
           ),
           div(
-            class = "oo-cekmece-bolum",
+            class = "oo-cekmece-bolum oo-belgeler",
             h5(class = "oo-bolum-baslik", "Ortak belgeler"),
             uiOutput(ns("belge_yukleme_alani")),
             div(class = "oo-belgeler-listesi", uiOutput(ns("belgeler_alani")))

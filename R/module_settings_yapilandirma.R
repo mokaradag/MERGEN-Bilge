@@ -195,14 +195,6 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
       })
     }, ignoreInit = TRUE)
 
-    # Müzik ayarları observer'ları
-    # Checkbox değişikliği müziği hemen başlatmaz/durdurmaz.
-    # Müzik durumu yalnızca "Ayarları Kaydet" butonuna basıldığında uygulanır.
-    # Bu sayede yarış durumları ve üst üste çalma engellenir.
-    observeEvent(input$enable_background_music, {
-      cat(sprintf("[MUSIC] Checkbox değişti: %s (kaydedilmeden uygulanmayacak)\n", isTRUE(input$enable_background_music)))
-    }, ignoreInit = TRUE)
-
     observeEvent(input$music_volume, {
       settings$music_volume <- input$music_volume
       session$sendCustomMessage("setMusicVolume", input$music_volume)
@@ -347,7 +339,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
           # Diğer araçları devre dışı bırak
           other_tools <- setdiff(ANALYSIS_TOOLS, tool_name)
           for (other in other_tools) {
-            if (isTRUE(input[[other]])) {
+            if (isTRUE(input[[other]]) || isTRUE(settings[[other]])) {
               updateCheckboxInput(session, other, value = FALSE)
               settings[[other]] <- FALSE
             }
@@ -502,7 +494,8 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
           }
 
           # Süreç/Uygulama Uzmanı pasifleştirildiğinde model seçim kilidini serbest bırak.
-          if (tool_name %in% c("enable_process_tools", "enable_app_expert_tools")) {
+          if (tool_name %in% c("enable_process_tools", "enable_app_expert_tools") &&
+              !isTRUE(input$enable_process_tools) && !isTRUE(input$enable_app_expert_tools)) {
             session$sendCustomMessage("setToolModelLock", list(active = FALSE))
           }
         }

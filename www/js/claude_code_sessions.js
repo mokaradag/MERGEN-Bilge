@@ -94,6 +94,8 @@
         target: data.target,
         welcomeId: data.welcomeId,
         type: m.type || 'assistant',
+        workdir: data.workdirRestore || '',
+        hydrated: true,
         content: m.content || '',
         timestamp: m.timestamp || '',
         duration: m.duration || null,
@@ -152,8 +154,8 @@
   });
 
   document.addEventListener('keydown', function(e) {
-    if (e.key !== 'Escape') return;
-    var acik = document.querySelector('.ccs-row-more[open]');
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    var acik = e.target.closest && e.target.closest('.ccs-row-more[open]');
     if (!acik) return;
     acik.removeAttribute('open');
     var ozet = acik.querySelector('summary');

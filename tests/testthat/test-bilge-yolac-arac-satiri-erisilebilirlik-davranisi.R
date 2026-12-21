@@ -42,7 +42,7 @@ test_that("tamamlanan araç bölümü klavyeyle erişilebilir başlık ve düğm
     list(id = "t1", name = "Bash", input = list(command = "ls -la"), result = "çğıİöşü.csv")
   ))
 
-  expect_true(grepl('<div class="cc-tool-header" role="button" tabindex="0">', html, fixed = TRUE))
+  expect_true(grepl('<div class="cc-tool-header" role="button" tabindex="0" aria-expanded="true">', html, fixed = TRUE))
   expect_true(grepl('class="cc-tool-toggle-all" role="button" tabindex="0"', html, fixed = TRUE))
   expect_true(grepl('aria-label="Tüm araç sonuçlarını gizle/göster"', html, fixed = TRUE))
   expect_true(grepl('class="cc-shell-visibility-toggle" role="button" tabindex="0"', html, fixed = TRUE))
@@ -56,7 +56,7 @@ test_that("canlı araç satırı da klavye ile açılıp kapanabilir", {
   html <- ortam$format_live_tool_use_html(list(
     arac_turu = "bash", arac_adi = "Bash", komut = "ls -la input", arac_id = "c1"
   ))
-  expect_true(grepl('<div class="cc-tool-header" role="button" tabindex="0">', html, fixed = TRUE))
+  expect_true(grepl('<div class="cc-tool-header" role="button" tabindex="0" aria-expanded="true">', html, fixed = TRUE))
 })
 
 test_that("akış betiği bölüm düğmelerini erişilebilir üretir, ana betik Enter/Boşluk ile tetikler", {
@@ -83,4 +83,15 @@ test_that("yazma uyarısı satır içi sabit renk taşımaz, rengi tema belirtec
   css <- .arac_satiri_metin("www", "css", "claude_code.css")
   expect_true(grepl(".cc-tool-warning {", css, fixed = TRUE))
   expect_true(grepl("var(--color-warning-ink)", css, fixed = TRUE))
+})
+
+
+test_that("sonucu olmayan araç başlığı boş bir açma düğmesi sunmaz", {
+  ortam <- .arac_satiri_ortami()
+  html <- ortam$format_tool_uses_html_enhanced(list(
+    list(id = "t2", name = "Bash", input = list(command = "ls"))
+  ))
+  expect_true(grepl('<div class="cc-tool-header">', html, fixed = TRUE))
+  expect_false(grepl('class="cc-tool-header" role="button"', html, fixed = TRUE))
+  expect_false(grepl("cc-tool-toggle-icon", html, fixed = TRUE))
 })

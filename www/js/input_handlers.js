@@ -97,6 +97,12 @@ $(document).ready(function() {
   const chatInput = getChatInputElement();
   if (chatInput) {
     refreshChatInput(chatInput);
+    const alan = chatInput.closest?.('.input-container');
+    if (alan && window.ResizeObserver) {
+      new ResizeObserver(function() {
+        if (alan.offsetHeight) alan.parentElement.style.setProperty('--mb-composer-height', alan.offsetHeight + 'px');
+      }).observe(alan);
+    }
   }
 
   // Gecikmeli (Debounced) giriş işleyicisi
@@ -117,21 +123,23 @@ $(document).ready(function() {
     sendPromptFromInput(getChatInputElement());
   });
 
-  // Sohbet giriş alanı tuşları
-  $(document).on('keyup', CHAT_INPUT_SELECTOR, function(e) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendPromptFromInput(this);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      this.value = '';
-      refreshChatInput(this);
-    }
+  // Eylemi yalnız tuşun basıldığı düzenleyici sahiplenir. Pencereden dönen
+  // odağın aldığı tuş bırakma olayı taslağı değiştiremez.
+  $(document).on('keydown', CHAT_INPUT_SELECTOR, function(e) {
+    if (e.isDefaultPrevented() || e.originalEvent?.isComposing || e.which === 229) return;
+    if (e.key !== 'Escape' && (e.key !== 'Enter' || e.shiftKey)) return;
+    e.preventDefault();
+    if (e.originalEvent?.repeat || $('.modal:visible, [aria-modal="true"]:visible').length) return;
+    if (e.key === 'Enter') sendPromptFromInput(this);
+    else clearChatInput($(this));
   });
 
   // Global kısayollar
   $(document).on('keydown', function(e) {
+    if (e.isDefaultPrevented() || e.originalEvent?.isComposing || e.originalEvent?.repeat) return;
     const key = (e.key || '').toLowerCase();
+    if (key !== 'pageup' && key !== 'pagedown' && !(e.ctrlKey && e.altKey)) return;
+    if ($('.modal:visible, [aria-modal="true"]:visible').length) return;
 
     if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && key === 'n') {
       e.preventDefault();
@@ -172,13 +180,6 @@ $(document).ready(function() {
       return;
     }
 
-    if (e.key === 'Escape') {
-      $('.modal').modal('hide');
-    }
-  });
-
-  $(document).on('keydown', CHAT_INPUT_SELECTOR, function(e) {
-    if (e.key === 'Enter' && !e.shiftKey) e.preventDefault();
   });
 
   // Scroll olayını dinle (checkScrollPosition utils.js içinde tanımlı)

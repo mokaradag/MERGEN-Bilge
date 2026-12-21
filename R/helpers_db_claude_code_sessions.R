@@ -550,7 +550,9 @@ cc_db_count_sessions <- function(user_id, query = NULL, model = NULL, conn = NUL
   on.exit(.cc_db_sessions_release(handle), add = TRUE)
 
   .cc_db_try({
-    plan <- .cc_db_sessions_count_query(user_id, query, model)
+    plan <- .cc_db_sessions_count_query(
+      user_id, query, model, sqlite_yolu = .cc_db_sessions_is_sqlite(handle$conn)
+    )
     sonuc <- DBI::dbGetQuery(
       handle$conn,
       plan$sql,

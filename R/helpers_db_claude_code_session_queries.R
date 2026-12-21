@@ -100,7 +100,7 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
 # Durum sekmelerinin sayılarını tek toplu sorguyla üretir. Sekme anlamları
 # liste süzgeçleriyle aynıdır: Tümü arşivi de kapsar; devam edilebilir ve
 # başarısız yalnız arşivlenmemiş oturumları sayar.
-.cc_db_sessions_count_query <- function(user_id, query, model) {
+.cc_db_sessions_count_query <- function(user_id, query, model, sqlite_yolu = FALSE) {
   arama <- .cc_db_sessions_search_where(query, model)
   where <- c("s.UserID = ?", arama$where)
 
@@ -111,7 +111,8 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
     "           AND s.ClaudeCliSessionID <> '' THEN 1 ELSE 0 END) AS DevamEdilebilir,",
     "  SUM(CASE WHEN s.IsDeleted = 0 AND s.Status = 'failed' THEN 1 ELSE 0 END) AS Basarisiz,",
     "  SUM(CASE WHEN s.IsDeleted = 1 THEN 1 ELSE 0 END) AS Arsiv",
-    "FROM MB_ClaudeCode_Sessions s",
+    # SQL Server'da aynı işlemdeki liste okunana kadar küme sabit kalır.
+    "FROM MB_ClaudeCode_Sessions s", if (!sqlite_yolu) "WITH (HOLDLOCK)" else "",
     "WHERE", paste(where, collapse = " AND ")
   )
 

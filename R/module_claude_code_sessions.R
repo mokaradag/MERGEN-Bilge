@@ -21,6 +21,7 @@ claudeCodeSessionsServer <- function(id,
     ns <- session$ns
 
     rv <- reactiveValues(
+      owner_id = NULL,
       sessions = NULL,          # Son başarılı liste sonucu (data.frame)
       tables_available = NULL,  # NULL: henüz bakılmadı, TRUE/FALSE: sonuç
       auth_pending = FALSE,     # Kimlik hazır değilken açıklayıcı durum
@@ -42,16 +43,32 @@ claudeCodeSessionsServer <- function(id,
       )
     }
 
+    oturumu_temizle <- function(...) {
+      refresh_guard$next_id()
+      rv$owner_id <- NULL
+      rv$auth_pending <- TRUE
+      rv$sessions <- NULL
+      rv$counts <- NULL
+      rv$known_models <- character()
+      rv$limit <- 24L
+      rv$pending_archive_id <- NULL
+      rv$pending_delete_id <- NULL
+      updateSelectInput(session, "filter_model", choices = c("Tüm modeller" = ""), selected = "")
+    }
+    session$onSessionEnded(mergen_session_on_owner_change(session, oturumu_temizle))
+
     # --- Liste yenileme (stale sonuç korumalı) --------------------------------
     refresh_sessions <- function(trigger = "manual") {
-      refresh_id <- refresh_guard$next_id()
-
       user_check <- resolve_user()
       if (!isTRUE(user_check$ok)) {
-        if (!refresh_guard$is_latest(refresh_id)) return(invisible(FALSE))
-        rv$auth_pending <- TRUE
+        oturumu_temizle()
         return(invisible(FALSE))
       }
+      if (!is.null(rv$owner_id) && !identical(rv$owner_id, user_check$user_id)) {
+        oturumu_temizle()
+      }
+      refresh_id <- refresh_guard$next_id()
+      rv$owner_id <- user_check$user_id
       rv$auth_pending <- FALSE
 
       mevcut <- isTRUE(tryCatch(
@@ -68,43 +85,39 @@ claudeCodeSessionsServer <- function(id,
         return(invisible(FALSE))
       }
 
-	  durum <- as.character(input$filter_status %||% "")[1]
-	  tum_gorunumu <- !nzchar(durum)
-	  arsiv_gorunumu <- identical(durum, "archived")
+      durum <- as.character(input$filter_status %||% "")[1]
+      tum_gorunumu <- !nzchar(durum)
+      arsiv_gorunumu <- identical(durum, "archived")
 
-	  liste <- cc_db_list_sessions(
-	    user_id = user_check$user_id,
-	    limit = rv$limit,
-	    # "Tümü" gerçekten tüm durumları kapsamalı: aktif + arşivlenmiş.
-	    # "Arşivlenmiş" de arşiv satırlarını okuyabilmek için include_deleted ister.
-	    include_deleted = tum_gorunumu || arsiv_gorunumu,
-	    # Arşiv süzgeci SQL tarafında uygulanır; LIMIT sonrası R tarafı süzgeci
-	    # arşivlenmiş oturumların hiç görünmemesine yol açıyordu.
-	    only_deleted = arsiv_gorunumu,
-	    query = input$filter_query,
-	    status = if (tum_gorunumu || arsiv_gorunumu) NULL else durum,
-	    model = input$filter_model,
-	    sort = input$filter_sort %||% "last_activity"
-	  )
-
-      if (arsiv_gorunumu && is.data.frame(liste) && nrow(liste) > 0L &&
-          "IsDeleted" %in% names(liste)) {
-        silinmis <- suppressWarnings(as.integer(liste$IsDeleted)) == 1L
-        silinmis[is.na(silinmis)] <- FALSE
-        liste <- liste[silinmis, , drop = FALSE]
-      }
-
-      # Sekme sayıları aynı arama/model süzgeciyle tek toplu sorgudan gelir.
-      sayilar <- cc_db_count_sessions(
-        user_id = user_check$user_id,
-        query = input$filter_query,
-        model = input$filter_model
-      )
+      # Önce bütün süzülmüş küme okunur. Durum ve sayfa sınırı yalnız listeye aittir.
+      sonuc <- tryCatch(with_db_transaction(function(conn) {
+        sayilar <- cc_db_count_sessions(
+          user_id = user_check$user_id, query = input$filter_query,
+          model = input$filter_model, conn = conn
+        )
+        liste <- cc_db_list_sessions(
+          user_id = user_check$user_id, limit = rv$limit,
+          include_deleted = tum_gorunumu || arsiv_gorunumu,
+          only_deleted = arsiv_gorunumu, query = input$filter_query,
+          status = if (tum_gorunumu || arsiv_gorunumu) NULL else durum,
+          model = input$filter_model, sort = input$filter_sort %||% "last_activity",
+          conn = conn
+        )
+        if (!ncol(liste) || is.null(sayilar)) stop("Oturum görünümü okunamadı.")
+        list(liste = liste, sayilar = sayilar)
+      }), error = function(e) NULL)
 
       if (!refresh_guard$is_latest(refresh_id)) return(invisible(FALSE))
+      if (is.null(sonuc)) {
+        rv$tables_available <- FALSE
+        rv$sessions <- NULL
+        rv$counts <- NULL
+        return(invisible(FALSE))
+      }
 
+      liste <- sonuc$liste
       rv$sessions <- liste
-      rv$counts <- sayilar
+      rv$counts <- sonuc$sayilar
 
       # Model filtresi seçenekleri BİRİKİMLİ tutulur: liste bir modele göre
       # filtrelendiğinde sonuç kümesi daralsa bile daha önce görülen modeller

@@ -101,7 +101,11 @@ test_that("model kullanım trendi beşten fazla modeli Diğer serisinde toplar, 
     seriler <- .aa_opts(output$model_usage_trend_chart)$series
     expect_identical(vapply(seriler, function(s) s$name, character(1)), c(paste0("m", 1:5), "Diğer"))
     expect_identical(seriler[[6]]$color, "var(--chart-other)")
-    expect_equal(as.numeric(unlist(seriler[[6]]$data)), 3)
+    nokta <- seriler[[6]]$data[[1]]
+    expect_equal(nokta$y, 3)
+    expect_match(nokta$kirilim, "m6: 2", fixed = TRUE)
+    expect_match(nokta$kirilim, "m7: 1", fixed = TRUE)
+    expect_match(seriler[[6]]$tooltip$pointFormat, "{point.kirilim}", fixed = TRUE)
   })
 })
 
@@ -111,6 +115,8 @@ test_that("saatlik ortalama yanıt süresi saate göre artan sıralar ve 'Ort. S
 
   shiny::testServer(.aa_server(.aa_full), args = list(id = "aa"), {
     opts <- .aa_opts(output$avg_response_by_hour_chart)
+    expect_true(opts$yAxis$allowDecimals)
+    expect_identical(opts$series[[1]]$fillColor, "color-mix(in srgb, var(--chart-1) 12%, transparent)")
     expect_identical(opts$series[[1]]$name, "Ort. Süre")
     expect_identical(opts$series[[1]]$color, "var(--chart-1)")
     # Saat etiketleri 08:00, 09:00, 10:00 sırasıyla.
@@ -146,7 +152,9 @@ test_that("model dağılımı çoktan aza sıralı tek tonlu yatay çubuk üreti
     seri <- opts$series[[1]]
     expect_identical(seri$name, "Kullanım")
     expect_identical(seri$color, "var(--chart-1)")
-    expect_equal(as.numeric(unlist(seri$data)), c(60, 40))
+    expect_equal(vapply(seri$data, function(p) p$y, numeric(1)), c(60, 40))
+    expect_identical(vapply(seri$data, function(p) p$pay, character(1)), c("%60", "%40"))
+    expect_match(opts$tooltip$pointFormat, "{point.pay}", fixed = TRUE)
   })
 })
 
@@ -159,5 +167,29 @@ test_that("boş veri tüm gelişmiş analiz grafiklerinde korumayı tetikler ve 
     expect_error(force(output$avg_response_by_hour_chart), NA)
     expect_error(force(output$chat_length_dist_chart), NA)
     expect_error(force(output$model_distribution_chart), NA)
+  })
+})
+
+test_that("adsız model, bilinen modelleri ve Diğer serisinin günlük dökümünü bozmaz", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("highcharter")
+  veri <- function() {
+    d <- .aa_full()
+    d$model_usage_trend <- data.frame(
+      ModelUsed = c("M1", NA_character_, NA_character_), cnt = c(3, 1, 2),
+      usage_date = as.Date(c("2026-01-01", "2026-01-01", "2026-01-02"))
+    )
+    d$model_performance$total_count <- c(0, 0)
+    d
+  }
+  shiny::testServer(.aa_server(veri), args = list(id = "aa"), {
+    seriler <- .aa_opts(output$model_usage_trend_chart)$series
+    expect_identical(seriler[[1]]$name, "M1")
+    expect_equal(as.numeric(unlist(seriler[[1]]$data)), c(3, 0))
+    expect_equal(vapply(seriler[[2]]$data, function(p) p$y, numeric(1)), c(1, 2))
+    expect_identical(seriler[[2]]$data[[1]]$kirilim, "Model belirtilmemiş: 1")
+    dagilim <- .aa_opts(output$model_distribution_chart)
+    expect_null(dagilim$subtitle)
+    expect_false(grepl("{point.pay}", dagilim$tooltip$pointFormat, fixed = TRUE))
   })
 })

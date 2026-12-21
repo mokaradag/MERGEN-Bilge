@@ -89,7 +89,7 @@
   min-width: 0;
 }
 
-.mb-ayar-bolum {
+body.animations-enabled .mb-ayar-bolum {
   animation: mbAyarBolumGiris 0.22s ease both;
 }
 
@@ -637,13 +637,9 @@ html.mergen-fast-lane .fast-lane-mode-note {
     margin: 0 -16px 20px;
     padding: 10px 16px;
     overflow-x: auto;
-    scrollbar-width: none;
+    scrollbar-width: auto;
     background: var(--color-bg);
     border-bottom: 1px solid var(--color-divider);
-  }
-
-  .mb-ayar-gezinme::-webkit-scrollbar {
-    display: none;
   }
 
   .mb-ayar-gezinme-oge {
@@ -670,8 +666,18 @@ html.mergen-fast-lane .fast-lane-mode-note {
   }
 }
 
+@media (forced-colors: active) {
+  .mb-anahtar input[type="checkbox"],
+  .mb-anahtar-yalin input[type="checkbox"] {
+    appearance: auto;
+    width: 22px;
+  }
+  .mb-anahtar input[type="checkbox"]::after,
+  .mb-anahtar-yalin input[type="checkbox"]::after { content: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mb-ayar-bolum {
+  body.animations-enabled .mb-ayar-bolum {
     animation: none;
   }
 

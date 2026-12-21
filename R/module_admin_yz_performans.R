@@ -85,7 +85,7 @@ admin_ai_perf_outputs <- function(output, analytics_data_fn, turkish_dt_language
       highcharter::hc_title(text = NULL) %>%
       highcharter::hc_xAxis(categories = data$ModelUsed) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Ort. Yanıt Süresi (sn)")
+        title = list(text = "Ort. Yanıt Süresi (sn)"), allowDecimals = TRUE
       ) %>%
       highcharter::hc_plotOptions(bar = list(borderWidth = 0, borderRadius = 4)) %>%
       highcharter::hc_add_series(name = "Süre", data = chart_data, color = admin_grafik_renk$ana) %>%
@@ -113,7 +113,7 @@ admin_ai_perf_outputs <- function(output, analytics_data_fn, turkish_dt_language
       highcharter::hc_title(text = NULL) %>%
       highcharter::hc_xAxis(categories = data$ModelUsed) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Hata Oranı (%)")
+        title = list(text = "Hata Oranı (%)"), allowDecimals = TRUE
       ) %>%
       highcharter::hc_plotOptions(bar = list(borderWidth = 0, borderRadius = 4)) %>%
       highcharter::hc_add_series(name = "Hata Oranı", data = chart_data, color = admin_grafik_renk$ana) %>%

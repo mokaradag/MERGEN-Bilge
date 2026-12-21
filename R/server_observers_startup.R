@@ -675,6 +675,10 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 	  kimlik_sinyali <- mergen_session_identity_signal(session)
 	  observeEvent(kimlik_sinyali(), {
 		uid <- resolve_current_user_id()
+		# İlk oturumda son söyleşi yoksa da kimlik hazır olunca adı göster.
+		if (isTRUE(uid > 0L) && is.function(session$userData$refresh_recent_chats)) {
+		  session$userData$refresh_recent_chats()
+		}
 		if (isTRUE(startup_state$kimlik_bekleniyor) && !is.na(uid) && uid > 0) {
 		  startup_state$kimlik_bekleniyor <- FALSE
 		  sahip_yenileme(shiny::isolate(sahip_yenileme()) + 1L)

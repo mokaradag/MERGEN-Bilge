@@ -105,17 +105,11 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
     date_labels <- sapply(dates, format_turkish_date)
 
     # Renk döngüyle üretilmez: ilk beş model sabit seri rengini alır, kalanlar "Diğer"
-    toplamlar <- sort(tapply(as.numeric(data$cnt), data$ModelUsed, sum), decreasing = TRUE)
+    data$cnt <- as.numeric(data$cnt)
+    data$ModelUsed <- as.character(data$ModelUsed)
+    data$ModelUsed[!nzchar(trimws(data$ModelUsed))] <- NA_character_
+    toplamlar <- sort(tapply(data$cnt, data$ModelUsed, sum), decreasing = TRUE)
     one_cikan <- head(names(toplamlar), length(admin_grafik_renk$seri))
-    gunluk <- function(satirlar) vapply(dates, function(d) sum(as.numeric(satirlar$cnt[satirlar$usage_date == d])), numeric(1))
-    series_list <- lapply(seq_along(one_cikan), function(idx) {
-      list(name = one_cikan[idx], data = as.list(gunluk(data[data$ModelUsed == one_cikan[idx], ])),
-           color = admin_grafik_renk$seri[idx])
-    })
-    kalan <- data[!data$ModelUsed %in% one_cikan, ]
-    if (nrow(kalan) > 0) {
-      series_list <- c(series_list, list(list(name = "Diğer", data = as.list(gunluk(kalan)), color = admin_grafik_renk$diger)))
-    }
 
     hc <- highcharter::highchart() %>%
       highcharter::hc_chart(type = "spline") %>%
@@ -136,8 +130,26 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
       highcharter::hc_legend() %>%
       highcharter::hc_credits(enabled = FALSE)
 
-    for (s in series_list) {
-      hc <- hc %>% highcharter::hc_add_series(name = s$name, data = s$data, color = s$color)
+    for (i in seq_along(one_cikan)) {
+      model <- data[data$ModelUsed %in% one_cikan[i], , drop = FALSE]
+      gunluk <- lapply(dates, function(d) sum(model$cnt[model$usage_date %in% d]))
+      hc <- hc %>% highcharter::hc_add_series(
+        name = htmltools::htmlEscape(one_cikan[i]), data = gunluk, color = admin_grafik_renk$seri[i]
+      )
+    }
+    kalan <- data[!data$ModelUsed %in% one_cikan, , drop = FALSE]
+    if (nrow(kalan)) {
+      kalan$ModelUsed[is.na(kalan$ModelUsed)] <- "Model belirtilmemiş"
+      noktalar <- lapply(dates, function(d) {
+        gun <- kalan[kalan$usage_date %in% d, , drop = FALSE]
+        ayrinti <- sprintf("%s: %s", htmltools::htmlEscape(gun$ModelUsed), gun$cnt)
+        list(y = sum(gun$cnt), kirilim = paste(ayrinti, collapse = "<br/>"))
+      })
+      hc <- hc %>% highcharter::hc_add_series(
+        name = if ("Diğer" %in% one_cikan) "Diğer (toplam)" else "Diğer",
+        data = noktalar, color = admin_grafik_renk$diger,
+        tooltip = list(pointFormat = "{series.name}: <b>{point.y}</b><br/>{point.kirilim}<br/>")
+      )
     }
     hc
   })
@@ -158,7 +170,7 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
         labels = list(step = 2)
       ) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Ort. Yanıt Süresi (sn)")
+        title = list(text = "Ort. Yanıt Süresi (sn)"), allowDecimals = TRUE
       ) %>%
       highcharter::hc_plotOptions(
         areaspline = list(marker = list(enabled = TRUE, radius = 3), lineWidth = 2.5)
@@ -204,17 +216,27 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
     data <- analytics_data_fn()$model_performance
     if (nrow(data) == 0) return(highcharter::highchart())
     data <- data[order(-as.numeric(data$total_count)), , drop = FALSE]
+    adet <- as.numeric(data$total_count)
+    toplam <- sum(adet)
+    pay <- admin_yuzde_metni(adet, toplam)
+    modeller <- as.character(data$ModelUsed)
+    modeller[is.na(modeller) | !nzchar(trimws(modeller))] <- "Model belirtilmemiş"
 
     highcharter::highchart() %>%
       highcharter::hc_chart(type = "bar") %>%
       highcharter::hc_title(text = NULL) %>%
-      highcharter::hc_xAxis(categories = as.list(data$ModelUsed)) %>%
+      highcharter::hc_xAxis(categories = as.list(htmltools::htmlEscape(modeller))) %>%
       highcharter::hc_yAxis(title = list(text = "Çağrı Sayısı"), min = 0) %>%
       highcharter::hc_plotOptions(
         bar = list(borderWidth = 0, borderRadius = 4, dataLabels = list(enabled = TRUE))
       ) %>%
-      highcharter::hc_add_series(name = "Kullanım", data = as.list(as.numeric(data$total_count)), color = admin_grafik_renk$ana) %>%
-      highcharter::hc_tooltip(pointFormat = "<b>{point.y}</b> çağrı") %>%
+      highcharter::hc_add_series(
+        name = "Kullanım", color = admin_grafik_renk$ana,
+        data = lapply(seq_along(adet), function(i) list(y = adet[i], pay = htmltools::htmlEscape(pay[i])))
+      ) %>%
+      highcharter::hc_tooltip(pointFormat = if (is.finite(toplam) && toplam > 0) {
+        "<b>{point.y}</b> çağrı ({point.pay})"
+      } else "<b>{point.y}</b> çağrı") %>%
       highcharter::hc_legend(enabled = FALSE) %>%
       highcharter::hc_credits(enabled = FALSE)
   })

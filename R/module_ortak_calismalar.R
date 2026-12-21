@@ -491,7 +491,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
 
     output$oda_alani <- renderUI({
       req(aktif_oturum())
-      ortakOturumRoomUI(ns("oda"))
+      ortakOturumRoomUI(ns("oda"), aktif_oturum())
     })
 
     # Oda açık/kapalı durumu hub kabuğuna yansır; kök sınıfı (oo-oda-acik-kok)

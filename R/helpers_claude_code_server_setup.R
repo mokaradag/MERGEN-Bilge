@@ -511,8 +511,10 @@ cc_bind_server_setup <- function(input,
     # yalnızca o tek güncelleme için reset'i bastırır.
     if (isTRUE(rv$suppress_workdir_reset_once)) {
       rv$suppress_workdir_reset_once <- FALSE
-      observe_dir_contents()
-      return()
+      if (identical(input$workdir, rv$claude_session_workdir)) {
+        observe_dir_contents()
+        return()
+      }
     }
 
     rv$cli_session_id <- NULL

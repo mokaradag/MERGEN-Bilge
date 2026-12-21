@@ -146,7 +146,8 @@ testthat::test_that("welcome UX bileşenleri ve top-gap sözleşmesi korunur", {
       "top: 0 !important;",
       # Konum kenar çubuğu değişkenini izler: sabitli ve daraltılmış rayda doğru.
       "left: var(--shell-sidebar-w) !important;",
-      "padding: var(--shell-topbar-h) 24px 176px;",
+      # Alt boşluk en az 176 piksel kalır ve çok satırlı taslağı da kapsar.
+      "padding: var(--shell-topbar-h) 24px max(176px, calc(var(--mb-composer-height, 0px) + 12px));",
       ".modern-welcome-action-btn",
       ".modern-welcome-recent-list",
       "@media (prefers-reduced-motion: reduce)"

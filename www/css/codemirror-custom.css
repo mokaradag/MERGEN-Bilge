@@ -1,5 +1,9 @@
 /* www/css/codemirror-custom.css */
 
+/* Yazı ile zemini aynı karede değiştir; azaltılmış hareket kuralının
+   varsayılan "all" geçişi başlatmasını engelle. */
+.CodeMirror, .CodeMirror * { transition-property: none !important; }
+
 /* CodeMirror ana konteyner */
 .CodeMirror {
   height: auto !important;
@@ -102,6 +106,10 @@
   opacity: 1;
 }
 
+@media (hover: none), (any-pointer: coarse) {
+  .CodeMirror-foldgutter-open:after { opacity: 1; }
+}
+
 .CodeMirror-foldgutter-folded:after {
   content: "▸" !important;
   font-size: 11px;
@@ -171,7 +179,7 @@ html[data-theme="light"] .CodeMirror .cm-positive { color: #116329 !important; }
 html[data-theme="light"] .CodeMirror .cm-negative { color: #82071e !important; }
 html[data-theme="light"] .CodeMirror .cm-header { color: #0550ae !important; }
 html[data-theme="light"] .CodeMirror .cm-quote,
-html[data-theme="light"] .CodeMirror .cm-hr { color: #6e7781 !important; }
+html[data-theme="light"] .CodeMirror .cm-hr { color: #626c76 !important; }
 html[data-theme="light"] .CodeMirror .cm-string.cm-property { color: #0550ae !important; }
 html[data-theme="light"] .CodeMirror[data-lang="diff"] .cm-meta,
 html[data-theme="light"] .CodeMirror.cm-lang-diff .cm-meta { color: #8250df !important; }

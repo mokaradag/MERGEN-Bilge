@@ -105,7 +105,7 @@ html[data-theme="light"] .stt-cubuklar {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .stt-status.recording::before {
+    body.animations-enabled .stt-status.recording::before {
         animation: sttNokta 1.6s ease-in-out infinite;
     }
 }

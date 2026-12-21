@@ -58,3 +58,49 @@ test_that("açık temada kod blokları ve örnek kod kutuları açık yüzeydedi
   expect_false(grepl("#d6e0f5", cc_css, fixed = TRUE))
   expect_true(grepl("color: var(--color-code-fg);", cc_css, fixed = TRUE))
 })
+
+test_that("yüklü oturum yalnız sahibi ve geri yüklenen proje eşleşince çalıştırma denetimine geçer", {
+  skip_if_not_installed("shiny")
+  suppressMessages(library(shiny))
+  ortam <- new.env(parent = globalenv())
+  source(file.path(resolve_repo_root_for_tests(), "R", "module_claude_code.R"),
+         local = ortam, encoding = "UTF-8")
+  ortam$SSO_ENABLED <- FALSE
+  ortam$claude_code_config <- list(timeout_seconds = 30L)
+  ortam$cc_create_dir_refresh_guard <- function() list()
+  ortam$cc_bind_server_setup <- function(...) {
+    list(ensure_ready_user_id = function(...) list(ok = TRUE, user_id = 7L))
+  }
+  ortam$claudeCodePluginsServer <- ortam$create_akis_yardimcilari <- function(...) list()
+  ortam$cc_bind_claude_code_stream_polling <- ortam$cc_create_workbench_session_api <- function(...) list()
+  ortam$cc_next_run_request_id <- function() "deneme"
+  ortam$cc_mark_active_run <- function(...) NULL
+  ortam$cc_abort_run_before_streaming <- function(rv, ...) rv$is_running <- FALSE
+  ortam$cc_send_run_blocked_message <- function(session, ns, message) session$userData$durum <- message
+  ortam$cc_resolve_runtime_api_key <- function(session) {
+    list(ok = FALSE, message = "Anahtar doğrulamasına ulaştı")
+  }
+
+  shiny::testServer(ortam$claudeCodeServer, args = list(current_user_id = function() 7L), {
+    rv$cli_path_resolved <- "yolac"
+    rv$claude_session_loaded <- TRUE
+    rv$claude_session_owner_id <- 7L
+    session$setInputs(prompt_value = "örnek çalışma", workdir = "C:/B", run_command = 1)
+    expect_match(session$userData$durum, "Kayıtlı proje")
+
+    rv$claude_session_workdir <- "C:/A"
+    session$userData$durum <- ""
+    session$setInputs(run_command = 2)
+    expect_match(session$userData$durum, "Kayıtlı proje")
+
+    session$userData$durum <- ""
+    rv$claude_session_owner_id <- 8L
+    session$setInputs(workdir = "C:/A", run_command = 3)
+    expect_match(session$userData$durum, "Kayıtlı proje")
+
+    session$userData$durum <- ""
+    rv$claude_session_owner_id <- 7L
+    session$setInputs(run_command = 4)
+    expect_match(session$userData$durum, "Anahtar doğrulamasına ulaştı")
+  })
+})

@@ -1,7 +1,7 @@
 # ==============================================================================
 # Dosya Yolu: tests/testthat/test-ortak-oturum-odak-oda-behavior.R
 # Açıklama: Ortak oturum "Odak oda" düzeninin davranış sözleşmesi:
-#           - Mesaj zamanı etiketi Türkiye saatiyle "bugün" ayrımını yapar.
+#           - Mesaj zamanı etiketi her zaman Türkiye tarihini ve saatini taşır.
 #           - Başlıktaki katılımcı yığını baş harfleri ve canlı durumu escape
 #             ederek üretir, fazlasını "+N" ile özetler.
 #           - "Odaya Yaz" ve "Yapay Zekâya Sor" ayrı Shiny eylemleri olarak
@@ -38,7 +38,8 @@ local({
 .oo_odak_oku <- function(rel_path) {
   yol <- file.path(resolve_repo_root_for_tests(), rel_path)
   baytlar <- readBin(yol, what = "raw", n = file.info(yol)$size)
-  iconv(rawToChar(baytlar), from = "UTF-8", to = "UTF-8", sub = "byte")
+  metin <- iconv(rawToChar(baytlar), from = "UTF-8", to = "UTF-8", sub = "byte")
+  gsub("\r\n", "\n", metin, fixed = TRUE)
 }
 
 # CSS içinde tek bir kural bloğunun gövdesi (seçiciden ilk kapanan süslü
@@ -52,18 +53,15 @@ local({
   substr(govde, 1L, regexpr("}", govde, fixed = TRUE)[1])
 }
 
-test_that("mesaj zamanı bugün için yalnız saat, önceki günler için tarih gösterir", {
-  # 2026-12-19 21:30 UTC = Türkiye'de 2026-12-20 00:30 (sabit +3 sözleşmesi).
-  simdi <- as.POSIXct("2026-12-19 21:30:00", tz = "UTC")
-
-  expect_identical(oo_mesaj_zaman_etiketi("2026-12-20 00:10:05", simdi = simdi), "00:10")
-  expect_identical(oo_mesaj_zaman_etiketi("2026-12-19T23:55:00", simdi = simdi), "19.12.2026 23:55")
-  expect_identical(oo_mesaj_zaman_etiketi("2025-01-02 08:04", simdi = simdi), "02.01.2025 08:04")
+test_that("mesaj zamanı gece yarısından sonra da tarih ve saati birlikte gösterir", {
+  expect_identical(oo_mesaj_zaman_etiketi("2026-12-20 00:10:05"), "20.12.2026 00:10")
+  expect_identical(oo_mesaj_zaman_etiketi("2026-12-19T23:55:00"), "19.12.2026 23:55")
+  expect_identical(oo_mesaj_zaman_etiketi("2025-01-02 08:04"), "02.01.2025 08:04")
 
   # Ayrıştırılamayan değer olduğu gibi kalır; boş/NA değer boş döner.
-  expect_identical(oo_mesaj_zaman_etiketi("dün", simdi = simdi), "dün")
-  expect_identical(oo_mesaj_zaman_etiketi(NA, simdi = simdi), "")
-  expect_identical(oo_mesaj_zaman_etiketi(NULL, simdi = simdi), "")
+  expect_identical(oo_mesaj_zaman_etiketi("dün"), "dün")
+  expect_identical(oo_mesaj_zaman_etiketi(NA), "")
+  expect_identical(oo_mesaj_zaman_etiketi(NULL), "")
 })
 
 test_that("baş harfler ilk ve son addan üretilir; boş ad güvenli işarete düşer", {
@@ -106,7 +104,7 @@ test_that("katılımcı yığını adları escape eder ve fazlasını +N ile öz
 test_that("Odaya Yaz ve Yapay Zekâya Sor ayrı eylemlerdir; bölümlü seçici sunucuya bağlanmaz", {
   html <- .oo_odak_html(ortakOturumRoomUI("oda"))
 
-  # İki ayrı actionButton korunur.
+  # İki ayrı Shiny eylemi korunur.
   expect_true(grepl('id="oda-odaya_yaz"', html, fixed = TRUE))
   expect_true(grepl('id="oda-yapay_zekaya_sor"', html, fixed = TRUE))
   expect_true(grepl("yapay zekâya GİTMEZ", html, fixed = TRUE))
@@ -164,15 +162,32 @@ test_that("çekmece ve menü visibility ile gizlenir; gönderim türü CSS ile s
   expect_true(grepl('.oo-composer[data-oo-mod="oda"] .oo-btn-yz-sor', css, fixed = TRUE))
 })
 
-test_that("Enter yalnızca dolu metinde ve seçili türün düğmesiyle gönderir", {
-  js <- .oo_odak_oku(file.path("www", "js", "ortak_oturumlar.js"))
+test_that("başlıkta davet bekleyenler yerine katılanlar sayılır ve gösterilir", {
+  kisiler <- data.frame(KullaniciID = 1:5, KatilimDurumu = c(rep("DavetEdildi", 4), "Katıldı"))
+  expect_identical(oo_katilanlar(kisiler)$KullaniciID, 5L)
+  kisiler$KatilimDurumu[1] <- "Katıldı"
+  expect_identical(oo_katilanlar(kisiler)$KullaniciID, c(1L, 5L))
+  expect_equal(nrow(kisiler), 5L)
+})
 
-  expect_true(grepl("ev.key !== 'Enter' || ev.shiftKey || ev.isComposing", js, fixed = TRUE))
-  expect_true(grepl("!girdi.value.trim()", js, fixed = TRUE))
-  expect_true(grepl("'.oo-btn-odaya-yaz' : '.oo-btn-yz-sor'", js, fixed = TRUE))
-  expect_true(grepl("!dugme.disabled", js, fixed = TRUE))
-  # Shiny metin alanı gecikmesinden sonra tıklanır (mesaj eksik gitmez).
-  expect_true(grepl("dugme.click(); }, 320", js, fixed = TRUE))
+test_that("eski oda, boş metin ve biçimsiz gönderim işleme alınmaz", {
+  eylem <- list(oda = "23", metin = " soru ", nonce = 1)
+  expect_identical(oo_gonderim_metni(eylem, 23L), "soru")
+  expect_null(oo_gonderim_metni(eylem, 24L))
+  expect_null(oo_gonderim_metni(1L, 23L))
+  for (metin in list("", "  ", NA_character_, c("a", "b"), list("soru"))) {
+    eylem$metin <- metin
+    expect_null(oo_gonderim_metni(eylem, 23L))
+  }
+})
+
+test_that("Enter ve tıklama tek oda ve metin gönderir, onay yeni taslağı silmez", {
+  node <- Sys.which("node")
+  skip_if(!nzchar(node), "Node kullanılamıyor")
+  betik <- file.path(resolve_repo_root_for_tests(), "tests", "scripts", "ortak_oda_gonderim_davranisi.js")
+  cikti <- withr::with_envvar(c(NODE_OPTIONS = NA), suppressWarnings(
+    system2(node, shQuote(betik), stdout = TRUE, stderr = TRUE, timeout = 120)))
+  expect_identical(attr(cikti, "status") %||% 0L, 0L, info = paste(cikti, collapse = "\n"))
 })
 
 test_that("mesaj üreticisi metni escape eder; yanıt kopyalama eylemi taşır", {

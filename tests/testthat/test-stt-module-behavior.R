@@ -10,6 +10,8 @@ testthat::local_edition(3)
 suppressMessages(library(promises))
 
 .stt_env <- new.env(parent = globalenv())
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_api_key_identity.R"),
+       encoding = "UTF-8", local = .stt_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_stt.R"),
   encoding = "UTF-8",
@@ -24,6 +26,7 @@ source(
   ud <- new.env()
   ud$auth_initialized <- user_id > 0L
   ud$user_id <- as.integer(user_id)
+  ud$system_username <- "ses_sinama"
   # Gerçek kimlik yazıcısı (write_identity) gibi oturum sahibini kaydeder.
   if (user_id > 0L) ud$kimlik_sahibi <- as.integer(user_id)
   list(userData = ud)
@@ -279,7 +282,7 @@ test_that("Durdur sonrası çözülen STT parçası geçmişe eklenir (düşür�
         .package = "shiny"
       )
 
-      session$userData$ai_api_key <- "sk-test"
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
       session$returned$start_session()
       session$setInputs(audio_chunk = "ZHVtbXk=") # parça dispatch edildi, henüz çözülmedi
 
@@ -333,7 +336,7 @@ test_that("Durdur sonrası kayıtçının gönderdiği TEK final parça kapıdan
         .package = "shinyjs"
       )
 
-      session$userData$ai_api_key <- "sk-test"
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
       rv$is_recording <- TRUE
       rv$accept_chunks <- TRUE
 
@@ -399,7 +402,7 @@ test_that("Onayla sonrası kayıtçının gönderdiği TEK final parça beklenip
         .package = "shinyjs"
       )
 
-      session$userData$ai_api_key <- "sk-test"
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
       rv$is_recording <- TRUE
       rv$accept_chunks <- TRUE
 
@@ -461,7 +464,7 @@ test_that("Elle düzenlenen metin, bekleyen bir STT parçası eklenirken korunur
         .package = "shinyjs"
       )
 
-      session$userData$ai_api_key <- "sk-test"
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
       rv$is_recording <- TRUE
       rv$accept_chunks <- TRUE
 
@@ -522,7 +525,7 @@ test_that("Ardışık hızlı parça çözümlerinde henüz yansımamış istemc
         .package = "shinyjs"
       )
 
-      session$userData$ai_api_key <- "sk-test"
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
       rv$is_recording <- TRUE
       rv$accept_chunks <- TRUE
 
@@ -564,7 +567,8 @@ test_that("audio_chunk: kabul açık olsa bile API anahtarı yoksa STT çağrıs
   withr::local_envvar(c(
     LOCAL_STT_ENDPOINT = "",
     LOCAL_STT_MODEL = "",
-    LOCAL_STT_API_KEY = ""
+    LOCAL_STT_API_KEY = "",
+    MERGEN_ALLOW_DEFAULT_API_KEY = "FALSE"
   ))
 
   shiny::testServer(
@@ -601,7 +605,7 @@ test_that("audio_chunk: kabul açık olsa bile API anahtarı yoksa STT çağrıs
   )
 })
 
-test_that("audio_chunk: kurum anahtarıyla girişte (anahtar yuvası NULL) oturum çökmez ve STT çağrısı yapılmaz", {
+test_that("audio_chunk: kurum anahtarı izinsiz ve kişisel anahtar yoksa kayıt durur, oturum açık kalır", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("httr")
 
@@ -611,7 +615,8 @@ test_that("audio_chunk: kurum anahtarıyla girişte (anahtar yuvası NULL) oturu
   withr::local_envvar(c(
     LOCAL_STT_ENDPOINT = "",
     LOCAL_STT_MODEL = "",
-    LOCAL_STT_API_KEY = ""
+    LOCAL_STT_API_KEY = "",
+    MERGEN_ALLOW_DEFAULT_API_KEY = "FALSE"
   ))
 
   shiny::testServer(
@@ -646,12 +651,30 @@ test_that("audio_chunk: kurum anahtarıyla girişte (anahtar yuvası NULL) oturu
       expect_no_error(session$setInputs(audio_chunk = "ZHVtbXk="))
       expect_identical(hatalar, character())
       expect_false(session$isClosed())
+      expect_false(rv$is_recording)
+      expect_false(rv$accept_chunks)
       expect_identical(kayit$post, 0L)
     }
   )
 })
 
 # ------------------------------------------------------------------------------
+test_that("kişisel anahtar yokken izinli kurum anahtarıyla ses parçası gönderilir", {
+  skip_if_not_installed("shiny")
+  withr::local_envvar(LOCAL_STT_API_KEY = "", MERGEN_ALLOW_DEFAULT_API_KEY = "TRUE",
+                      MERGEN_REQUIRE_PERSONAL_API_KEY = "FALSE", MERGEN_DEFAULT_API_KEY = "ses-sinama")
+  .stt_askida_gonderim()
+  shiny::testServer(.stt_env$sttServer,
+    args = list(id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+      expect_null(kimlik_oturumu$userData$ai_api_key)
+      rv$is_recording <- TRUE
+      rv$accept_chunks <- TRUE
+      session$setInputs(audio_chunk = "ZHVtbXk=")
+      expect_identical(rv$pending_stt_chunks, 1L)
+      expect_true(rv$is_recording)
+    })
+})
+
 # Kabul sınırları: parça boyutu ve uçuştaki iş sayısı
 # ------------------------------------------------------------------------------
 test_that("audio_chunk: boyut sınırını aşan parça worker'a gönderilmez", {

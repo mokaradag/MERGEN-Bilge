@@ -1547,3 +1547,29 @@ test_that("satır sonlu uzun POSIX hedefi bayt sınırından eksiksiz kurtarıl�
     expect_false(file.exists(txn$staging))
   }
 })
+
+test_that("takip isteğinin kirası sahiplikle birlikte alınır ve işçi aynı kirayı devralır", {
+  env <- .cc_codex_review_env()
+  hazirlik <- new.env(parent = env)
+  for (dosya in c("bounded_scan", "runtime_prepare", "output_sync", "runtime_workdir", "run_prepare_task")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", dosya, ".R")),
+           encoding = "UTF-8", local = hazirlik)
+  }
+  for (ad in c("cc_runtime_owner_file", "cc_runtime_request_lease", "cc_runtime_user_dir",
+               "cc_runtime_base_dir", "cc_path_is_reparse_link")) {
+    env[[ad]] <- hazirlik[[ad]]
+  }
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  kok <- file.path(env$cc_runtime_user_dir(7L), "run_ilk")
+  dir.create(file.path(kok, "metadata"), recursive = TRUE)
+  devir <- list(user_id = 7L, journal = withr::local_tempfile())
+  expect_identical(env$cc_claim_runtime_ownership(kok, "yanlis", list(user_id = 8L)), "")
+  expect_true(nzchar(env$cc_claim_runtime_ownership(kok, "takip", devir)))
+  kira <- readRDS(devir$journal)
+  expect_true(file.exists(kira))
+  expect_identical(hazirlik$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_identical(env$cc_claim_runtime_ownership(kok, "diger"), "")
+  expect_identical(hazirlik$cc_acquire_reused_runtime_lease(kok, 7L, "takip", devir$journal), kira)
+  env$cc_release_runtime_lease(kira)
+  expect_true(dir.exists(kok))
+})

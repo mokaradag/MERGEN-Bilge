@@ -57,7 +57,7 @@ const MusicManager = {
   // ─── BAŞLATMA ───
   init: function(settings) {
     this.state.enabled = settings.enabled || false;
-    this.state.normalVolume = settings.volume || 0.3;
+    this.state.normalVolume = Number.isFinite(settings.volume) ? settings.volume : 0.3;
     this.state.character = settings.character || 'emre';
 
     mergenMediaDbg('[MUSIC] Başlatıldı:', this.state.enabled ? 'AÇIK' : 'KAPALI',
@@ -204,7 +204,7 @@ const MusicManager = {
 
       // Kısılmış durumdaysa düşük ses seviyesinde başlat, değilse normal seviyeye çık
       var targetVol = self.state.isDucked
-        ? Math.max(0.02, self.state.normalVolume * self.config.duckedVolumeRatio)
+        ? self.state.normalVolume * self.config.duckedVolumeRatio
         : self.state.normalVolume;
       self._fadeToVolume(audio, targetVol, self.config.fadeTime);
       audio.play().catch(function(e) {
@@ -527,7 +527,7 @@ const MusicManager = {
     if (this.state.isDucked) return;
     this.state.isDucked = true;
     if (this._audio) {
-      var duckedVolume = Math.max(0.02, this.state.normalVolume * this.config.duckedVolumeRatio);
+      var duckedVolume = this.state.normalVolume * this.config.duckedVolumeRatio;
       this._fadeToVolume(this._audio, duckedVolume, 600);
     }
   },

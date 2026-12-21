@@ -167,6 +167,9 @@ admin_hc_tooltip_theme <- function() {
   tek <- function(e) {
     # Sayım eksenlerinde 0,25 gibi kesirli çentik oluşmaz
     if (tamsayi) e$allowDecimals <- e$allowDecimals %||% FALSE
+    if (isTRUE(e$stackLabels$enabled)) {
+      e$stackLabels$style$color <- e$stackLabels$style$color %||% admin_grafik_renk$metin
+    }
     e$labels$style$color <- e$labels$style$color %||% admin_grafik_renk$eksen
     if (!is.null(e$title)) e$title$style$color <- e$title$style$color %||% admin_grafik_renk$eksen
     e$gridLineColor <- e$gridLineColor %||% admin_grafik_renk$izgara
@@ -199,13 +202,19 @@ admin_hc_sade <- function(hc) {
   # İnce işaret: az kategorili çubuk kartı dolduran bloğa dönüşmez
   o$plotOptions$series$maxPointWidth <- o$plotOptions$series$maxPointWidth %||% 36
   # Veri yoksa boş kart yerine ortada sessiz bir not görünür
-  if (!length(o$series)) {
+  if (!any(vapply(o$series, function(s) NROW(s$data) > 0L, logical(1)))) {
     o$subtitle <- list(text = "Henüz veri yok", verticalAlign = "middle", floating = TRUE,
                        style = list(color = admin_grafik_renk$eksen, fontSize = "13px"))
   } else {
     # Tek noktalı çizgi/alan serisi işaretsizse hiç görünmez; nokta işareti açılır
     o$series <- lapply(o$series, function(s) {
       if (length(s$data) == 1L) s$marker$enabled <- TRUE
+      # Highcharts 9, CSS değişkenine alfa uygulayamaz; saydamlığı tarayıcı çözer.
+      if (!is.null(s$fillOpacity) && is.null(s$fillColor) && isTRUE(s$color %in% admin_grafik_renk$seri)) {
+        oran <- format(100 * s$fillOpacity, decimal.mark = ".", trim = TRUE)
+        s$fillColor <- sprintf("color-mix(in srgb, %s %s%%, transparent)", s$color, oran)
+        s$fillOpacity <- NULL
+      }
       s
     })
   }
@@ -258,6 +267,18 @@ admin_nokta_etiket <- function(metin, renk) {
           renk, htmltools::htmlEscape(as.character(metin)))
 }
 
+# Yalnızca gerçek uçları %0 ve %100 göster; öteki paylarda tam sayı düzenini koru.
+admin_yuzde_metni <- function(x, toplam) {
+  if (!is.finite(toplam) || toplam <= 0) return(rep("", length(x)))
+  oran <- 100 * x / toplam
+  metin <- paste0("%", round(oran))
+  uc <- x > 0 & x < toplam & round(oran) %in% c(0, 100)
+  metin[uc] <- paste0("%", formatC(oran[uc], format = "f", digits = 1, decimal.mark = ","))
+  metin[uc & oran < 0.1] <- "<%0,1"
+  metin[uc & oran > 99.9] <- ">%99,9"
+  metin
+}
+
 #' Oran çubuğu: az parçalı dağılımı (beğeni/beğenmeme gibi) halka grafik
 #' yerine tek bölünmüş çubuk ve kısa açıklama satırlarıyla gösterir.
 #' @param adlar Parça adları
@@ -269,25 +290,27 @@ admin_oran_cubugu <- function(adlar, sayilar, renkler, vurgu = NULL) {
   stopifnot(length(adlar) == length(sayilar), length(renkler) == length(adlar),
             all(grepl("^var\\(--[a-z0-9-]+\\)$", renkler)))
   sayilar <- suppressWarnings(as.numeric(sayilar))
-  sayilar[is.na(sayilar)] <- 0
+  if (any(!is.finite(sayilar) | sayilar < 0)) {
+    return(htmltools::div(class = "admin-oran admin-oran-bos", "Veri eksik"))
+  }
   toplam <- sum(sayilar)
   if (!length(sayilar) || toplam <= 0) {
     return(htmltools::div(class = "admin-oran admin-oran-bos", "Henüz veri yok"))
   }
-  yuzde <- function(x) paste0("%", format(round(100 * x / toplam), trim = TRUE))
-  sayi <- function(x) format(x, big.mark = ".", decimal.mark = ",", trim = TRUE)
+  yuzde <- admin_yuzde_metni(sayilar, toplam)
+  sayi <- format(sayilar, big.mark = ".", decimal.mark = ",", scientific = FALSE, trim = TRUE)
   dolu <- which(sayilar > 0)
   h <- htmltools::tags
   h$div(
     class = "admin-oran",
     if (!is.null(vurgu)) h$div(
       class = "admin-oran-vurgu",
-      h$span(class = "admin-oran-deger", yuzde(sayilar[vurgu])),
+      h$span(class = "admin-oran-deger", yuzde[vurgu]),
       h$span(class = "admin-oran-etiket", adlar[vurgu])
     ),
     h$div(
       class = "admin-oran-cubuk", role = "img",
-      `aria-label` = paste(sprintf("%s %s (%s)", adlar, sayi(sayilar), yuzde(sayilar)), collapse = ", "),
+      `aria-label` = paste(sprintf("%s %s (%s)", adlar, sayi, yuzde), collapse = ", "),
       lapply(dolu, function(i) h$span(
         class = "admin-oran-parca",
         style = sprintf("flex-grow: %s; background: %s;", sayilar[i], renkler[i])
@@ -298,8 +321,8 @@ admin_oran_cubugu <- function(adlar, sayilar, renkler, vurgu = NULL) {
       lapply(seq_along(adlar), function(i) h$li(
         h$span(class = "admin-oran-nokta", style = sprintf("background: %s;", renkler[i])),
         h$span(class = "admin-oran-ad", adlar[i]),
-        h$span(class = "admin-oran-sayi", sayi(sayilar[i])),
-        h$span(class = "admin-oran-yuzde", yuzde(sayilar[i]))
+        h$span(class = "admin-oran-sayi", sayi[i]),
+        h$span(class = "admin-oran-yuzde", yuzde[i])
       ))
     )
   )
@@ -316,9 +339,9 @@ admin_oran_cubugu <- function(adlar, sayilar, renkler, vurgu = NULL) {
 admin_oran_cubugu_kod <- function(kodlar, sayilar, sira, etiketler, renkler, vurgu = NULL) {
   kodlar <- as.character(kodlar %||% character(0))
   sayilar <- suppressWarnings(as.numeric(sayilar %||% numeric(0)))
-  adet <- vapply(sira, function(k) sum(sayilar[kodlar %in% k], na.rm = TRUE), numeric(1))
-  diger <- sum(sayilar[!kodlar %in% sira], na.rm = TRUE)
-  if (diger > 0) {
+  adet <- vapply(sira, function(k) sum(sayilar[kodlar %in% k]), numeric(1))
+  diger <- sum(sayilar[!kodlar %in% sira])
+  if (!is.finite(diger) || diger != 0) {
     etiketler <- c(etiketler, "Diğer")
     adet <- c(adet, diger)
     renkler <- c(renkler, admin_grafik_renk$diger)
@@ -326,9 +349,8 @@ admin_oran_cubugu_kod <- function(kodlar, sayilar, sira, etiketler, renkler, vur
   admin_oran_cubugu(unname(etiketler), unname(adet), unname(renkler), vurgu)
 }
 
-#' Standart yönetici sayfa düzeni (sade pano): sayfa adı üst çubukta yazar;
-#' içerikte yalnız bölüm sekmeleri, son güncelleme saati ve yenile düğmesi
-#' tek araç satırında durur, altında kaydırılabilir içerik gelir.
+#' Standart yönetici sayfa düzeni: üst çubukta yer kalmadığında başlık
+#' sekmelerle birlikte gösterilir.
 #' @param ns Modül namespace fonksiyonu
 #' @param page_title Sayfa adı (bölgenin erişilebilir adı)
 #' @param refresh_btn_id Yenile butonu input ID
@@ -353,6 +375,7 @@ admin_page_layout <- function(ns, page_title,
       `aria-label` = page_title,
       div(
         class = "admin-arac-cubugu",
+        tags$strong(class = "admin-dar-baslik", page_title),
         div(
           class = "admin-tabs-container",
           do.call(tabsetPanel, c(
@@ -362,7 +385,6 @@ admin_page_layout <- function(ns, page_title,
         ),
         div(
           class = "admin-guncel",
-          # Metni ve tam zaman damgasını (title) www/js/shiny_message_handlers.js yazar.
           span(id = ns(last_update_id), class = "admin-guncel-zaman", "Son güncelleme --"),
           actionButton(
             ns(refresh_btn_id),

@@ -267,7 +267,7 @@ createStartupScreenUI <- function() {
         tags$div(
           class = "mb-mod-eylem",
           tags$button(type = "button", class = "mb-mod-basla", "Başla"),
-          tags$p(class = "mb-mod-not", "Ayarlar'dan dilediğinizde değiştirebilirsiniz.")
+          tags$p(class = "mb-mod-not", role = "status", "Ayarlar'dan dilediğinizde değiştirebilirsiniz.")
         )
       ),
       .startup_onizleme()

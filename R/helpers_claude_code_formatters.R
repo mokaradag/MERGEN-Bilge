@@ -150,7 +150,7 @@ format_live_tool_use_html <- function(parca) {
     '<div class="cc-tool-block cc-shell-block" data-tool-id="',
     htmltools::htmlEscape(parca$arac_id %||% ""), '" ',
     'data-tool-type="', arac_turu, '">',
-    '<div class="cc-tool-header" role="button" tabindex="0">',
+    '<div class="cc-tool-header" role="button" tabindex="0" aria-expanded="true">',
     '<i class="fas fa-', arac_bilgisi$ikon, '"></i> ',
     '<span class="cc-tool-title">', htmltools::htmlEscape(arac_bilgisi$baslik), '</span>',
     '<span class="cc-tool-status cc-tool-running">',
@@ -324,10 +324,12 @@ format_tool_uses_html_enhanced <- function(tool_uses) {
 
     paste0(
       '<div class="cc-tool-block cc-shell-block" data-tool-type="', arac_turu, '">',
-      '<div class="cc-tool-header" role="button" tabindex="0">',
+      if (nzchar(sonuc_html)) {
+        '<div class="cc-tool-header" role="button" tabindex="0" aria-expanded="true">'
+      } else '<div class="cc-tool-header">',
       '<i class="fas fa-', arac_bilgisi$ikon, '"></i> ',
       '<span class="cc-tool-title">', htmltools::htmlEscape(arac_bilgisi$baslik), '</span>',
-      '<i class="fas fa-chevron-down cc-tool-toggle-icon"></i>',
+      if (nzchar(sonuc_html)) '<i class="fas fa-chevron-down cc-tool-toggle-icon"></i>',
       '</div>',
       icerik,
       sonuc_html,

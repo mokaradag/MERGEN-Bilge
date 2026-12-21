@@ -64,7 +64,7 @@ gövdesi sadeleştirilmiştir.
   Tümü / Davetlerim / Arşivlenmiş) ve tek çerçeveli liste. Satır: oturum adı +
   tür, rol, durum, son etkinlik ve sessiz ikon eylemleri; bekleyen davetler aynı
   dilde ayrı liste satırlarıdır. Renkli kart şeridi, gradyan veya istatistik
-  kutusu yoktur. Dar ekranda sütun başlıkları ve ikincil hücreler gizlenir.
+  kutusu yoktur. Dar ekranda sütun başlıkları gizlenir, bilgiler alt satırlara geçer.
 - **Oda başlığı**: geri oku (`oda_kapat`), oda adı + tek satır meta
   ("Ortak söyleşi · N katılımcı · N belge · durum"), örtüşen katılımcı avatarları
   (çevrim içi noktalarıyla; tıklanınca çekmeceyi açar), "Belgeler N" /
@@ -73,16 +73,17 @@ gövdesi sadeleştirilmiştir.
   açıkken hub başlığı/filtre/liste gizlenir (açık temadaki `chat-header`
   `!important` kuralı nedeniyle gizleme de `!important`'tır).
 - **Mesaj akışı**: Ana Söyleşi ile aynı okuma sütunu (`--mb-reading-col`);
-  32 px avatar, gönderen + tür + saat (bugün yalnız saat, önceki günler tarih;
+  32 px avatar, gönderen + tür + tarih ve saat (Türkiye saatiyle,
   `oo_mesaj_zaman_etiketi`), sistem/belge notları ortalanmış tek satır. Yapay
   zekâ avatarı görsel yoksa marka işaretine düşer. Yapay zekâ yanıtlarında
   üzerine gelince görünen "Kopyala" eylemi vardır (`data-oo-kopyala`).
 - **Composer**: Ana Söyleşi cam composer'ı; bölümlü "Yapay zekâya sor | Odaya
   yaz" anahtarı yalnızca istemci tarafıdır (sunucuya bağlanmaz) ve hangi gönder
   düğmesinin görüneceğini seçer. `odaya_yaz` ve `yapay_zekaya_sor` AYRI
-  `actionButton`'lar olarak kalır (§3). Enter yalnızca dolu metinde seçili türün
-  düğmesine tıklar (Shift+Enter yeni satır; Shiny metin gecikmesi için 320 ms
-  sonra). Model/persona/araç seçicileri composer altında sessiz düğmelerdir;
+  Shiny eylemleridir (§3). Enter ile düğme tıklaması aynı yoldan oda kimliğini
+  ve metni birlikte iletir. Shift+Enter yeni satır açar. Sunucu onayı beklenirken
+  yeni gönderim engellenir, düzenlenen taslak korunur. Model, persona ve araç
+  seçicileri yazma alanının altındadır.
   "Yeni bağlam başlat" ve kalıcı "Sohbeti temizle" (yalnızca `katilimci_yonet`)
   ikon düğmelerdir.
 - **Çekmece ("Oda ayrıntıları")**: sağdan açılan panel; Katılımcılar ve Ortak

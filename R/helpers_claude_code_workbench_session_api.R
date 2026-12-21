@@ -58,6 +58,7 @@ cc_create_workbench_session_api <- function(session,
     rv$claude_session_owner_id <- user_check$user_id
     rv$claude_session_title <- plan$title
     rv$claude_session_loaded <- TRUE
+    rv$claude_session_workdir <- plan$workdir_restore
     rv$conversation_context <- plan$conversation_context
     rv$has_messages <- length(plan$messages) > 0L
     rv$cli_session_id <- plan$resume$cli_session_id
@@ -80,9 +81,9 @@ cc_create_workbench_session_api <- function(session,
     # Proje dizinini geri yükle; workdir observer'ının oturum bağlarını
     # sıfırlamaması için bir defalık bastırma bayrağı kullan.
     mevcut_workdir <- isolate(input$workdir)
-    if (!is.null(plan$workdir_restore) &&
-        !identical(plan$workdir_restore, mevcut_workdir)) {
-      rv$suppress_workdir_reset_once <- TRUE
+    rv$suppress_workdir_reset_once <- !is.null(plan$workdir_restore) &&
+      !identical(plan$workdir_restore, mevcut_workdir)
+    if (rv$suppress_workdir_reset_once) {
       updateTextInput(session, "workdir", value = plan$workdir_restore)
     }
 
@@ -96,6 +97,7 @@ cc_create_workbench_session_api <- function(session,
         statusId = ns("status_text"),
         durationId = ns("duration_text"),
         sessionTitle = plan$title,
+        workdirRestore = plan$workdir_restore %||% "",
         resumeOk = isTRUE(plan$resume$ok),
         accentColor = karakter$accent,
         characterName = karakter$display_name,

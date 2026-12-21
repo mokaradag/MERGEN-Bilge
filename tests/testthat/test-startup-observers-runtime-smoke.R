@@ -1879,3 +1879,33 @@ testthat::test_that("giriş kapanmadan tamamlanan ön izleme bağlı karşılama
     testthat::expect_identical(rec$full, 1L)
   })
 })
+
+testthat::test_that("geç gelen kimlik boş söyleşi listesinde yalnızca selamlamayı yeniler", {
+  .startup_observers_source_once()
+  env <- new.env(parent = globalenv())
+  for (dosya in c("helpers_user_session_identity", "welcome_screen_modern",
+                  "server_welcome_handlers", "server_observers_startup")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0(dosya, ".R")),
+           local = env, encoding = "UTF-8")
+  }
+  iletiler <- list()
+  shiny::testServer(function(input, output, session) {
+    session$userData$sso_active <- TRUE
+    session$userData$welcome_screen_attached <- TRUE
+    session$sendCustomMessage <- function(type, message) {
+      if (grepl("html", type, fixed = TRUE)) iletiler[[length(iletiler) + 1L]] <<- message
+    }
+    durum <- shiny::reactiveValues(show_welcome = TRUE, saved_chats = list())
+    env$welcomeHandlersInit(session, durum, NULL, NULL, NULL, 7L, NULL)
+    env$startupObserversInit(input, session, durum, function(...) NULL, 7L,
+                             sso_state = shiny::reactiveValues(authenticated = FALSE))
+  }, {
+    session$flushReact()
+    session$userData$user_first_name <- "Ayşe <örnek>"
+    env$mergen_session_owner_transition(session$userData, 0L, 7L)
+    session$flushReact()
+    testthat::expect_length(iletiler, 1L)
+    testthat::expect_match(iletiler[[1]]$html, "Ayşe &lt;örnek&gt;", fixed = TRUE)
+    testthat::expect_length(durum$saved_chats, 0L)
+  })
+})

@@ -325,6 +325,8 @@ body {
   right: 0;
   left: auto;
   min-width: 232px;
+  max-height: calc(100vh - var(--shell-topbar-h) - 12px);
+  overflow-y: auto;
   margin: 0;
   padding: 6px;
   color: var(--color-text);

@@ -1,6 +1,35 @@
 // www/js/feedback_modal.js
 // Geri bildirim modalı istemci tarafı işlemleri
 
+Shiny.addCustomMessageHandler('feedbackVisibility', function(data) {
+  const panel = document.getElementById(data.id);
+  if (!panel || panel.classList.contains('hidden') !== data.open) return;
+  panel.classList.toggle('hidden', !data.open);
+  if (data.open) {
+    panel.acan = document.activeElement;
+    panel.querySelector('.feedback-close-btn').focus();
+  } else {
+    if (panel.acan?.isConnected && !document.querySelector('.modal.in')) panel.acan.focus();
+    panel.acan = null;
+  }
+});
+
+$(document).on('keydown', '.feedback-modal-overlay', function(e) {
+  if (e.originalEvent?.isComposing || e.isDefaultPrevented()) return;
+  const kapat = this.querySelector('.feedback-close-btn');
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.originalEvent?.repeat) kapat.click();
+  } else if (e.key === 'Tab') {
+    const son = this.querySelector('.btn-feedback-submit');
+    if (e.target === (e.shiftKey ? kapat : son)) {
+      e.preventDefault();
+      (e.shiftKey ? son : kapat).focus();
+    }
+  }
+});
+
 Shiny.addCustomMessageHandler('updateFeedbackTitle', function(data) {
   const titleEl = document.getElementById(data.ns);
   if (titleEl) {

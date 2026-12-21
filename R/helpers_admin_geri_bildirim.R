@@ -164,7 +164,7 @@ admin_gb_overview_ui <- function(ns, data) {
           div(
             class = "card-title-row",
             h4(class = "card-title", "Günlük Geri Bildirim Eğilimi (30 Gün)"),
-            admin_create_info_button("Son 30 gündeki günlük geri bildirim sayısı ve ortalama memnuniyet eğilimi.")
+            admin_create_info_button("Son 30 gündeki günlük geri bildirim sayısı. Ortalama memnuniyet araç ipucunda gösterilir.")
           ),
           highcharter::highchartOutput(ns("gb_gunluk_trend_chart"), height = "320px")
         )
@@ -300,7 +300,7 @@ admin_gb_nps_ui <- function(ns, data) {
           div(
             class = "card-title-row",
             h4(class = "card-title", "NPS Puan Dağılımı (0-10)"),
-            admin_create_info_button("Her NPS puanı (0-10) için verilen yanıt sayısı. Renkler: Yeşil=Destekçi, Sarı=Pasif, Kırmızı=Eleştirmen.")
+            admin_create_info_button("Her NPS puanı (0-10) için verilen yanıt sayısı. 0-6: Eleştirmen, 7-8: Pasif, 9-10: Destekçi.")
           ),
           highcharter::highchartOutput(ns("gb_nps_dagilim_chart"), height = "350px")
         )
@@ -314,7 +314,7 @@ admin_gb_nps_ui <- function(ns, data) {
           div(
             class = "card-title-row",
             h4(class = "card-title", "Haftalık NPS Trendi"),
-            admin_create_info_button("Son 12 haftadaki NPS segmentlerinin değişimi (yığılmış alan grafik).")
+            admin_create_info_button("Son 12 haftadaki NPS segmentlerinin değişimi (yığılmış sütun grafik).")
           ),
           highcharter::highchartOutput(ns("gb_nps_trend_chart"), height = "350px")
         )

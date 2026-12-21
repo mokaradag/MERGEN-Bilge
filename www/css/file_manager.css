@@ -146,10 +146,11 @@
 }
 
 .file-preview-title-name {
-  overflow: hidden;
+  max-height: 20vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   color: var(--color-text);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
 
 /* Tür ve boyut: başlığın altında tek satır sessiz bilgi */

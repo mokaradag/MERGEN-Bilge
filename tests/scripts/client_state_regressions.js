@@ -88,6 +88,7 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   const sent = [];
   const jq = new Map();
   const dinleyiciler = {};
+  const isleyiciler = new Map();
   function dugum(attrs = {}, siniflar = []) {
     const cls = new Set(siniflar);
     const n = {
@@ -107,21 +108,22 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   let gecerliTema = tema;
   const basla = dugum({}, ['mb-mod-basla']);
   const kap = dugum({}, ['mb-mod-persona-kap']);
+  const bildirim = dugum();
   const ekran = dugum({ 'data-ozellikler': '{"odak":[],"denge":["takip"],"kesif":["takip","ses"]}' });
   ekran.addEventListener = (ad, fn) => { dinleyiciler[ad] = fn; };
   ekran.querySelectorAll = sec => (sec === '.mb-mod-secenek' ? modlar : sec === '.mb-mod-persona' ? personalar
     : sec === '.mb-mod-tema' ? temalar : []);
-  ekran.querySelector = sec => (sec === '.mb-mod-persona-kap' ? kap
+  ekran.querySelector = sec => (sec === '.mb-mod-not' ? bildirim : sec === '.mb-mod-persona-kap' ? kap
     : sec === '.mb-mod-secenek.mb-secili' ? modlar.find(m => m.classList.contains('mb-secili')) || null : null);
   const body = dugum();
   body.appendChild = n => { n.parentNode = body; };
   const kok = dugum();
-  const document = { body, documentElement: kok, getElementById: id => (id === 'mb-mod-ekrani' ? ekran : null) };
-  const jquery = () => ({ one: (ad, fn) => jq.set(ad, fn) });
+  const document = { body, documentElement: kok, readyState: "loading", addEventListener() {}, querySelector: () => null, getElementById: id => (id === 'mb-mod-ekrani' ? ekran : null) };
+  const jquery = () => ({ one: (ad, fn) => jq.set(ad, fn), on(ad, fn) { jq.set(ad, fn); return this; } });
   const ctx = vm.createContext({
-    document, console, Date, JSON, Object, Array,
+    document, console, Date, JSON, Object, Array, addEventListener() {},
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
-    Shiny: shinyHazir ? { setInputValue: (id, value) => sent.push({ id, value }), addCustomMessageHandler: () => {} } : undefined,
+    Shiny: shinyHazir ? { setInputValue: (id, value) => sent.push({ id, value }), addCustomMessageHandler: (ad, fn) => isleyiciler.set(ad, fn) } : undefined,
     jQuery: jquery, requestAnimationFrame: fn => fn(), setTimeout: () => 0,
     matchMedia: () => ({ matches: true }),
     MergenTheme: {
@@ -132,10 +134,14 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   ctx.window = ctx;
   vm.runInContext(fs.readFileSync(path.join(root, 'www/js/startup_mode_screen.js'), 'utf8'), ctx);
   const tikla = n => dinleyiciler.click({ target: n });
-  return { ctx, sent, storage, jq, modlar, personalar, temalar, temaCagrilari, basla, kap, ekran, tikla };
+  const kopruyuYukle = () => {
+    vm.runInContext(fs.readFileSync(path.join(root, 'www/js/theme_manager.js'), 'utf8'), ctx);
+    return isleyiciler.get('saveSettings');
+  };
+  return { ctx, sent, storage, jq, kopruyuYukle, modlar, personalar, temalar, temaCagrilari, basla, kap, ekran, tikla };
 }
 {
-  const e = modEkrani({ kayit: { experience_mode: 'kesif', selected_character: 'selin' } });
+  const e = modEkrani({ kayit: { experience_mode_chosen: true, experience_mode: 'kesif', selected_character: 'selin' } });
   assert.equal(e.ctx.MergenModEkrani.gerekliMi(), true);
   e.ctx.MergenModEkrani.goster();
   assert.equal(e.ekran.hidden, false);
@@ -153,7 +159,21 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   assert.equal(secim[0].value.mode, 'denge');
   assert.equal(secim[0].value.character, null, 'persona yalnız Bütünleşik modda iletilir');
   assert.equal(e.sent.filter(x => x.id === 'explore_preheat_initial_greeting').length, 0);
+  assert.equal(JSON.parse(e.storage.get('mergen_settings')).experience_mode, 'kesif', 'sunucu yanıtından önce kayıt değişmemeli');
+  const kaydet = e.kopruyuYukle();
+  const etkin = { experience_mode_chosen: true, experience_mode: 'denge', selected_character: 'selin',
+    enable_tts_audio: false, enable_background_music: true, enable_ai_expert: false, enable_followups: true };
+  const yaz = e.ctx.localStorage.setItem;
+  e.ctx.localStorage.setItem = () => { throw Error('depolama dolu'); };
+  kaydet(etkin);
+  assert.equal(e.ctx.MergenModEkrani.gerekliMi(), true, 'başarısız kayıt yeniden denenebilmeli');
+  assert.equal(e.sent.some(x => x.id === 'startup_mode_screen'), false);
+  e.ctx.localStorage.setItem = yaz;
+  e.tikla(e.basla);
+  kaydet(etkin);
   const ayar = JSON.parse(e.storage.get('mergen_settings'));
+  assert.deepEqual(ayar, etkin);
+  assert.equal(e.sent.find(x => x.id === 'startup_mode_screen').value.goster, false);
   assert.equal(ayar.experience_mode_chosen, true);
   assert.equal(ayar.experience_mode, 'denge');
   assert.equal(e.ctx.MergenModEkrani.gerekliMi(), false, 'seçimden sonra ekran yeniden gerekmez');
@@ -174,8 +194,16 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   assert.equal(secim[0].value.character, 'emre', 'kayıt yoksa ilk persona seçilir');
 }
 {
-  const e = modEkrani({ kayit: { experience_mode_chosen: true } });
-  assert.equal(e.ctx.MergenModEkrani.gerekliMi(), false, 'seçim yapılmışsa ekran tekrar gösterilmez');
+  for (const kayit of [{ skip_intro: true }, { experience_mode: 'kesif' }]) {
+    assert.equal(modEkrani({ kayit }).ctx.MergenModEkrani.gerekliMi(), false, 'eski tercih korunmalı');
+  }
+  const e = modEkrani();
+  e.ctx.MergenModEkrani.goster();
+  e.tikla(e.basla);
+  e.jq.get('shiny:disconnected')();
+  assert.equal(e.storage.has('mergen_settings'), false, 'bağlantı kesilince tamamlanma işareti yazılmamalı');
+  e.tikla(e.basla);
+  assert.equal(e.sent.filter(x => x.id === 'selected_experience_mode').length, 2, 'yeniden denemeye izin verilmeli');
 }
 {
   const e = modEkrani({ tema: 'light' });

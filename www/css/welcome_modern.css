@@ -96,7 +96,7 @@
   z-index: 1;
   display: block;
   overflow-y: auto;
-  padding: var(--shell-topbar-h) 24px 176px;
+  padding: var(--shell-topbar-h) 24px max(176px, calc(var(--mb-composer-height, 0px) + 12px));
   scrollbar-gutter: stable;
   /* Hızlı başlangıç ızgarası kenar çubuğu durumuna göre değil, gerçek alana göre daralır. */
   container-type: inline-size;

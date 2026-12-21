@@ -81,7 +81,8 @@
   function toggleToolBlock(el) {
     var result = el.closest('.cc-tool-block').querySelector('.cc-tool-result');
     if (result) {
-      result.classList.toggle('cc-tool-result-hidden');
+      var gizli = result.classList.toggle('cc-tool-result-hidden');
+      el.setAttribute('aria-expanded', String(!gizli));
       var icon = el.querySelector('.cc-tool-toggle-icon');
       if (icon) {
         icon.classList.toggle('fa-chevron-down');
@@ -109,6 +110,9 @@
       }
     });
     // İkonu güncelle
+    section.querySelectorAll('.cc-tool-header[role="button"]').forEach(function(baslik) {
+      baslik.setAttribute('aria-expanded', String(allHidden));
+    });
     var headers = section.querySelectorAll('.cc-tool-toggle-icon');
     headers.forEach(function(h) {
       h.classList.remove('fa-chevron-right', 'fa-chevron-down');
@@ -123,7 +127,7 @@
   // Araç blokları için tıklama işleyicisi (event delegation)
   document.addEventListener('click', function(e) {
     var header = e.target.closest('.cc-tool-header');
-    if (header && header.closest('.cc-tool-block')) {
+    if (header && header.getAttribute('role') === 'button' && header.closest('.cc-tool-block')) {
       toggleToolBlock(header);
     }
   });
@@ -146,6 +150,10 @@
     var msgDiv = document.createElement('div');
     var typeClass = 'cc-message-' + (data.type || 'assistant');
     msgDiv.className = 'cc-message ' + typeClass;
+    if (data.type === 'user') {
+      msgDiv.dataset.ccWorkdir = data.workdir || '';
+      if (data.hydrated && !data.workdir) msgDiv.dataset.ccProjeEksik = 'true';
+    }
 
     // Başlık
     var headerHtml = '<div class="cc-message-header">';
@@ -171,11 +179,13 @@
 
     // Araç kullanımı (açılır/kapanır bloklar, tümünü gizle/göster düğmesi)
     var toolHtml = '';
-    if (data.toolContent && data.toolContent.length > 0) {
+    if (data.toolContent && data.toolContent.indexOf('<div class="cc-tool-section">') === 0) {
+      toolHtml = data.toolContent;
+    } else if (data.toolContent && data.toolContent.length > 0) {
       toolHtml = '<div class="cc-tool-section">' +
                  '<div class="cc-tool-section-header">' +
                  '<i class="fas fa-cogs"></i> Araç Kullanımları' +
-                 '<span class="cc-tool-toggle-all" onclick="window.ccToggleAllTools(this)" title="Tümünü gizle/göster">' +
+                 '<span class="cc-tool-toggle-all" role="button" tabindex="0" onclick="window.ccToggleAllTools(this)" aria-label="Tüm araç sonuçlarını gizle/göster" title="Tümünü gizle/göster">' +
                  '<i class="fas fa-eye"></i></span>' +
                  '</div>' + data.toolContent + '</div>';
     }
@@ -218,21 +228,6 @@
       baslikEl.insertAdjacentHTML('beforeend', eylemCubugu(data.type === 'user' ? 'user' : 'assistant'));
     }
 
-    // Araç sonuçlarını varsayılan olarak GÖSTER (kullanıcı kapatabilir)
-    var toolResults = msgDiv.querySelectorAll('.cc-tool-result');
-    // Sonuçlar açık başlar, kullanıcı tıklayarak kapatabilir
-
-    // Açma/kapama ikonlarını ekle
-    var toolHeaders = msgDiv.querySelectorAll('.cc-tool-header');
-    toolHeaders.forEach(function(th) {
-      if (!th.querySelector('.cc-tool-toggle-icon')) {
-        var toggleIcon = document.createElement('i');
-        toggleIcon.className = 'fas fa-chevron-down cc-tool-toggle-icon';
-        th.appendChild(toggleIcon);
-      }
-      th.style.cursor = 'pointer';
-    });
-
     target.appendChild(msgDiv);
 
     // Otomatik kaydır
@@ -261,21 +256,39 @@
     var govde = mesaj.querySelector('.cc-message-body');
     var eylem = btn.getAttribute('data-cc-eylem');
     if (eylem === 'kopyala' && govde && window.copyMessageContent) {
-      window.copyMessageContent(btn, (govde.innerText || '').trim());
-    } else if (eylem === 'duzenle' && kutu && govde) {
-      kutu.value = (govde.innerText || '').trim();
-      kutu.dispatchEvent(new Event('input', { bubbles: true }));
-      kutu.focus();
-    } else if (eylem === 'yeniden' && kutu) {
-      var onceki = mesaj.previousElementSibling;
-      while (onceki && !onceki.classList.contains('cc-message-user')) onceki = onceki.previousElementSibling;
-      var calistir = kap.querySelector('.cc-run-btn');
-      var komut = onceki && onceki.querySelector('.cc-message-body');
-      if (!komut || !calistir || calistir.disabled) return;
-      kutu.value = (komut.innerText || '').trim();
-      kutu.dispatchEvent(new Event('input', { bubbles: true }));
-      calistir.click();
+      var metin = window.extractMessageTextFromNode(govde);
+      if (metin) window.copyMessageContent(btn, metin);
+      return;
     }
+    if (!kutu || (eylem !== 'duzenle' && eylem !== 'yeniden')) return;
+
+    var calistir = kap.querySelector('.cc-run-btn');
+    var kaynak = mesaj;
+    if (eylem === 'yeniden') {
+      if (!calistir || calistir.disabled) return;
+      kaynak = mesaj.previousElementSibling;
+      while (kaynak && !kaynak.classList.contains('cc-message-user')) kaynak = kaynak.previousElementSibling;
+    }
+    var komut = kaynak && kaynak.querySelector('.cc-message-body');
+    var deger = komut && (komut.textContent || '').trim();
+    if (!deger) return;
+    if (eylem === 'yeniden') {
+      var dizin = kap.querySelector('.cc-folder-popover input[type="text"]');
+      if (kaynak.dataset.ccProjeEksik || !dizin || dizin.value !== kaynak.dataset.ccWorkdir) {
+        window.showToast('Önce komutun kaydedildiği proje klasörünü geri yükleyin.', 'warning');
+        return;
+      }
+      if (deger.indexOf('[[MERGEN-REDACTED]]') !== -1) {
+        window.showToast('Maskeli komut doğrudan çalıştırılamaz. Düzenle ile gözden geçirin.', 'warning');
+        return;
+      }
+    }
+    if (kutu.value && kutu.value !== deger &&
+        !window.confirm('Gönderilmemiş taslak bu komutla değiştirilsin mi?')) return;
+    kutu.value = deger;
+    kutu.dispatchEvent(new Event('input', { bubbles: true }));
+    if (eylem === 'yeniden') calistir.click();
+    else kutu.focus();
   });
 
   // -------------------------------------------------------------------------
@@ -502,24 +515,17 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches &&
         e.target.matches('.cc-tool-section [role="button"]')) {
       e.preventDefault();
-      e.target.click();
+      if (!e.repeat && !e.isComposing) e.target.click();
       return;
     }
-    if ((e.ctrlKey || e.shiftKey) && e.key === 'Enter') {
+    if ((e.ctrlKey || e.shiftKey) && e.key === 'Enter' && !e.isComposing) {
       var textarea = e.target;
       if (textarea && textarea.classList.contains('cc-prompt-input')) {
         e.preventDefault();
         var container = textarea.closest('.cc-terminal-panel') || textarea.closest('.claude-code-container');
         if (container) {
           var runBtn = container.querySelector('.cc-run-btn');
-          if (runBtn && !runBtn.disabled) {
-            // Önce prompt değerini gönder
-            var ns = textarea.id.replace('prompt_input', '');
-            var inputId = ns + 'prompt_value';
-            Shiny.setInputValue(inputId, textarea.value || '', {priority: 'event'});
-            // Sonra düğmeyi tıkla (küçük gecikme ile)
-            setTimeout(function() { runBtn.click(); }, 50);
-          }
+          if (runBtn && !runBtn.disabled && !e.repeat) runBtn.click();
         }
       }
     }

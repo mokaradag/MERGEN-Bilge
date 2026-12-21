@@ -220,12 +220,13 @@ html[data-shiny-busy-pulse].shiny-busy:has(#app-loading-overlay:not(.app-loading
    Görünürlüğü js/app_loading_lane.js yönetir.
    -------------------------------------------------------------------------- */
 
-#mergen-lane-select {
+#mergen-lane-select:not([hidden]) {
   position: absolute;
   inset: 0;
   z-index: 40;
   display: flex;
-  align-items: center;
+  overflow-y: auto;
+  align-items: safe center;
   justify-content: center;
   padding: 24px;
   background: #0d1f4c;

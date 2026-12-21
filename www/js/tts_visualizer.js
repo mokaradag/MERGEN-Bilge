@@ -22,6 +22,7 @@ $(document).ready(function() {
       '.tab-pane.active .chat-header:visible',
       '.tab-pane.active .files-header:visible',
       '.tab-pane.active .settings-header-fixed:visible',
+      '.tab-pane.active .destek-page:visible',
       '.content-wrapper .chat-header:visible',
       '.content-wrapper .files-header:visible',
       '.content-wrapper .settings-header-fixed:visible'
@@ -37,7 +38,11 @@ $(document).ready(function() {
     var $wrapper = $('#tts_visualizer_floating');
     if (!$wrapper.length) return;
     var $header = getActiveHeader();
-    if (!$header.length) return;
+    if (!$header.length || $wrapper.parent().is($header)) return;
+    if ($header.hasClass('destek-page')) {
+      $header.prepend($wrapper);
+      return;
+    }
     var $visibleChildren = $header.children(':visible');
     // Başlıkta sol grup ile sağ grup arasına yerleştir.
     if ($visibleChildren.length >= 2) {
@@ -49,7 +54,12 @@ $(document).ready(function() {
 
   function konusuyor(acik) {
     var el = kapsayici();
-    if (el) el.classList.toggle('talking-mode', !!acik);
+    if (!el) return;
+    if (!acik && el.contains(document.activeElement)) {
+      el.tabIndex = -1;
+      el.focus();
+    }
+    el.classList.toggle('talking-mode', !!acik);
   }
 
   // Ad, baş harf ve avatar sunucudan gelir; görsel yüklenemezse baş harf kalır.

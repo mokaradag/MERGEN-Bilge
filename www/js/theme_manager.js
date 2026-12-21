@@ -219,38 +219,20 @@
 
     try {
       window.Shiny.addCustomMessageHandler('saveSettings', function (data) {
-        try {
-          if (!data || typeof data !== 'object') return;
-          var current = {};
-          var raw = window.localStorage.getItem(SETTINGS_KEY);
-          if (raw) {
-            try {
-              var parsed = JSON.parse(raw);
-              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                current = parsed;
-              }
-            } catch (eParse) { /* bozuksa baştan başla */ }
-          }
-          Object.keys(data).forEach(function (k) {
-            current[k] = data[k];
-          });
-          window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(current));
-        } catch (e) { /* sessiz geç */ }
+        if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+        var current = readSettingsObject() || {};
+        Object.keys(data).forEach(function (k) { current[k] = data[k]; });
+        var saved = writeSettingsObject(current);
+        if (data.experience_mode_chosen === true && window.MergenModEkrani) {
+          window.MergenModEkrani.kayitSonucu(saved);
+        }
       });
     } catch (e) { /* önceden kayıtlıysa yoksay */ }
 
     try {
       window.Shiny.addCustomMessageHandler('loadSettings', function (_mesaj) {
-        var loaded = null;
-        try {
-          var raw = window.localStorage.getItem(SETTINGS_KEY);
-          if (raw) {
-            loaded = JSON.parse(raw);
-          }
-        } catch (e) {
-          loaded = null;
-        }
-        if (loaded && typeof loaded === 'object' && !Array.isArray(loaded)) {
+        var loaded = readSettingsObject();
+        if (loaded) {
           try {
             window.Shiny.setInputValue('loaded_settings', loaded, {
               priority: 'event'
@@ -285,7 +267,7 @@
   }
 
   // Yeniden Shiny bağlandığında sunucuya mevcut tema bilgisini gönder
-  document.addEventListener('shiny:connected', function () {
+  function onConnected() {
     if (window.Shiny && typeof window.Shiny.setInputValue === 'function') {
       try {
         window.Shiny.setInputValue('mergen_theme_initial', {
@@ -298,7 +280,7 @@
     }
     registerSettingsBridge();
     syncThemeToggleVisuals(window.MergenTheme.get());
-  });
+  }
 
   // Bazı durumlarda Shiny zaten bağlıdır; bu yüzden Shiny global'i hazırsa
   // hemen kayıt eder, aksi halde DOM hazır olunca dener.
@@ -332,6 +314,13 @@
       return;
     }
     window.__mergenThemeDelegatedBound = true;
+
+    var slot = document.getElementById('sidebar_user_panel_controls');
+    if (slot && window.MutationObserver) {
+      new window.MutationObserver(function () {
+        syncThemeToggleVisuals(window.MergenTheme.get());
+      }).observe(slot, { childList: true });
+    }
 
     // Capture phase: sidebar/diğer ebeveynlerin stopPropagation hatalarına karşı dayanıklı
     document.addEventListener('click', handleToggleEvent, true);
@@ -370,15 +359,8 @@
     syncThemeToggleVisuals(window.MergenTheme.get());
   }
 
-  // Sidebar yeniden render edildiğinde görsel senkronizasyon
-  document.addEventListener('shiny:value', function (event) {
-    if (event && event.name === 'sidebar_user_panel') {
-      window.setTimeout(function () {
-        syncThemeToggleVisuals(window.MergenTheme.get());
-      }, 30);
-    }
-  });
-
+  // Shiny olayları jQuery ile yayılır. Denetimler kimlik kartından ayrı çizilir.
+  if (window.jQuery) window.jQuery(document).on('shiny:connected', onConnected);
   window.addEventListener('mergen:themechange', function (event) {
     var t = (event && event.detail && event.detail.theme) || window.MergenTheme.get();
     syncThemeToggleVisuals(t);

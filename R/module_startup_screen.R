@@ -49,7 +49,7 @@ startupScreenObserversInit <- function(input, session, settings_data) {
   observeEvent(input$startup_mode_screen, {
     karar <- input$startup_mode_screen
     goster <- isTRUE(if (is.list(karar)) karar$goster else karar)
-    if (goster) {
+    if (goster || isTRUE(session$userData$startup_screen_dismissed)) {
       # Ekran açık; seçim selected_experience_mode ile gelir.
       return(invisible(NULL))
     }
@@ -77,7 +77,7 @@ startupScreenObserversInit <- function(input, session, settings_data) {
     }
 
     ensure_welcome_screen_ready()
-  }, once = TRUE)
+  })
 
   # Mod seçimi (deneyim modu ekranından)
   observeEvent(input$selected_experience_mode, {
@@ -87,9 +87,7 @@ startupScreenObserversInit <- function(input, session, settings_data) {
     mode <- as.character(mode_data$mode %||% "")[1]
     if (!mode %in% names(mb_deneyim_modu_ayarlari())) return()
 
-    session$userData$startup_screen_dismissed <- TRUE
-
-    # Müzik aşağıda, ekran kapandıktan sonra tek kez başlatılır.
+    # Ekranın kapandığı ve müziğin başlatılabileceği bilgisi kayıt onayıyla gelir.
     apply_experience_mode(session, settings_data, mode, sync_music = FALSE)
 
     # Ayarlar > Persona mod seçeneklerini güncelle
@@ -105,21 +103,11 @@ startupScreenObserversInit <- function(input, session, settings_data) {
     cat(sprintf("[STARTUP] Persona belirlendi: %s (mod: %s)\n", char_id, mode))
 
     settings_data$selected_character <- char_id
-    persona_dugmelerini_esitle(char_id)
-
-    shinyjs::delay(500, {
-      session$sendCustomMessage("toggleMusic", list(
-        enabled = isTRUE(shiny::isolate(settings_data$enable_background_music)),
-        character = char_id
-      ))
-    })
-
-    shinyjs::runjs(sprintf(
-      "try { var s = JSON.parse(localStorage.getItem('mergen_settings') || '{}'); s.selected_character = '%s'; localStorage.setItem('mergen_settings', JSON.stringify(s)); } catch(e) {}",
-      char_id
+    # Tamamlanma işareti, etkin özellikler ve persona tek kayıtla saklanır.
+    session$sendCustomMessage("saveSettings", c(
+      list(experience_mode_chosen = TRUE, experience_mode = mode, selected_character = char_id),
+      mb_deneyim_modu_ayarlari()[[mode]]
     ))
-
-    ensure_welcome_screen_ready()
   }, ignoreInit = TRUE)
 
   invisible(NULL)
@@ -157,14 +145,4 @@ apply_experience_mode <- function(session, settings_data, mode, sync_music = TRU
       character = normalize_character_id(settings_data$selected_character)
     ))
   }
-
-  # Mod tercihini localStorage'a kaydet
-  shinyjs::runjs(sprintf(
-    "try { var s = JSON.parse(localStorage.getItem('mergen_settings') || '{}'); s.experience_mode = '%s'; s.enable_tts_audio = %s; s.enable_followups = %s; s.enable_background_music = %s; s.enable_ai_expert = %s; localStorage.setItem('mergen_settings', JSON.stringify(s)); } catch(e) {}",
-    mode,
-    tolower(as.character(s$enable_tts_audio)),
-    tolower(as.character(s$enable_followups)),
-    tolower(as.character(s$enable_background_music)),
-    tolower(as.character(s$enable_ai_expert))
-  ))
 }

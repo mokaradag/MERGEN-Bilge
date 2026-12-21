@@ -144,7 +144,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
           categories = as.list(data$label)
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Ortalama Memnuniyet"),
+          title = list(text = "Ortalama Memnuniyet"), allowDecimals = TRUE,
           min = 1, max = 5
         ) %>%
         highcharter::hc_plotOptions(
@@ -196,7 +196,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
 		  max = 5.5
 		) %>%
 		highcharter::hc_yAxis(
-		  title = list(text = "Ortalama NPS Puanı (0-10)"),
+		  title = list(text = "Ortalama NPS Puanı (0-10)"), allowDecimals = TRUE,
 		  min = 0,
 		  max = y_ust_limit,
 		  maxPadding = 0.18,

@@ -103,6 +103,8 @@
 
 /* Özel liste sınıfı */
 #sw-content-chat_model_dropdown_container .dropdown-menu-custom-list {
+  max-height: max(56px, calc(100vh - var(--mb-composer-height, 176px) - 64px));
+  overflow-y: auto;
   background-color: transparent !important;
   list-style: none !important;
   padding: 0 !important;

@@ -111,20 +111,21 @@ settingsInit <- function(session, parent_session = NULL) {
     if (!is.null(loaded$model_selection) && loaded$model_selection %in% api_config$local_models) {
       settings$model_selection <- loaded$model_selection
     }
-    if (!is.null(loaded$enable_animations)) {
-      settings$enable_animations <- loaded$enable_animations
+    # Eski kayıtların eksik mod bayraklarını tek karar tablosundan tamamla.
+    # Kullanıcının açıkça özelleştirdiği her ayar korunur.
+    if (!is.null(loaded$experience_mode) && identical(settings$experience_mode, loaded$experience_mode)) {
+      varsayilan <- mb_deneyim_modu_ayarlari()[[settings$experience_mode]]
+      for (ad in names(varsayilan)) {
+        if (is.null(loaded[[ad]])) loaded[[ad]] <- varsayilan[[ad]]
+      }
     }
-    if (!is.null(loaded$enable_timestamps)) {
-      settings$enable_timestamps <- loaded$enable_timestamps
-    }
-    if (!is.null(loaded$enable_typing_indicator)) {
-      settings$enable_typing_indicator <- loaded$enable_typing_indicator
-    }
-    if (!is.null(loaded$enable_streaming)) {
-      settings$enable_streaming <- loaded$enable_streaming
-    }
-    if (!is.null(loaded$enable_widescreen)) {
-      settings$enable_widescreen <- loaded$enable_widescreen
+    ycfg_ns <- "settings_yapilandirma_module-"
+    for (ad in c("enable_animations", "enable_timestamps", "enable_typing_indicator",
+                 "enable_streaming", "enable_widescreen", "enable_tts_audio",
+                 "enable_background_music", "enable_ai_expert", "enable_followups")) {
+      if (!is.logical(loaded[[ad]]) || length(loaded[[ad]]) != 1L || is.na(loaded[[ad]])) next
+      settings[[ad]] <- loaded[[ad]]
+      updateCheckboxInput(session, paste0(ycfg_ns, ad), value = settings[[ad]])
     }
     # Tema tercihi: varsayılan koyu. Geçerli değerler: "dark" / "light".
     if (!is.null(loaded$theme) && loaded$theme %in% c("dark", "light")) {
@@ -133,15 +134,6 @@ settingsInit <- function(session, parent_session = NULL) {
       # localStorage'da hiç tema yoksa koyu kalır; istemci tarafı zaten
       # data-theme="dark" uygular.
       settings$theme <- "dark"
-    }
-    if (!is.null(loaded$enable_tts_audio)) {
-      settings$enable_tts_audio <- isTRUE(loaded$enable_tts_audio)
-    }
-    if (!is.null(loaded$enable_background_music)) {
-      settings$enable_background_music <- loaded$enable_background_music
-    }
-    if (!is.null(loaded$enable_ai_expert)) {
-      settings$enable_ai_expert <- isTRUE(loaded$enable_ai_expert)
     }
     if (!is.null(loaded$ai_expert_talk_length) && loaded$ai_expert_talk_length %in% c("kisa", "orta", "uzun")) {
       settings$ai_expert_talk_length <- loaded$ai_expert_talk_length
@@ -152,40 +144,19 @@ settingsInit <- function(session, parent_session = NULL) {
     if (!is.null(loaded$ai_expert_talk_style) && loaded$ai_expert_talk_style %in% c("profesyonel", "samimi", "motivasyonel", "bilimsel")) {
       settings$ai_expert_talk_style <- loaded$ai_expert_talk_style
     }
-    if (!is.null(loaded$music_volume)) {
-      settings$music_volume <- loaded$music_volume
+    for (ad in c("ai_expert_talk_length", "ai_expert_talk_frequency", "ai_expert_talk_style")) {
+      if (!is.null(loaded[[ad]])) updateSelectInput(session, paste0(ycfg_ns, ad), selected = settings[[ad]])
     }
-    if (!is.null(loaded$enable_followups)) {
-      settings$enable_followups <- isTRUE(loaded$enable_followups)
+    ses <- loaded$music_volume
+    if (is.numeric(ses) && length(ses) == 1L && is.finite(ses) && ses >= 0 && ses <= 1) {
+      settings$music_volume <- ses
+      updateSliderInput(session, paste0(ycfg_ns, "music_volume"), value = ses)
+      session$sendCustomMessage("setMusicVolume", ses)
     }
     if (!is.null(loaded$font_size)) {
       settings$font_size <- loaded$font_size
     }
 
-    # Araç ayarları
-    if (!is.null(loaded$enable_rdata_tools)) {
-      settings$enable_rdata_tools <- isTRUE(loaded$enable_rdata_tools)
-    } else {
-      settings$enable_rdata_tools <- FALSE
-    }
-    if (!is.null(loaded$enable_mcp_tools)) {
-      settings$enable_mcp_tools <- isTRUE(loaded$enable_mcp_tools)
-    }
-    if (!is.null(loaded$enable_summarization_tools)) {
-      settings$enable_summarization_tools <- isTRUE(loaded$enable_summarization_tools)
-    }
-    if (!is.null(loaded$enable_coding_tools)) {
-      settings$enable_coding_tools <- isTRUE(loaded$enable_coding_tools)
-    }
-    if (!is.null(loaded$enable_process_tools)) {
-      settings$enable_process_tools <- isTRUE(loaded$enable_process_tools)
-    }
-    if (!is.null(loaded$enable_app_expert_tools)) {
-      settings$enable_app_expert_tools <- isTRUE(loaded$enable_app_expert_tools)
-    }
-    if (!is.null(loaded$enable_image_tools)) {
-      settings$enable_image_tools <- isTRUE(loaded$enable_image_tools)
-    }
     if (!is.null(loaded$process_flow_selection)) {
       pf_restored <- as.character(loaded$process_flow_selection)[1]
       if (!is.na(pf_restored) && nzchar(pf_restored)) {
@@ -208,11 +179,13 @@ settingsInit <- function(session, parent_session = NULL) {
       "enable_coding_tools", "enable_process_tools", "enable_app_expert_tools",
       "enable_image_tools"
     )
-    active_tools <- Filter(function(t) isTRUE(settings[[t]]), ANALYSIS_TOOLS)
-    if (length(active_tools) > 1) {
-      for (tool in active_tools[-1]) {
-        settings[[tool]] <- FALSE
-      }
+    active_tools <- Filter(function(t) isTRUE(loaded[[t]]), ANALYSIS_TOOLS)
+    for (tool in ANALYSIS_TOOLS) {
+      settings[[tool]] <- identical(tool, active_tools[1])
+      updateCheckboxInput(session, paste0(ycfg_ns, tool), value = settings[[tool]])
+    }
+    if (length(active_tools) > 1L) {
+      session$sendCustomMessage("saveSettings", reactiveValuesToList(settings)[ANALYSIS_TOOLS])
     }
 
     # Kalıcı olarak aktif gelen araç panelsiz bir Langflow aracıysa (Süreç
@@ -247,31 +220,25 @@ settingsInit <- function(session, parent_session = NULL) {
     # Görsel ayarları
     if (!is.null(loaded$image_size) && loaded$image_size %in% c("1024x1024", "1792x1024", "1024x1792")) {
       settings$image_size <- loaded$image_size
-      yapilandirma$temp_image_size(loaded$image_size)
     }
     if (!is.null(loaded$image_quality_hd)) {
       settings$image_quality_hd <- isTRUE(loaded$image_quality_hd)
-      yapilandirma$temp_image_quality_hd(isTRUE(loaded$image_quality_hd))
     }
 
     # Özetleme ayarları
     if (!is.null(loaded$summary_detail_level) && loaded$summary_detail_level %in% c("brief", "standard", "detailed")) {
       settings$summary_detail_level <- loaded$summary_detail_level
-      yapilandirma$temp_summary_detail_level(loaded$summary_detail_level)
     }
     if (!is.null(loaded$summary_focus_mode) && loaded$summary_focus_mode %in% c("general", "numerical", "decisions", "comparison")) {
       settings$summary_focus_mode <- loaded$summary_focus_mode
-      yapilandirma$temp_summary_focus_mode(loaded$summary_focus_mode)
     }
 
     # Analiz ayarları
     if (!is.null(loaded$analysis_deep_thinking)) {
       settings$analysis_deep_thinking <- isTRUE(loaded$analysis_deep_thinking)
-      yapilandirma$temp_analysis_deep_thinking(isTRUE(loaded$analysis_deep_thinking))
     }
     if (!is.null(loaded$analysis_detail_level) && loaded$analysis_detail_level %in% c("ozet", "standart", "detayli")) {
       settings$analysis_detail_level <- loaded$analysis_detail_level
-      yapilandirma$temp_analysis_detail_level(loaded$analysis_detail_level)
     }
 
     # Excel/Kod Derin Düşünme ayarları
@@ -287,7 +254,7 @@ settingsInit <- function(session, parent_session = NULL) {
     if (!is.null(loaded$coding_deep_level) && loaded$coding_deep_level %in% c("low", "high")) {
       settings$coding_deep_level <- loaded$coding_deep_level
     }
-  }, ignoreInit = TRUE)
+  }, ignoreInit = TRUE, once = TRUE)
 
   # ---- Süreç Yönetimi akış seçimi kalıcılığı ----
   # Kullanıcı sohbet içi süreç akışı seçicisini (input$chat_process_flow)
@@ -349,6 +316,14 @@ settingsInit <- function(session, parent_session = NULL) {
     }
   }, ignoreInit = TRUE)
 
+  # Yalnız gerçekten değişen müzik tercihini kaydet. Geri yüklemeden önceki
+  # kutu değeri veya modun henüz ulaşmayan güncellemesi bir kullanıcı seçimi değildir.
+  bekleyen_muzik <- reactiveVal(NULL)
+  observeEvent(session$input[["settings_yapilandirma_module-enable_background_music"]], {
+    deger <- isTRUE(session$input[["settings_yapilandirma_module-enable_background_music"]])
+    bekleyen_muzik(if (!identical(deger, settings$enable_background_music)) deger)
+  }, ignoreInit = TRUE)
+
   # ---- Kaydet (her iki alt sekmeden tetiklenebilir) ----
   save_all_settings <- function() {
     # Kişiselleştirme geçici değerlerini uygula
@@ -383,38 +358,16 @@ settingsInit <- function(session, parent_session = NULL) {
     settings$analysis_detail_level <- yapilandirma$temp_analysis_detail_level()
     mergen_apply_saved_startup_lane(session, settings, yapilandirma$temp_startup_lane())
 
-    # Müzik durumunu checkbox'tan oku ve uygula (sadece kaydet anında)
-    # Mod değişikliği olduysa müzik zaten apply_experience_mode tarafından ayarlandı,
-    # checkbox değerini tekrar okumayı atla (yarış durumu koruması)
-    if (!mode_changed) {
-      music_checkbox_val <- isTRUE(session$input[["settings_yapilandirma_module-enable_background_music"]])
-      if (!identical(music_checkbox_val, isolate(settings$enable_background_music))) {
-        settings$enable_background_music <- music_checkbox_val
-        session$sendCustomMessage("toggleMusic", list(
-          enabled = music_checkbox_val,
-          character = normalize_character_id(settings$selected_character)
-        ))
-        cat(sprintf("[MUSIC] Müzik durumu kaydedildi: %s\n", music_checkbox_val))
-      }
+    # Uzman ve konuşma ayarlarını alt modül anlık eşitler. Modun uyguladığı
+    # değerler, henüz güncellenmemiş tarayıcı girdileriyle tekrar okunmaz.
+    if (!mode_changed && !is.null(bekleyen_muzik())) {
+      settings$enable_background_music <- bekleyen_muzik()
+      session$sendCustomMessage("toggleMusic", list(
+        enabled = settings$enable_background_music,
+        character = normalize_character_id(settings$selected_character)
+      ))
     }
-
-    # AI Uzman checkbox durumunu oku ve uygula
-    ai_expert_val <- isTRUE(session$input[["settings_yapilandirma_module-enable_ai_expert"]])
-    settings$enable_ai_expert <- ai_expert_val
-
-    # AI Uzman konuşma ayarlarını oku ve uygula
-    talk_length <- session$input[["settings_yapilandirma_module-ai_expert_talk_length"]]
-    if (!is.null(talk_length) && talk_length %in% c("kisa", "orta", "uzun")) {
-      settings$ai_expert_talk_length <- talk_length
-    }
-    talk_freq <- session$input[["settings_yapilandirma_module-ai_expert_talk_frequency"]]
-    if (!is.null(talk_freq) && talk_freq %in% c("az", "orta", "sik")) {
-      settings$ai_expert_talk_frequency <- talk_freq
-    }
-    talk_style <- session$input[["settings_yapilandirma_module-ai_expert_talk_style"]]
-    if (!is.null(talk_style) && talk_style %in% c("profesyonel", "samimi", "motivasyonel", "bilimsel")) {
-      settings$ai_expert_talk_style <- talk_style
-    }
+    bekleyen_muzik(NULL)
 
     # Karakter değişikliği müzik yöneticisine bildir
     session$sendCustomMessage("setMusicCharacter", list(
@@ -426,8 +379,6 @@ settingsInit <- function(session, parent_session = NULL) {
                 settings$image_size, settings$image_quality_hd,
                 settings$summary_detail_level, settings$summary_focus_mode,
                 settings$analysis_deep_thinking, settings$analysis_detail_level))
-
-    Sys.sleep(0.1)
 
     # Görsel ayarlarını Ana Söyleşi sayfasına senkronize et
     session$sendCustomMessage("syncImageSettingsToChat", list(
@@ -484,6 +435,7 @@ settingsInit <- function(session, parent_session = NULL) {
 
   # ---- Sıfırla (her iki alt sekmeden tetiklenebilir) ----
   reset_all_settings <- function() {
+    bekleyen_muzik(NULL)
     default_model <- api_config$local_models[1]
 
     # Tüm ayarları varsayılana döndür

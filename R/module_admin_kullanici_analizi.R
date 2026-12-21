@@ -89,13 +89,15 @@ admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, 
     if (nrow(data) == 0) return(highcharter::highchart())
 
     data <- data[order(-data$message_count), ]
-    # Eksende oturum kimliği yerine tablodaki gibi görünen ad yazılır
-    display_names <- ifelse(!is.na(data$full_name) & nzchar(data$full_name), data$full_name, data$user_name)
+    display_names <- ifelse(!is.na(data$full_name) & nzchar(trimws(data$full_name)), data$full_name, data$user_name)
+    ayni <- duplicated(display_names) | duplicated(display_names, fromLast = TRUE)
+    display_names[ayni] <- sprintf("%s (%s)", display_names[ayni], data$user_name[ayni])
+    display_names <- htmltools::htmlEscape(display_names)
 
     chart_data <- lapply(1:nrow(data), function(i) {
       list(
         y = data$message_count[i],
-        full_name = if (!is.na(data$full_name[i]) && nzchar(data$full_name[i])) data$full_name[i] else data$user_name[i],
+        full_name = display_names[i],
         user_name = data$user_name[i]
       )
     })

@@ -108,7 +108,7 @@ feedbackServer <- function(id, current_user_id) {
       updateTextAreaInput(session, "feedback_comment", value = "")
       
       # Modalı göster
-      shinyjs::runjs(sprintf("document.getElementById('%s').classList.remove('hidden');", ns("feedback_modal_container")))
+      session$sendCustomMessage("feedbackVisibility", list(id = ns("feedback_modal_container"), open = TRUE))
     }
     
     # Etiket tıklama
@@ -156,7 +156,7 @@ feedbackServer <- function(id, current_user_id) {
           type = "success"
         ))
         
-        shinyjs::runjs(sprintf("document.getElementById('%s').classList.add('hidden');", ns("feedback_modal_container")))
+        session$sendCustomMessage("feedbackVisibility", list(id = ns("feedback_modal_container"), open = FALSE))
         
       }, error = function(e) {
         session$sendCustomMessage("showToast", list(
@@ -171,14 +171,14 @@ feedbackServer <- function(id, current_user_id) {
       if (!is.null(session$userData$feedback_cancel_callback) && is.function(session$userData$feedback_cancel_callback)) {
         session$userData$feedback_cancel_callback()
       }
-      shinyjs::runjs(sprintf("document.getElementById('%s').classList.add('hidden');", ns("feedback_modal_container")))
+      session$sendCustomMessage("feedbackVisibility", list(id = ns("feedback_modal_container"), open = FALSE))
     })
     
     observeEvent(input$close_modal, {
       if (!is.null(session$userData$feedback_cancel_callback) && is.function(session$userData$feedback_cancel_callback)) {
         session$userData$feedback_cancel_callback()
       }
-      shinyjs::runjs(sprintf("document.getElementById('%s').classList.add('hidden');", ns("feedback_modal_container")))
+      session$sendCustomMessage("feedbackVisibility", list(id = ns("feedback_modal_container"), open = FALSE))
     })
     
     # Dışa açılan fonksiyon

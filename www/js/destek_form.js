@@ -583,9 +583,11 @@ function destekResetBugForm(nsPrefix) {
 // geri bildirim formunu tetiklemez.
 document.addEventListener('keydown', function(e) {
   if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
+  if (e.defaultPrevented || e.repeat || e.isComposing ||
+      $('.modal:visible, [aria-modal="true"]:visible').length) return;
   var dugmeler = document.querySelectorAll('.destek-tab-content .destek-submit-btn');
   for (var i = 0; i < dugmeler.length; i++) {
-    if (dugmeler[i].offsetParent !== null) {
+    if (!dugmeler[i].disabled && dugmeler[i].offsetParent !== null) {
       e.preventDefault();
       dugmeler[i].click();
       return;
@@ -610,4 +612,6 @@ document.addEventListener('click', function(olay) {
   var sekme = oge.getAttribute('data-destek-sekme');
   var dugme = sekme ? document.getElementById(sekme) : null;
   if (dugme) dugme.click();
+  var odak = dugme || document.querySelector('.tab-pane.active .destek-page :is(button, input, textarea, a[href])');
+  if (odak) odak.focus();
 });
