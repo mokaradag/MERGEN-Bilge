@@ -518,10 +518,8 @@ test_that("Proje/Kaynak Analizi köprüsü ham tanılamayı odaya taşımaz (P2-
 })
 
 test_that("Langflow oturum kimliği ODA kapsamlıdır; katılımcıya göre bölünmez (P2-B)", {
-  repo_root <- resolve_repo_root_for_tests()
   if (!exists("mergen_langflow_config", mode = "function", inherits = TRUE)) {
-    source(file.path(repo_root, "R", "helpers_langflow_runtime.R"),
-           encoding = "UTF-8", local = globalenv())
+    local_kuresel_kaynak("helpers_langflow_runtime.R")
   }
 
   cfg <- .oo_arac_test_config()
@@ -577,10 +575,8 @@ test_that("soru metadata hazırlığı BilgeYolaç odasında araç/belge bağlam
 })
 
 test_that("Langflow çağrı hazırlığı akış seçimi ve eksik yapılandırma kurallarını taşır", {
-  repo_root <- resolve_repo_root_for_tests()
   if (!exists("mergen_langflow_config", mode = "function", inherits = TRUE)) {
-    source(file.path(repo_root, "R", "helpers_langflow_runtime.R"),
-           encoding = "UTF-8", local = globalenv())
+    local_kuresel_kaynak("helpers_langflow_runtime.R")
   }
 
   cfg <- .oo_arac_test_config()
@@ -601,12 +597,8 @@ test_that("Langflow çağrı hazırlığı akış seçimi ve eksik yapılandırm
 })
 
 test_that(".oo_langflow_yanit_metni Langflow yanıtına belge kaynak işaretleyici bloğunu ekler", {
-  repo_root <- resolve_repo_root_for_tests()
   if (!exists("mergen_langflow_kaynakca_marker_block", mode = "function", inherits = TRUE)) {
-    source(file.path(repo_root, "R", "helpers_langflow_runtime.R"),
-           encoding = "UTF-8", local = globalenv())
-    source(file.path(repo_root, "R", "helpers_langflow_sources.R"),
-           encoding = "UTF-8", local = globalenv())
+    local_kuresel_kaynak(c("helpers_langflow_runtime.R", "helpers_langflow_sources.R"))
   }
 
   # Kaynak taşıyan yanıt: düzyazı korunur, sonuna [KAYNAK n] işaretleyici bloğu eklenir.
