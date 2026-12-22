@@ -200,13 +200,13 @@ ui <- dashboardPage(
                 actionButton(
                   "copy_chat_btn",
                   label = tagList(icon("clipboard"), span("Sohbeti Kopyala", class = "btn-text")),
-                  class = "btn-modern btn-info chat-icon-btn", title = "Sohbeti Kopyala"
+                  class = "btn-modern btn-secondary chat-icon-btn", title = "Sohbeti Kopyala"
                 )
               ),
               conditionalPanel(
                 condition = "!output.show_welcome_screen",
                 downloadButton("export_current_chat_txt", span("Sohbeti Dışa Aktar", class = "btn-text"),
-                               class = "btn-modern btn-success chat-icon-btn", title = "Sohbeti Dışa Aktar")
+                               class = "btn-modern btn-secondary chat-icon-btn", title = "Sohbeti Dışa Aktar")
               )
             )
           ),

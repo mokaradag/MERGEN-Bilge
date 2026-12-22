@@ -156,6 +156,37 @@
   }
 }
 
+/* Telefon ve tablet: başlık ve eylemler tek satırdadır. Model adı yazma alanındaki model
+   seçicisinden okunur; konuşma hapı görünürse kendi satırına iner. */
+@media (width <= 900px) {
+  .chat-header:not(.settings-header-fixed) {
+    padding: 0 10px 0 16px;
+  }
+
+  .chat-header:not(.settings-header-fixed) > .chat-header-left {
+    flex: 1 1 0;
+  }
+
+  .chat-header:not(.settings-header-fixed) > .tts-visualizer-floating-wrapper {
+    order: 3;
+    flex: 1 1 100%;
+  }
+
+  .chat-header-left > .shiny-panel-conditional:has(#current_model_display) {
+    display: none !important;
+  }
+
+  .chat-header-right.chat-actions {
+    gap: 0;
+  }
+
+  .chat-header-right.chat-actions .btn-modern {
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
 /* Açık tema: sayfa başlık şeritleri 50px hizası.
  * line-height yalnızca başlık metnine verilir; rozetlere miras kalmaz.
  */
