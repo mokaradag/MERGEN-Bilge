@@ -11,13 +11,14 @@ fm_register_file_manager_table_runtime <- function(session,
     module_values <- module_values_provider()
     dat <- module_values$files
 
-    if (nrow(dat) == 0) {
-      dat <- dat[0, ]
-    }
+    # En yeni dosya üstte; kullanıcı yüklediği belgeyi aramadan görür.
+    dat <- dat[order(dat$Yuklenme_Tarihi, decreasing = TRUE), , drop = FALSE]
 
     DT::datatable(
       dat,
-      escape = FALSE,
+      # Yalnız uygulamanın ürettiği HTML sütunları ham çizilir; dosya adı kaçırılır.
+      escape = c(1, 2, 4),
+      class = "mb-tablo-liste",
       rownames = FALSE,
       selection = "none",
       colnames = c(
@@ -30,21 +31,27 @@ fm_register_file_manager_table_runtime <- function(session,
       ),
       options = list(
         pageLength = 10,
-        lengthMenu = list(
-          c(5, 10, 25, 50, 100),
-          c("5", "10", "25", "50", "100")
-        ),
+        autoWidth = FALSE,
+        ordering = FALSE,
+        lengthMenu = c(10, 25, 50, 100),
         language = list(
-          lengthMenu = "Sayfa başına _MENU_ kayıt göster",
-          info = "_TOTAL_ kayıttan _START_ - _END_ arası gösteriliyor",
-          infoEmpty = "Gösterilecek kayıt yok",
+          lengthMenu = "Sayfa başına _MENU_",
+          info = "_TOTAL_ dosyadan _START_-_END_ arası",
+          infoEmpty = "Dosya yok",
+          emptyTable = "Henüz dosya yok. Yüklediğiniz belgeler burada listelenir.",
           paginate = list(previous = "Önceki", `next` = "Sonraki")
         ),
         paging = TRUE,
-        dom = "l tip",
+        dom = 't<"mb-liste-tablo-alt"lip>',
         columnDefs = list(
-          list(orderable = FALSE, targets = c(ncol(dat) - 2, ncol(dat) - 1)),
-          list(className = "dt-center", targets = ncol(dat) - 1)
+          list(className = "dosya-ad", targets = 0),
+          list(className = "dosya-boyut", targets = 1,
+               render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.boyut(d) : d; }")),
+          list(className = "dosya-tur", targets = 2),
+          list(className = "dosya-tarih", targets = 3,
+               render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.tarih(d) : d; }")),
+          list(className = "dosya-islem", targets = 4),
+          list(className = "dosya-sec", targets = 5)
         ),
         # DT sayfalama/sıralamada satırları değiştirir; eski Shiny çıktıları
         # kaldırılır, yeni satırların oturuma bağlı indirme adresi üretilir.

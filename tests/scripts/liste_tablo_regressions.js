@@ -1,0 +1,35 @@
+// Gerçek liste_tablo.js: Türkçe tarih, boyut, grup adı ve önizleme sözleşmesi.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const SIMDI = new Date(2026, 11, 22, 15, 0, 0);
+class SabitTarih extends Date {
+  constructor(...arg) {
+    super(...(arg.length ? arg : [SIMDI.getTime()]));
+  }
+}
+
+const baglam = vm.createContext({ Date: SabitTarih });
+baglam.window = baglam;
+vm.runInContext(fs.readFileSync(`${__dirname}/../../www/js/liste_tablo.js`, 'utf8'), baglam);
+const { tarih, boyut, onizleme, grupAdi } = baglam.mergenListe;
+
+assert.equal(tarih('22.12.2026 - 09:05'), '09:05');
+assert.equal(tarih('03.08.2026 - 10:00'), '3 Ağu 10:00');
+assert.equal(tarih('2025-12-22 09:05'), '22.12.2025');
+assert.equal(tarih('bilinmiyor'), 'bilinmiyor');
+assert.equal(grupAdi('22.12.2026 - 09:05'), 'Bugün');
+assert.equal(grupAdi('03.08.2026 - 10:00'), 'Ağustos 2026');
+assert.equal(grupAdi(''), 'Diğer');
+assert.equal(boyut('0.17 KB'), '0,17 KB');
+assert.equal(boyut('2048 KB'), '2 MB');
+assert.equal(boyut('-'), '-');
+
+assert.equal(onizleme('## Özet **kalın** `kod`'), 'Özet kalın kod');
+assert.equal(onizleme('| A | B | |---|---| | 1 | 2 |'), 'A · B · 1 · 2');
+assert.equal(onizleme('[GÖRSEL:a.jpg] Çiçek'), 'Görsel: Çiçek');
+// Sunucunun kaçırdığı işaretleme kaçırılmış kalır.
+assert.equal(onizleme('&lt;img src=x&gt;'), '&lt;img src=x&gt;');
+assert.ok(onizleme('ç'.repeat(100)).endsWith('…'));
+console.log('liste_tablo_regressions: OK');

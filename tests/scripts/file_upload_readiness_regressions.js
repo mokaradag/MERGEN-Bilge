@@ -9,6 +9,7 @@ const dugumler = new Map();
 const secim = { files: [] };
 const olaylar = new Map();
 const gonderilen = [];
+const iletiler = new Map();
 
 function dugum() {
   const siniflar = new Set();
@@ -17,7 +18,7 @@ function dugum() {
   const el = { disabled: false };
   return Object.assign(el, {
     length: 1,
-    css: () => el, html: () => el, empty: () => { metin = ''; return el; }, show: () => el,
+    css: () => el, html: () => el, trigger: () => el, empty: () => { metin = ''; return el; }, show: () => el,
     hide: () => el, append: () => el, off: () => el, val: () => el,
     closest: () => el, ready: fn => fn(),
     on: (ad, secici, fn) => {
@@ -58,7 +59,13 @@ durum.addClass('active');
 const baglam = vm.createContext({
   document: belge,
   MutationObserver: class { constructor(fn) { izle = fn; } observe() {} },
-  Shiny: { setInputValue: (...args) => gonderilen.push(args) },
+  Shiny: {
+    setInputValue: (...args) => gonderilen.push(args),
+    addCustomMessageHandler: (ad, isle) => {
+      assert.equal(isle.length, 1, 'Shiny tek argümanlı işleyici ister');
+      iletiler.set(ad, isle);
+    }
+  },
   $: v => dugumler.get(v) || dugum()
 });
 baglam.window = baglam;
@@ -133,4 +140,10 @@ durum.addClass('active');
 sec();
 btn = dugumler.get(aktifAnahtar);
 assert.equal(btn.disabled, true, 'yeni seçim yeniden onay beklemeli');
+
+cubuk.text('Aktarım için hazır');
+cubuk.addClass('upload-complete');
+iletiler.get('resetBulkUpload')({});
+assert.equal(cubuk.text(), '', 'yükleme teslim alınınca ilerleme metni silinmeli');
+assert.equal(cubuk.hasClass('upload-complete'), false);
 console.log('file_upload_readiness_regressions: OK');

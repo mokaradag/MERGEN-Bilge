@@ -25,7 +25,7 @@
 }
 
 .dar_blok <- function(css) {
-  bas <- regexpr("@media \\(max-width: 640px\\) \\{", css, perl = TRUE)
+  bas <- regexpr("@media \\(width <= 640px\\) \\{", css, perl = TRUE)
   testthat::expect_true(bas > 0)
   substring(css, bas)
 }

@@ -121,6 +121,7 @@
   padding: 16px;
   margin: 12px 0;
   border: 1px solid var(--border-color, #334155);
+
   /* Görsel ve içerikleri ortalamak için */
   display: flex;
   flex-direction: column;
@@ -225,6 +226,7 @@
 
 .image-description p {
   margin: 0;
+
   /* Yazı tipi boyutu ayarlardan gelecek - varsayılan medium (16px) */
   font-size: inherit;
   color: #b0b0b0;
@@ -330,7 +332,7 @@ html[data-theme="light"] .image-action-btn-modern:hover {
  * RESPONSIVE DÜZENLEMELER
  * ------------------------------------------------------------------------------ */
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .image-chat-controls {
     flex-wrap: wrap;
     padding: 6px;

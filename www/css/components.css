@@ -322,7 +322,7 @@ textarea::placeholder,
 
 /* Pencere üst çubuğun altında, görüş alanının üst üçte birinde açılır;
    orta boy pencere onay ve kısa formlar için daralır. */
-@media (min-width: 768px) {
+@media (width >= 768px) {
   .modal-dialog {
     width: 520px;
     margin-top: max(72px, 10vh);
@@ -368,6 +368,7 @@ textarea::placeholder,
 .toast {
   --toast-tone: var(--color-info);
   --toast-ink: var(--color-info-ink);
+
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-left: 3px solid var(--toast-tone);
@@ -559,7 +560,7 @@ input[type="checkbox"]:focus-visible {
 }
 
 /* Mobil için buton metin gizleme */
-@media (max-width: 576px) {
+@media (width <= 576px) {
   .btn-text {
     display: none;
   }
@@ -571,6 +572,7 @@ input[type="checkbox"]:focus-visible {
 .mb-segmented {
   --mb-seg-track: var(--color-surface);
   --mb-seg-on: var(--color-surface-3);
+
   min-width: 0;
 }
 
@@ -672,7 +674,7 @@ html[data-theme="light"] .mb-segmented {
 }
 
 /* Dar ekranda dört sekme taşmadan tek satıra sığar. */
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .mb-segmented .shiny-options-group {
     display: flex;
   }

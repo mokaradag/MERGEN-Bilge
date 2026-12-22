@@ -101,8 +101,8 @@ test_that("saf HTML üreticileri kullanıcı metnini escape eder (XSS sınırı)
   if (!exists("%||%", mode = "function", inherits = TRUE)) {
     `%||%` <<- function(a, b) if (is.null(a)) b else a
   }
-  source(file.path(repo_root, "R", "module_ortak_oturum_room_ui.R"),
-         encoding = "UTF-8", local = globalenv())
+  local_kuresel_kaynak(c("helpers_ortak_oturum_permissions.R", "helpers_ortak_oturum_sunum.R",
+                         "module_ortak_oturum_room_ui.R"))
 
   satir <- data.frame(
     MesajTuru = "OdaMesajı",

@@ -43,6 +43,7 @@
    yükseklik mikrofon düzeyini izler (stt_client.js). */
 .stt-cubuklar {
     --stt-turkuaz: var(--mb-brand-motif-teal);
+
     display: inline-flex;
     flex: 0 0 auto;
     align-items: center;
@@ -197,7 +198,7 @@ html[data-theme="light"] .stt-cubuklar {
     outline-offset: 2px;
 }
 
-@media (max-width: 600px) {
+@media (width <= 600px) {
     .stt-visualizer-wrapper {
         flex-wrap: wrap;
     }

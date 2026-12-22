@@ -207,7 +207,7 @@ html[data-shiny-busy-pulse].shiny-busy:has(#app-loading-overlay:not(.app-loading
   color: var(--alo-text-dim);
 }
 
-@media (max-width: 640px) {
+@media (width <= 640px) {
   #app-loading-overlay .alo-wordmark { font-size: 28px; }
   #app-loading-overlay .alo-motif { right: -120px; bottom: -120px; width: 240px; height: 240px; }
   #app-loading-overlay .alo-company { top: 18px; left: 20px; }

@@ -44,7 +44,7 @@
 }
 
 /* Geniş Ekran Modu - Giriş Konteyneri (kenar çubuğu 768px'te görünür) */
-@media (min-width: 768px) {
+@media (width >= 768px) {
   .input-container.widescreen-mode {
     left: var(--shell-sidebar-w) !important;
     right: 0 !important;

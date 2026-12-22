@@ -345,7 +345,7 @@
   justify-self: end;
   padding: 10px 14px;
   border: 1px solid color-mix(in oklab, var(--color-selection-line) 24%, transparent);
-  border-radius: 16px 16px 4px 16px;
+  border-radius: 16px 16px 4px;
   background: var(--color-selection-soft);
 }
 
@@ -1057,7 +1057,7 @@
   .cc-message { animation: none; }
 }
 
-@media (max-width: 767px) {
+@media (width <= 767px) {
   .cc-output-wrapper { padding: 20px 12px 12px; }
 
   .cc-input-area,

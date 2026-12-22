@@ -1305,7 +1305,7 @@ html[data-theme="light"] .oo-composer:focus-within {
     0 14px 36px -18px rgb(8 24 64 / 0.38);
 }
 
-@media (min-width: 901px) {
+@media (width >= 901px) {
   .oo-cekmece-acik .oo-oda-ana-panel { margin-right: 380px; }
 }
 
@@ -1314,7 +1314,7 @@ html[data-theme="light"] .oo-composer:focus-within {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 600px) {
+@media (width <= 600px) {
   .oo-davet-karti .oo-liste-ana { grid-column: 1 / -1; }
   .oo-davet-karti.oo-liste-satir > .oo-liste-eylemler { grid-row: 2; grid-column: 1 / -1; }
 }
@@ -1382,7 +1382,7 @@ html[data-theme="light"] .oo-composer:focus-within {
 }
 
 /* Telefon: çekmece düğmesi ikon + sayıya iner; başlığa yer kalır. */
-@media (max-width: 600px) {
+@media (width <= 600px) {
   .oo-btn-cekmece > span:not(.oo-btn-sayi) {
     display: none;
   }

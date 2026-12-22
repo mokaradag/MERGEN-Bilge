@@ -1,161 +1,30 @@
 /* www/css/date_picker.css */
-/* Tarih Seçici (Date Picker) Stilleri */
 
-/* İki tarih alanı arasındaki ayırıcı */
-.dark-date-picker .input-group-addon,
-.dark-date-picker .input-group-prepend > .input-group-text,
-.dark-date-picker .input-group-append > .input-group-text {
-  background-color: transparent !important;
-  border: none !important;
-  color: var(--text-muted) !important;
-  font-size: 20px !important;
-  font-weight: 500 !important;
-  padding: 0 8px !important;
-}
+/* Söyleşi Geçmişi tarih aralığı: tarayıcının yerel tarih alanları */
 
-/* Koyu tema tarih seçiciler */
-.dark-date-picker .input-group-addon {
-  background-color: var(--background-light) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-muted) !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-
-/* Tarih seçici açılır pencere */
-.datepicker {
-  background-color: var(--background-light) !important;
-  border: 1px solid var(--border-color) !important;
-}
-
-.datepicker td, .datepicker th {
-  color: var(--text-secondary) !important;
-}
-
-.datepicker td.active {
-  background-color: var(--primary-color) !important;
-  color: var(--color-accent-fg) !important;
-}
-
-.datepicker td:hover {
-  background-color: rgba(255, 107, 53, 0.2) !important;
-}
-
-/* Tam koyu tema tarih seçiciler */
-.date-filter .form-control {
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-  border-radius: 6px !important;
-}
-
-.date-filter .input-group-addon {
-  background-color: var(--background-light) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-}
-
-/* Tarih seçici açılır pencere (Detaylı) */
-.datepicker {
-  background-color: var(--background-light) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-}
-
-.datepicker table {
-  background-color: transparent !important;
-}
-
-.datepicker td, .datepicker th {
-  color: var(--text-secondary) !important;
-  border: none !important;
-}
-
-.datepicker .datepicker-switch {
-  background-color: var(--background-dark) !important;
-  color: var(--text-primary) !important;
-}
-
-.datepicker .prev, .datepicker .next {
-  color: var(--text-secondary) !important;
-}
-
-.datepicker .prev:hover, .datepicker .next:hover {
-  background-color: var(--background-dark) !important;
-}
-
-.datepicker td.active {
-  background-color: var(--primary-color) !important;
-  color: var(--color-accent-fg) !important;
-}
-
-.datepicker td:hover {
-  background-color: rgba(255, 107, 53, 0.2) !important;
-}
-
-.datepicker td.today {
-  background-color: rgba(255, 107, 53, 0.3) !important;
-  color: var(--text-primary) !important;
-}
-
-/* Tarih aralığı ayırıcı (Tekrar) */
-.date-filter .input-group-addon {
-  background-color: transparent !important;
-  border: none !important;
-  color: var(--text-secondary) !important;
-  font-size: 20px !important;
-  padding: 0 2px !important;
-}
-
-/* Tarih seçici "Bugün" butonu stili */
-.datepicker-dropdown .datepicker-footer {
-  text-align: center;
-  padding: 8px;
-  border-top: 1px solid var(--border-color);
-  background: var(--background-dark);
-}
-
-
-
-/* Tarih aralığı erişilebilir başlık stili */
-.history-date-range-label {
-  display: inline-block;
-  max-width: 100%;
-  margin-bottom: 5px;
-  font-weight: 700;
-}
-
-/* Yerel tarih aralığı alanları: Bootstrap datepicker yerine tarayıcı alanı kullanılır. */
-.history-native-date-range {
-  display: block;
-  max-width: 420px;
+.history-native-date-range.shiny-input-container {
+  width: auto;
+  margin: 0;
 }
 
 .history-native-date-fields {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: nowrap;
-  width: 100%;
-}
-
-.history-native-date-input {
-  flex: 0 0 170px;
-  width: 170px !important;
-  min-width: 0;
-  min-height: 34px;
+  gap: 6px;
 }
 
 .history-native-date-display-shell {
   position: relative;
-  flex: 0 0 170px;
-  width: 170px;
+  flex: 0 1 132px;
   min-width: 0;
 }
 
+/* Yerel alan tıklama ve klavye için kalır; metni aşağıdaki gösterim çizer. */
 .history-native-date-display-shell .history-native-date-input {
-  width: 100% !important;
+  width: 100%;
+  height: 34px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md) !important;
   color: transparent !important;
   -webkit-text-fill-color: transparent;
   caret-color: transparent;
@@ -164,35 +33,38 @@
 .history-native-date-display {
   position: absolute;
   top: 50%;
-  left: 13px;
-  right: 36px;
+  right: 32px;
+  left: 11px;
   transform: translateY(-50%);
-  color: var(--text-secondary);
+  color: var(--color-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  pointer-events: none;
   white-space: nowrap;
+  pointer-events: none;
 }
 
-.history-native-date-display.is-placeholder {
-  color: var(--text-muted);
-}
-
+.history-native-date-display.is-placeholder,
 .history-native-date-separator {
-  color: var(--text-secondary) !important;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1;
+  color: var(--color-text-dim);
 }
 
 .history-native-date-input::-webkit-calendar-picker-indicator {
-  opacity: 0.85;
+  margin: 0;
+  opacity: 0.75;
   cursor: pointer;
-  /* Koyu tema (varsayılan): takvim seçici ikonu varsayılan olarak koyudur ve
-     koyu arka planda görünmez; beyaza çevir. Açık tema aşağıda geri alınır. */
-  filter: invert(1) brightness(1.8);
 }
 
-/* Açık temada ikon zaten görünür; varsayılan koyu ikonu koru. */
-html[data-theme="light"] .history-native-date-input::-webkit-calendar-picker-indicator {
-  filter: none;
+@container liste (width <= 700px) {
+  .history-native-date-range.shiny-input-container {
+    flex: 1 1 100%;
+  }
+
+  .history-native-date-display-shell {
+    flex: 1 1 0;
+  }
+
+  .history-native-date-display-shell .history-native-date-input {
+    height: 40px;
+  }
 }

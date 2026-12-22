@@ -78,24 +78,30 @@ fm_build_file_actions_html <- function(file_id, ns) {
   as.character(htmltools::tags$div(
     class = "file-actions",
     htmltools::tags$button(
-      class = "file-action-btn file-view js-file-action",
+      class = "mb-ikon-btn file-action-btn file-view js-file-action",
+      type = "button",
       title = "Görüntüle",
+      `aria-label` = "Görüntüle",
       `data-action` = "view",
       `data-file-id` = file_id,
       shiny::icon("eye")
     ),
     htmltools::tags$button(
-      class = "file-action-btn file-download js-download-btn",
+      class = "mb-ikon-btn file-action-btn file-download js-download-btn",
+      type = "button",
       title = "İndir",
+      `aria-label` = "İndir",
       `data-download-id` = file_id,
       shiny::icon("download")
     ),
     htmltools::tags$button(
-      class = "file-action-btn file-delete js-file-action",
+      class = "mb-ikon-btn file-action-btn file-delete js-file-action mb-ikon-btn-sil",
+      type = "button",
       title = "Sil",
+      `aria-label` = "Sil",
       `data-action` = "delete",
       `data-file-id` = file_id,
-      shiny::icon("trash")
+      shiny::icon("trash-can")
     ),
     htmltools::HTML(hidden_dl)
   ))
@@ -132,17 +138,21 @@ fm_build_unsupported_file_actions_html <- function(file_id, ns) {
   as.character(htmltools::tags$div(
     class = "file-actions",
     htmltools::tags$button(
-      class = "file-action-btn file-download js-download-btn",
+      class = "mb-ikon-btn file-action-btn file-download js-download-btn",
+      type = "button",
       title = "İndir",
+      `aria-label` = "İndir",
       `data-download-id` = file_id,
       shiny::icon("download")
     ),
     htmltools::tags$button(
-      class = "file-action-btn file-delete js-file-action",
+      class = "mb-ikon-btn file-action-btn file-delete js-file-action mb-ikon-btn-sil",
+      type = "button",
       title = "Sil",
+      `aria-label` = "Sil",
       `data-action` = "delete",
       `data-file-id` = file_id,
-      shiny::icon("trash")
+      shiny::icon("trash-can")
     ),
     htmltools::HTML(hidden_dl)
   ))

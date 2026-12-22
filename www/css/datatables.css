@@ -63,17 +63,18 @@
   color: var(--color-text-dim) !important;
 }
 
-table.dataTable {
+/* Liste görünümlü tablolar (.mb-tablo-liste) liste_sayfalari.css ile çizilir. */
+table.dataTable:where(:not(.mb-tablo-liste)) {
   border-collapse: collapse !important;
   width: 100% !important;
 }
 
-table.dataTable thead {
+table.dataTable:where(:not(.mb-tablo-liste)) thead {
   background: var(--color-header-band-bg) !important;
 }
 
-table.dataTable thead th,
-table.dataTable thead td {
+table.dataTable:where(:not(.mb-tablo-liste)) thead th,
+table.dataTable:where(:not(.mb-tablo-liste)) thead td {
   color: var(--color-header-band-ink) !important;
   font-size: 12.5px;
   font-weight: 600 !important;
@@ -83,49 +84,39 @@ table.dataTable thead td {
   background: transparent !important;
 }
 
-table.dataTable tbody tr {
+table.dataTable:where(:not(.mb-tablo-liste)) tbody tr {
   background: transparent !important;
   transition: background var(--transition-fast);
 }
 
-table.dataTable tbody tr:hover,
-table.dataTable tbody tr:hover > td {
+table.dataTable:where(:not(.mb-tablo-liste)) tbody tr:hover,
+table.dataTable:where(:not(.mb-tablo-liste)) tbody tr:hover > td {
   background: color-mix(in oklab, var(--color-selection-line) 7%, transparent) !important;
 }
 
-table.dataTable tbody td {
+table.dataTable:where(:not(.mb-tablo-liste)) tbody td {
   padding: 10px 12px !important;
   border-bottom: 1px solid var(--color-border) !important;
   color: var(--color-text) !important;
 }
 
 /* Satır seçimini engelle */
-table.dataTable tbody tr.selected {
+table.dataTable:where(:not(.mb-tablo-liste)) tbody tr.selected {
   background: transparent !important;
 }
 
 /* Tablo satır numaraları stili */
-table.dataTable:not(.admin-bos-tablo) tbody tr td:first-child:not(.row-number-col) {
+table.dataTable:not(.admin-bos-tablo, .mb-tablo-liste) tbody tr td:first-child:not(.row-number-col) {
   color: var(--color-text-dim) !important;
   font-weight: 500 !important;
   background-color: color-mix(in oklab, var(--color-surface-2) 60%, transparent) !important;
 }
 
 /* # başlık metnini kaldır */
-table.dataTable thead th:first-child {
+table.dataTable:where(:not(.mb-tablo-liste)) thead th:first-child {
   font-size: 0 !important;
 }
 
-table.dataTable thead th:first-child::after {
+table.dataTable:where(:not(.mb-tablo-liste)) thead th:first-child::after {
   content: "" !important;
-}
-
-/* Tablo Kartları */
-.files-table-card,
-.history-table-card {
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  padding: 20px;
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-card);
 }

@@ -1,4 +1,5 @@
 /* Dosya Yolu: www/css/surum_bilgilendirme.css */
+
 /* Açıklama: Destek > Yenilikler sayfası: sürüm seçici (ortak bölümlü seçici
    görünümü) ve tek sade sürüm kartı. Renkler tema belirteçlerinden gelir. */
 
@@ -131,7 +132,7 @@
   line-height: 1.5;
 }
 
-@media (max-width: 600px) {
+@media (width <= 600px) {
   .surum-card {
     padding: 18px 16px 20px;
   }

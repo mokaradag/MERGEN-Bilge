@@ -29,8 +29,7 @@
   gap: 6px;
 }
 
-.chat-header .page-title,
-.files-header .page-title {
+.chat-header .page-title {
   margin: 0;
   font-family: var(--font-sans);
   font-size: 15px;
@@ -99,7 +98,7 @@
 /* Mobil Uyumluluk: yalnız Ana Söyleşi şeridi iki satıra iner (üstte başlık,
    altta konuşma hapı ve eylemler); sabit 50px sayfa şeritleri
    (settings-header-fixed) her genişlikte tek satırdır. */
-@media (max-width: 1200px) {
+@media (width <= 1200px) {
   .chat-header:not(.settings-header-fixed) {
     flex-wrap: wrap;
     gap: 16px;
@@ -162,8 +161,7 @@
  */
 
 html[data-theme="light"] .chat-header,
-html[data-theme="light"] .settings-header-fixed,
-html[data-theme="light"] .files-header {
+html[data-theme="light"] .settings-header-fixed {
   height: 50px !important;
   min-height: 50px !important;
   max-height: 50px !important;
@@ -172,15 +170,13 @@ html[data-theme="light"] .files-header {
   box-sizing: border-box !important;
 }
 
-html[data-theme="light"] .chat-header,
-html[data-theme="light"] .files-header {
+html[data-theme="light"] .chat-header {
   display: flex !important;
   align-items: center !important;
 }
 
 /* 50px line-height sadece başlık yazısında kullanılır. */
 html[data-theme="light"] .chat-header .page-title,
-html[data-theme="light"] .files-header .page-title,
 html[data-theme="light"] .settings-header-fixed .page-title {
   line-height: 50px !important;
 }

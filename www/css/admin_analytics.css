@@ -46,12 +46,13 @@ section.content,
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (width <= 767px) {
   .admin-dar-baslik {
     display: block;
     color: var(--color-text);
   }
 }
+
 .admin-arac-cubugu {
   display: flex;
   align-items: center;
@@ -644,7 +645,7 @@ table.dataTable.admin-bos-tablo tbody tr {
   color: var(--color-text);
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .admin-arac-cubugu {
     padding: 14px 16px 0;
   }

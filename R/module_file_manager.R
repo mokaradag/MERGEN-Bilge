@@ -342,14 +342,6 @@ moduleServer(id, function(input, output, session) {
       shinyjs::runjs(sprintf("$('#%s').show();", ns("execute_bulk_upload_container")))
     }, ignoreInit = TRUE)
 
-	observeEvent(input$clear_pending_files, {
-      shinyjs::reset(ns("bulk_upload"))
-      shinyjs::runjs(sprintf("$('#%s').hide();", ns("execute_bulk_upload_container")))
-	  shinyjs::runjs("$('#bulk_upload_div .progress').hide(); $('#bulk_upload_div .shiny-file-input-progress').hide();")
-      session$sendCustomMessage('resetBulkUploadCaption', list())
-      showToast(session, "Seçili dosyalar kaldırıldı.", "info")
-    })
-
     # a single file coming from outside (chat area)
     observeEvent(new_file_trigger(), {
       req(new_file_trigger())
@@ -363,10 +355,7 @@ moduleServer(id, function(input, output, session) {
       req(input$bulk_upload)
 
       files_df <- file_ingestion_session_uploads(input$bulk_upload, session)  # yalnızca Shiny kaynaklı
-      shinyjs::reset(ns("bulk_upload"))
-	  shinyjs::runjs("$('#bulk_upload_div .progress').hide(); $('#bulk_upload_div .shiny-file-input-progress').hide();")
-      session$sendCustomMessage('resetBulkUploadCaption', list())
-      shinyjs::runjs(sprintf("$('#%s').hide();", ns("execute_bulk_upload_container")))
+      session$sendCustomMessage("resetBulkUpload", list())  # bekleyen seçim alanı temizlenir
 
       existing_names <- vapply(module_values$file_contents, `[[`, "", "name")
       uid <- module_user_id_chr()
@@ -384,8 +373,6 @@ moduleServer(id, function(input, output, session) {
         commit_ctx = upload_runtime$commit_ctx,
         fm_debug = fm_debug
       )
-
-      shinyjs::delay(100, session$sendCustomMessage('resetBulkUploadCaption', list()))
     }, ignoreInit = TRUE)
 
     # per-row actions
@@ -515,8 +502,7 @@ moduleServer(id, function(input, output, session) {
       session$userData$current_session_files <- list()
       all_files_cleared(TRUE)
       showToast(session, "Tüm dosyalar (diskten de) temizlendi.", "warning")
-	  session$sendCustomMessage('resetBulkUploadCaption', list())
-      shinyjs::runjs("$('#bulk_upload_div .progress').hide(); $('#bulk_upload_div .shiny-file-input-progress').hide();")
+      session$sendCustomMessage("resetBulkUpload", list())
       message_data(list(type = "system", content = "Tüm dosyalar kalıcı klasörden silindi.", html = NULL))
       message_trigger(message_trigger() + 1)
       shinyjs::delay(100, { all_files_cleared(FALSE) })

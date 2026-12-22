@@ -1,5 +1,7 @@
 @charset "UTF-8";
+
 /* www/css/welcome_modern.css */
+
 /* Ana Söyleşi karşılama ekranı (sade düzen, MERGEN Rota ailesi).
  * Ortalanmış marka işareti ve selamlama, iki sütunlu ince çizgili hızlı
  * başlangıç listesi ve düz satırlı son söyleşiler. Sağ üst köşede yalnız
@@ -98,6 +100,7 @@
   overflow-y: auto;
   padding: var(--shell-topbar-h) 24px max(176px, calc(var(--mb-composer-height, 0px) + 12px));
   scrollbar-gutter: stable;
+
   /* Hızlı başlangıç ızgarası kenar çubuğu durumuna göre değil, gerçek alana göre daralır. */
   container-type: inline-size;
 }
@@ -330,12 +333,12 @@
 /* --------------------------------------------------------------------------
    Duyarlı düzen
    -------------------------------------------------------------------------- */
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .modern-welcome-hero { padding-top: 6vh; }
 }
 
 /* Kısa ekranlar (1366×768 dizüstü): son söyleşiler ilk bakışta görünür kalır. */
-@media (min-width: 768px) and (max-height: 820px) {
+@media (width >= 768px) and (height <= 820px) {
   .modern-welcome-hero { padding-top: 4vh; }
   .modern-welcome-actions-grid { margin-top: 28px; }
 }
@@ -344,7 +347,7 @@
   .modern-welcome-actions-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (max-width: 767px) {
+@media (width <= 767px) {
   /* Karşılama ve giriş alanı aynı akışı paylaşır; büyüyen giriş alanı
      son hızlı eylemleri örtmez, karşılama kendi içinde kaydırılır. */
   #chat_main_wrapper:has(> .welcome-fullscreen-wrapper:not(.hidden)) {

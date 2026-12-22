@@ -86,12 +86,14 @@ testthat::test_that("sayfalama düğmeleri DT varsayılanına karşı belirteç 
 })
 
 testthat::test_that("ay başlığı ve sayısı iki temada da belirteç rengindedir", {
-  css <- .sgte_oku("www/css/theme_light_pages.css")
-  testthat::expect_false(grepl("support-teal", css, fixed = TRUE))
-  sayi <- .sgte_kural(css, ".saved-chats-month-count,\n.month-count-badge {")
-  testthat::expect_match(sayi, "color: var(--color-muted) !important;", fixed = TRUE)
-  baslik <- .sgte_kural(css, ".image-gallery-month-group > h4 {")
-  testthat::expect_match(baslik, "color: var(--color-text) !important;", fixed = TRUE)
+  css <- .sgte_oku("www/css/liste_sayfalari.css")
+  sayi <- .sgte_kural(css, ".mb-liste-grup > span {")
+  testthat::expect_match(sayi, "color: var(--color-text-dim);", fixed = TRUE)
+  baslik <- .sgte_kural(css, ".mb-liste-grup {")
+  testthat::expect_match(baslik, "color: var(--color-text-soft);", fixed = TRUE)
+  # Ortak liste dili tema dallanması ve sabit renk içermez.
+  testthat::expect_false(grepl("data-theme", css, fixed = TRUE))
+  testthat::expect_false(grepl("#[0-9a-fA-F]{3,8}\\b|rgba?\\(", css, perl = TRUE))
 })
 
 testthat::test_that("dosya yükleme alanı sabit renk taşımaz, kural ipucu sınıfla çizilir", {
@@ -99,10 +101,10 @@ testthat::test_that("dosya yükleme alanı sabit renk taşımaz, kural ipucu sı
   for (renk in c("#e0e0e0", "#cfd8dc", "rgba(255,255,255,0.15)")) {
     testthat::expect_false(grepl(renk, css, fixed = TRUE), info = renk)
   }
-  testthat::expect_match(css, "#file_manager_module-main_drop_zone .upload-hint { color: var(--color-text-soft); }", fixed = TRUE)
-  gozat <- .sgte_kural(css, "#bulk_upload_div .btn-file {\n  margin")
-  testthat::expect_match(gozat, "background-color: var(--color-accent-fill) !important;", fixed = TRUE)
-  testthat::expect_match(gozat, "color: var(--color-accent-fg) !important;", fixed = TRUE)
+  testthat::expect_match(.sgte_kural(css, ".upload-hint {"), "color: var(--color-muted);", fixed = TRUE)
+  gozat <- .sgte_kural(css, "#bulk_upload_div .btn-file {")
+  testthat::expect_match(gozat, "background: var(--color-accent-fill);", fixed = TRUE)
+  testthat::expect_match(gozat, "color: var(--color-accent-fg);", fixed = TRUE)
   ipucu <- .sgte_kural(css, ".files-secim-kurali {")
   testthat::expect_match(ipucu, "color: var(--color-text-dim);", fixed = TRUE)
   ui <- .sgte_oku("R/module_file_manager_ui.R")

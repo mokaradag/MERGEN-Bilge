@@ -12,9 +12,7 @@
 
 /* Tüm başlıklar için Türkçe karakter uyumlu yazı tipi */
 h1, h2, h3, h4, h5, h6,
-.page-title,
-.chat-title,
-.chat-title-small {
+.page-title {
   font-family: var(--font-sans) !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -61,6 +59,7 @@ body {
   --tb-muted: color-mix(in oklab, white 86%, var(--color-topbar-bg));
   --tb-hover: rgb(255 255 255 / 0.12);
   --tb-motif-w: 116px;
+
   position: fixed;
   top: 0;
   left: 0;
@@ -286,6 +285,7 @@ body {
 
 /* Açık araç menüsü bildirimlerin üstünde kalır; kapanınca katman geri döner. */
 .skin-blue .main-header:has(.mb-topbar-tool.open) { z-index: 1032; }
+
 .mb-topbar-tool[hidden],
 .main-header .navbar-nav > li.mb-topbar-company[hidden] { display: none !important; }
 
@@ -392,7 +392,7 @@ body {
   object-fit: contain;
 }
 
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .skin-blue .main-header { --tb-motif-w: 12px; }
   .mb-topbar-motif { display: none; }
   .main-header .navbar-nav > li.mb-topbar-company { display: none; }
@@ -408,6 +408,7 @@ body {
   --sb-accent: #ff885e;
   --sb-accent-ink: #ff9a76;
   --sb-accent-soft: color-mix(in srgb, #ff885e 16%, transparent);
+
   color-scheme: dark;
   position: fixed;
   height: 100vh;
@@ -453,6 +454,7 @@ body {
   gap: 12px;
   min-height: 38px;
   margin: 0 8px 2px;
+
   /* Simge rayın ortasına (64px rayda 32px) hizalanır. */
   padding: 8px 10px 8px calc((var(--shell-rail-w) - 34px) / 2);
   border: 0;
@@ -537,7 +539,7 @@ body {
   align-items: center;
   gap: 10px;
   min-height: 34px;
-  margin: 0 8px 2px 8px;
+  margin: 0 8px 2px;
   padding: 6px 10px 6px 40px;
   border-radius: var(--radius-sm);
   color: var(--sb-muted);
@@ -580,7 +582,7 @@ body {
  * (mb-sidebar-peek); içerik yerinden oynamaz. Sınıfları layout-manager.js
  * yönetir. Dar ekranda AdminLTE kaydırmalı menüsü geçerlidir.
  * ============================================================ */
-@media (min-width: 768px) {
+@media (width >= 768px) {
   html.mb-sidebar-rail { --shell-sidebar-w: var(--shell-rail-w); }
 
   .skin-blue .main-header .logo,
@@ -644,7 +646,7 @@ body {
   .skin-blue .sidebar-menu > li > a > :not(:first-child) { transition: opacity 0.2s ease 0.06s; }
 }
 
-@media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+@media (width >= 768px) and (prefers-reduced-motion: reduce) {
   .skin-blue .main-header .logo,
   .skin-blue .main-sidebar,
   .skin-blue .main-header > .navbar,
@@ -678,7 +680,7 @@ body {
 }
 
 /* Mobil Uyumluluk: marka satırı tek şerit; menü düğmesi solda */
-@media screen and (max-width: 767px) {
+@media screen and (width <= 767px) {
   .content-wrapper {
     margin-left: 0 !important;
     padding-top: 50px !important;
@@ -728,6 +730,6 @@ body {
     background: transparent;
   }
 
-  .skin-blue .main-header .sidebar-toggle:hover,
-  .skin-blue .main-header .sidebar-toggle:focus-visible { background: var(--tb-hover); }
+  .skin-blue .main-header .navbar .sidebar-toggle:hover,
+  .skin-blue .main-header .navbar .sidebar-toggle:focus-visible { background: var(--tb-hover); }
 }

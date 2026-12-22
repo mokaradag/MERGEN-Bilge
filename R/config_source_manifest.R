@@ -571,6 +571,7 @@ source_manifest_sections <- list(
     "R/module_app_loading.R",
     "R/helpers_brand_motif.R",
     "R/helpers_shell_chrome.R",
+    "R/helpers_liste_sayfasi_ui.R",
     "R/helpers_sidebar_user_display.R",
     "R/module_sidebar_user_panel.R",
     "R/module_quick_actions.R"

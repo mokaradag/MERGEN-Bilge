@@ -18,6 +18,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+
   /* Avatar rayın ortasında durur: genişlemede yerinden kaymaz. */
   padding: 12px 8px 14px calc((var(--shell-rail-w) - 36px) / 2);
   border-top: 1px solid var(--sb-line);

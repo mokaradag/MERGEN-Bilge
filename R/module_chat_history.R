@@ -1,4 +1,4 @@
-# R/module_chat_history.R (Updated with "Bugün" button functionality)
+# R/module_chat_history.R
 
 # Erişilebilir tarih aralığı girdisi üretir.
 # Bootstrap datepicker yerine tarayıcının yerel tarih alanları kullanılır.
@@ -22,7 +22,7 @@ history_accessible_date_range_input <- function(ns) {
     tags$div(
       "Tarih Aralığı:",
       id = label_id,
-      class = "control-label history-date-range-label"
+      class = "sr-only"
     ),
 
     tags$div(
@@ -47,7 +47,7 @@ history_accessible_date_range_input <- function(ns) {
 
       tags$span(
         class = "history-native-date-separator",
-        " - "
+        "–"
       ),
 
       tags$label(
@@ -70,32 +70,27 @@ history_accessible_date_range_input <- function(ns) {
 
 historyUI <- function(id) {
   ns <- NS(id)
-  
-  tagList(
+
+  mb_liste_sayfasi(
+    "Söyleşi Geçmişi",
     div(
-      class = "content-container",
+      class = "mb-liste-araclar",
+      mb_liste_arama(tags$input(
+        type = "search", class = "form-control", `data-liste-arama` = ns("history_table"),
+        placeholder = "Soru ve yanıtlarda ara", `aria-label` = "Soru ve yanıtlarda ara",
+        autocomplete = "off"
+      )),
       div(
-        class = "files-header",
-        h3("Söyleşi Geçmişi", class = "page-title"),
-        div(
-          class = "history-actions",
-          actionButton(ns("refresh_history"), label = tagList(icon("sync-alt"), "Yenile"), class = "btn-modern btn-refresh"),
-          actionButton(ns("today_filter"), label = tagList(icon("calendar-day"), "Bugün"), class = "btn-modern btn-info"),
-          downloadButton(ns("export_history"), label = "Excel'e Aktar", class = "btn-modern btn-success")
-        )
-      ),
-      div(
-        class = "scrollable-content",
-		div(
-		  class = "history-controls date-filter dark-date-picker",
-		  history_accessible_date_range_input(ns)
-		),
-        div(
-          class = "history-table-card",
-		  tags$style(HTML(sprintf("#%s table.dataTable thead th { text-align: center !important; }", ns("history_table")))),
-          DTOutput(ns("history_table"))
-        )
+        class = "mb-liste-araclar-son",
+        history_accessible_date_range_input(ns),
+        actionButton(ns("today_filter"), "Bugün", class = "mb-sessiz-btn"),
+        downloadButton(ns("export_history"), label = "Excel", class = "btn-modern", title = "Excel'e aktar"),
+        mb_ikon_dugmesi(ns("refresh_history"), "arrows-rotate", "Yenile")
       )
+    ),
+    div(
+      class = "mb-liste-tablo mb-gecmis-tablo", `data-grup-sutunu` = "1",
+      DTOutput(ns("history_table"))
     )
   )
 }
@@ -621,34 +616,34 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
         filtered_history(),
         colnames = c("Söyleşi Adı", "Tarih", "Soru", "Cevap"),
         escape = TRUE,
-        class = "display compact stripe hover dark-table",
+        class = "mb-tablo-liste",
+        selection = "none",
+        rownames = FALSE,
         options = list(
-          selection = "none",
           pageLength = 10,
-          lengthMenu = list(c(5, 10, 25, 50, -1), c('5', '10', '25', '50', 'Tümü')),
-          dom = 'lfrtip',
-          responsive = TRUE,
+          autoWidth = FALSE,
+          ordering = FALSE,
+          lengthMenu = list(c(10, 25, 50, -1), c("10", "25", "50", "Tümü")),
+          dom = 't<"mb-liste-tablo-alt"lip>',
           language = list(
-            search = "Ara:",
-            lengthMenu = "Sayfa başına _MENU_ kayıt göster",
+            lengthMenu = "Sayfa başına _MENU_",
             paginate = list(first = "İlk", last = "Son", previous = "Önceki", `next` = "Sonraki"),
-            emptyTable = "Gösterilecek sohbet geçmişi yok",
-            zeroRecords = "Filtre ile eşleşen kayıt bulunamadı",
-            info = "_TOTAL_ kayıttan _START_ - _END_ arası gösteriliyor",
-            infoEmpty = "0 kayıt gösteriliyor",
-            infoFiltered = "(_MAX_ kayıt içerisinden filtrelendi)"
+            emptyTable = "Bu tarih aralığında söyleşi yok.",
+            zeroRecords = "Aramanızla eşleşen kayıt bulunamadı.",
+            info = "_TOTAL_ kayıttan _START_-_END_ arası",
+            infoEmpty = "Kayıt yok",
+            infoFiltered = "(toplam _MAX_)"
           ),
           columnDefs = list(
-            list(className = 'dt-center', targets = '_all')
+            list(className = "mb-gecmis-ad", targets = 0),
+            list(className = "mb-gecmis-tarih", targets = 1,
+                 render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.tarih(d) : d; }")),
+            list(className = "mb-gecmis-soru", targets = 2),
+            list(className = "mb-gecmis-yanit", targets = 3,
+                 render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.onizleme(d) : d; }"))
           )
-        ),
-        rownames = FALSE
-      ) %>%
-        formatStyle(
-          columns = 1:4,
-          color = '#e6e6e6',
-          backgroundColor = 'transparent'
         )
+      )
     })
 	# Gizli sekmede tablo arka plan hazırlığı sırasında yeniden kurulmaz.
 	outputOptions(output, "history_table", suspendWhenHidden = TRUE)

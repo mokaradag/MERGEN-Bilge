@@ -1,4 +1,5 @@
 /* www/css/tts_visualizer.css */
+
 /* Açıklama: Persona konuşma hapı (sayfa başlığında). Sade yüzey, avatar, ad,
              beş ince turkuaz ses çubuğu ve durdurma düğmesi. Çubuklar yalnız
              konuşurken ve hareket tercihi açıkken oynar (yalnız transform). */
@@ -13,8 +14,12 @@
   margin: 0 12px;
 }
 
+/* Konuşma yokken kapsayıcı araç satırında boşluk bırakmaz. */
+.tts-visualizer-floating-wrapper:has(.tts-visualizer-container.shiny-visual-hidden) {
+  display: none;
+}
+
 .chat-header,
-.files-header,
 .settings-header-fixed {
   gap: 16px;
 }
@@ -88,6 +93,7 @@
    kartının etiketinde de aynı çubuklar kullanılır (.ai-expert-speaking). */
 .tts-cubuklar {
   --tts-turkuaz: var(--mb-brand-motif-teal);
+
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -117,12 +123,16 @@ html[data-theme="light"] .tts-cubuklar {
 /* Hareket kapalıyken konuşma durumu sabit, farklı yükseklikte çubuklarla okunur */
 .talking-mode .tts-cubuklar i:nth-child(1),
 .ai-expert-speaking .tts-cubuklar i:nth-child(1) { transform: scaleY(0.45); }
+
 .talking-mode .tts-cubuklar i:nth-child(2),
 .ai-expert-speaking .tts-cubuklar i:nth-child(2) { transform: scaleY(0.9); }
+
 .talking-mode .tts-cubuklar i:nth-child(3),
 .ai-expert-speaking .tts-cubuklar i:nth-child(3) { transform: scaleY(0.6); }
+
 .talking-mode .tts-cubuklar i:nth-child(4),
 .ai-expert-speaking .tts-cubuklar i:nth-child(4) { transform: scaleY(1); }
+
 .talking-mode .tts-cubuklar i:nth-child(5),
 .ai-expert-speaking .tts-cubuklar i:nth-child(5) { transform: scaleY(0.5); }
 
@@ -134,12 +144,16 @@ html[data-theme="light"] .tts-cubuklar {
 
   .talking-mode .tts-cubuklar i:nth-child(1),
   .ai-expert-speaking .tts-cubuklar i:nth-child(1) { animation-delay: -0.9s; }
+
   .talking-mode .tts-cubuklar i:nth-child(2),
   .ai-expert-speaking .tts-cubuklar i:nth-child(2) { animation-delay: -0.45s; }
+
   .talking-mode .tts-cubuklar i:nth-child(3),
   .ai-expert-speaking .tts-cubuklar i:nth-child(3) { animation-delay: -0.7s; }
+
   .talking-mode .tts-cubuklar i:nth-child(4),
   .ai-expert-speaking .tts-cubuklar i:nth-child(4) { animation-delay: -0.2s; }
+
   .talking-mode .tts-cubuklar i:nth-child(5),
   .ai-expert-speaking .tts-cubuklar i:nth-child(5) { animation-delay: -0.55s; }
 }

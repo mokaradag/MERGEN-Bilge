@@ -1,7 +1,7 @@
 /* www/css/responsive.css - Mobil Uyumluluk ve Medya Sorguları */
 
 /* Tablet ve daha küçük ekranlar için ayarlar */
-@media (max-width: 768px) {
+@media (width <= 768px) {
   /* İçerik kaydırması layout.css'te AdminLTE ile aynı 767px eşiğindedir. */
   .message-bubble {
     max-width: 95% !important;
@@ -9,20 +9,6 @@
   
   .user-message {
     max-width: 85% !important;
-  }
-  
-  .history-controls {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .saved-chats-controls {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .saved-chats-grid {
-    grid-template-columns: 1fr;
   }
   
   .floating-actions {
@@ -37,14 +23,14 @@
 
 }
 
-@media (max-width: 767px) {
+@media (width <= 767px) {
   .input-container {
     left: 0 !important;
   }
 }
 
 /* Telefon ekranları için ayarlar */
-@media (max-width: 576px) {
+@media (width <= 576px) {
   .chat-container {
     height: auto;
     max-height: none;

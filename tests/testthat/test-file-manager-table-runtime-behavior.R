@@ -24,18 +24,18 @@ source(
 .ornek_dosya_df <- function(n = 1) {
   if (n == 0) {
     return(data.frame(
-      name = character(0), size = character(0), type = character(0),
-      uploaded = character(0), actions = character(0), context = character(0),
+      Dosya_Adi = character(0), Boyut = character(0), Tur = character(0),
+      Yuklenme_Tarihi = character(0), Islemler = character(0), Model_Baglam = character(0),
       stringsAsFactors = FALSE
     ))
   }
   data.frame(
-    name = paste0("rapor_", seq_len(n), ".pdf"),
-    size = rep("12 KB", n),
-    type = rep("PDF", n),
-    uploaded = rep("2026-01-01 10:00", n),
-    actions = rep("<a href='#'>Sil</a>", n),
-    context = rep("<input type='checkbox'/>", n),
+    Dosya_Adi = paste0("rapor_", seq_len(n), ".pdf"),
+    Boyut = rep("12 KB", n),
+    Tur = rep("PDF", n),
+    Yuklenme_Tarihi = rep("2026-01-01 10:00", n),
+    Islemler = rep("<a href='#'>Sil</a>", n),
+    Model_Baglam = rep("<input type='checkbox'/>", n),
     stringsAsFactors = FALSE
   )
 }

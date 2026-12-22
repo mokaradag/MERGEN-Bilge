@@ -1,4 +1,5 @@
 /* Dosya Yolu: www/css/chat_search_modal.css */
+
 /* Açıklama:   Söyleşi içerik araması ("Sade pencere"): ortak modal kabuğuyla
                aynı dil. Başlık + küçük yuvarlak kapat, arama alanı, tek satırlık
                durum metni ve ince çizgili sonuç satırları. Renkler tema
@@ -17,7 +18,7 @@
   backdrop-filter: blur(6px);
 }
 
-@media (max-height: 480px) {
+@media (height <= 480px) {
   .chat-search-overlay { padding: 6px; overflow-y: auto; }
   .chat-search-overlay .chat-search-modal { max-height: none; min-height: 280px; }
 }
@@ -295,7 +296,7 @@
   font-weight: 600;
 }
 
-@media (max-width: 600px) {
+@media (width <= 600px) {
   .chat-search-overlay {
     padding-top: 56px;
   }

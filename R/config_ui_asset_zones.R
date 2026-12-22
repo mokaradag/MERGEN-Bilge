@@ -88,12 +88,10 @@ ui_asset_ownership_zones <- list(
       "css/datatables.css",
       "css/date_picker.css",
       "css/disconnect_overlay.css",
-      "css/custom_buttons.css",
       "css/utilities.css",
       "css/responsive.css",
       "css/accessibility.css",
       "css/layout_overrides.css",
-      "css/pagination_custom.css",
       "css/modals_custom.css",
       "css/empty_state.css",
       "css/animations_extra.css"
@@ -278,7 +276,7 @@ ui_asset_ownership_zones <- list(
     css_groups = character(0),
     js_groups = character(0),
     css = c("css/image_tools.css", "css/image_gallery.css"),
-    js = c("js/image_tools.js", "js/image_gallery.js"),
+    js = "js/image_tools.js",
     guard_tests = c("tests/testthat/test-generated-image-card-html-contract.R")
   ),
 
@@ -316,7 +314,7 @@ ui_asset_ownership_zones <- list(
     # Ortak Oturumlar yüzeyi (işbirlikçi çalışma odaları) bu bölgeye aittir:
     # paylaşılan sohbet/oda geçmişi de bir söyleşi-geçmişi yüzeyidir.
     css = c(
-      "css/history_saved_chats.css",
+      "css/liste_sayfalari.css",
       "css/chat_search_modal.css",
       "css/ortak_oturumlar.css",
       "css/ortak_oturumlar_room.css",
@@ -324,6 +322,7 @@ ui_asset_ownership_zones <- list(
     ),
     js = c(
       "js/history_date_range.js",
+      "js/liste_tablo.js",
       "js/chat_search_modal.js",
       "js/ortak_oturumlar.js"
     ),

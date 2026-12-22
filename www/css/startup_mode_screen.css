@@ -22,10 +22,12 @@
 .mb-mod-ekrani {
   position: fixed;
   inset: 0;
+
   /* Üst çubuk/kenar çubuğunun üstünde, Bootstrap modal arka planının altında:
      API anahtarı seçimi gibi zorunlu pencereler ekranın üstünde açılır. */
   z-index: 1035;
   display: flex;
+
   /* Üstten sabitlenir: Bütünleşik'te persona satırı açılınca içerik yukarı
      kaymaz, yalnız aşağı doğru büyür. Üst boşluk açık hâli ortalar. */
   align-items: flex-start;
@@ -103,7 +105,7 @@ html.mb-mod-ekrani-acik .toast-container {
   height: 32px;
 }
 
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .mb-sahne-motif { right: -120px; bottom: -120px; width: 240px; height: 240px; }
   .mb-sahne-sirket { top: 18px; left: 20px; }
 }
@@ -484,7 +486,7 @@ html.mb-mod-ekrani-acik .toast-container {
   align-self: flex-end;
   max-width: 62%;
   padding: 10px 14px;
-  border-radius: 14px 14px 4px 14px;
+  border-radius: 14px 14px 4px;
   background: var(--color-surface-3);
   color: var(--color-text);
   font-size: 12px;
@@ -612,6 +614,7 @@ html.mb-mod-ekrani-acik .toast-container {
 .mb-mod-onizleme-uzman-ad {
   display: block;
   margin-bottom: 3px;
+
   /* Metin turkuazı: koyuda açık ton, açıkta koyu destek tonu (AA kontrast) */
   color: var(--mbm-teal);
   font-size: 10px;
@@ -733,14 +736,14 @@ html[data-theme="light"] .mb-mod-onizleme-uzman-ad {
    Duyarlı yerleşim
    -------------------------------------------------------------------------- */
 
-@media (max-width: 1100px) {
+@media (width <= 1100px) {
   .mb-mod-duzen {
     grid-template-columns: minmax(0, 420px) minmax(0, 460px);
     gap: 48px;
   }
 }
 
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .mb-mod-ekrani {
     padding-top: 56px;
   }
@@ -755,7 +758,7 @@ html[data-theme="light"] .mb-mod-onizleme-uzman-ad {
   }
 }
 
-@media (max-width: 560px) {
+@media (width <= 560px) {
   .mb-mod-ekrani {
     padding: 72px 20px 32px;
   }

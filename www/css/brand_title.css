@@ -110,6 +110,7 @@ html[data-theme="light"] {
   font-weight: var(--mergen-brand-secondary-weight);
   letter-spacing: var(--mergen-brand-secondary-letter-spacing);
   text-transform: none;
+
   /* Renk app_loading.css'te: üst çubuktaki gibi düz turuncu "Bilge". */
 }
 

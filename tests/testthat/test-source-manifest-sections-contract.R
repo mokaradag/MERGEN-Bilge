@@ -342,7 +342,8 @@
   # işareti) kenar çubuğu kullanıcı panelinden hemen önce yüklenir.
   # 17L -> 18L: R/helpers_shell_chrome.R (üst çubuk simge menüleri, kurum logosu
   # ve kenar çubuğu sabitleme düğmesi) ui.R satır bütçesi için ayrıldı.
-  module_identity_startup = list(first = "R/module_sso.R", last = "R/module_quick_actions.R", n = 17L),
+  # 17L -> 18L: R/helpers_liste_sayfasi_ui.R (liste sayfalarının ortak iskeleti).
+  module_identity_startup = list(first = "R/module_sso.R", last = "R/module_quick_actions.R", n = 18L),
   # 5 -> 7 bilinçli güncelleme: Bilge Yolaç Oturumları sayfası
   # (R/module_claude_code_sessions_ui.R + R/module_claude_code_sessions.R)
   # stream_poll'dan sonra, ana server modülünden önce eklendi.
@@ -792,7 +793,9 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # iskeleti; Yapılandırma UI fonksiyon bütçesi korunur).
   # 523L -> 522L: R/module_character_video.R kaldırıldı (persona videoları
   # tamamen silindi).
-  expect_equal(length(runtime), 522L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  # 522L -> 523L: R/helpers_liste_sayfasi_ui.R (dört liste sayfasının ortak
+  # iskelet, sayfalama ve boş durum yardımcıları).
+  expect_equal(length(runtime), 523L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

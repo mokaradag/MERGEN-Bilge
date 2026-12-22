@@ -396,6 +396,7 @@
 
 .ccs-detail-modal-content {
   color: var(--color-text);
+
   /* Ölçülü taban yükseklik; uzun geçmiş görünüm-yüksekliğine bağlı üst sınırla
      İÇERİK ALANI İÇİNDE akar. Global .modal-body (60vh, border-box) kendi
      dolgusunu da bu bütçeye kattığından üst sınır calc(60vh - 48px) olur:
@@ -604,7 +605,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .ccs-page-body {
     padding: 4px 14px 32px;
   }
@@ -671,7 +672,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .ccs-header-actions .btn-modern .action-label > span {
     display: none;
   }

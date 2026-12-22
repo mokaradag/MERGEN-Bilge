@@ -109,9 +109,7 @@
 # Bilinçli tema-bağımsız (her iki temada geçerli) seçici aileleri.
 # Bunlar dışında her tema kuralı html[data-theme="light"] kapsamında olmalı.
 .theme_light_unscoped_allowlist_patterns <- c(
-  "^\\.highcharts-grid-line",
-  "^\\.(month-group|gallery-month-group|saved-chats-month-group|image-gallery-month-group)",
-  "^\\.(saved-chats-month-count|month-count-badge)"
+  "^\\.highcharts-grid-line"
 )
 
 .theme_light_selector_is_allowed_unscoped <- function(selector) {
@@ -279,7 +277,6 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
   #   .feedback-tag-btn        -> geri bildirim modalı (feedback_modal.css)
   #   .cc-tool-block           -> Bilge Yolaç araç blokları (claude_code.js)
   #   .mode-card               -> deneyim modu kartları
-  #   .month-group             -> kayıtlı söyleşi/galeri ay grupları
   core_txt <- .read_repo_text_theme_light("www/css/theme_light_core.css")
   expect_true(grepl(".sidebar-menu", core_txt, fixed = TRUE),
               info = "core kenar çubuğu kurallarını taşımalı.")
@@ -360,10 +357,14 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
               info = "NPS 0-10 buton kuralı Destek form dosyasında olmalı.")
   expect_true(grepl("var(--color-selection-soft)", forms_txt, fixed = TRUE),
               info = "Seçili düğme rengi tema belirtecinden gelmeli.")
-  expect_true(grepl(".month-group", pages_txt, fixed = TRUE),
-              info = "Ay grubu kuralları pages dosyasında olmalı.")
-  expect_true(grepl(".health-tooltip", pages_txt, fixed = TRUE),
-              info = "Sistem Durumu tooltip kuralı pages dosyasında olmalı.")
+  # Liste sayfaları (geçmiş, kayıtlı, galeri, dosya) iki temada aynı belirteç
+  # kurallarıyla çizilir; açık tema dosyasında ayrı kural taşımaz.
+  for (kok in c("month-group", "saved-chat", "drop-zone", "bulk_upload", "gallery")) {
+    expect_false(grepl(kok, pages_txt, fixed = TRUE), info = kok)
+  }
+  liste_txt <- .read_repo_text_theme_light("www/css/liste_sayfalari.css")
+  expect_true(grepl(".mb-liste-grup {", liste_txt, fixed = TRUE),
+              info = "Gün/ay grup başlığı ortak liste dosyasında olmalı.")
 })
 
 test_that("theme_tokens.css koyu varsayılan + açık tema token bloklarını taşır", {

@@ -22,11 +22,10 @@ $(document).ready(function() {
       '.tab-pane.active .oo-oda-acik .oo-page-header',
       '.tab-pane.active .admin-arac-cubugu:visible',
       '.tab-pane.active .chat-header:visible',
-      '.tab-pane.active .files-header:visible',
+      '.tab-pane.active .mb-liste-araclar:visible',
       '.tab-pane.active .settings-header-fixed:visible',
       '.tab-pane.active .destek-page:visible',
       '.content-wrapper .chat-header:visible',
-      '.content-wrapper .files-header:visible',
       '.content-wrapper .settings-header-fixed:visible'
     ];
     for (var i = 0; i < selectors.length; i++) {

@@ -151,6 +151,17 @@ $(document).ready(function() {
 
   initBulkUploadProgressObserver();
 
+  // Seçim, sunucu yüklemeyi teslim alınca ya da kullanıcı vazgeçince boşaltılır.
+  function bekleyenSecimiTemizle() {
+    $('#file_manager_module-bulk_upload').val('').trigger('change');
+    const $progress = $('#bulk_upload_div .shiny-file-input-progress');
+    $progress.hide().find('.progress-bar').removeClass('upload-complete').css('width', '0%').text('');
+  }
+
+  if (window.Shiny?.addCustomMessageHandler) {
+    Shiny.addCustomMessageHandler('resetBulkUpload', _veri => bekleyenSecimiTemizle());
+  }
+
   $(document).on('change', '#file_manager_module-bulk_upload', function () {
     const hasFiles = this.files && this.files.length > 0;
     const $grp = $(this).closest('.input-group');
@@ -170,23 +181,18 @@ $(document).ready(function() {
     if (hasFiles) {
       $container.empty();
       
-      const $buttonWrapper = $('<div></div>').css({
-        'display': 'flex',
-        'justify-content': 'center',
-        'gap': '10px',
-        'margin-top': '20px'
-      });
+      const $buttonWrapper = $('<div></div>').addClass('dosya-serit-eylemler');
       
       const $uploadBtn = $('<button></button>')
         .attr('id', 'file_manager_module-execute_bulk_upload')
         .prop('disabled', true)
-        .addClass('btn btn-modern btn-success')
-        .html('<i class="fas fa-upload"></i> Dosyaları Yükle');
+        .addClass('btn btn-modern btn-primary')
+        .text('Dosyaları yükle');
       
       const $clearBtn = $('<button></button>')
         .attr('id', 'file_manager_module-clear_pending_files')
-        .addClass('btn btn-modern btn-warning')
-        .html('<i class="fas fa-times"></i> Dosyaları Temizle');
+        .addClass('btn mb-sessiz-btn')
+        .text('Seçimi temizle');
       
       $buttonWrapper.append($uploadBtn).append($clearBtn);
       $container.append($buttonWrapper).show();
@@ -203,17 +209,8 @@ $(document).ready(function() {
       $clearBtn.off('click').on('click', function(e) {
         e.preventDefault();
         if (this.disabled) return;
-        $('#file_manager_module-bulk_upload').val('');
-        $('#file_manager_module-bulk_upload').trigger('change');
-        $container.hide().empty();
+        bekleyenSecimiTemizle();
         if (window.showToast) showToast('Dosya seçimi temizlendi', 'info');
-        const $progress = $('#bulk_upload_div .shiny-file-input-progress');
-        $progress.hide();
-        $progress.find('.progress-bar').removeClass('upload-complete');
-        $('#bulk_upload_div .progress').hide();
-        $progress.find('.progress-bar').css('width', '0%');
-        $progress.find('.progress-bar').text('');
-        $progress.find('span').text('');
       });
 
     } else {

@@ -7,36 +7,24 @@
 imageGalleryUI <- function(id) {
   ns <- NS(id)
 
-  tagList(
+  mb_liste_sayfasi(
+    "Görsel Galerisi",
     div(
-      class = "content-container",
+      class = "mb-liste-araclar",
+      mb_liste_arama(textInput(
+        ns("search_images"),
+        label = tags$span(class = "sr-only", "Görsellerde ara"),
+        placeholder = "Açıklama, tarih veya söyleşi ara"
+      )),
       div(
-        class = "files-header",
-        h3("Görsel Galerisi", class = "page-title"),
-        div(
-          class = "gallery-actions",
-          actionButton(ns("refresh_gallery"), label = tagList(icon("sync-alt"), "Yenile"), class = "btn-modern btn-refresh"),
-          actionButton(ns("clear_all_images"), label = tagList(icon("trash-alt"), "Tümünü Temizle"), class = "btn-modern btn-danger")
-        )
-      ),
-      div(
-        class = "scrollable-content",
-        div(
-          class = "gallery-controls",
-          textInput(ns("search_images"), label = NULL, placeholder = "Görsellerde ara (açıklama, tarih, söyleşi)...", width = "400px")
-        ),
-        div(
-          class = "pagination-controls",
-          style = "text-align: center; margin: 6px 0 14px; padding: 10px 0;",
-          actionButton(ns("first_page"), "\U00AB İlk", class = "btn-modern btn-secondary"),
-          actionButton(ns("prev_page"), "\U2039 Önceki", class = "btn-modern btn-secondary"),
-          span(textOutput(ns("page_info"), inline = TRUE), style = "margin: 0 20px;"),
-          actionButton(ns("next_page"), "Sonraki \U203A", class = "btn-modern btn-secondary"),
-          actionButton(ns("last_page"), "Son \U00BB", class = "btn-modern btn-secondary")
-        ),
-        uiOutput(ns("gallery_content"))
+        class = "mb-liste-araclar-son",
+        mb_ikon_dugmesi(ns("refresh_gallery"), "arrows-rotate", "Yenile"),
+        actionButton(ns("clear_all_images"), "Tümünü temizle",
+                     class = "mb-sessiz-btn mb-sessiz-btn-tehlike")
       )
-    )
+    ),
+    uiOutput(ns("gallery_content")),
+    mb_sayfalama_ui(ns)
   )
 }
 
@@ -347,14 +335,58 @@ imageGalleryServer <- function(id, current_user_id) {
     observeEvent(input$next_page, { if (current_page() < total_pages()) current_page(current_page() + 1) })
 
     output$page_info <- renderText({
-      if (total_pages() == 0) {
-        ""
-      } else {
-        total_imgs <- nrow(filtered_images())
-        sprintf("Sayfa %d / %d (%d görsel)", current_page(), total_pages(), total_imgs)
-      }
+      if (total_pages() == 0) "" else sprintf("Sayfa %d / %d", current_page(), total_pages())
     })
     outputOptions(output, "page_info", suspendWhenHidden = FALSE)
+    observe(mb_sayfalama_guncelle(current_page(), total_pages()))
+
+    # Karo: görselin kendisi söyleşiyi açar; açıklama ve sil düğmesi altta belirir.
+    gorsel_karosu <- function(row) {
+      # Oturum kapsamlı URL: tam çözünürlüklü base64 gövdesi websocket'e
+      # gömülmez; tarayıcı görseli tembel ve paralel çeker.
+      kaynak <- mergen_serve_image_data_url(row$file_path, session = session)
+      aciklama <- if (nzchar(row$description)) row$description else row$filename
+      soylesi <- row$chat_title %||% ""
+      bilgi <- paste(c(
+        aciklama,
+        paste0("Tarih: ", format(row$created_at, "%d.%m.%Y %H:%M")),
+        paste0("Boyut: ", round(row$file_size / 1024, 1), " KB"),
+        paste0("Söyleşi: ", if (nzchar(soylesi)) soylesi else "Bilinmeyen söyleşi")
+      ), collapse = " | ")
+      kimlik <- list(chat_id = as.character(row$chat_id), file_path = as.character(row$file_path))
+      soylesi_var <- !is.na(suppressWarnings(as.integer(row$chat_id)))
+
+      tags$li(
+        class = "gallery-card",
+        id = paste0("img_card_", gsub("[^a-zA-Z0-9]", "_", row$filename)),
+        tags$button(
+          type = "button", class = "gallery-card-ac", title = bilgi,
+          `aria-label` = paste("Söyleşiye git:", aciklama),
+          onclick = if (soylesi_var) {
+            mb_girdi_olayi(ns("navigate_to_chat"), kimlik)
+          } else {
+            "showToast('Bu görselin ait olduğu söyleşi bilgisi bulunamadı.', 'warning');"
+          },
+          if (is.null(kaynak)) {
+            span(class = "gallery-card-placeholder", icon("image"))
+          } else {
+            tags$img(src = kaynak, alt = "", class = "gallery-card-image",
+                     loading = "lazy", decoding = "async")
+          }
+        ),
+        div(
+          class = "gallery-card-serit",
+          span(class = "gallery-card-aciklama", aciklama),
+          tags$button(
+            type = "button", class = "mb-ikon-btn gallery-delete-btn",
+            title = "Görseli sil", `aria-label` = paste("Görseli sil:", aciklama),
+            onclick = mb_girdi_olayi(ns("delete_image_request"),
+                                     c(kimlik, list(filename = as.character(row$filename)))),
+            icon("trash-can")
+          )
+        )
+      )
+    }
 
     output$gallery_content <- renderUI({
       imgs <- paginated_images()
@@ -363,162 +395,25 @@ imageGalleryServer <- function(id, current_user_id) {
       # Yükleme bayrağı yalnızca liste boşken okunur; aksi halde her sekme
       # ziyaretindeki tarama tüm ızgarayı yeniden render ettiriyordu.
       if (nrow(imgs) == 0 && isTRUE(gallery_loading())) {
-        return(div(
-          class = "mergen-loading-state",
-          div(class = "mergen-loading-spinner"),
-          h4("Görseller yükleniyor"),
-          p("Görsel galeriniz taranıyor, lütfen bekleyin...")
-        ))
+        return(div(class = "mergen-loading-state", role = "status",
+                   div(class = "mergen-loading-spinner"), p("Görseller yükleniyor")))
       }
-
       if (nrow(imgs) == 0) {
-        search_val <- input$search_images
-        if (!is.null(search_val) && nzchar(search_val)) {
-          return(div(
-            class = "empty-state",
-            tags$i(class = "fas fa-search fa-3x"),
-            h4("Sonuç Bulunamadı"),
-            p("Aramanızla eşleşen görsel bulunamadı.")
-          ))
+        if (nzchar(input$search_images %||% "")) {
+          return(mb_bos_durum("magnifying-glass", "Sonuç bulunamadı", "Aramanızla eşleşen görsel yok."))
         }
-        return(div(
-          class = "empty-state",
-          tags$i(class = "fas fa-images fa-3x"),
-          h4("Henüz görsel yok"),
-          p("Görsel Uzmanı aracı ile görsel oluşturduğunuzda burada görünecektir.")
-        ))
+        return(mb_bos_durum("image", "Henüz görsel yok",
+                            "Görsel Uzmanı aracıyla oluşturduğunuz görseller burada toplanır."))
       }
 
-      month_order <- unique(imgs$month_key)
-
-      tagList(
-        lapply(month_order, function(mk) {
-          month_rows <- imgs[imgs$month_key == mk, , drop = FALSE]
-          if (nrow(month_rows) == 0) return(NULL)
-
-          div(
-            class = "month-group gallery-month-group image-gallery-month-group",
-            style = "margin: 0 15px 20px 0; background: rgba(18, 18, 18, 0.6); padding: 15px; border-radius: 12px; border: 1px solid rgba(255, 138, 0, 0.2); backdrop-filter: blur(10px);",
-            h4(
-              month_rows$month_label[1],
-              # Aylık görsel sayısı rozeti - light tema CSS bu sınıfı
-              # turuncu/güçlü kontrast ile gösterir (theme_light_pages.css).
-              tags$span(
-                class = "gallery-month-count month-count-badge",
-                sprintf("(%d görsel)", nrow(month_rows))
-              ),
-              style = "color: #ff8a00; margin-bottom: 20px; font-size: 20px; font-weight: 600; text-decoration: underline; text-decoration-color: rgba(255, 138, 0, 0.3); text-underline-offset: 5px;"
-            ),
-            div(
-              class = "gallery-grid",
-              lapply(seq_len(nrow(month_rows)), function(idx) {
-                row <- month_rows[idx, ]
-                # Oturum kapsamlı URL: tam çözünürlüklü base64 gövdesi websocket'e
-                # gömülmez; tarayıcı görseli tembel ve paralel çeker.
-                img_b64 <- mergen_serve_image_data_url(row$file_path, session = session)
-
-                file_size_kb <- round(row$file_size / 1024, 1)
-                created_str <- format(row$created_at, "%d.%m.%Y %H:%M")
-                chat_title <- row$chat_title %||% ""
-                if (!nzchar(chat_title)) chat_title <- "Bilinmeyen Söyleşi"
-
-                # Açıklama metnini tooltip olarak göster
-                desc_text <- if (nzchar(row$description)) row$description else ""
-                # Tooltip: açıklama + tarih + boyut + söyleşi
-                tooltip_parts <- c()
-                if (nzchar(desc_text)) tooltip_parts <- c(tooltip_parts, desc_text)
-                tooltip_parts <- c(tooltip_parts,
-                  paste0("Tarih: ", created_str),
-                  paste0("Boyut: ", file_size_kb, " KB"),
-                  paste0("Söyleşi: ", chat_title)
-                )
-                tooltip_text <- paste(tooltip_parts, collapse = " | ")
-
-                card_id <- paste0("img_card_", gsub("[^a-zA-Z0-9]", "_", row$filename))
-
-                # chat_id'nin geçerli bir sayı olup olmadığını kontrol et
-                chat_id_valid <- !is.na(row$chat_id) && !is.na(suppressWarnings(as.integer(row$chat_id)))
-
-                div(
-                  class = "gallery-card animate-fadeIn",
-                  id = card_id,
-                  title = tooltip_text,
-                  div(
-                    class = "gallery-card-image-wrapper",
-                    onclick = if (chat_id_valid) {
-                      sprintf(
-                        "Shiny.setInputValue('%s', %s, {priority: 'event'});",
-                        ns("navigate_to_chat"),
-                        jsonlite::toJSON(
-                          list(
-                            chat_id = as.character(row$chat_id),
-                            file_path = as.character(row$file_path)
-                          ),
-                          auto_unbox = TRUE
-                        )
-                      )
-                    } else {
-                      sprintf("showToast('Bu görselin ait olduğu söyleşi bilgisi bulunamadı.', 'warning');")
-                    },
-                    if (!is.null(img_b64)) {
-                      tags$img(
-                        src = img_b64,
-                        alt = if (nzchar(desc_text)) desc_text else row$filename,
-                        class = "gallery-card-image",
-                        loading = "lazy",
-                        decoding = "async"
-                      )
-                    } else {
-                      div(
-                        class = "gallery-card-placeholder",
-                        tags$i(class = "fas fa-image fa-2x")
-                      )
-                    },
-                    div(class = "gallery-card-overlay",
-                      tags$i(class = "fas fa-expand-alt"),
-                      tags$span("Söyleşiye Git")
-                    )
-                  ),
-                  # Açıklama metni (kart altında kısa özet)
-                  if (nzchar(desc_text)) {
-                    div(class = "gallery-card-description",
-                      tags$p(
-                        if (nchar(desc_text) > 80) paste0(substring(desc_text, 1, 80), "...") else desc_text
-                      )
-                    )
-                  },
-                  div(
-                    class = "gallery-card-footer",
-                    div(
-                      class = "gallery-card-info",
-                      tags$span(class = "gallery-card-date", created_str),
-                      tags$span(class = "gallery-card-size", paste0(file_size_kb, " KB"))
-                    ),
-					tags$button(
-                      type = "button",
-                      class = "gallery-delete-btn",
-                      title = "Görseli Sil",
-                      onclick = sprintf(
-                        "event.stopPropagation(); Shiny.setInputValue('%s', %s, {priority: 'event'});",
-                        ns("delete_image_request"),
-                        jsonlite::toJSON(
-                          list(
-                            file_path = as.character(row$file_path),
-                            chat_id = as.character(row$chat_id),
-                            filename = as.character(row$filename)
-                          ),
-                          auto_unbox = TRUE
-                        )
-                      ),
-                      tags$i(class = "fas fa-trash-alt")
-                    )
-                  )
-                )
-              })
-            )
-          )
-        })
-      )
+      tum_aylar <- filtered_images()$month_key
+      tagList(lapply(unique(imgs$month_key), function(ay) {
+        sira <- which(imgs$month_key == ay)
+        tagList(
+          mb_liste_grup_basligi(imgs$month_label[sira[1]], paste(sum(tum_aylar == ay), "görsel")),
+          tags$ul(class = "gallery-grid", lapply(sira, function(i) gorsel_karosu(imgs[i, ])))
+        )
+      }))
     })
 
     # NOT: gallery_content bilinçli olarak suspendWhenHidden varsayılanında

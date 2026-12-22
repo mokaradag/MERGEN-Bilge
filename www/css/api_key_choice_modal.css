@@ -653,7 +653,7 @@
 }
 
 /* ---- Dar ekran ---- */
-@media (max-width: 560px) {
+@media (width <= 560px) {
   .api-key-choice-modal-root .modal {
     padding: 10px 8px !important;
   }

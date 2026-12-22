@@ -48,7 +48,8 @@ const jsDir = path.resolve(__dirname, '../../www/js');
 const tekArgumanIhlali = [];
 for (const ad of fs.readdirSync(jsDir).filter(f => f.endsWith('.js'))) {
   const kaynak = fs.readFileSync(path.join(jsDir, ad), 'utf8');
-  const desen = /addCustomMessageHandler\(\s*['"]([^'"]+)['"]\s*,\s*function\s*[\w$]*\s*\(([^)]*)\)/g;
+  // function (x) {…}, (x) => … ve x => … yazımları aynı kurala tabidir.
+  const desen = /addCustomMessageHandler\(\s*['"]([^'"]+)['"]\s*,\s*(?:function\s*[\w$]*\s*)?\(([^)]*)\)/g;
   for (const m of kaynak.matchAll(desen)) {
     const parametreler = m[2].split(',').map(x => x.trim()).filter(Boolean);
     if (parametreler.length !== 1) tekArgumanIhlali.push(ad + ':' + m[1]);

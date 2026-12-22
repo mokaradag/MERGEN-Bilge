@@ -1,4 +1,5 @@
 /* www/css/settings_page.css */
+
 /* Ayarlar sayfası: solda yapışkan bölüm listesi, sağda ince çizgilerle ayrılmış
    ayar satırları (ad + tek satır açıklama solda, denetim sağda). Renkler
    yalnızca tema belirteçlerinden gelir; iki tema aynı kurallarla çizilir. */
@@ -22,6 +23,7 @@
   --mb-ayar-nav-w: 188px;
   --mb-ayar-icerik-w: 680px;
   --mb-ayar-aralik: 56px;
+
   height: var(--mb-viewport-h);
   display: flex;
   flex-direction: column;
@@ -672,6 +674,7 @@ html.mergen-fast-lane .fast-lane-mode-note {
     appearance: auto;
     width: 22px;
   }
+
   .mb-anahtar input[type="checkbox"]::after,
   .mb-anahtar-yalin input[type="checkbox"]::after { content: none; }
 }

@@ -129,7 +129,7 @@
  * RESPONSIVE DÜZENLEMELER
  * ------------------------------------------------------------------------------ */
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .analysis-chat-controls {
     flex-wrap: wrap;
     padding: 6px;
