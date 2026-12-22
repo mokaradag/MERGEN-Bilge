@@ -698,6 +698,26 @@ table.dataTable.admin-bos-tablo tbody tr {
   height: 340px !important;
 }
 
+/* Ölçüt pencere değil içerik genişliğidir: sabitli kenar çubuğu alanı daraltır. */
+.admin-scrollable-content {
+  container: yonetim / inline-size;
+}
+
+@container yonetim (width <= 760px) {
+  .admin-scrollable-content .row > [class*='col-sm-'] {
+    flex: 0 0 100%;
+    width: 100%;
+  }
+
+  .metrics-grid + .row .analytics-card {
+    min-height: 0;
+  }
+
+  .metrics-grid:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Kartların dönüşümleri ve kaydırma sınırları dışında tek açıklama katmanı. */
 .admin-scrollable-content :is([data-admin-tooltip], [data-health-tooltip]):focus-visible {
   outline: 2px solid var(--primary-color);

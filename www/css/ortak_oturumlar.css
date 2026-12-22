@@ -1329,19 +1329,19 @@ html[data-theme="light"] .oo-composer:focus-within {
     display: none;
   }
 
-  .oo-liste-satir {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 2px;
+  /* Ad üstte; tür, kişi sayısı ve zaman altında tek satırdadır. */
+  .oo-liste-satir:not(.oo-davet-karti) {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 4px 12px;
   }
 
-  .oo-liste-satir > .oo-liste-hucre {
-    grid-column: 1;
-    white-space: normal;
+  .oo-liste-satir:not(.oo-davet-karti) > .oo-liste-ana {
+    grid-column: 1 / 4;
   }
 
-  .oo-liste-satir > .oo-liste-eylemler {
-    grid-column: 2;
-    grid-row: 1;
+  .oo-liste-satir:not(.oo-davet-karti) > .oo-liste-eylemler {
+    grid-column: 4;
+    grid-row: 1 / span 2;
   }
 
   /* Çekmece ana sütunu kapladığında gizli düğmeler sekme sırasından çıkar. */
