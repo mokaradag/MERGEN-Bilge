@@ -70,6 +70,9 @@ test_that("baş harfler ilk ve son addan üretilir; boş ad güvenli işarete d�
   expect_identical(oo_bas_harfler("Ayşe"), "A")
   expect_identical(oo_bas_harfler(""), "?")
   expect_identical(oo_bas_harfler(NULL), "?")
+  expect_identical(oo_bas_harfler(NA_character_), "?")
+  expect_identical(oo_gorunen_metin(NA_character_, "Kullanıcı"), "Kullanıcı")
+  expect_identical(oo_gorunen_metin(0L, "—"), "0")
 })
 
 test_that("katılımcı yığını adları escape eder ve fazlasını +N ile özetler", {

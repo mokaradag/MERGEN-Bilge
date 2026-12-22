@@ -10,9 +10,9 @@
 }
 
 .system-message .file-link:hover {
-  color: #ffffff;
+  color: var(--color-accent-fg);
   background-color: var(--primary-color);
-  border-bottom: 1px dashed #ffffff;
+  border-bottom: 1px dashed currentColor;
 }
 
 /* Beğeni butonu aktif durumu */

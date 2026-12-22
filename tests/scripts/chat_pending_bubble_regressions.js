@@ -111,6 +111,7 @@ const seciliYapistir = (bas, son, metin) => {
   userType(eski.slice(0, bas) + metin + eski.slice(son), bas + metin.length);
 };
 const document = {
+  documentElement: { classList: { contains: () => false } },
   body, readyState: 'complete',
   getElementById: id => all(body, '#' + id)[0] || null,
   querySelector: s => all(body, s)[0] || null,

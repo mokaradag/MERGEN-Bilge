@@ -107,13 +107,15 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   const temaCagrilari = [];
   let gecerliTema = tema;
   const basla = dugum({}, ['mb-mod-basla']);
+  const gec = dugum({}, ['mb-mod-gec']);
+  gec.hidden = true;
   const kap = dugum({}, ['mb-mod-persona-kap']);
   const bildirim = dugum();
   const ekran = dugum({ 'data-ozellikler': '{"odak":[],"denge":["takip"],"kesif":["takip","ses"]}' });
   ekran.addEventListener = (ad, fn) => { dinleyiciler[ad] = fn; };
   ekran.querySelectorAll = sec => (sec === '.mb-mod-secenek' ? modlar : sec === '.mb-mod-persona' ? personalar
     : sec === '.mb-mod-tema' ? temalar : []);
-  ekran.querySelector = sec => (sec === '.mb-mod-not' ? bildirim : sec === '.mb-mod-persona-kap' ? kap
+  ekran.querySelector = sec => (sec === '.mb-mod-gec' ? gec : sec === '.mb-mod-not' ? bildirim : sec === '.mb-mod-persona-kap' ? kap
     : sec === '.mb-mod-secenek.mb-secili' ? modlar.find(m => m.classList.contains('mb-secili')) || null : null);
   const body = dugum();
   body.appendChild = n => { n.parentNode = body; };
@@ -138,7 +140,7 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
     vm.runInContext(fs.readFileSync(path.join(root, 'www/js/theme_manager.js'), 'utf8'), ctx);
     return isleyiciler.get('saveSettings');
   };
-  return { ctx, sent, storage, jq, kopruyuYukle, modlar, personalar, temalar, temaCagrilari, basla, kap, ekran, tikla };
+  return { ctx, sent, storage, jq, kopruyuYukle, modlar, personalar, temalar, temaCagrilari, basla, gec, kap, ekran, tikla };
 }
 {
   const e = modEkrani({ kayit: { experience_mode_chosen: true, experience_mode: 'kesif', selected_character: 'selin' } });
@@ -177,6 +179,21 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   assert.equal(ayar.experience_mode_chosen, true);
   assert.equal(ayar.experience_mode, 'denge');
   assert.equal(e.ctx.MergenModEkrani.gerekliMi(), false, 'seçimden sonra ekran yeniden gerekmez');
+}
+{
+  const e = modEkrani();
+  e.ctx.MergenModEkrani.goster();
+  e.tikla(e.basla);
+  e.tikla(e.gec);
+  assert.equal(e.sent.some(x => x.id === 'startup_mode_screen'), false, 'sunucu onayı olmadan geçilemez');
+  const kaydet = e.kopruyuYukle();
+  e.ctx.localStorage.setItem = () => { throw Error('depolama kapalı'); };
+  kaydet({ experience_mode_chosen: true, experience_mode: 'denge' });
+  assert.equal(e.gec.hidden, false);
+  e.tikla(e.gec);
+  e.tikla(e.gec);
+  assert.equal(e.sent.filter(x => x.id === 'startup_mode_screen' && !x.value.goster).length, 1);
+  assert.equal(e.storage.has('mergen_settings'), false);
 }
 {
   const e = modEkrani({ shinyHazir: false });

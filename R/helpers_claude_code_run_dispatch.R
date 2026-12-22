@@ -180,6 +180,12 @@ cc_dispatch_run_preparation <- function(ctx) {
         root <- file.path(istek$runtime_base_dir, paste0("user_", istek$user_id),
                           .cc_runtime_workdir_token(istek$request_id))
         if (identical(lease, cc_runtime_request_lease(root, istek$request_id)) && dir.exists(root)) {
+          # Kuyruk reddedilse bile sonraki hazırlık aynı günlüğü bulur.
+          if (cc_runtime_handoff_eligible(root, istek$user_id) && cc_runtime_ownership_is(root, istek$request_id)) {
+            if (!file.rename(istek$lease_journal, paste0(lease, ".rds"))) {
+              cc_log_warn("Temizlik günlüğü çalışma alanına taşınamadı.")
+            }
+          }
           # Ana olay döngüsü yalnızca tek adayı iletir; silme işçide yapılır.
           tryCatch({
             tracked_future_promise(
@@ -543,7 +549,7 @@ cc_start_streaming_run <- function(ctx, prep) {
 
   # İkili doküman görevleri CLI yerine yerel özetleme yoluna gider.
   if (isTRUE(dokuman_baglami$has_binary_docs)) {
-    cc_handle_document_summary_run(
+    sonuc <- cc_handle_document_summary_run(
       session = session,
       ns = ns,
       rv = rv,
@@ -565,8 +571,8 @@ cc_start_streaming_run <- function(ctx, prep) {
       finalize_streaming = ctx$finalize_streaming,
       observe_dir_contents = ctx$observe_dir_contents
     )
-    baslatma_basarili <- lease_handed_off <- TRUE
-    return(invisible(TRUE))
+    baslatma_basarili <- lease_handed_off <- isTRUE(sonuc)
+    return(invisible(baslatma_basarili))
   }
 
   oturum_id <- rv$cli_session_id
@@ -692,7 +698,7 @@ cc_start_streaming_run <- function(ctx, prep) {
         rv = rv,
         env = stream_env,
         status = "failed",
-        final_output = paste0("Akış başlatma hatası: ", hata_metni),
+        final_output = CC_RUN_START_FAILED_MESSAGE,
         exit_code = NA_integer_,
         duration = as.numeric(difftime(Sys.time(), stream_env$baslangic, units = "secs")),
         tool_uses = list(),

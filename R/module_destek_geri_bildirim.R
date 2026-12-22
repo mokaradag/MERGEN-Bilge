@@ -290,7 +290,23 @@ destekGeriBildirimServer <- function(id, current_user_id) {
 
     hata_result <- destekHataBildirServer("hata_bildir_module", current_user_id = current_user_id)
 
+    basari_no <- 0L
+    basari_goster <- function(sekme) {
+      basari_no <<- basari_no + 1L
+      no <- basari_no
+      shinyjs::hide("sekme_geri_bildirim")
+      shinyjs::hide("sekme_hata")
+      shinyjs::show("basari_ekrani")
+      shinyjs::delay(4000, {
+        if (identical(no, basari_no)) {
+          shinyjs::hide("basari_ekrani")
+          shinyjs::show(paste0("sekme_", sekme))
+        }
+      })
+    }
+
     observeEvent(input$aktif_sekme, {
+      basari_no <<- basari_no + 1L
       sekmeler <- c("geri_bildirim", "hata")
       req(input$aktif_sekme %in% sekmeler)
       shinyjs::hide("basari_ekrani")
@@ -348,15 +364,8 @@ destekGeriBildirimServer <- function(id, current_user_id) {
           "document.getElementById('%s').textContent = 'Değerli geri bildiriminiz için teşekkürler. Fikirleriniz, ürünümüzün geleceğini şekillendiriyor.';",
           ns("basari_mesaji")
         ))
-        shinyjs::hide("sekme_geri_bildirim")
-        shinyjs::hide("sekme_hata")
-        shinyjs::show("basari_ekrani")
-
-        shinyjs::delay(4000, {
-          shinyjs::hide("basari_ekrani")
-          if (identical(isolate(input$aktif_sekme) %||% "geri_bildirim", "geri_bildirim")) shinyjs::show("sekme_geri_bildirim")
-          shinyjs::runjs(sprintf("destekResetFeedbackForm('%s');", ns("")))
-        })
+        shinyjs::runjs(sprintf("destekResetFeedbackForm('%s');", ns("")))
+        basari_goster("geri_bildirim")
 
       }, error = function(e) {
         cat("[DESTEK] Geri bildirim kaydedilemedi:", conditionMessage(e), "\n")
@@ -371,14 +380,7 @@ destekGeriBildirimServer <- function(id, current_user_id) {
         "document.getElementById('%s').textContent = 'Hata bildiriminiz başarıyla sistemimize kaydedildi. Ekibimiz en kısa sürede inceleyecektir.';",
         ns("basari_mesaji")
       ))
-      shinyjs::hide("sekme_geri_bildirim")
-      shinyjs::hide("sekme_hata")
-      shinyjs::show("basari_ekrani")
-
-      shinyjs::delay(4000, {
-        shinyjs::hide("basari_ekrani")
-        if (identical(isolate(input$aktif_sekme), "hata")) shinyjs::show("sekme_hata")
-      })
+      basari_goster("hata")
     }, ignoreInit = TRUE)
 
     invisible(NULL)

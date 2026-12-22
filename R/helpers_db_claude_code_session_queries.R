@@ -83,13 +83,13 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
   where <- character(0)
   params <- list()
 
-  if (!is.null(query) && nzchar(trimws(as.character(query)[1]))) {
+  if (nzchar(trimws(as.character(query)[1]), keepNA = TRUE) %in% TRUE) {
     aranan <- paste0("%", trimws(as.character(query)[1]), "%")
     where <- c(where, "(s.SessionTitle LIKE ? OR s.Workdir LIKE ? OR s.SourceWorkdir LIKE ?)")
     params <- c(params, list(aranan, aranan, aranan))
   }
 
-  if (!is.null(model) && nzchar(as.character(model)[1])) {
+  if (nzchar(as.character(model)[1], keepNA = TRUE) %in% TRUE) {
     where <- c(where, "(s.ModelUsed = ? OR s.RuntimeModel = ?)")
     params <- c(params, list(as.character(model)[1], as.character(model)[1]))
   }

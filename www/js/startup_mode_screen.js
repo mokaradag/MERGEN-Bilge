@@ -140,6 +140,9 @@
   function basla() {
     var el = ekran();
     if (!el || durum.bitti || durum.bekliyor || !durum.mod) return;
+    if (el.inert) return;
+    var gec = el.querySelector('.mb-mod-gec');
+    if (gec) gec.hidden = true;
     durum.bekliyor = true;
     el.setAttribute('aria-busy', 'true');
     var butunlesik = durum.mod === 'kesif';
@@ -158,17 +161,27 @@
     });
   }
 
-  // Yalnızca sunucunun uyguladığı değerler birlikte yazıldıktan sonra kapanır.
-  function kayitSonucu(basarili) {
+  // Sunucu yanıtı yoksa yalnızca yeniden deneme sunulur.
+  function kayitSonucu(basarili, ayar) {
     var el = ekran();
-    if (!el || !durum.bekliyor) return;
+    if (!el || !durum.bekliyor || (ayar && (ayar.experience_mode !== durum.mod ||
+        (durum.mod === 'kesif' && ayar.selected_character !== durum.persona)))) return;
     durum.bekliyor = false;
     el.removeAttribute('aria-busy');
     if (!basarili) {
-      el.querySelector('.mb-mod-not').textContent = 'Seçiminiz kaydedilemedi. Yeniden deneyin.';
+      var gec = el.querySelector('.mb-mod-gec');
+      if (gec) gec.hidden = !ayar;
+      el.querySelector('.mb-mod-not').textContent = ayar
+        ? 'Tercihiniz kaydedilemedi. Yeniden deneyin veya yalnızca bu oturumda devam edin.'
+        : 'Bağlantı kesildi. Bağlandıktan sonra yeniden deneyin.';
       return;
     }
+    tamamla(el);
+  }
+
+  function tamamla(el) {
     durum.bitti = true;
+    el.inert = true;
     shinyGonder('startup_mode_screen', { goster: false, ts: Date.now() });
     kapat(el);
   }
@@ -192,14 +205,15 @@
   function klavye(el, olay) {
     // Üstteki ekranın tuşları alttaki söyleşi kısayollarını çalıştırmaz.
     olay.stopPropagation();
+    if (olay.isComposing) return;
     if (olay.key === 'Tab') {
       var odaklanabilir = dugmeler(el, 'button:not([tabindex="-1"])').filter(function (d) {
-        return !d.closest('[inert]') && d.offsetParent !== null;
+        return !d.disabled && !d.hidden && !d.closest('[inert]') && d.offsetParent !== null;
       });
       if (odaklanabilir.length === 0) return;
       var ilk = odaklanabilir[0];
       var son = odaklanabilir[odaklanabilir.length - 1];
-      if (olay.shiftKey && document.activeElement === ilk) {
+      if (olay.shiftKey && (document.activeElement === ilk || document.activeElement === el)) {
         olay.preventDefault();
         son.focus();
       } else if (!olay.shiftKey && document.activeElement === son) {
@@ -219,6 +233,8 @@
     olay.preventDefault();
     var liste = dugmeler(el, mod ? '.mb-mod-secenek' : persona ? '.mb-mod-persona' : '.mb-mod-tema');
     var hedef = liste[(liste.indexOf(dugme) + yon + liste.length) % liste.length];
+    var gec = el.querySelector('.mb-mod-gec');
+    if (gec && (mod || persona)) gec.hidden = true;
     if (mod) modSec(el, hedef.getAttribute('data-mode'));
     else if (persona) personaSec(el, hedef.getAttribute('data-character'));
     else temaSec(el, hedef.getAttribute('data-tema'));
@@ -229,7 +245,10 @@
     if (el.__mbModBagli) return;
     el.__mbModBagli = true;
     el.addEventListener('click', function (olay) {
-      if (!olay.target.closest || durum.bekliyor || durum.bitti) return;
+      if (!olay.target.closest || el.inert || durum.bekliyor || durum.bitti) return;
+      var gec = el.querySelector('.mb-mod-gec');
+      if (gec && !gec.hidden && olay.target.closest('.mb-mod-gec')) { tamamla(el); return; }
+      if (gec && olay.target.closest('.mb-mod-secenek, .mb-mod-persona')) gec.hidden = true;
       var mod = olay.target.closest('.mb-mod-secenek');
       if (mod) { modSec(el, mod.getAttribute('data-mode')); return; }
       var persona = olay.target.closest('.mb-mod-persona');
@@ -252,6 +271,8 @@
   function kapiBirakilincaGoster(el) {
     var kok = document.documentElement;
     function goster() {
+      if (!durum.acik || durum.bitti) return;
+      el.inert = false;
       el.classList.add('mb-gorunur');
       secimeOdaklan();
     }
@@ -282,6 +303,7 @@
     temaIsaretle(el, gecerliTema());
     bagla(el);
 
+    el.inert = true;
     el.hidden = false;
     document.documentElement.classList.add('mb-mod-ekrani-acik');
     kapiBirakilincaGoster(el);

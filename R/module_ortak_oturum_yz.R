@@ -158,7 +158,7 @@ ortakOturumYzBind <- function(input, output, session, ctx, motor) {
         ctx$bildir("Yanıt üretimi sürüyor; sorunuz sıraya alındı ve otomatik yanıtlanacak.")
       }
       ctx$yenile()
-      return(invisible(TRUE))
+      return(invisible(!is.null(kuyruk_id)))
     }
 
     # Kilit alındı: arayüzü tazele, yalnızca ağır üretim işini (bağlam + worker)

@@ -156,6 +156,7 @@
   function hideSelector() {
     var el = selectorEl();
     if (el) {
+      el.inert = true;
       el.classList.remove("mlane-visible");
       window.setTimeout(function () {
         if (el.parentNode) el.parentNode.removeChild(el);
@@ -169,6 +170,7 @@
     card.__mlaneBound = true;
 
     function choose() {
+      if (!selectorOpen) return;
       var lane = normalizeLane(card.getAttribute("data-lane"));
       if (!lane) return;
       // Kullanıcı seçimi kalıcıdır: bir sonraki açılışta tekrar sorulmaz.
@@ -242,7 +244,7 @@
     el.removeAttribute("hidden");
     // Görünürlük sınıfı bir sonraki karede eklenir ki giriş geçişi oynasın.
     window.requestAnimationFrame(function () {
-      el.classList.add("mlane-visible");
+      if (selectorOpen) el.classList.add("mlane-visible");
     });
 
     var cards = el.querySelectorAll(".mlane-card");
@@ -256,6 +258,7 @@
     var baslik = el.querySelector(".mlane-title");
     if (baslik && typeof baslik.focus === "function") {
       window.setTimeout(function () {
+        if (!selectorOpen || document.querySelector(".modal.in")) return;
         try { baslik.focus(); } catch (e) {}
       }, 60);
     }

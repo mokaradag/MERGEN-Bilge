@@ -655,6 +655,12 @@ html[data-theme="light"] .mb-segmented {
   outline-offset: 1px;
 }
 
+@media (forced-colors: active) {
+  .mb-segmented input[type="radio"]:checked + span {
+    text-decoration: underline double;
+  }
+}
+
 .mb-segmented-count {
   font-weight: 400;
   color: var(--color-muted);

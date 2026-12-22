@@ -148,7 +148,7 @@ format_live_tool_use_html <- function(parca) {
   # Bloğu oluştur
   paste0(
     '<div class="cc-tool-block cc-shell-block" data-tool-id="',
-    htmltools::htmlEscape(parca$arac_id %||% ""), '" ',
+    htmltools::htmlEscape(parca$arac_id %||% "", attribute = TRUE), '" ',
     'data-tool-type="', arac_turu, '">',
     '<div class="cc-tool-header" role="button" tabindex="0" aria-expanded="true">',
     '<i class="fas fa-', arac_bilgisi$ikon, '"></i> ',
@@ -323,7 +323,8 @@ format_tool_uses_html_enhanced <- function(tool_uses) {
     }
 
     paste0(
-      '<div class="cc-tool-block cc-shell-block" data-tool-type="', arac_turu, '">',
+      '<div class="cc-tool-block cc-shell-block" data-tool-id="',
+      htmltools::htmlEscape(arac$id %||% "", attribute = TRUE), '" data-tool-type="', arac_turu, '">',
       if (nzchar(sonuc_html)) {
         '<div class="cc-tool-header" role="button" tabindex="0" aria-expanded="true">'
       } else '<div class="cc-tool-header">',
@@ -344,10 +345,11 @@ format_tool_uses_html_enhanced <- function(tool_uses) {
     '<i class="fas fa-cogs"></i> Araç Kullanımları ',
     '<span class="cc-tool-count">(', length(tool_uses), ')</span>',
     # Başlık düğmeleri klavyeyle de kullanılır (claude_code.js Enter/Boşluk).
+    if (any(vapply(tool_uses, function(a) nzchar(a$result %||% ""), logical(1)))) paste0(
     '<span class="cc-tool-toggle-all" role="button" tabindex="0" ',
     'onclick="window.ccToggleAllTools(this)" ',
     'title="Tümünü gizle/göster" aria-label="Tüm araç sonuçlarını gizle/göster">',
-    '<i class="fas fa-eye"></i></span>',
+    '<i class="fas fa-eye"></i></span>'),
     '<span class="cc-shell-visibility-toggle" role="button" tabindex="0" ',
     'onclick="window.ccToggleShellVisibility(this)" ',
     'title="Kabuk komutlarını gizle/göster" aria-label="Kabuk komutlarını gizle/göster">',

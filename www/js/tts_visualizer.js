@@ -19,6 +19,8 @@ $(document).ready(function() {
   // Aktif sekmedeki görünür başlığı bulur; hap bu başlığa taşınır.
   function getActiveHeader() {
     var selectors = [
+      '.tab-pane.active .oo-oda-acik .oo-page-header',
+      '.tab-pane.active .admin-arac-cubugu:visible',
       '.tab-pane.active .chat-header:visible',
       '.tab-pane.active .files-header:visible',
       '.tab-pane.active .settings-header-fixed:visible',
@@ -52,14 +54,15 @@ $(document).ready(function() {
     }
   }
 
-  function konusuyor(acik) {
+  function konusuyor(acik, duraklatildi) {
     var el = kapsayici();
     if (!el) return;
-    if (!acik && el.contains(document.activeElement)) {
+    if (!acik && !duraklatildi && el.contains(document.activeElement)) {
       el.tabIndex = -1;
       el.focus();
     }
     el.classList.toggle('talking-mode', !!acik);
+    el.classList.toggle('paused-mode', !!duraklatildi);
   }
 
   // Ad, baş harf ve avatar sunucudan gelir; görsel yüklenemezse baş harf kalır.
@@ -86,7 +89,7 @@ $(document).ready(function() {
     setTalking: function() { konusuyor(true); },
     setIdle: function() { konusuyor(false); },
     // Ses geçici olarak durduğunda çubuklar da durur.
-    setPaused: function() { konusuyor(false); },
+    setPaused: function() { konusuyor(false, true); },
 
     // Seslendirmeyi tamamen durdur (kullanıcı durdur düğmesine bastığında)
     stop: function() {
@@ -171,6 +174,7 @@ $(document).ready(function() {
   }, true);
 
   document.addEventListener('pause', function(e) {
+    if (window.mergenTTS && window.mergenTTS.currentAudio === e.target) return;
     if (isVisualizerAudio(e.target)) window.ttsVisualizerState.setIdle();
   }, true);
 

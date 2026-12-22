@@ -94,4 +94,6 @@ test_that("sonucu olmayan araç başlığı boş bir açma düğmesi sunmaz", {
   expect_true(grepl('<div class="cc-tool-header">', html, fixed = TRUE))
   expect_false(grepl('class="cc-tool-header" role="button"', html, fixed = TRUE))
   expect_false(grepl("cc-tool-toggle-icon", html, fixed = TRUE))
+  expect_false(grepl("cc-tool-toggle-all", html, fixed = TRUE))
+  expect_true(grepl('data-tool-id="t2"', html, fixed = TRUE))
 })

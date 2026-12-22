@@ -452,7 +452,7 @@ oo_uretim_kismi_html <- function(kismi, by_odasi = FALSE) {
 # metni. Durum göstergesi saf ortak_sunum_rozeti() ile üretilir: yalnızca renge
 # dayanmaz, title/aria-label ve görünür metin taşır.
 oo_katilimci_html <- function(satir, canli_durum = "ÇevrimDışı", ayni_odada = FALSE) {
-  ad <- as.character(satir$KaynakAdi %||% satir$KullaniciAdi %||% "Kullanıcı")[1]
+  ad <- oo_gorunen_metin(satir$KaynakAdi, oo_gorunen_metin(satir$KullaniciAdi, "Kullanıcı"))
   rol <- as.character(satir$Rol %||% "")[1]
   katilim <- as.character(satir$KatilimDurumu %||% "")[1]
 
@@ -482,7 +482,7 @@ oo_katilimci_html <- function(satir, canli_durum = "ÇevrimDışı", ayni_odada 
 # Ad soyaddan en fazla iki baş harf (SAF): "Selin Sezgin" -> "SS".
 oo_bas_harfler <- function(ad) {
   parcalar <- strsplit(trimws(as.character(ad %||% "")[1]), "\\s+")[[1]]
-  parcalar <- parcalar[nzchar(parcalar)]
+  parcalar <- parcalar[!is.na(parcalar) & nzchar(parcalar)]
   if (length(parcalar) == 0L) {
     return("?")
   }
@@ -526,8 +526,8 @@ oo_davet_kullanici_html <- function(satir,
                                     cagir_input_id,
                                     eposta_input_id,
                                     mevcut_durum = "") {
-  ad <- as.character(satir$KaynakAdi %||% satir$KullaniciAdi %||% "Kullanıcı")[1]
-  kullanici_adi <- as.character(satir$KullaniciAdi %||% "")[1]
+  ad <- oo_gorunen_metin(satir$KaynakAdi, oo_gorunen_metin(satir$KullaniciAdi, "Kullanıcı"))
+  kullanici_adi <- oo_gorunen_metin(satir$KullaniciAdi)
   eposta <- as.character(satir$Email %||% "")[1]
   departman <- as.character(satir$Departman %||% "")[1]
   kullanici_id <- suppressWarnings(as.integer(satir$UserID %||% NA_integer_)[1])

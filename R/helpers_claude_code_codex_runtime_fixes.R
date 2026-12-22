@@ -419,12 +419,7 @@ cc_claim_runtime_ownership <- function(runtime_workdir, request_id, handoff = NU
   request_id <- as.character(request_id %||% "")[1]
   if (!nzchar(owner) || !nzchar(request_id)) return("")
   if (!is.null(handoff)) {
-    parent <- cc_runtime_user_dir(handoff$user_id)
-    if (!dir.exists(parent) || !dir.exists(dirname(owner)) || cc_path_is_reparse_link(parent) ||
-        cc_path_is_reparse_link(cc_runtime_base_dir()) ||
-        cc_path_is_reparse_link(runtime_workdir) || cc_path_is_reparse_link(dirname(owner)) ||
-        !identical(normalizePath(dirname(runtime_workdir), winslash = "/"),
-                   normalizePath(parent, winslash = "/"))) return("")
+    if (!cc_runtime_handoff_eligible(runtime_workdir, handoff$user_id)) return("")
   } else dir.create(dirname(owner), recursive = TRUE, showWarnings = FALSE)
   lock_dir <- paste0(owner, ".lock")
   # Bu çağrı ana Shiny olay döngüsünde yapılır ve her bekleme TÜM oturumları
@@ -433,7 +428,7 @@ cc_claim_runtime_ownership <- function(runtime_workdir, request_id, handoff = NU
   # ~250 ms'e (5 x 0.05 sn) indirilmiştir. Tam eşzamansız devralma, çalıştırma
   # yaşam döngüsünün senkron sözleşmesini değiştirmeyi gerektirir; bu PR
   # kapsamında bilinçli olarak yapılmadı.
-  kilit_jetonu <- .cc_codex_acquire_dir_lock(lock_dir, attempts = 5L)
+  kilit_jetonu <- .cc_codex_acquire_dir_lock(lock_dir, attempts = if (is.null(handoff)) 5L else 1L)
   if (!nzchar(kilit_jetonu)) return("")
   # Kilit YALNIZCA okunabilir marker bizim jetonumuzu taşıyorsa bırakılır;
   # okunamayan marker sahiplik kanıtı değildir.
@@ -481,6 +476,14 @@ cc_dispatch_run_preparation <- function(ctx, attempt = 1L) {
       !is.null(ctx$rv$active_runtime_workdir) &&
       identical(as.character(ctx$rv$active_runtime_source), as.character(ctx$workdir))) {
     existing <- as.character(ctx$rv$active_runtime_workdir)[1]
+  }
+  if (nzchar(existing %||% "") && !is.null(ctx$user_id) &&
+      !cc_runtime_handoff_eligible(existing, ctx$user_id)) {
+    # Aşağıdaki hazırlığa yalnızca önceden doğrulanmış kaynak proje girer.
+    ctx$rv$cli_session_id <- ctx$rv$active_runtime_source <- ctx$rv$active_runtime_workdir <- NULL
+    existing <- NULL
+    try(showNotification("Önceki çalışma alanı kullanılamıyor. Yeni CLI oturumu açılacak.",
+                         type = "warning", session = ctx$session), silent = TRUE)
   }
   if (!is.null(existing) && nzchar(existing)) {
     ctx$lease_journal <- tempfile("runtime_lease_", fileext = ".rds")

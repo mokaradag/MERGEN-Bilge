@@ -247,7 +247,7 @@ claudeCodeServer <- function(id, current_user_id, settings_data = NULL,
 
       # Prompt giriş alanını temizle
       shinyjs::runjs(sprintf(
-        "var el = document.getElementById('%s'); if(el) el.value = '';",
+        "var el = document.getElementById('%s'); if(el && el.value === el._ccGonderilen) el.value = '';",
         ns("prompt_input")
       ))
       shinyjs::disable("run_command")

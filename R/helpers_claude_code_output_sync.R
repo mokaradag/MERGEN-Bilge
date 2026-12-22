@@ -450,6 +450,18 @@ cc_cleanup_stale_runtime_dirs <- function(user_id = NULL,
     aday_norm <- .cc_scan_norm(aday)
     if (.cc_scan_key(aday_norm) %in% koru) next
 
+    # Reddedilen ilk hazırlığın günlüğü yalnız kendi sahibi için geçerlidir.
+    # Günlük okunmaz; silme yardımcısı kilit altında sahipliği ve kiraları doğrular.
+    if (startsWith(basename(aday), "run_")) {
+      id <- substring(basename(aday), 5L)
+      if (file.exists(file.path(aday, "metadata", paste0("active-run-", id, ".lease.rds"))) &&
+          cc_runtime_handoff_eligible(aday, user_id) &&
+          isTRUE(cc_discard_unadopted_runtime(aday, id))) {
+        silinen <- silinen + 1L
+        next
+      }
+    }
+
     # LEASE DENETİMİ ile SİLME AYNI kilit altında yapılır: iki adım ayrıyken
     # yeni bir çalıştırma aralıkta lease oluşturabiliyor ve AKTİF çalışma alanı
     # siliniyordu (TOCTOU). Lease EDİNİMİ de aynı kilidi kullanır. Kilit

@@ -386,6 +386,9 @@
 .cc-message:focus-within .cc-message-actions,
 .cc-message:nth-last-child(-n+2) .cc-message-actions { opacity: 1; }
 
+@media (hover: none), (any-pointer: coarse) {
+  .cc-message .cc-message-actions { opacity: 1; }
+}
 .cc-message-assistant .cc-message-actions { margin-left: auto; }
 .cc-message-user .cc-message-actions { order: -1; }
 

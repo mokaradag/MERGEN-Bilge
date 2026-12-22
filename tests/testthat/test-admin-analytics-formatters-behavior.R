@@ -361,3 +361,14 @@ testthat::test_that("boş nokta listesi ve gerçek sıfır ayrı işlenir, yığ
   testthat::expect_null(grafik(list(0))$subtitle)
   testthat::expect_identical(grafik(list(0))$yAxis$stackLabels$style$color, "var(--color-text)")
 })
+
+testthat::test_that("öncelik eğrileri tema rampasının saydamlığını korur", {
+  env <- .source_admin_analytics_for_test()
+  for (renk in c(env$admin_grafik_renk$rampa, env$admin_grafik_renk$diger)) {
+    seri <- list(data = list(1, 2), color = renk, fillOpacity = 0.75)
+    hc <- structure(list(x = list(hc_opts = list(series = list(seri)))), class = "highchart")
+    sonuc <- env$admin_hc_sade(hc)$x$hc_opts$series[[1]]
+    testthat::expect_null(sonuc$fillOpacity)
+    testthat::expect_identical(sonuc$fillColor, paste0("color-mix(in srgb, ", renk, " 75%, transparent)"))
+  }
+})

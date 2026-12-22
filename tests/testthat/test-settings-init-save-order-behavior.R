@@ -185,6 +185,23 @@ testthat::test_that("save gozlemcileri pozitif oncelige sahip degildir (regresyo
   testthat::expect_false(grepl("priority\\s*=\\s*[1-9]", ilgili_blok, perl = TRUE, useBytes = TRUE))
 })
 
+testthat::test_that("ilk mod seçimi beklerken geri yüklenen araç değerleri söyleşiye aktarılır", {
+  env <- .source_settings_init_for_test()
+  rec <- .run_settings_init(env, function(session, rec) {
+    session$setInputs('settings_kisisel_module-save_settings' = 0)
+    session$setInputs(loaded_settings = list(startup_lane = "fast_lane", image_size = "1792x1024",
+      image_quality_hd = TRUE, summary_detail_level = "detailed", summary_focus_mode = "decisions",
+      analysis_deep_thinking = TRUE))
+    testthat::expect_equal(.last_msg_of_type(rec, "syncImageSettingsToChat"),
+                          list(size = "1792x1024", quality_hd = TRUE))
+    testthat::expect_equal(.last_msg_of_type(rec, "syncSummarySettingsToChat"),
+                          list(detail_level = "detailed", focus_mode = "decisions"))
+    testthat::expect_true(.last_msg_of_type(rec, "syncAnalysisSettingsToChat")$deep_thinking)
+    session$setInputs('settings_kisisel_module-save_settings' = 1)
+  })
+  testthat::expect_null(.last_msg_of_type(rec, "saveSettings")$experience_mode)
+})
+
 testthat::test_that("geri yüklenen uzman, ses ve araç seçimleri ilgisiz kayıt sırasında korunur", {
   env <- .source_settings_init_for_test()
   source(file.path(resolve_repo_root_for_tests(), "R", "module_startup_screen_ui.R"),

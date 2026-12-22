@@ -223,7 +223,7 @@ ortakOturumRoomServer <- function(id,
 
       tagList(
         h3(class = "oo-oda-baslik-metin", HTML(htmltools::htmlEscape(
-          as.character(bilgi$Baslik[1] %||% "Ortak Oturum")
+          oo_gorunen_metin(bilgi$Baslik, "Ortak Oturum")
         ))),
         tags$p(class = "oo-oda-meta", HTML(htmltools::htmlEscape(paste(meta, collapse = " · "))))
       )
@@ -261,7 +261,7 @@ ortakOturumRoomServer <- function(id,
           ayni_odada = kullanici_bu_odada_mi(kid)
         )
         list(
-          ad = as.character(df$KaynakAdi[i] %||% df$KullaniciAdi[i] %||% "Kullanıcı"),
+          ad = oo_gorunen_metin(df$KaynakAdi[i], oo_gorunen_metin(df$KullaniciAdi[i], "Kullanıcı")),
           sinif = rozet$sinif,
           etiket = rozet$etiket
         )
@@ -640,7 +640,7 @@ ortakOturumRoomServer <- function(id,
       katilim_listesi <- katilimcilar()
       hedef_ad <- if (is.data.frame(katilim_listesi) && nrow(katilim_listesi) > 0L) {
         eslesen <- katilim_listesi[katilim_listesi$KullaniciID == hedef_id, , drop = FALSE]
-        if (nrow(eslesen) > 0L) as.character(eslesen$KaynakAdi[1] %||% "") else ""
+        if (nrow(eslesen) > 0L) oo_gorunen_metin(eslesen$KaynakAdi) else ""
       } else {
         ""
       }

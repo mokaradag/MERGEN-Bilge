@@ -151,12 +151,11 @@ mirror_directory_to_local_workspace <- function(source_dir,
 
   yol_slash <- gsub("\\", "/", yol, fixed = TRUE)
 
-  beklenen_kullanici_segmenti <- paste0(
-    "/claude_code_runtime/user_",
-    as.character(user_id %||% "default"),
-    "/"
-  )
-
+  beklenen_kullanici_segmenti <- paste0("/claude_code_runtime/user_", user_id %||% "default", "/")
+  if (.Platform$OS.type == "windows") {
+    yol_slash <- tolower(enc2utf8(yol_slash))
+    beklenen_kullanici_segmenti <- tolower(enc2utf8(beklenen_kullanici_segmenti))
+  }
   if (!grepl(beklenen_kullanici_segmenti, yol_slash, fixed = TRUE)) {
     return(FALSE)
   }

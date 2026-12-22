@@ -35,7 +35,7 @@ $(document).ready(function() {
     // Sade pencere: başlık + tek satır açıklama, küçük yuvarlak kapat düğmesi.
     const kapat = $('<button type="button" class="shortcuts-close" aria-label="Kapat" title="Kapat (Esc)">')
       .append($('<i class="fas fa-xmark" aria-hidden="true">'));
-    const pencere = $('<div id="shortcuts_modal" class="shortcuts-modal mb-belirtec-yuzey" role="dialog" aria-modal="true" aria-labelledby="shortcuts_modal_title">')
+    const pencere = $('<div id="shortcuts_modal" tabindex="-1" class="shortcuts-modal mb-belirtec-yuzey" role="dialog" aria-modal="true" aria-labelledby="shortcuts_modal_title">')
       .append($('<h3 id="shortcuts_modal_title" class="shortcuts-title">').text('Klavye kısayolları'))
       .append($('<p class="shortcuts-alt">').text('Ana Söyleşi’de kullanabileceğiniz tuşlar.'))
       .append(kapat)
@@ -51,6 +51,7 @@ $(document).ready(function() {
     kapat.on('click', kapatPencere);
     perde.on('click', kapatPencere);
     pencere.on('keydown', function(e) {
+      if (e.originalEvent?.isComposing) return;
       if (!['Escape', 'Tab', 'Enter'].includes(e.key)) return;
       e.preventDefault();
       e.stopPropagation();

@@ -212,7 +212,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
 		  name = "Korelasyon",
 		  data = chart_data,
 		  color = admin_grafik_renk$ana,
-		  marker = list(fillOpacity = 0.55)
+		  marker = list(fillOpacity = 1, fillColor = sprintf("color-mix(in srgb, %s 55%%, transparent)", admin_grafik_renk$ana))
 		) %>%
 		highcharter::hc_tooltip(
 		  formatter = JS("function() { return '<b>' + this.point.name + '</b><br/>Ort. NPS: ' + this.y + '<br/>Yanıt Sayısı: ' + this.point.z; }")
@@ -393,7 +393,8 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # NPS segment dağılımı (oran çubuğu)
     output$gb_nps_pie_chart <- renderUI({
       t <- gb_data()$nps_dagilim
-      deger <- function(x) if (length(x)) x[1] else 0
+      if (isTRUE(t$toplam[1] == 0) || identical(nrow(t), 0L)) return(div(class = "text-muted", "Henüz veri yok"))
+      deger <- function(x) if (length(x)) x[1] else NA_real_
       admin_oran_cubugu(
         adlar = c("Destekçi (9-10)", "Pasif (7-8)", "Eleştirmen (0-6)"),
         sayilar = c(deger(t$promoter), deger(t$passive), deger(t$detractor)),

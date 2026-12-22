@@ -19,7 +19,7 @@
     overlay.className = 'chat-search-overlay mb-belirtec-yuzey';
     // Sade pencere: başlık + kapat, arama alanı, tek satırlık durum ve sonuç satırları.
     overlay.innerHTML =
-      '<div class="chat-search-modal" role="dialog" aria-modal="true" aria-labelledby="chat-search-title">' +
+      '<div class="chat-search-modal" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="chat-search-title">' +
         '<div class="chat-search-header">' +
           '<h2 id="chat-search-title" class="chat-search-title">Söyleşilerde ara</h2>' +
           '<button type="button" class="chat-search-close" aria-label="Kapat" title="Kapat (Esc)"><i class="fas fa-xmark" aria-hidden="true"></i></button>' +
@@ -63,9 +63,10 @@
     // Esc pencerenin her yerinden kapatır
     overlay.addEventListener('keydown', function(e) {
       if (e.key === 'Tab') {
-        var odaklar = overlay.querySelectorAll('button, input, [tabindex="0"]');
+        var odaklar = Array.from(overlay.querySelectorAll('button, input, [tabindex="0"]'))
+          .filter(function (d) { return !d.disabled && d.getClientRects().length; });
         var son = odaklar[odaklar.length - 1];
-        if (e.target === (e.shiftKey ? closeBtn : son)) {
+        if (e.target.matches('.chat-search-modal') || e.target === (e.shiftKey ? closeBtn : son)) {
           e.preventDefault();
           (e.shiftKey ? son : closeBtn).focus();
         }

@@ -180,6 +180,21 @@ test_that("haftalık NPS trendi segmentleri üst üste sütunla, sabit segment r
   })
 })
 
+test_that("yanıtsız NPS toplamı ile eksik dağılım ayrılır", {
+  skip_if_not_installed("shiny")
+  for (adet in c(0L, 1L)) {
+    veri <- function() {
+      d <- .gbo_full()
+      d$nps_dagilim <- data.frame(toplam = adet, promoter = NA_real_, passive = NA_real_, detractor = NA_real_)
+      d
+    }
+    shiny::testServer(.gbo_server(veri, .gbo_etiket), args = list(id = "gb"), {
+      beklenen <- if (adet == 0L) "Henüz veri yok" else "Veri eksik"
+      expect_match(as.character(output$gb_nps_pie_chart$html), beklenen, fixed = TRUE)
+    })
+  }
+})
+
 test_that("NPS segment oran çubuğu destekçi oranını vurgular", {
   skip_if_not_installed("shiny")
 

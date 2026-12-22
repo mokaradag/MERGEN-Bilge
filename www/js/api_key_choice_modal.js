@@ -322,11 +322,15 @@
     if (root) kisiselDevamEsitle(root);
   });
   document.addEventListener("click", function (e) {
-    if (!e.detail) return;
-    var el = e.target;
-    if (!el || !el.classList || !el.classList.contains("akc-secim--kisisel") || !el.checked) return;
-    var alan = el.closest(".api-key-choice-modal-root").querySelector("[data-api-key-password-input]");
-    if (alan) alan.focus();
+    if (!e.detail || !e.target.closest) return;
+    var satir = e.target.closest(".akc-satir--kisisel");
+    var root = satir && satir.closest(".api-key-choice-modal-root");
+    if (!root) return;
+    window.requestAnimationFrame(function () {
+      if (!root.isConnected || !root.querySelector(".akc-secim--kisisel:checked")) return;
+      var alan = root.querySelector("[data-api-key-password-input]");
+      if (alan) alan.focus();
+    });
   });
 
   // Tüm checkbox değişikliklerini tek noktadan yakala.

@@ -14,6 +14,11 @@
 #     için Türkçe etiket taşır.
 # ==============================================================================
 
+oo_gorunen_metin <- function(x, yedek = "") {
+  deger <- as.character(x)[1]
+  if (is.na(deger) || !nzchar(trimws(deger))) yedek else deger
+}
+
 # DB'de saklanan teknik rol adının kullanıcıya görünen Türkçe etiketi.
 # Teknik anahtarlar değişmez; yalnızca görünüm ayrışır.
 ortak_rol_gorunen_ad <- function(rol) {

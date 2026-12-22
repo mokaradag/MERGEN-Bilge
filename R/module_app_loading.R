@@ -233,7 +233,7 @@ app_loading_lane_selector_ui <- function() {
         lane_card(
           "rich_lane",
           "Zengin Deneyim",
-          "Çalışma modunuzu seçin; tüm sayfalar açılışta hazırlanır.",
+          "Çalışma modunuzu seçin. Bazı sayfalar ilk açtığınızda yüklenir.",
           paste0(
             '<circle cx="12" cy="12" r="3"/>',
             '<circle cx="12" cy="12" r="6.5" opacity=".7"/>',

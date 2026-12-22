@@ -245,6 +245,19 @@
       await wait(50);
       check(copied === long.fx.code, 'kopyalama: katlı uzun kodda tam orijinal metin (' + (copied ? copied.length : 0) + '/' + long.fx.code.length + ')');
 
+      var mesaj = document.createElement('div');
+      mesaj.innerHTML = '<pre>ilk\n\n\nson</pre><table><tr><td>A</td><td></td><td>C</td></tr>' +
+        '<tr><td></td><td>B</td><td></td></tr></table><input type="checkbox" checked><del>önce</del>' +
+        '<input type="checkbox"><a href="https://example.org/yeni">sonra</a>';
+      check(window.extractMessageTextFromNode(mesaj) ===
+        'ilk\n\n\nson\nA\t\tC\n\tB\t\n[x] ~~önce~~[ ] sonra (https://example.org/yeni)',
+        'mesaj kopyasında satırlar, boş sütunlar, görevler ve bağlantılar korunur');
+      mesaj.innerHTML = '<div class="cc-generated-files">Dosya</div>';
+      check(window.extractMessageTextFromNode(mesaj) === '', 'indirme kartı kopyalanacak metin değildir');
+      window.copyMessageContent(null, '');
+      await wait(0);
+      check(copied === long.fx.code, 'boş grafik panonun önceki içeriğini silmez');
+
       check(consoleErrors.length === 0, 'konsolda hata yok' + (consoleErrors.length ? ': ' + consoleErrors.join(' | ') : ''));
     } catch (e) {
       failures.push('istisna: ' + (e && e.stack ? e.stack : e));

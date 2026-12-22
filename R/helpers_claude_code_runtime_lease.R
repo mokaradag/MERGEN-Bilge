@@ -54,14 +54,15 @@ cc_release_runtime_lease <- function(runtime_lease = NULL) {
 }
 
 # Bilinmeyen PID yazılmaz: `pid=NA` kirayı hiçbir zaman ölü kanıtlanamaz yapardı.
-cc_bind_runtime_lease <- function(lease, process = NULL) {
+cc_bind_runtime_lease <- function(lease, process = NULL, preparing = FALSE) {
   if (!nzchar(lease %||% "")) return(invisible(FALSE))
   previous <- if (file.exists(lease)) .cc_read_runtime_lease(lease) else character()
   if (is.null(previous)) return(invisible(FALSE))
   pids <- c(Sys.getpid(), if (!is.null(process)) tryCatch(process$get_pid(), error = function(e) NA_integer_))
   pids <- suppressWarnings(as.integer(pids))
   pids <- pids[!is.na(pids) & pids > 0L]
-  invisible(.cc_write_runtime_lease(lease, unique(c(previous[!grepl("^pid=NA$", previous)],
+  invisible(.cc_write_runtime_lease(lease, unique(c(previous[!grepl("^(pid=NA$|worker=)", previous)],
+    if (preparing) paste0("worker=", Sys.getpid()),
     paste0("host=", Sys.info()[["nodename"]]), paste0("server=", Sys.getpid()), paste0("pid=", pids)))))
 }
 
@@ -92,6 +93,9 @@ cc_runtime_lease_reclaimable <- function(lease, stale_sec = 60,
   sunucu <- suppressWarnings(as.integer(sub("^server=", "", lines[startsWith(lines, "server=")])))
   if (!length(sunucu))
     sunucu <- c(Sys.getpid(), tryCatch(ps::ps_ppid(ps::ps_handle()), error = function(e) NA_integer_))
+  # Hazırlık işçisi kendi kirasını yazar; canlıyken boşta sunucu sayılamaz.
+  worker <- sub("^worker=", "", lines[startsWith(lines, "worker=")])
+  if (any(pids %in% worker & durum %in% 1L)) return(FALSE)
   if (any(durum %in% 1L & !pids %in% sunucu)) return(FALSE)
   if (any(durum %in% 1L) || anyNA(durum)) return(yetim)
   is.finite(age) && age > stale_sec

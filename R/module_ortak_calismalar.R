@@ -114,11 +114,11 @@ oo_liste_kabugu <- function(satirlar, davet = FALSE) {
 # metinler escape edilir.
 oo_liste_karti <- function(satir, ac_input_id, arsiv_input_id, arsivde = FALSE) {
   oturum_id <- suppressWarnings(as.integer(satir$OrtakOturumID %||% NA_integer_)[1])
-  baslik <- as.character(satir$Baslik %||% "Ortak Oturum")[1]
+  baslik <- oo_gorunen_metin(satir$Baslik, "Ortak Oturum")
   kaynak <- as.character(satir$KaynakTuru %||% "NormalSohbet")[1]
-  durum <- as.character(satir$OturumDurumu %||% "Aktif")[1]
+  durum <- oo_gorunen_metin(satir$OturumDurumu)
   rol <- as.character(satir$Rol %||% "")[1]
-  katilimci_sayisi <- suppressWarnings(as.integer(satir$KatilimciSayisi %||% 0L)[1])
+  katilimci_sayisi <- suppressWarnings(as.integer(satir$KatilimciSayisi)[1])
   belge_sayisi <- suppressWarnings(as.integer(satir$BelgeSayisi %||% 0L)[1])
   son_etkinlik <- as.character(satir$SonEtkinlikZamani %||% "")[1]
   if (is.na(son_etkinlik)) son_etkinlik <- ""
@@ -140,7 +140,7 @@ oo_liste_karti <- function(satir, ac_input_id, arsiv_input_id, arsivde = FALSE) 
       if (nzchar(alt_metin)) tags$span(class = "oo-liste-alt", HTML(htmltools::htmlEscape(alt_metin))) else NULL
     ),
     tags$span(class = "oo-liste-hucre", if (identical(kaynak, "BilgeYolaç")) "Bilge Yolaç" else "Söyleşi"),
-    tags$span(class = "oo-liste-hucre", sprintf("%d kişi", if (is.na(katilimci_sayisi)) 0L else katilimci_sayisi)),
+    tags$span(class = "oo-liste-hucre", if (is.na(katilimci_sayisi)) "—" else sprintf("%d kişi", katilimci_sayisi)),
     tags$span(
       class = "oo-liste-hucre oo-liste-zaman",
       title = son_etkinlik,
@@ -173,11 +173,11 @@ oo_liste_karti <- function(satir, ac_input_id, arsiv_input_id, arsivde = FALSE) 
 # Davet satırı: yalnızca davet metadata'sı (içerik erişimi YOK).
 oo_davet_karti <- function(satir, kabul_input_id, red_input_id) {
   davet_id <- suppressWarnings(as.integer(satir$DavetID %||% NA_integer_)[1])
-  baslik <- as.character(satir$Baslik %||% "Ortak Oturum")[1]
-  davet_eden <- as.character(satir$DavetEdenAdi %||% "")[1]
+  baslik <- oo_gorunen_metin(satir$Baslik, "Ortak Oturum")
+  davet_eden <- oo_gorunen_metin(satir$DavetEdenAdi, "Bir kullanıcı")
   rol <- as.character(satir$Rol %||% "")[1]
   kaynak <- as.character(satir$KaynakTuru %||% "NormalSohbet")[1]
-  katilimci_sayisi <- suppressWarnings(as.integer(satir$KatilimciSayisi %||% 0L)[1])
+  katilimci_sayisi <- suppressWarnings(as.integer(satir$KatilimciSayisi)[1])
 
   div(
     class = "oo-liste-satir oo-davet-karti",
@@ -187,8 +187,8 @@ oo_davet_karti <- function(satir, kabul_input_id, red_input_id) {
       class = "oo-liste-ana",
       tags$span(class = "oo-liste-ad", HTML(htmltools::htmlEscape(baslik))),
       tags$span(class = "oo-liste-alt", HTML(htmltools::htmlEscape(sprintf(
-        "%s sizi davet ediyor · %s · %d kişi · %s",
-        davet_eden, ortak_rol_gorunen_ad(rol), katilimci_sayisi,
+        "%s sizi davet ediyor · %s · %s kişi · %s",
+        davet_eden, ortak_rol_gorunen_ad(rol), oo_gorunen_metin(katilimci_sayisi, "—"),
         if (identical(kaynak, "BilgeYolaç")) "Bilge Yolaç" else "Söyleşi"
       ))))
     ),
@@ -327,7 +327,7 @@ ortakCalismalarServer <- function(id, current_user_id, parent_session = NULL) {
         title = "Ortak oturum çağrısı",
         div(
           class = "oo-bildirim-modal",
-          p(class = "oo-bildirim-baslik", HTML(htmltools::htmlEscape(as.character(ilk$Baslik[1])))),
+          p(class = "oo-bildirim-baslik", HTML(htmltools::htmlEscape(oo_gorunen_metin(ilk$Baslik, "Ortak Oturum")))),
           p(class = "oo-bildirim-detay", HTML(htmltools::htmlEscape(
             paste("Ortak çalışma:", as.character(ilk$Mesaj[1] %||% ""))
           )))

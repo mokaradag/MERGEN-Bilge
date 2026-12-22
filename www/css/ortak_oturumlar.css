@@ -323,7 +323,8 @@
 /* Oda açıkken sayfa içi başlık şeridi ve liste gizlenir; oda başlığı sayfanın
  * başıdır (üst çubuk yerinde kalır). Açık temadaki genel chat-header
  * display:flex !important kuralı nedeniyle !important gerekir. */
-.ortak-calismalar-container.oo-oda-acik .oo-page-header,
+.ortak-calismalar-container.oo-oda-acik .oo-page-header:not(:has(.talking-mode, .paused-mode)),
+.ortak-calismalar-container.oo-oda-acik .oo-page-header > :not(.tts-visualizer-floating-wrapper),
 .ortak-calismalar-container.oo-oda-acik .oo-hub-liste-alani {
   display: none !important;
 }
@@ -1302,6 +1303,20 @@ html[data-theme="light"] .oo-composer:focus-within {
     0 0 0 1px var(--color-selection-line),
     0 0 0 4px color-mix(in oklab, var(--color-selection-line) 16%, transparent),
     0 14px 36px -18px rgb(8 24 64 / 0.38);
+}
+
+@media (min-width: 901px) {
+  .oo-cekmece-acik .oo-oda-ana-panel { margin-right: 380px; }
+}
+
+.oo-davet-karti .oo-liste-alt {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .oo-davet-karti .oo-liste-ana { grid-column: 1 / -1; }
+  .oo-davet-karti.oo-liste-satir > .oo-liste-eylemler { grid-row: 2; grid-column: 1 / -1; }
 }
 
 /* --- Dar ekran ------------------------------------------------------------------ */

@@ -623,3 +623,10 @@ test_that("liste sorgusu üretici güvenlik filtrelerini ve sıralamayı içerir
   expect_false(grepl("s.IsDeleted = 0", plan_tsql$sql, fixed = TRUE))
   expect_true(grepl("ClaudeCliSessionID IS NOT NULL", plan_tsql$sql, fixed = TRUE))
 })
+
+testthat::test_that("eksik filtreler liste ve sayaç için koşul oluşturmaz", {
+  for (x in list(NULL, NA_character_, character())) {
+    testthat::expect_identical(.cc_db_sessions_search_where(x, x), list(where = character(), params = list()))
+  }
+  testthat::expect_length(.cc_db_sessions_search_where("İzmir", NA_character_)$params, 3L)
+})

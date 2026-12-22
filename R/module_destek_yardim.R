@@ -143,15 +143,21 @@ destekYardimServer <- function(id, current_user_id = NULL) {
       kullanici_mesaji <- trimws(destek_guvenli_utf8(input$chatbot_mesaj %||% ""))
       if (!nzchar(kullanici_mesaji)) return()
 
+      nesil <- as.integer(input$chatbot_temizle %||% 0L)[1]
+      if (is.na(nesil)) return()
+      goster <- function(kod) shinyjs::runjs(sprintf(
+        "if ((document.getElementById('%s')?.nesil || 0) === %d) { %s }", ns("chatbot_messages"), nesil, kod
+      ))
+
       # Kullanıcı mesajını ekrana ekle (JS ile)
-      shinyjs::runjs(sprintf(
+      goster(sprintf(
         "destekChatbotMesajEkle('%s', %s, 'user');",
         ns(""),
         jsonlite::toJSON(kullanici_mesaji, auto_unbox = TRUE)
       ))
 
       # Düşünme animasyonunu göster
-      shinyjs::runjs(sprintf(
+      goster(sprintf(
         "destekChatbotDusunmeGoster('%s');",
         ns("")
       ))
@@ -264,18 +270,18 @@ destekYardimServer <- function(id, current_user_id = NULL) {
             sohbet_gecmisi(gecmis)
 
             # Düşünme animasyonunu gizle ve yanıtı göster
-            shinyjs::runjs(sprintf(
+            goster(sprintf(
               "destekChatbotDusunmeGizle('%s');", ns("")
             ))
-            shinyjs::runjs(sprintf(
+            goster(sprintf(
               "destekChatbotMesajEkle('%s', %s, 'bot');",
               ns(""),
               jsonlite::toJSON(bot_yaniti, auto_unbox = TRUE)
             ))
           } else {
             sohbet_gecmisi(gecmis)
-            shinyjs::runjs(sprintf("destekChatbotDusunmeGizle('%s');", ns("")))
-            shinyjs::runjs(sprintf(
+            goster(sprintf("destekChatbotDusunmeGizle('%s');", ns("")))
+            goster(sprintf(
               "destekChatbotMesajEkle('%s', %s, 'bot');",
               ns(""),
               jsonlite::toJSON("Üzgünüm, yanıt oluşturulamadı. Lütfen daha sonra tekrar deneyin.", auto_unbox = TRUE)
@@ -290,8 +296,8 @@ destekYardimServer <- function(id, current_user_id = NULL) {
           cat(sprintf("[DESTEK CHATBOT] API HTTP hatasi: %d - %s\n",
                       httr::status_code(response), substr(hata_detay, 1, 500)))
           sohbet_gecmisi(gecmis)
-          shinyjs::runjs(sprintf("destekChatbotDusunmeGizle('%s');", ns("")))
-          shinyjs::runjs(sprintf(
+          goster(sprintf("destekChatbotDusunmeGizle('%s');", ns("")))
+          goster(sprintf(
             "destekChatbotMesajEkle('%s', %s, 'bot');",
             ns(""),
             jsonlite::toJSON("Üzgünüm, şu anda yanıt veremiyorum. Lütfen daha sonra tekrar deneyin veya E-posta Destek (destek@mergen.ai) kanalından bize ulaşın.", auto_unbox = TRUE)
@@ -301,8 +307,8 @@ destekYardimServer <- function(id, current_user_id = NULL) {
       }, error = function(e) {
         cat("[DESTEK CHATBOT] Hata:", conditionMessage(e), "\n")
         sohbet_gecmisi(gecmis)
-        shinyjs::runjs(sprintf("destekChatbotDusunmeGizle('%s');", ns("")))
-        shinyjs::runjs(sprintf(
+        goster(sprintf("destekChatbotDusunmeGizle('%s');", ns("")))
+        goster(sprintf(
           "destekChatbotMesajEkle('%s', %s, 'bot');",
           ns(""),
           jsonlite::toJSON("Üzgünüm, şu anda yanıt veremiyorum. Lütfen E-posta Destek (destek@mergen.ai) veya Telefon Destek (+90 850 123 45 67) kanallarından bize ulaşın.", auto_unbox = TRUE)
@@ -313,7 +319,7 @@ destekYardimServer <- function(id, current_user_id = NULL) {
     # Sohbet temizleme
     observeEvent(input$chatbot_temizle, {
       sohbet_gecmisi(list())
-    }, ignoreInit = TRUE)
+    }, ignoreInit = TRUE, priority = 1)
 
     invisible(NULL)
   })

@@ -17,6 +17,11 @@
   backdrop-filter: blur(6px);
 }
 
+@media (max-height: 480px) {
+  .chat-search-overlay { padding: 6px; overflow-y: auto; }
+  .chat-search-overlay .chat-search-modal { max-height: none; min-height: 280px; }
+}
+
 .chat-search-overlay.active {
   display: flex;
 }

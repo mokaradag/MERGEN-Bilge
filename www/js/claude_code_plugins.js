@@ -61,6 +61,7 @@
         if (terminal) panel.boyutIzleyici.observe(terminal);
       }
     }
+    panel.tabIndex = -1;
     panel.classList.add('cc-popover-open');
     cip.setAttribute('aria-expanded', 'true');
     var ilk = panel.querySelector('.cc-model-tier-btn.active') || panel.querySelector('input[type="text"], button');
@@ -88,11 +89,18 @@
   });
 
   document.addEventListener('keydown', function(e) {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
     var acik = document.querySelector('.cc-popover.cc-popover-open');
     if (acik && acik.contains(e.target)) {
       e.preventDefault();
       paneliKapat(acik, true);
+    }
+  });
+
+  document.addEventListener('focusin', function(e) {
+    var panel = document.querySelector('.cc-popover-open');
+    if (panel && !panel.contains(e.target) && !e.target.closest('[data-cc-popover], .modal')) {
+      paneliKapat(panel, false);
     }
   });
 

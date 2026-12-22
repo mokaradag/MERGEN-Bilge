@@ -28,6 +28,21 @@
   env
 }
 
+test_that("ertelenen temizlik kirayı ve sonraki sahibin alanını korur", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "ilk"))
+  kok <- dirname(dirname(kira))
+  saveRDS(kira, paste0(kira, ".rds"))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 0L)
+  env$cc_release_runtime_lease(kira)
+  writeLines("sonraki", env$cc_runtime_owner_file(kok))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 0L)
+  writeLines("ilk", env$cc_runtime_owner_file(kok))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 1L)
+  expect_false(dir.exists(kok))
+})
+
 test_that("hazırlık isteği runtime kökünü ana süreçten taşır", {
   env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
   withr::local_options(stats::setNames(list(NULL), env$CC_RUNTIME_OWNER_BASE_OPTION))

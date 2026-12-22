@@ -284,65 +284,56 @@ window.extractMessageTextFromNode = function(node) {
     codeContainer.parentNode.replaceChild(pre, codeContainer);
   });
 
-  clone.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6, pre, tr').forEach(function(el) {
+  clone.querySelectorAll('input[type="checkbox"]').forEach(function(el) {
+    el.replaceWith(document.createTextNode(el.checked ? '[x] ' : '[ ] '));
+  });
+  clone.querySelectorAll('del, s, strike').forEach(function(el) {
+    el.prepend('~~');
+    el.append('~~');
+  });
+  clone.querySelectorAll('a[href]:not([aria-disabled="true"])').forEach(function(el) {
+    var adres = el.getAttribute('href').trim();
+    if (/^https?:\/\//i.test(adres) && el.hostname && el.textContent.trim() !== adres) el.append(' (' + adres + ')');
+  });
+  clone.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6, pre').forEach(function(el) {
     el.appendChild(document.createTextNode('\n'));
   });
-
-  var text = clone.textContent || '';
-
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  clone.querySelectorAll('table').forEach(function(table) {
+    table.textContent = Array.from(table.rows, function(row) {
+      return Array.from(row.cells, function(cell) { return cell.textContent.trim(); }).join('\t');
+    }).join('\n') + '\n';
+  });
+  var text = (clone.textContent || '').replace(/\r\n/g, '\n');
+  if (!clone.querySelector('pre')) text = text.replace(/\n{3,}/g, '\n\n');
+  return text.replace(/^[ \n]+|[ \n]+$/g, '');
 };
 
 // Mesajı mesaj kimliğine göre kopyala
 window.copyRenderedMessageById = function(messageId, btn) {
   var wrapper = document.getElementById('message_wrapper_' + messageId);
   var contentNode = wrapper ? wrapper.querySelector('.message-content') : document.getElementById(messageId);
-
-  if (!contentNode) {
-    if (window.showToast) showToast('Kopyalama başarısız oldu.', 'error');
-    return;
-  }
-
-  var text = window.extractMessageTextFromNode(contentNode);
-
-  if (!text) {
-    if (window.showToast) showToast('Kopyalama başarısız oldu.', 'error');
-    return;
-  }
-
-  window.writeTextToClipboard(text).then(function() {
-    if (window.showToast) showToast('İçerik panoya kopyalandı.', 'success');
-
-    if (btn) {
-      var i = btn.querySelector('i');
-      if (i) {
-        var eskiSinif = i.className;
-        i.className = 'fas fa-check';
-        setTimeout(function() {
-          i.className = eskiSinif;
-        }, 2000);
-      }
-    }
-  }).catch(function(err) {
-    console.error('[COPY_MESSAGE] Kopyalama hatası:', err);
-    if (window.showToast) showToast('Kopyalama başarısız oldu.', 'error');
-  });
+  window.copyMessageContent(btn, window.extractMessageTextFromNode(contentNode));
 };
 
 // Mesaj içeriğini panoya kopyala
 window.copyMessageContent = function(btn, content) {
+  if (!content || !content.trim()) {
+    if (window.showToast) showToast('Kopyalanacak içerik bulunamadı.', 'warning');
+    return;
+  }
   window.writeTextToClipboard(content).then(function() {
     if (window.showToast) showToast('İçerik panoya kopyalandı.', 'success');
-    const i = $(btn).find('i');
-    const c = i.attr('class');
-    i.removeClass().addClass('fas fa-check');
-    setTimeout(function() {
-      i.removeClass().addClass(c);
+    var icon = btn && btn.querySelector('i');
+    if (!icon) return;
+    if (!icon._kopyaZamani) icon._kopyaSinifi = icon.className;
+    clearTimeout(icon._kopyaZamani);
+    icon.className = 'fas fa-check';
+    icon._kopyaZamani = setTimeout(function() {
+      icon.className = icon._kopyaSinifi;
+      icon._kopyaZamani = null;
     }, 2000);
   }).catch(function(err) {
+    console.error('[COPY_MESSAGE] Kopyalama hatası:', err);
     if (window.showToast) showToast('Kopyalama başarısız oldu.', 'error');
   });
 };

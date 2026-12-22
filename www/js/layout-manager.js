@@ -246,6 +246,10 @@
     var pinned = root.classList.contains('mb-sidebar-rail');
     writePinned(pinned);
     applyPinned(pinned);
+    if (!pinned) {
+      if (document.activeElement === btn) btn.blur();
+      setPeek(false);
+    }
     notifyResize();
   });
 
@@ -270,7 +274,9 @@
   });
 
   document.addEventListener('keydown', function (event) {
-    if (!event.defaultPrevented && event.key === 'Escape' && root.classList.contains('mb-sidebar-peek')) {
+    if (!event.defaultPrevented && !event.isComposing && event.key === 'Escape' &&
+        root.classList.contains('mb-sidebar-peek') && !document.querySelector('.modal.in, .chat-search-overlay.active, #shortcuts_modal, .feedback-modal-overlay:not(.hidden)')) {
+      event.preventDefault();
       setPeek(false);
       if (inShellEdge(document.activeElement)) document.activeElement.blur();
     }

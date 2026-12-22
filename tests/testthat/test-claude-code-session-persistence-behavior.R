@@ -355,11 +355,24 @@ test_that("araç/indirme küçültme yalnızca güvenli metadata bırakır ve ke
 }
 
 test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
-  kayit <- .ccsp_fake_record()
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  for (ad in c("bounded_scan", "runtime_prepare")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", ad, ".R")),
+           encoding = "UTF-8", local = TRUE)
+  }
+  ortam <- environment()
+  environment(cc_session_hydration_plan) <- ortam
+  kok <- file.path(cc_runtime_user_dir(7L), "run_oturum")
+  dir.create(file.path(kok, "metadata"), recursive = TRUE)
+  kayit <- .ccsp_fake_record(runtime_dir = kok)
+  uygun <- function(id, var) cc_session_hydration_plan(kayit, user_id = id, dir_exists_fn = var)
+  expect_false(uygun(8L, function(p) TRUE)$resume$ok)
+  expect_false(uygun(7L, function(p) identical(p, kok))$resume$ok)
+  expect_false(uygun(7L, function(p) !identical(p, kok))$resume$ok)
 
   arac_html_args <- NULL
   plan <- cc_session_hydration_plan(
-    kayit,
+    kayit, user_id = 7L,
     format_output_fn = function(x) paste0("<div class='fmt'>", htmltools::htmlEscape(x), "</div>"),
     tool_uses_html_fn = function(araclar) {
       arac_html_args <<- araclar
@@ -373,7 +386,7 @@ test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
   # Resume: CLI kimliği + var olan runtime dizini -> uygun
   expect_true(plan$resume$ok)
   expect_identical(plan$resume$cli_session_id, "cli-1")
-  expect_identical(plan$resume$runtime_workdir, "C:/tmp/rt")
+  expect_identical(plan$resume$runtime_workdir, kok)
   expect_identical(plan$workdir_restore, "C:/proje")
   expect_identical(plan$warnings, character(0))
   expect_identical(plan$title, "Türkçe oturum başlığı")

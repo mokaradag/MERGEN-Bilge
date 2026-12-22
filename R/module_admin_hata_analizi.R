@@ -255,7 +255,7 @@ adminHataAnaliziServer <- function(id) {
         })
         o_label <- ifelse(o %in% names(oncelik_cevirisi), oncelik_cevirisi[o], o)
         o_renk <- if (o %in% names(oncelik_renkler)) unname(oncelik_renkler[o]) else admin_grafik_renk$diger
-        hc <- hc %>% highcharter::hc_add_series(name = o_label, data = as.list(counts), color = o_renk)
+        hc <- hc %>% highcharter::hc_add_series(name = o_label, data = as.list(counts), color = o_renk, fillOpacity = 0.75)
       }
 
       hc

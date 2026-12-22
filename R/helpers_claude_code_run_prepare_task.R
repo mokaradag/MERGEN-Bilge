@@ -32,7 +32,7 @@ cc_run_prepare_worker_globals <- function(refresh = FALSE,
     "cc_prepare_run_prompt_note",
     "CC_RUNTIME_OWNER_BASE_OPTION",
     "cc_runtime_owner_file",
-    "cc_claim_runtime_ownership",
+    "cc_claim_runtime_ownership", "cc_runtime_handoff_eligible",
     "cc_runtime_ownership_is",
     "cc_acquire_reused_runtime_lease",
     "cc_discard_unadopted_runtime",
@@ -174,10 +174,7 @@ cc_claim_runtime_ownership <- function(runtime_workdir, request_id, handoff = NU
   yol <- cc_runtime_owner_file(runtime_workdir)
   if (!nzchar(yol)) return("")
   if (!is.null(handoff)) {
-    if (!dir.exists(dirname(yol)) || cc_path_is_reparse_link(runtime_workdir) ||
-        cc_path_is_reparse_link(dirname(yol)) || cc_path_is_reparse_link(dirname(runtime_workdir)) ||
-        !identical(.cc_scan_key(.cc_scan_norm(dirname(runtime_workdir))),
-                   .cc_scan_key(.cc_scan_norm(cc_runtime_user_dir(handoff$user_id))))) return("")
+    if (!cc_runtime_handoff_eligible(runtime_workdir, handoff$user_id)) return("")
   } else dir.create(dirname(yol), recursive = TRUE, showWarnings = FALSE)
 
   ok <- cc_with_runtime_cleanup_lock(runtime_workdir, fallback = FALSE, attempts = 1L, {
@@ -261,7 +258,7 @@ cc_reserve_fresh_runtime <- function(request) {
       dir.create(dirname(lease), showWarnings = FALSE)
       writeLines(request$request_id, cc_runtime_owner_file(root), useBytes = TRUE)
       if (!is.null(request$lease_journal)) saveRDS(lease, request$lease_journal)
-      if (!isTRUE(cc_bind_runtime_lease(lease))) stop("Çalışma kirası alınamadı.")
+      if (!isTRUE(cc_bind_runtime_lease(lease, preparing = TRUE))) stop("Çalışma kirası alınamadı.")
       TRUE
     }, error = function(e) {
       unlink(root, recursive = TRUE, force = TRUE, expand = FALSE)
@@ -293,7 +290,7 @@ cc_acquire_reused_runtime_lease <- function(existing_runtime_workdir,
       stop("Runtime hâlâ başka bir çalıştırmaya ait; lease devralınamaz.", call. = FALSE)
     dir.create(metadata_dir, recursive = TRUE, showWarnings = FALSE)
     if (!is.null(lease_journal) && !file.exists(lease_journal)) saveRDS(lease, lease_journal)
-    isTRUE(cc_bind_runtime_lease(lease))
+    isTRUE(cc_bind_runtime_lease(lease, preparing = TRUE))
   })
 
   if (length(olustu) != 1L || is.na(olustu)) {
@@ -463,8 +460,8 @@ cc_prepare_run_workspace <- function(request) {
   snapshot_scan <- attr(snapshot, "scan", exact = TRUE)
 
   if (mirrored && (!nzchar(runtime_lease) ||
-      !identical(normalizePath(dirname(dirname(runtime_lease)), winslash = "/"),
-                 normalizePath(runtime_workdir, winslash = "/")))) {
+      !identical(.cc_scan_key(.cc_scan_norm(dirname(dirname(runtime_lease)))),
+                 .cc_scan_key(.cc_scan_norm(runtime_workdir))))) {
     stop("Hazırlanan çalışma alanı kirayla eşleşmiyor.", call. = FALSE)
   }
   if (!mirrored && nzchar(runtime_lease)) {

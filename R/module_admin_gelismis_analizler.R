@@ -192,6 +192,8 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
     if (nrow(data) == 0) return(highcharter::highchart())
 
     bucket_order <- c("1-2 mesaj", "3-5 mesaj", "6-10 mesaj", "11-20 mesaj", "20+ mesaj")
+    shiny::validate(shiny::need(all(data$length_bucket %in% bucket_order) &&
+      all(is.finite(data$chat_count) & data$chat_count >= 0), "Söyleşi dağılımı verileri eksik."))
     adet <- vapply(bucket_order, function(k) sum(as.numeric(data$chat_count[data$length_bucket == k])), numeric(1))
     if (sum(adet) == 0) return(highcharter::highchart())
     oran <- round(100 * adet / sum(adet), 1)

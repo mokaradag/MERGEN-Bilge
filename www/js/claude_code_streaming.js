@@ -518,12 +518,12 @@
           // HTML ile değiştir. Böylece sayaç gerçek tool_use sayısını yansıtır.
           var odak = document.activeElement;
           var secici = '';
-          var sira = -1;
+          var aracKimligi = null;
           if (existingSection && existingSection.contains(odak)) {
             if (odak.matches('.cc-shell-visibility-toggle')) secici = '.cc-shell-visibility-toggle';
             else if (odak.matches('.cc-tool-toggle-all')) secici = '.cc-tool-toggle-all';
             else if (odak.matches('.cc-tool-header')) {
-              sira = Array.prototype.indexOf.call(existingSection.querySelectorAll('.cc-tool-header'), odak);
+              aracKimligi = odak.closest('.cc-tool-block').getAttribute('data-tool-id') || '';
             }
           }
           if (existingSection) existingSection.remove();
@@ -540,9 +540,12 @@
               streamingMsg.appendChild(newSection);
             }
             kabukGorunumunuGuncelle(newSection);
-            if (secici || sira >= 0) {
-              var hedef = secici ? newSection.querySelector(secici) : newSection.querySelectorAll('.cc-tool-header')[sira];
-              if (!hedef || hedef.tabIndex < 0) hedef = newSection.querySelector('.cc-tool-toggle-all');
+            if (secici || aracKimligi !== null) {
+              var blok = findToolBlockById(newSection, aracKimligi);
+              var hedef = secici ? newSection.querySelector(secici) : blok && blok.querySelector('.cc-tool-header');
+              if (!hedef || hedef.tabIndex < 0 || !hedef.getClientRects().length) {
+                hedef = newSection.querySelector('.cc-shell-visibility-toggle');
+              }
               if (hedef) hedef.focus();
             }
           }
@@ -564,6 +567,10 @@
         if (body) {
           body.innerHTML = fixHtmlMojibake(data.finalContent);
           body.removeAttribute('data-raw-text');
+          if (body.querySelector('.cc-generated-files') && !window.extractMessageTextFromNode(body).trim()) {
+            var kopyala = streamingMsg.querySelector('[data-cc-eylem="kopyala"]');
+            if (kopyala) kopyala.remove();
+          }
         }
       }
 
@@ -685,7 +692,7 @@
   function scrollToBottom(target) {
     var wrapper = target.closest('.cc-output-wrapper');
     if (wrapper) {
-      if (target.contains(document.activeElement) && document.activeElement.closest('.cc-tool-section')) return;
+      if (target.contains(document.activeElement)) return;
       wrapper.scrollTop = wrapper.scrollHeight;
     }
   }

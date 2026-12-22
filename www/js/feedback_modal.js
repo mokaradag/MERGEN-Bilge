@@ -6,6 +6,7 @@ Shiny.addCustomMessageHandler('feedbackVisibility', function(data) {
   if (!panel || panel.classList.contains('hidden') !== data.open) return;
   panel.classList.toggle('hidden', !data.open);
   if (data.open) {
+    panel.tabIndex = -1;
     panel.acan = document.activeElement;
     panel.querySelector('.feedback-close-btn').focus();
   } else {
@@ -22,8 +23,10 @@ $(document).on('keydown', '.feedback-modal-overlay', function(e) {
     e.stopPropagation();
     if (!e.originalEvent?.repeat) kapat.click();
   } else if (e.key === 'Tab') {
-    const son = this.querySelector('.btn-feedback-submit');
-    if (e.target === (e.shiftKey ? kapat : son)) {
+    const odaklar = Array.from(this.querySelectorAll('button, input, textarea, select, a[href], [tabindex="0"]'))
+      .filter(d => d.tabIndex >= 0 && !d.disabled && d.getClientRects().length);
+    const son = odaklar[odaklar.length - 1] || kapat;
+    if (e.target === this || e.target === (e.shiftKey ? kapat : son)) {
       e.preventDefault();
       (e.shiftKey ? son : kapat).focus();
     }

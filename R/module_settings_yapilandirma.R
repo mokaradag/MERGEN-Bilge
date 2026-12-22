@@ -244,11 +244,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
       current_temp <- temp_image_quality_hd()
       if (!identical(settings$image_quality_hd, current_temp)) {
         temp_image_quality_hd(settings$image_quality_hd)
-        if (isTRUE(settings$image_quality_hd)) {
-          shinyjs::runjs(sprintf("$('#%s').prop('checked', true);", ns("image_quality_hd")))
-        } else {
-          shinyjs::runjs(sprintf("$('#%s').prop('checked', false);", ns("image_quality_hd")))
-        }
+        updateCheckboxInput(session, "image_quality_hd", value = isTRUE(settings$image_quality_hd))
       }
     }, ignoreInit = TRUE)
 
@@ -272,11 +268,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
       current_temp <- temp_analysis_deep_thinking()
       if (!identical(settings$analysis_deep_thinking, current_temp)) {
         temp_analysis_deep_thinking(settings$analysis_deep_thinking)
-        if (isTRUE(settings$analysis_deep_thinking)) {
-          shinyjs::runjs(sprintf("$('#%s').prop('checked', true);", ns("analysis_deep_thinking")))
-        } else {
-          shinyjs::runjs(sprintf("$('#%s').prop('checked', false);", ns("analysis_deep_thinking")))
-        }
+        updateCheckboxInput(session, "analysis_deep_thinking", value = isTRUE(settings$analysis_deep_thinking))
       }
     }, ignoreInit = TRUE)
 
@@ -334,6 +326,19 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
     lapply(ANALYSIS_TOOLS, function(tool_name) {
       observeEvent(input[[tool_name]], {
         settings[[tool_name]] <- isTRUE(input[[tool_name]])
+        # Görsel modeli yalnız kendi aracı etkinken geçerlidir.
+        if ((tool_name == "enable_image_tools" && !isTRUE(input[[tool_name]])) ||
+            (tool_name != "enable_image_tools" && isTRUE(input[[tool_name]]))) {
+          if (identical(settings$model_selection, Sys.getenv("IMAGE_GEN_MODEL", "FLUX.2-dev"))) {
+            sohbet <- unname(api_config$local_models[1])
+            if (length(sohbet) && !is.na(sohbet) && nzchar(sohbet)) {
+              settings$model_selection <- sohbet
+              temp_model_selection(sohbet)
+              updateSelectInput(session, "model_selection", selected = sohbet)
+              session$sendCustomMessage("saveSettings", list(model_selection = sohbet))
+            }
+          }
+        }
 
         if (isTRUE(input[[tool_name]])) {
           # Diğer araçları devre dışı bırak
@@ -352,38 +357,15 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
 
           # Aktif araca bağlı modeli merkezi kayıttan çöz ve uygula (Langflow
           # araçlarında yerel model değişimi yapılmaz).
-          if (!isTRUE(tool_is_langflow)) {
+          if (!tool_is_langflow && tool_name != "enable_image_tools") {
             resolved_tool_model <- resolve_tool_model_for_flag(
-              tool_name,
-              fallback_model = isolate(settings$model_selection)
+              tool_name, fallback_model = isolate(settings$model_selection)
             )
-
             if (!is.null(resolved_tool_model) && nzchar(resolved_tool_model)) {
               settings$model_selection <- resolved_tool_model
               temp_model_selection(resolved_tool_model)
               updateSelectInput(session, "model_selection", selected = resolved_tool_model)
               session$sendCustomMessage("saveSettings", list(model_selection = resolved_tool_model))
-            }
-          } else {
-            # Langflow araçları yerel model taşımaz; bu yüzden yukarıdaki model
-            # çözümlemesi atlanır. Ancak Görsel Uzmanı'ndan geçişte model_selection
-            # hâlâ görsel modeli (IMAGE_GEN_MODEL) olabilir. Langflow
-            # aracı sonradan kapatıldığında (veya yeni söyleşi araçları temizlediğinde)
-            # normal yerel-LLM gönderimi bu geçersiz görsel modelini kullanıp sohbet
-            # uç noktasını hatalı model ile çağırmasın diye, görsel modeli seçiliyse
-            # geçerli bir varsayılan sohbet modeline geri dönülür.
-            image_model <- Sys.getenv("IMAGE_GEN_MODEL", "FLUX.2-dev")
-            current_model <- as.character(isolate(settings$model_selection) %||% "")[1]
-            if (identical(current_model, image_model)) {
-              fallback_chat_model <- api_config$local_models[1]
-              if (length(fallback_chat_model) &&
-                  !is.na(fallback_chat_model) &&
-                  nzchar(fallback_chat_model)) {
-                settings$model_selection <- fallback_chat_model
-                temp_model_selection(fallback_chat_model)
-                updateSelectInput(session, "model_selection", selected = fallback_chat_model)
-                session$sendCustomMessage("saveSettings", list(model_selection = fallback_chat_model))
-              }
             }
           }
 

@@ -1187,7 +1187,7 @@ test_that("hazır doküman çalıştırması varsayılan domain olmadan bildirim
   env$cc_send_run_stage <- function(...) TRUE
   env$cc_bind_runtime_lease <- env$cc_release_runtime_lease <- function(...) NULL
   env$cc_persist_session_begin <- function(...) NULL
-  env$cc_handle_document_summary_run <- function(...) started <<- started + 1L
+  env$cc_handle_document_summary_run <- function(...) { started <<- started + 1L; TRUE }
   rv <- new.env()
   session <- list(token = "test", isClosed = function() FALSE,
     sendNotification = function(...) stop("websocket kapandı"))
@@ -1196,6 +1196,24 @@ test_that("hazır doküman çalıştırması varsayılan domain olmadan bildirim
     text_sidecars_ready = TRUE, prepared_files = list("dosya")))
   expect_true(shiny::withReactiveDomain(NULL, env$cc_start_streaming_run(ctx, prep)))
   expect_identical(started, 1L)
+  env$cc_handle_document_summary_run <- function(...) FALSE
+  expect_false(shiny::withReactiveDomain(NULL, env$cc_start_streaming_run(ctx, prep)))
+})
+
+test_that("süreç başlatılamazsa kayıt ve canlı bildirim aynı güvenli iletiyi taşır", {
+  env <- .cc_dispatch_env()
+  env$cc_send_run_stage <- env$cc_persist_session_begin <- env$cc_release_runtime_lease <- function(...) NULL
+  env$cc_policy_build_cli_args <- function(...) character()
+  env$resolve_claude_code_execution_model <- function(...) list(allow_run = TRUE, model = "model")
+  env$build_processx_command <- function(...) stop("İç dizin C:/özel/uygulama")
+  kayit <- bildirim <- NULL
+  env$cc_persist_run_result <- function(final_output, ...) kayit <<- final_output
+  env$cc_fail_run_preparation <- function(ctx, mesaj) bildirim <<- mesaj
+  ctx <- list(session = list(token = "test"), ns = identity, rv = new.env(), run_request_id = "ilk",
+              model = "model", workdir = tempdir(), prompt = "oku")
+  expect_false(env$cc_start_streaming_run(ctx, list()))
+  expect_identical(kayit, env$CC_RUN_START_FAILED_MESSAGE)
+  expect_identical(bildirim, kayit)
 })
 
 test_that("çıktı isteği kurulurken hata pending sahiplik veya kira bırakmaz", {
@@ -1286,7 +1304,9 @@ test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni a
   env$cc_start_streaming_run <- function(...) FALSE
   env$cc_persist_run_result <- function(...) NULL
   session <- list(token = "test", userData = new.env(), sendCustomMessage = function(...) NULL)
-  for (durum in c("iptal", "gec", "engel", "ret")) {
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_output_sync.R"),
+         encoding = "UTF-8", local = env)
+  for (durum in c("iptal", "gec", "engel", "ret", "dolu", "zaman")) {
     rv <- new.env()
     rv$is_running <- TRUE
     rv$active_request_id <- durum
@@ -1294,6 +1314,8 @@ test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni a
     env$tracked_future_promise <- function(globals, task_fn, cancel_check, ...) {
       if (is.null(globals$istek)) {
         expect_true(cancel_check())
+        if (durum == "dolu") stop("Kuyruk dolu")
+        if (durum == "zaman") return(promises::promise_reject(simpleError("Kuyruk süresi doldu")))
         environment(task_fn) <- list2env(globals, parent = env)
         return(promises::promise_resolve(task_fn()))
       }
@@ -1308,6 +1330,10 @@ test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni a
     expect_true(env$cc_dispatch_run_preparation(ctx))
     expect_true(dir.exists(kok))
     for (i in 1:30) later::run_now(0)
+    if (durum %in% c("dolu", "zaman")) {
+      expect_true(dir.exists(kok))
+      expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, max_age_sec = 86400), 1L)
+    }
     expect_false(dir.exists(kok), info = durum)
     if (durum %in% c("iptal", "gec")) expect_identical(rv$active_request_id, "yeni")
   }

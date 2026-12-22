@@ -48,7 +48,7 @@ cc_create_workbench_session_api <- function(session,
     }
 
     plan <- cc_session_hydration_plan(
-      kayit,
+      kayit, user_id = user_check$user_id,
       format_output_fn = format_claude_code_output
     )
 

@@ -56,6 +56,18 @@ cc_runtime_user_dir <- function(user_id = NULL) {
   )
 }
 
+# Geçmiş ve canlı devir aynı süreç ve kullanıcı kökünü gerektirir.
+cc_runtime_handoff_eligible <- function(root, user_id) {
+  parent <- cc_runtime_user_dir(user_id)
+  metadata <- file.path(root, "metadata")
+  startsWith(.cc_scan_key(basename(root)), "run_") && dir.exists(parent) && dir.exists(metadata) &&
+    !dir.exists(file.path(metadata, "runtime-owner")) &&
+    identical(.cc_scan_key(.cc_scan_norm(dirname(root))), .cc_scan_key(.cc_scan_norm(parent))) &&
+    !cc_path_is_reparse_link(cc_runtime_base_dir()) && !cc_path_is_reparse_link(parent) &&
+    !cc_path_is_reparse_link(root) && !cc_path_is_reparse_link(metadata) &&
+    !cc_path_is_reparse_link(file.path(metadata, "runtime-owner"))
+}
+
 #' İzole runtime çalışma alanı düzenini hesapla
 #'
 #' @param user_id Kullanıcı kimliği

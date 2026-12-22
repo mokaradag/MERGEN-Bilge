@@ -128,6 +128,7 @@ $(document).ready(function() {
   $(document).on('keydown', CHAT_INPUT_SELECTOR, function(e) {
     if (e.isDefaultPrevented() || e.originalEvent?.isComposing || e.which === 229) return;
     if (e.key !== 'Escape' && (e.key !== 'Enter' || e.shiftKey)) return;
+    if (e.key === 'Escape' && document.documentElement.classList.contains('mb-sidebar-peek')) return;
     e.preventDefault();
     if (e.originalEvent?.repeat || $('.modal:visible, [aria-modal="true"]:visible').length) return;
     if (e.key === 'Enter') sendPromptFromInput(this);
@@ -136,9 +137,9 @@ $(document).ready(function() {
 
   // Global kısayollar
   $(document).on('keydown', function(e) {
-    if (e.isDefaultPrevented() || e.originalEvent?.isComposing || e.originalEvent?.repeat) return;
+    if (e.isDefaultPrevented() || e.originalEvent?.isComposing) return;
     const key = (e.key || '').toLowerCase();
-    if (key !== 'pageup' && key !== 'pagedown' && !(e.ctrlKey && e.altKey)) return;
+    if (key !== 'pageup' && key !== 'pagedown' && (e.originalEvent?.repeat || !(e.ctrlKey && e.altKey))) return;
     if ($('.modal:visible, [aria-modal="true"]:visible').length) return;
 
     if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && key === 'n') {

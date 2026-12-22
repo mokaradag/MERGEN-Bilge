@@ -228,11 +228,16 @@
       baslikEl.insertAdjacentHTML('beforeend', eylemCubugu(data.type === 'user' ? 'user' : 'assistant'));
     }
 
+    if (msgDiv.querySelector('.cc-generated-files') &&
+        !window.extractMessageTextFromNode(msgDiv.querySelector('.cc-message-body')).trim()) {
+      var kopyala = msgDiv.querySelector('[data-cc-eylem="kopyala"]');
+      if (kopyala) kopyala.remove();
+    }
     target.appendChild(msgDiv);
 
     // Otomatik kaydır
     var wrapper = target.closest('.cc-output-wrapper');
-    if (wrapper) {
+    if (wrapper && !target.contains(document.activeElement)) {
       wrapper.scrollTop = wrapper.scrollHeight;
     }
   }
@@ -478,6 +483,10 @@
   // KLAVYE KISAYOLLARI VE DÜĞME TIKLAMA YÖNETİMİ
   // -------------------------------------------------------------------------
 
+  function taslakDegisti() {
+    delete this._ccGonderilen;
+  }
+
   // Çalıştır düğmesine tıklanmadan önce prompt değerini Shiny'ye gönder
   document.addEventListener('click', function(e) {
     var runBtn = e.target.closest('.cc-run-btn');
@@ -503,6 +512,8 @@
         if (textarea) {
           var ns = textarea.id.replace(/prompt_input$/, '');
           var inputId = ns + 'prompt_value';
+          textarea._ccGonderilen = textarea.value;
+          textarea.addEventListener('input', taslakDegisti, { once: true });
           Shiny.setInputValue(inputId, textarea.value || '', {priority: 'event'});
         }
       }
@@ -511,6 +522,10 @@
 
   // Ctrl+Enter veya Shift+Enter ile gönder
   document.addEventListener('keydown', function(e) {
+    if (e.repeat && e.key === 'Enter' && e.target.matches('.cc-msg-action, .cc-run-btn, .cc-prompt-input')) {
+      e.preventDefault();
+      return;
+    }
     // Araç satırları ve başlık düğmeleri klavyeyle de açılır/kapanır.
     if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches &&
         e.target.matches('.cc-tool-section [role="button"]')) {

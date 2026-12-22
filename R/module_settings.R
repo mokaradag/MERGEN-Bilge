@@ -21,7 +21,7 @@ settingsInit <- function(session, parent_session = NULL) {
   # save_all_settings()'in eski bir tema değerini yanlışlıkla localStorage'a
   # geri yazmasını engeller.
   settings <- reactiveValues(
-    model_selection         = api_config$local_models[1],
+    model_selection         = unname(api_config$local_models[1]),
     selected_character      = CHARACTER_DEFAULT_ID,
     theme                   = "dark",
     enable_animations       = TRUE,
@@ -80,9 +80,30 @@ settingsInit <- function(session, parent_session = NULL) {
     session$sendCustomMessage("loadSettings", list())
   }, once = TRUE)
 
+  sohbet_ayarlarini_esitle <- function() {
+    # Görsel ayarlarını Ana Söyleşi sayfasına senkronize et
+    session$sendCustomMessage("syncImageSettingsToChat", list(
+      size = settings$image_size,
+      quality_hd = isTRUE(settings$image_quality_hd)
+    ))
+
+    # Özetleme ayarlarını Ana Söyleşi sayfasına senkronize et
+    session$sendCustomMessage("syncSummarySettingsToChat", list(
+      detail_level = settings$summary_detail_level,
+      focus_mode = settings$summary_focus_mode
+    ))
+
+    # Analiz ayarlarını Ana Söyleşi sayfasına senkronize et
+    session$sendCustomMessage("syncAnalysisSettingsToChat", list(
+      deep_thinking = isTRUE(settings$analysis_deep_thinking),
+      detail_level = settings$analysis_detail_level
+    ))
+  }
+
   # ---- Yüklenen ayarları işle ----
   observeEvent(session$input$loaded_settings, {
     req(session$input$loaded_settings)
+    if (isTRUE(session$userData$settings_reset)) return()
     loaded <- session$input$loaded_settings
 
     # --- Kişiselleştirme ayarlarını yükle ---
@@ -254,6 +275,7 @@ settingsInit <- function(session, parent_session = NULL) {
     if (!is.null(loaded$coding_deep_level) && loaded$coding_deep_level %in% c("low", "high")) {
       settings$coding_deep_level <- loaded$coding_deep_level
     }
+    sohbet_ayarlarini_esitle()
   }, ignoreInit = TRUE, once = TRUE)
 
   # ---- Süreç Yönetimi akış seçimi kalıcılığı ----
@@ -380,27 +402,12 @@ settingsInit <- function(session, parent_session = NULL) {
                 settings$summary_detail_level, settings$summary_focus_mode,
                 settings$analysis_deep_thinking, settings$analysis_detail_level))
 
-    # Görsel ayarlarını Ana Söyleşi sayfasına senkronize et
-    session$sendCustomMessage("syncImageSettingsToChat", list(
-      size = settings$image_size,
-      quality_hd = isTRUE(settings$image_quality_hd)
-    ))
-
-    # Özetleme ayarlarını Ana Söyleşi sayfasına senkronize et
-    session$sendCustomMessage("syncSummarySettingsToChat", list(
-      detail_level = settings$summary_detail_level,
-      focus_mode = settings$summary_focus_mode
-    ))
-
-    # Analiz ayarlarını Ana Söyleşi sayfasına senkronize et
-    session$sendCustomMessage("syncAnalysisSettingsToChat", list(
-      deep_thinking = isTRUE(settings$analysis_deep_thinking),
-      detail_level = settings$analysis_detail_level
-    ))
+    sohbet_ayarlarini_esitle()
 
     # localStorage'a kaydet
     to_save <- reactiveValuesToList(settings)
-    to_save$experience_mode        <- settings$experience_mode
+    # Şerit değişikliği tek başına ilk mod seçimi sayılmaz.
+    if (!explicitly_clicked) to_save$experience_mode <- NULL
     # Tema: settings$theme istemci olaylarıyla zaten senkronize. Yine de
     # geçersiz değerleri ayıklayıp saveSettings içine yalnızca onaylı
     # değerleri yaz. Belirsiz/eksik durumda anahtarı tamamen atla; bu
@@ -435,8 +442,9 @@ settingsInit <- function(session, parent_session = NULL) {
 
   # ---- Sıfırla (her iki alt sekmeden tetiklenebilir) ----
   reset_all_settings <- function() {
+    session$userData$settings_reset <- TRUE
     bekleyen_muzik(NULL)
-    default_model <- api_config$local_models[1]
+    default_model <- unname(api_config$local_models[1])
 
     # Tüm ayarları varsayılana döndür
     settings$model_selection          <- default_model
@@ -486,6 +494,7 @@ settingsInit <- function(session, parent_session = NULL) {
     # Kişiselleştirme geçici değerlerini sıfırla
     kisisel$temp_selected_character(CHARACTER_DEFAULT_ID)
     kisisel$temp_experience_mode("odak")
+    kisisel$mode_was_clicked(FALSE)
     kisisel$update_character_display(CHARACTER_DEFAULT_ID)
     session$sendCustomMessage("updateSettingsMode", list(mode = "odak"))
 
@@ -503,18 +512,7 @@ settingsInit <- function(session, parent_session = NULL) {
     session$sendCustomMessage("toggleMusic", list(enabled = FALSE))
 
     # Ana Söyleşi'deki kontrolleri sıfırla
-    session$sendCustomMessage("syncImageSettingsToChat", list(
-      size = "1024x1024",
-      quality_hd = FALSE
-    ))
-    session$sendCustomMessage("syncSummarySettingsToChat", list(
-      detail_level = "standard",
-      focus_mode = "general"
-    ))
-    session$sendCustomMessage("syncAnalysisSettingsToChat", list(
-      deep_thinking = FALSE,
-      detail_level = "standart"
-    ))
+    sohbet_ayarlarini_esitle()
     session$sendCustomMessage("toggleAnalysisMode", list(active = FALSE))
     # Diğer tüm araç modlarını da kapat ki sohbet içi kontroller (Excel/Kod
     # Derin Düşünme, özetleme, görsel) ve merkezi model seçim kilidi serbest kalsın.

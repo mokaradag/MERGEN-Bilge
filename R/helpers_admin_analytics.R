@@ -210,7 +210,7 @@ admin_hc_sade <- function(hc) {
     o$series <- lapply(o$series, function(s) {
       if (length(s$data) == 1L) s$marker$enabled <- TRUE
       # Highcharts 9, CSS değişkenine alfa uygulayamaz; saydamlığı tarayıcı çözer.
-      if (!is.null(s$fillOpacity) && is.null(s$fillColor) && isTRUE(s$color %in% admin_grafik_renk$seri)) {
+      if (!is.null(s$fillOpacity) && is.null(s$fillColor) && isTRUE(s$color %in% c(admin_grafik_renk$seri, admin_grafik_renk$rampa, admin_grafik_renk$diger))) {
         oran <- format(100 * s$fillOpacity, decimal.mark = ".", trim = TRUE)
         s$fillColor <- sprintf("color-mix(in srgb, %s %s%%, transparent)", s$color, oran)
         s$fillOpacity <- NULL

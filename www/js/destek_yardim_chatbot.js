@@ -186,13 +186,15 @@ function destekChatbotTemizle(nsPrefix) {
   if (!container) return;
 
   // Tüm mesajları kaldır; akış bir sonraki soruya kadar gizlenir
+  container.nesil = (container.nesil || 0) + 1;
+  destekChatbotDusunmeGizle(nsPrefix);
   container.innerHTML = '';
   destekChatbotAkisAc(container, false);
   var input = document.getElementById(nsPrefix + 'chatbot_input');
   if (input) input.focus();
 
   // Shiny'ye sohbet temizleme sinyali gönder
-  Shiny.setInputValue(nsPrefix + 'chatbot_temizle', Math.random(), {priority: 'event'});
+  Shiny.setInputValue(nsPrefix + 'chatbot_temizle', container.nesil, {priority: 'event'});
 }
 
 // ==============================================================================

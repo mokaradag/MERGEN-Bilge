@@ -487,7 +487,8 @@ cc_session_hydration_plan <- function(record,
                                       tool_uses_html_fn = NULL,
                                       downloads_html_fn = NULL,
                                       dir_exists_fn = dir.exists,
-                                      file_exists_fn = file.exists) {
+                                      file_exists_fn = file.exists,
+                                      user_id = NULL) {
   bos_plan <- list(
     messages = list(),
     conversation_context = list(),
@@ -517,11 +518,13 @@ cc_session_hydration_plan <- function(record,
   # bağlıdır. Klasör silinmiş/erişilemezse resume denemek "No conversation
   # found with session ID" hatası üretir; bu durumda geçmiş görünür kalır
   # ama CLI oturumu taze başlar.
-  etkin_calisma_dizini <- if (nzchar(runtime_dir)) runtime_dir else workdir
-
-  resume_ok <- nzchar(cli_id) &&
-    nzchar(etkin_calisma_dizini) &&
-    isTRUE(.cc_persist_try(dir_exists_fn(etkin_calisma_dizini), fallback = FALSE))
+  workdir_aday <- if (nzchar(source_dir)) source_dir else workdir
+  proje_var <- nzchar(workdir_aday) &&
+    isTRUE(.cc_persist_try(dir_exists_fn(workdir_aday), fallback = FALSE))
+  workdir_restore <- if (proje_var) workdir_aday else NULL
+  resume_ok <- nzchar(cli_id) && proje_var && (!nzchar(runtime_dir) ||
+    (isTRUE(.cc_persist_try(dir_exists_fn(runtime_dir), fallback = FALSE)) &&
+      !is.null(user_id) && cc_runtime_handoff_eligible(runtime_dir, user_id)))
 
   resume <- list(
     ok = isTRUE(resume_ok),
@@ -537,30 +540,10 @@ cc_session_hydration_plan <- function(record,
     }
   )
 
-  if (nzchar(cli_id) && !isTRUE(resume_ok)) {
-    uyarilar <- c(
-      uyarilar,
-      paste(
-        "Oturumun çalışma dizini artık erişilebilir değil;",
-        "geçmiş görüntülenecek ancak takip soruları yeni bir CLI oturumu başlatacak."
-      )
-    )
-  }
-
-  # --- Workdir geri yükleme --------------------------------------------------
-  workdir_aday <- if (nzchar(source_dir)) source_dir else workdir
-  workdir_restore <- NULL
-
-  if (nzchar(workdir_aday)) {
-    if (isTRUE(.cc_persist_try(dir_exists_fn(workdir_aday), fallback = FALSE))) {
-      workdir_restore <- workdir_aday
-    } else {
-      uyarilar <- c(
-        uyarilar,
-        paste0("Proje dizini bulunamadı: ", workdir_aday,
-               " - mevcut dizin korunuyor.")
-      )
-    }
+  if (!proje_var) {
+    uyarilar <- "Proje dizini bulunamadı. Yalnızca geçmiş görüntülenebilir. Klasörü geri getirip oturumu yeniden açın veya yeni oturum başlatın."
+  } else if (nzchar(cli_id) && !resume_ok) {
+    uyarilar <- "Önceki çalışma alanı kullanılamıyor. Geçmiş korunur, takip soruları yeni bir CLI oturumu başlatacak."
   }
 
   # --- Mesaj yeniden oynatma planı -------------------------------------------
@@ -675,7 +658,8 @@ cc_session_hydration_plan <- function(record,
 # fiziksel olarak hala var olan dosyalar için kart üretir.
 .cc_hydrate_downloads_html <- function(downloads_json,
                                        downloads_html_fn = NULL,
-                                       file_exists_fn = file.exists) {
+                                       file_exists_fn = file.exists,
+                                      user_id = NULL) {
   json_metin <- .cc_persist_chr(downloads_json)
   if (!nzchar(json_metin) || identical(json_metin, "[]")) {
     return("")

@@ -87,6 +87,7 @@ async function testPromptIsolation() {
     listeners.filter(x => x.event === e.type && x.selector && x.selector.includes('#user_input')).forEach(x => x.fn.call(input, e));
   } };
   const doc = {
+    documentElement: { classList: { contains: x => classes.has(x) } },
     querySelector: selector => selector.includes('#user_input') ? input : selector === '#send_stop_btn' ? send : null,
     addEventListener(event, fn) { listeners.push({ event, fn }); }
   };
@@ -117,6 +118,10 @@ async function testPromptIsolation() {
   acikPencere = true;
   for (const key of ['Enter', 'Escape']) input.dispatchEvent(new c.Event('keydown', { key }));
   acikPencere = false;
+  classes.add('mb-sidebar-peek');
+  input.dispatchEvent(new c.Event('keydown', { key: 'Escape' }));
+  classes.delete('mb-sidebar-peek');
+  assert.equal(input.value, 'Korunacak taslak', 'Kenar çubuğuna ait Escape taslağı temizlememeli');
   for (const originalEvent of [{ repeat: true }, { isComposing: true }]) {
     input.dispatchEvent(new c.Event('keydown', { key: 'Enter', originalEvent }));
   }

@@ -1573,3 +1573,40 @@ test_that("takip isteğinin kirası sahiplikle birlikte alınır ve işçi aynı
   env$cc_release_runtime_lease(kira)
   expect_true(dir.exists(kok))
 })
+
+test_that("geçersiz devir beklemeden yeni çalışmaya geçer ve yabancı kökü korur", {
+  env <- .cc_codex_review_env()
+  kok <- withr::local_tempdir()
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(kok, "claude_code_runtime"))
+  env$cc_runtime_owner_file <- function(x) file.path(x, "metadata", "runtime-owner")
+  env$.cc_codex_original_cc_dispatch_run_preparation <- function(ctx) {
+    expect_null(ctx$rv$cli_session_id)
+    expect_null(ctx$rv$active_runtime_workdir)
+    expect_identical(ctx$rv$conversation_context, "geçmiş")
+    TRUE
+  }
+  kaynak <- withr::local_tempdir()
+  yabanci <- file.path(withr::local_tempdir(), "claude_code_runtime", "user_7", "run_a")
+  dir.create(file.path(yabanci, "metadata"), recursive = TRUE)
+  for (yol in c(yabanci, file.path(env$cc_runtime_user_dir(7), "run_yok"),
+                file.path(yabanci, "document_support"))) {
+    rv <- new.env()
+    rv$conversation_context <- "geçmiş"
+    rv$active_runtime_source <- kaynak
+    rv$active_runtime_workdir <- yol
+    rv$cli_session_id <- "eski"
+    expect_true(env$cc_dispatch_run_preparation(list(rv = rv, workdir = kaynak,
+      user_id = 7L, run_request_id = "yeni")))
+  }
+  expect_true(dir.exists(yabanci))
+  expect_false(file.exists(env$cc_runtime_owner_file(yabanci)))
+})
+
+test_that("hazırlık işçisinin canlı kirası yaş nedeniyle toplanmaz", {
+  env <- .cc_codex_review_env()
+  kira <- withr::local_tempfile()
+  env$mergen_pid_status <- function(...) TRUE
+  expect_true(env$cc_bind_runtime_lease(kira, preparing = TRUE))
+  Sys.setFileTime(kira, Sys.time() - 30)
+  expect_false(env$cc_runtime_lease_reclaimable(kira, orphan_sec = 1))
+})

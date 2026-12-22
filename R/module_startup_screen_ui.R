@@ -231,7 +231,7 @@ createStartupScreenUI <- function() {
     id = "mb-mod-ekrani",
     class = "mb-mod-ekrani mb-lacivert-yuzey",
     hidden = "hidden",
-    role = "dialog",
+    role = "dialog", tabindex = "-1",
     `aria-modal` = "true",
     `aria-labelledby` = "mb-mod-baslik",
     `data-ozellikler` = jsonlite::toJSON(ozellik_haritasi, auto_unbox = FALSE),
@@ -267,6 +267,7 @@ createStartupScreenUI <- function() {
         tags$div(
           class = "mb-mod-eylem",
           tags$button(type = "button", class = "mb-mod-basla", "Başla"),
+          tags$button(type = "button", class = "mb-mod-gec", hidden = "hidden", "Kaydetmeden devam et"),
           tags$p(class = "mb-mod-not", role = "status", "Ayarlar'dan dilediğinizde değiştirebilirsiniz.")
         )
       ),

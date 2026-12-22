@@ -91,10 +91,10 @@ claudeCodeSessionsServer <- function(id,
 
       # Önce bütün süzülmüş küme okunur. Durum ve sayfa sınırı yalnız listeye aittir.
       sonuc <- tryCatch(with_db_transaction(function(conn) {
-        sayilar <- cc_db_count_sessions(
+        sayilar <- tryCatch(cc_db_count_sessions(
           user_id = user_check$user_id, query = input$filter_query,
           model = input$filter_model, conn = conn
-        )
+        ), error = function(e) NULL)
         liste <- cc_db_list_sessions(
           user_id = user_check$user_id, limit = rv$limit,
           include_deleted = tum_gorunumu || arsiv_gorunumu,
@@ -103,13 +103,12 @@ claudeCodeSessionsServer <- function(id,
           model = input$filter_model, sort = input$filter_sort %||% "last_activity",
           conn = conn
         )
-        if (!ncol(liste) || is.null(sayilar)) stop("Oturum görünümü okunamadı.")
+        if (!ncol(liste)) stop("Oturum görünümü okunamadı.")
         list(liste = liste, sayilar = sayilar)
       }), error = function(e) NULL)
 
       if (!refresh_guard$is_latest(refresh_id)) return(invisible(FALSE))
       if (is.null(sonuc)) {
-        rv$tables_available <- FALSE
         rv$sessions <- NULL
         rv$counts <- NULL
         return(invisible(FALSE))
@@ -227,6 +226,7 @@ claudeCodeSessionsServer <- function(id,
 
       df <- rv$sessions
       if (is.null(df)) {
+        if (isTRUE(rv$tables_available)) return(div(role = "alert", "Oturumlar okunamadı. Lütfen yenileyin."))
         return(div(
           class = "ccs-loading-state",
           icon("spinner", class = "fa-spin"),
@@ -294,7 +294,7 @@ claudeCodeSessionsServer <- function(id,
         return()
       }
 
-      plan <- cc_session_hydration_plan(kayit)
+      plan <- cc_session_hydration_plan(kayit, user_id = user_check$user_id)
       silinmis <- identical(
         suppressWarnings(as.integer(kayit$session$IsDeleted %||% 0L)),
         1L

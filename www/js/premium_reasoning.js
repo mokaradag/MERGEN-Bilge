@@ -553,18 +553,19 @@
 
   function fadeOutAndRemove(panel) {
     if (!panel) return;
+    panel.classList.remove("rp-live");
     panel.classList.add("rp-fading");
     setTimeout(function () {
       if (panel && panel.parentNode) {
         panel.parentNode.removeChild(panel);
       }
-      // Ön-kabukta bırakılmış host stilini temizle.
       var h = getHost();
-      if (h) h.classList.remove("rp-host");
+      if (h && !h.querySelector(".reasoning-panel.rp-live")) h.classList.remove("rp-host");
     }, 320);
   }
 
   function onError(payload) {
+    if (!payloadMatchesActiveRequest(payload)) return;
     stopTimer();
     stopSimulatedPhases();
     var panel = getActivePanel();

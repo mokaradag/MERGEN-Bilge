@@ -150,13 +150,18 @@
 
   document.addEventListener('click', function(e) {
     var menu = e.target && e.target.closest ? e.target.closest('.ccs-row-more') : null;
-    satirMenuleriniKapat(menu);
+    satirMenuleriniKapat(menu && e.target.closest('summary') ? menu : null);
+  });
+
+  document.addEventListener('focusin', function(e) {
+    satirMenuleriniKapat(e.target.closest('.ccs-row-more'));
   });
 
   document.addEventListener('keydown', function(e) {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
-    var acik = e.target.closest && e.target.closest('.ccs-row-more[open]');
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.body.classList.contains('modal-open')) return;
+    var acik = document.querySelector('.ccs-row-more[open]');
     if (!acik) return;
+    e.preventDefault();
     acik.removeAttribute('open');
     var ozet = acik.querySelector('summary');
     if (ozet) ozet.focus();

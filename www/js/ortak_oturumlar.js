@@ -146,6 +146,10 @@
     }
     // Çekmece açıkken ana sütuna tıklamak çekmeceyi kapatır.
     var acikOda = document.querySelector('.oo-oda-yerlesim.oo-cekmece-acik');
+    if (acikOda && hedef.closest('.oo-by-senaryo-btn')) {
+      ooCekmeceAyarla(acikOda, null, false);
+      acikOda.querySelector('.oo-composer-girdi')?.focus();
+    }
     if (acikOda && hedef.closest('.oo-oda-ana-panel') && !hedef.closest('.modal')) {
       ooCekmeceAyarla(acikOda, null, false);
     }
@@ -158,16 +162,20 @@
       return;
     }
     var oda = ev.target.closest('.oo-oda-yerlesim');
+    if (!oda && ev.target === document.body) {
+      var acik = document.querySelector('.oo-oda-menu.oo-menu-acik, .oo-oda-yerlesim.oo-cekmece-acik');
+      if (acik && acik.getClientRects().length) oda = acik.closest('.oo-oda-yerlesim');
+    }
     if (!oda) return;
     var menu = oda.querySelector('.oo-oda-menu.oo-menu-acik');
     if (menu) {
       ev.preventDefault();
       var odakIceride = menu.contains(document.activeElement);
       ooMenuKapat(null);
-      if (odakIceride) menu.querySelector('[data-oo-menu-ac]').focus();
+      if (odakIceride || ev.target === document.body) menu.querySelector('[data-oo-menu-ac]').focus();
     } else if (oda.classList.contains('oo-cekmece-acik')) {
       ev.preventDefault();
-      ooCekmeceAyarla(oda, null, !!ev.target.closest('[data-oo-cekmece]'));
+      ooCekmeceAyarla(oda, null, ev.target === document.body || !!ev.target.closest('[data-oo-cekmece]'));
     }
   });
 
@@ -204,6 +212,10 @@
     if (dugme && !dugme.disabled) dugme.click();
   });
 
+  document.addEventListener('input', function(ev) {
+    if (ev.target._ooBekleyen) ev.target._ooBekleyen.degisti = true;
+  });
+
   // Onay gelene kadar ikinci eylemi engelle. Bu sırada yazılan metin yeni taslaktır.
   function ooGonderimOnayi(ev) {
     var girdi = ev.target;
@@ -214,7 +226,7 @@
       return;
     }
     delete girdi._ooBekleyen;
-    if (ev.message.kabul && girdi.value === bekleyen.metin) {
+    if (ev.message.kabul && !bekleyen.degisti && girdi.value === bekleyen.metin) {
       ev.message.value = '';
     } else {
       ev.preventDefault();

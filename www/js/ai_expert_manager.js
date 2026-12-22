@@ -799,7 +799,8 @@ const AIExpertManager = {
     if (!r || r.width === 0) return;
     strip.style.setProperty('--ai-expert-sol', r.left + 'px');
     strip.style.setProperty('--ai-expert-genislik', r.width + 'px');
-    strip.style.setProperty('--ai-expert-alt', (window.innerHeight - r.top + 12) + 'px');
+    var ust = (yazma.closest('.input-container') || yazma).getBoundingClientRect().top;
+    strip.style.setProperty('--ai-expert-alt', (window.innerHeight - ust + 12) + 'px');
   },
 
   // Aktif sayfayı güncelle (R tarafından çağrılır)

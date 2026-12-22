@@ -224,7 +224,7 @@
         Object.keys(data).forEach(function (k) { current[k] = data[k]; });
         var saved = writeSettingsObject(current);
         if (data.experience_mode_chosen === true && window.MergenModEkrani) {
-          window.MergenModEkrani.kayitSonucu(saved);
+          window.MergenModEkrani.kayitSonucu(saved, data);
         }
       });
     } catch (e) { /* önceden kayıtlıysa yoksay */ }

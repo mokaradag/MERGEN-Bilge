@@ -124,6 +124,19 @@ test_that("saatlik ortalama yanıt süresi saate göre artan sıralar ve 'Ort. S
   })
 })
 
+test_that("söyleşi dağılımı eksik sayıyı sıfır kabul etmez", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("highcharter")
+  veri <- function() {
+    d <- .aa_full()
+    d$chat_length_distribution$chat_count[1] <- NA_real_
+    d
+  }
+  shiny::testServer(.aa_server(veri), args = list(id = "aa"), {
+    expect_error(force(output$chat_length_dist_chart), "Söyleşi dağılımı verileri eksik")
+  })
+})
+
 test_that("söyleşi uzunluğu sıralı kovaları tek tonlu sütun olarak gösterir", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
