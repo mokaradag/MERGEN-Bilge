@@ -245,3 +245,15 @@ test_that("kullanıcı memnuniyet tablosu dolu ve boş veride hatasız render ol
     expect_error(force(output$gb_kullanici_tablo), NA)
   })
 })
+
+test_that("toplamı okunamayan NPS dağılımında yanıltıcı oran çizilmez", {
+  for (adet in list(NULL, NA_real_, 0L)) {
+    veri <- .gbo_full()
+    veri$nps_dagilim$toplam <- adet
+    shiny::testServer(.gbo_server(function() veri, .gbo_etiket), args = list(id = "gb"), {
+      html <- as.character(output$gb_nps_pie_chart$html)
+      expect_match(html, "admin-oran-bos", fixed = TRUE)
+      expect_match(html, if (identical(adet, 0L)) "Henüz veri yok" else "Veri eksik", fixed = TRUE)
+    })
+  }
+})

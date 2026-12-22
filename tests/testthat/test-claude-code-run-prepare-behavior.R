@@ -1306,6 +1306,7 @@ test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni a
   session <- list(token = "test", userData = new.env(), sendCustomMessage = function(...) NULL)
   source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_output_sync.R"),
          encoding = "UTF-8", local = env)
+  env$file.rename <- function(...) FALSE
   for (durum in c("iptal", "gec", "engel", "ret", "dolu", "zaman")) {
     rv <- new.env()
     rv$is_running <- TRUE

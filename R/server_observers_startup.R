@@ -655,7 +655,8 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 		load_initial_saved_chats()
 	  }, ignoreInit = TRUE, once = TRUE)
 	} else {
-	  load_initial_saved_chats()
+	  # Yeniden bağlanmada şerit ilk girdi paketinde hazır olabilir.
+	  shiny::isolate(load_initial_saved_chats())
 	}
 
 	# Oturum başka kullanıcıya geçince ya da kimlik düşünce kayıtlı söyleşiler

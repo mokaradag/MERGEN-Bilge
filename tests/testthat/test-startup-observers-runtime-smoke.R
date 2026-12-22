@@ -1909,3 +1909,20 @@ testthat::test_that("geç gelen kimlik boş söyleşi listesinde yalnızca selam
     testthat::expect_length(durum$saved_chats, 0L)
   })
 })
+
+testthat::test_that("yeniden bağlanmada şerit hazırsa ön izleme bir kez yüklenir", {
+  .startup_observers_source_once()
+  rec <- new.env()
+  rec$preview_result <- list(ilk = list(title = "Kayıtlı söyleşi", message_count = 1L))
+  stubs <- .with_startup_db_stubs(rec)
+  on.exit(stubs$restore(), add = TRUE)
+  shiny::testServer(function(input, output, session) {
+    session$setInputs(startup_lane_resolved = list(lane = "rich_lane", source = "stored"))
+    values <- shiny::reactiveValues(show_welcome = TRUE, saved_chats = list())
+    startupObserversInit(input, session, values, function(...) NULL, function() 42L)
+  }, {
+    session$flushReact()
+    testthat::expect_identical(rec$preview, 1L)
+    testthat::expect_identical(rec$full, 1L)
+  })
+})

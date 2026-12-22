@@ -445,20 +445,23 @@ cc_cleanup_stale_runtime_dirs <- function(user_id = NULL,
   for (aday in adaylar) {
     # Kilit klasörü bir runtime çalışma alanı DEĞİLDİR; temizlik adayı sayılırsa
     # canlı bir kilidi silebilirdi.
-    if (identical(basename(aday), kilit_klasoru)) next
+    if (basename(aday) %in% c(kilit_klasoru, "document_support")) next
 
     aday_norm <- .cc_scan_norm(aday)
     if (.cc_scan_key(aday_norm) %in% koru) next
 
     # Reddedilen ilk hazırlığın günlüğü yalnız kendi sahibi için geçerlidir.
     # Günlük okunmaz; silme yardımcısı kilit altında sahipliği ve kiraları doğrular.
-    if (startsWith(basename(aday), "run_")) {
-      id <- substring(basename(aday), 5L)
-      if (file.exists(file.path(aday, "metadata", paste0("active-run-", id, ".lease.rds"))) &&
-          cc_runtime_handoff_eligible(aday, user_id) &&
-          isTRUE(cc_discard_unadopted_runtime(aday, id))) {
-        silinen <- silinen + 1L
-        next
+    if (startsWith(basename(aday), "run_") && cc_runtime_handoff_eligible(aday, user_id)) {
+      id <- tryCatch(suppressWarnings(readLines(cc_runtime_owner_file(aday), n = 1L, warn = FALSE)),
+                     error = function(e) character())
+      if (length(id) == 1L && nzchar(id)) {
+        gunluk <- paste0(cc_runtime_request_lease(aday, id), ".rds")
+        if (file.exists(gunluk) && !dir.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
+            isTRUE(cc_discard_unadopted_runtime(aday, id))) {
+          silinen <- silinen + 1L
+          next
+        }
       }
     }
 
@@ -495,7 +498,7 @@ cc_cleanup_stale_runtime_dirs <- function(user_id = NULL,
             # `unlink()` HATA FIRLATMAZ; başarısızlıkta 1 döner. Koşulsuz
             # `TRUE`, diskte duran dizini "silindi" sayıp sayacı şişiriyordu.
             isTRUE(tryCatch({
-              durum <- unlink(aday, recursive = TRUE, force = TRUE)
+              durum <- unlink(aday, recursive = TRUE, force = TRUE, expand = FALSE)
               identical(as.integer(durum)[1], 0L) && !dir.exists(aday)
             }, error = function(e) FALSE))
           }
@@ -521,12 +524,9 @@ cc_cleanup_stale_runtime_dirs <- function(user_id = NULL,
 cc_cleanup_stale_document_support_dirs <- function(user_id = NULL,
                                                    max_age_sec = NULL,
                                                    keep_paths = character(0)) {
-  kok <- file.path(
-    tempdir(),
-    "claude_code_runtime",
-    paste0("user_", as.character(user_id %||% "default")),
-    "document_support"
-  )
+  kok <- file.path(cc_runtime_user_dir(user_id), "document_support")
+  if (cc_path_is_reparse_link(cc_runtime_base_dir()) || cc_path_is_reparse_link(dirname(kok)) ||
+      cc_path_is_reparse_link(kok)) return(invisible(0L))
 
   if (!dir.exists(kok)) return(invisible(0L))
 
@@ -555,7 +555,7 @@ cc_cleanup_stale_document_support_dirs <- function(user_id = NULL,
 
   for (aday in adaylar) {
     aday_key <- tolower(gsub("\\", "/", aday, fixed = TRUE))
-    if (aday_key %in% koru) next
+    if (aday_key %in% koru || cc_path_is_reparse_link(aday)) next
 
     mtime <- tryCatch(file.info(aday)$mtime[1], error = function(e) NA)
     if (is.na(mtime)) next
@@ -566,7 +566,7 @@ cc_cleanup_stale_document_support_dirs <- function(user_id = NULL,
     # `unlink()` başarısızlıkta hata yerine 1 döner; sonucu denetlemeyen sayaç
     # silinemeyen dizinleri de "temizlendi" olarak raporluyordu.
     ok <- tryCatch({
-      durum <- unlink(aday, recursive = TRUE, force = TRUE)
+      durum <- unlink(aday, recursive = TRUE, force = TRUE, expand = FALSE)
       identical(as.integer(durum)[1], 0L) && !dir.exists(aday)
     }, error = function(e) FALSE)
 

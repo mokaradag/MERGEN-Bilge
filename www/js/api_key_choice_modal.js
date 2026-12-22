@@ -310,9 +310,21 @@
 
   if (window.jQuery) {
     window.jQuery(document).on("shown.bs.modal", ".api-key-choice-modal-root .modal", function () {
-      if (this.contains(document.activeElement) && this !== document.activeElement) return;
-      var secili = this.querySelector(".akc-secim:checked");
-      if (secili) secili.focus();
+      var modal = this;
+      function odakla() {
+        modal.inert = false;
+        if (!modal.isConnected || !modal.classList.contains("in")) return;
+        if (modal.contains(document.activeElement) && modal !== document.activeElement) return;
+        modal.querySelector(".akc-secim:checked")?.focus();
+      }
+      var serit = window.MergenStartupLane;
+      if (serit && serit.needsSelection()) {
+        modal.inert = true;
+        document.querySelector("#mergen-lane-select .mlane-title")?.focus();
+        serit.whenResolved(odakla);
+      } else {
+        odakla();
+      }
     });
   }
 

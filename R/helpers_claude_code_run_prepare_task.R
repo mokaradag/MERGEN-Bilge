@@ -95,7 +95,7 @@ cc_build_run_prepare_request <- function(prompt,
   list(
     prompt = as.character(prompt %||% "")[1],
     workdir = as.character(workdir %||% "")[1],
-    user_id = suppressWarnings(as.integer(user_id %||% 0L)),
+    user_id = mergen_canonical_user_id(user_id),
     request_id = as.character(request_id %||% "")[1],
     existing_runtime_workdir = as.character(existing_runtime_workdir %||% "")[1],
     explicit_files = as.character(explicit_files %||% character(0)),
@@ -235,10 +235,13 @@ cc_discard_unadopted_runtime <- function(root, request_id) {
   cc_with_runtime_cleanup_lock(root, fallback = FALSE, {
     metadata <- file.path(root, "metadata")
     if (cc_path_is_reparse_link(root) || cc_path_is_reparse_link(metadata) ||
-        !cc_runtime_ownership_is(root, request_id)) return(FALSE)
+        cc_path_is_reparse_link(cc_runtime_owner_file(root)) || !cc_runtime_ownership_is(root, request_id)) return(FALSE)
     files <- list.files(metadata, all.files = TRUE)
-    "." %in% files && !any(grepl("^active-run-.*[.]lease$", files)) &&
-      isTRUE(unlink(root, recursive = TRUE, force = TRUE, expand = FALSE) == 0L)
+    if (!"." %in% files || any(grepl("^active-run-.*[.]lease$", files))) return(FALSE)
+    # Veri silinmeden sahiplik ve yeniden deneme günlüğü kaybolmamalı.
+    icerik <- setdiff(list.files(root, all.files = TRUE, no.. = TRUE, full.names = TRUE), metadata)
+    if (length(icerik) && unlink(icerik, recursive = TRUE, force = TRUE, expand = FALSE) != 0L) return(FALSE)
+    isTRUE(unlink(root, recursive = TRUE, force = TRUE, expand = FALSE) == 0L)
   })
 }
 

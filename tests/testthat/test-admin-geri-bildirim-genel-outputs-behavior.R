@@ -155,3 +155,18 @@ test_that("boş veri tüm geri bildirim çıktılarında korumayı tetikler ve h
     expect_error(force(output$model_feedback_table), NA)
   })
 })
+
+test_that("model adı metin kalır ve yalnız güvenilir iki çubuk HTML olarak çizilir", {
+  veri <- .fb_full()
+  veri$model_feedback$ModelUsed[1] <- "<b>Ölçüm</b>"
+  gercek <- DT::renderDT
+  local_mocked_bindings(renderDT = function(expr, ...) {
+    gercek(substitute(expr), env = parent.frame(), quoted = TRUE, server = FALSE, ...)
+  }, .package = "DT")
+  shiny::testServer(.fb_server(function() veri), args = list(id = "fb"), {
+    tablo <- jsonlite::fromJSON(as.character(output$model_feedback_table))$x$data
+    expect_true(any(unlist(tablo) == "&lt;b&gt;Ölçüm&lt;/b&gt;"))
+    expect_false(any(unlist(tablo) == "<b>Ölçüm</b>"))
+    expect_equal(sum(grepl('<div class="admin-hucre-cubuk', unlist(tablo), fixed = TRUE)), 4L)
+  })
+})

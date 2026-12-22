@@ -622,3 +622,19 @@ testthat::test_that("sağlık zaman damgası kontrollerin gerçekten toplandığ
     testthat::expect_true(all(zamanlar %in% c("01.07.2026 10:00:05", "01.07.2026 10:03:10")))
   })
 })
+
+test_that("okunamayan log sayısı sıfırdan ayrı ve bilinmiyor olarak görünür", {
+  env <- .healthReleaseEnv()
+  ov <- .fullReleaseOverview()
+  for (eksik in list(NULL, NA_integer_)) {
+    ov$log_health$error_count <- eksik
+    ov$log_health$warn_count <- 0L
+    belge <- xml2::read_html(paste(as.character(env$health_release_ui(ov)), collapse = ""))
+    kart <- xml2::xml_find_all(belge, "//div[contains(@class,'health-metric-tile')]")
+    hata <- kart[grepl("Log Hataları", xml2::xml_text(kart))]
+    uyari <- kart[grepl("Log Uyarıları", xml2::xml_text(kart))]
+    expect_match(xml2::xml_attr(hata, "class"), "unknown")
+    expect_match(xml2::xml_text(hata), "—")
+    expect_match(xml2::xml_attr(uyari, "class"), "ok")
+  }
+})

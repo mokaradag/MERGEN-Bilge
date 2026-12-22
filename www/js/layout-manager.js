@@ -260,7 +260,10 @@
   document.addEventListener('mouseout', function (event) {
     if (!inShellEdge(event.target) || inShellEdge(event.relatedTarget)) return;
     window.clearTimeout(leaveTimer);
-    leaveTimer = window.setTimeout(function () { setPeek(inShellEdge(document.activeElement)); }, 120);
+    leaveTimer = window.setTimeout(function () {
+      var odak = document.activeElement;
+      setPeek(inShellEdge(odak) && odak.matches(':focus-visible'));
+    }, 120);
   });
 
   document.addEventListener('focusin', function (event) {

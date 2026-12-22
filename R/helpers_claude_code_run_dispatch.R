@@ -172,6 +172,7 @@ cc_dispatch_run_preparation <- function(ctx) {
   istek$lease_journal <- ctx$lease_journal %||% tempfile("runtime_lease_", fileext = ".rds")
   cleanup_lease_journal <- function(release = FALSE) {
     if (isTRUE(zaman_asimi_durumu$retiring)) return(invisible(NULL))
+    gunlugu_koru <- FALSE
     if (release && file.exists(istek$lease_journal)) {
       lease <- tryCatch(readRDS(istek$lease_journal), error = function(e) "")
       cc_release_runtime_lease(lease)
@@ -182,8 +183,11 @@ cc_dispatch_run_preparation <- function(ctx) {
         if (identical(lease, cc_runtime_request_lease(root, istek$request_id)) && dir.exists(root)) {
           # Kuyruk reddedilse bile sonraki hazırlık aynı günlüğü bulur.
           if (cc_runtime_handoff_eligible(root, istek$user_id) && cc_runtime_ownership_is(root, istek$request_id)) {
-            if (!file.rename(istek$lease_journal, paste0(lease, ".rds"))) {
-              cc_log_warn("Temizlik günlüğü çalışma alanına taşınamadı.")
+            hedef <- paste0(lease, ".rds")
+            if (!suppressWarnings(file.rename(istek$lease_journal, hedef)) &&
+                !suppressWarnings(file.copy(istek$lease_journal, hedef))) {
+              gunlugu_koru <- TRUE
+              cc_log_warn("Temizlik günlüğü taşınamadı, ilk kayıt korundu.")
             }
           }
           # Ana olay döngüsü yalnızca tek adayı iletir; silme işçide yapılır.
@@ -200,7 +204,7 @@ cc_dispatch_run_preparation <- function(ctx) {
         }
       }
     }
-    unlink(istek$lease_journal, force = TRUE)
+    if (!gunlugu_koru) unlink(istek$lease_journal, force = TRUE)
   }
   zaman_asimi_durumu <- new.env(parent = emptyenv())
   # Geç yüklenen sahiplik katmanı yoksa aynı devir sözleşmesini burada uygula.
@@ -401,7 +405,8 @@ cc_start_streaming_run <- function(ctx, prep) {
   session <- ctx$session
   ns <- ctx$ns
   rv <- ctx$rv
-  if (nzchar(prep$runtime_lease %||% "") && !isTRUE(cc_bind_runtime_lease(prep$runtime_lease))) {
+  if (nzchar(prep$runtime_lease %||% "") && !isTRUE(cc_bind_runtime_lease(
+      prep$runtime_lease, summary = isTRUE(prep$document_context$has_binary_docs)))) {
     stop("Çalışma kirası devralınamadı.", call. = FALSE)
   }
   lease_handed_off <- FALSE

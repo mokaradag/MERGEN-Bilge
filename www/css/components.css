@@ -357,7 +357,7 @@ textarea::placeholder,
   position: fixed;
   top: 80px;
   right: 20px;
-  z-index: 9999;
+  z-index: 1031;
   pointer-events: none; /* Bildirimler alttaki düğmelere tıklamayı engellemez. */
   display: flex;
   flex-direction: column;

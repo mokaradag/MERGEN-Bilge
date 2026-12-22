@@ -327,6 +327,7 @@ test_that("dispatch refuses reused runtime when ownership cannot be claimed", {
     called <<- TRUE
     TRUE
   }
+  env$cc_runtime_handoff_eligible <- function(...) TRUE
   env$cc_claim_runtime_ownership <- function(...) ""
   env$cc_fail_run_preparation <- function(...) {
     failed <<- TRUE
@@ -337,7 +338,7 @@ test_that("dispatch refuses reused runtime when ownership cannot be claimed", {
   rv$active_runtime_workdir <- "runtime"
 
   result <- env$cc_dispatch_run_preparation(list(
-    rv = rv, workdir = "source", run_request_id = "request-a"
+    rv = rv, workdir = "source", user_id = 7L, run_request_id = "request-a"
   ))
   expect_false(isTRUE(result))
   expect_true(failed)
@@ -1320,7 +1321,8 @@ test_that("tarayıcı kapanışında bekleyen hazırlık yeniden denemesi ayrıl
     callbacks[[length(callbacks) + 1L]] <<- func
     function() NULL
   }, .package = "later")
-  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", run_request_id = "A")))
+  env$cc_runtime_handoff_eligible <- function(...) TRUE
+  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", user_id = 7L, run_request_id = "A")))
   expect_length(callbacks, 1L)
   closed <- TRUE
   shiny::isolate(cc_detach_run_state(cc_run_state_reference(rv), session))
@@ -1354,7 +1356,8 @@ test_that("açık oturumda hazırlık yeniden denemesi reaktif bağlam dışınd
     callbacks[[length(callbacks) + 1L]] <<- func
     function() NULL
   }, .package = "later")
-  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", run_request_id = "A")))
+  env$cc_runtime_handoff_eligible <- function(...) TRUE
+  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", user_id = 7L, run_request_id = "A")))
   while (length(callbacks)) {
     fn <- callbacks[[1L]]
     callbacks <- callbacks[-1L]
@@ -1377,7 +1380,8 @@ test_that("hazırlık kilidi bekleyen eski istek yeniden denenmez", {
     expect_identical(delay, 0.25)
     callback <<- func
   }, .package = "later")
-  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", run_request_id = "A")))
+  env$cc_runtime_handoff_eligible <- function(...) TRUE
+  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", user_id = 7L, run_request_id = "A")))
   rv$active_request_id <- "B"
   expect_no_error(callback())
   expect_identical(claims, 1L)
@@ -1519,7 +1523,8 @@ test_that("hazırlık yeniden denemesi senkron hatayı sonlandırır ve yeni ist
       callbacks[[length(callbacks) + 1L]] <<- func
       function() NULL
     }, .package = "later")
-    shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", run_request_id = "A")))
+    env$cc_runtime_handoff_eligible <- function(...) TRUE
+    shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", user_id = 7L, run_request_id = "A")))
     expect_no_error(callbacks[[1L]]())
     expect_identical(failed, if (successor) character() else "istek oluşturulamadı")
     expect_identical(shiny::isolate(rv$is_running), successor)
@@ -1609,4 +1614,31 @@ test_that("hazırlık işçisinin canlı kirası yaş nedeniyle toplanmaz", {
   expect_true(env$cc_bind_runtime_lease(kira, preparing = TRUE))
   Sys.setFileTime(kira, Sys.time() - 30)
   expect_false(env$cc_runtime_lease_reclaimable(kira, orphan_sec = 1))
+})
+
+test_that("geçersiz kimlik devir ve yeniden denemeden önce reddedilir", {
+  env <- .cc_codex_review_env()
+  env$cc_fail_run_preparation <- function(...) NULL
+  env$cc_claim_runtime_ownership <- function(...) stop("devir denenmemeli")
+  for (kimlik in list(NULL, TRUE, NA_integer_, 0L, "7.5", c(7, 8), list(7))) {
+    rv <- new.env()
+    rv$active_runtime_source <- "kaynak"
+    rv$active_runtime_workdir <- "alan"
+    expect_false(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "kaynak",
+      user_id = kimlik, run_request_id = "yeni")))
+  }
+})
+
+test_that("işçi, boşta sunucu ve özet işini tutan sunucu ayrılır", {
+  env <- .cc_codex_review_env()
+  kira <- withr::local_tempfile()
+  env$mergen_pid_status <- function(...) TRUE
+  expect_true(env$cc_bind_runtime_lease(kira, preparing = TRUE))
+  expect_false(any(startsWith(readLines(kira), "server=")))
+  expect_true(env$cc_bind_runtime_lease(kira, summary = TRUE))
+  Sys.setFileTime(kira, Sys.time() - 30)
+  expect_false(env$cc_runtime_lease_reclaimable(kira, orphan_sec = 1))
+  expect_true(env$cc_bind_runtime_lease(kira))
+  Sys.setFileTime(kira, Sys.time() - 30)
+  expect_true(env$cc_runtime_lease_reclaimable(kira, orphan_sec = 1))
 })

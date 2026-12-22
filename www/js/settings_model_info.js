@@ -59,6 +59,10 @@
     if (descEl) descEl.textContent = meta.description || '';
     if (contextEl) contextEl.textContent = meta.context_size ? meta.context_size + ' bağlam' : '-';
     if (thinkingBadge) {
+      var aciklama = meta.thinking ? 'Düşünme destekleniyor' : 'Düşünme desteklenmiyor';
+      thinkingBadge.textContent = aciklama;
+      thinkingBadge.title = aciklama;
+      thinkingBadge.classList.toggle('sr-only', !meta.thinking);
       thinkingBadge.classList.toggle('thinking-active', !!meta.thinking);
       thinkingBadge.classList.toggle('thinking-inactive', !meta.thinking);
     }

@@ -22,7 +22,7 @@
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface);
-  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.55);
+  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 55%);
   color: var(--color-text);
   opacity: 0;
   pointer-events: none;
@@ -66,13 +66,25 @@
 }
 
 @keyframes aiExpertSlideUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @keyframes aiExpertFadeOut {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(6px); }
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 /* --- Avatar: görsel yüklenemezse baş harf --- */
@@ -90,7 +102,7 @@
 
 .ai-expert-avatar-wrapper::before {
   content: attr(data-harf);
-  color: #ffffff;
+  color: white;
   font-size: 13px;
   font-weight: 700;
 }
@@ -145,6 +157,7 @@ html[data-theme="light"] .ai-expert-subtitle-etiket {
   font-weight: 400;
   line-height: 1.55;
   font-feature-settings: "locl" 1;
+
   /* Kutu sabit yükseklikte kalır; JS her güncellemede en alta kaydırarak en
      güncel parçaları görünür tutar. */
   overflow: hidden;
@@ -152,10 +165,22 @@ html[data-theme="light"] .ai-expert-subtitle-etiket {
 }
 
 /* Yazı tipi boyutu (Yapılandırma ayarı) */
-.ai-expert-subtitle-text.ai-font-small { font-size: 14px; max-height: 7em; }
-.ai-expert-subtitle-text.ai-font-medium { font-size: 16px; max-height: 8em; }
-.ai-expert-subtitle-text.ai-font-large { font-size: 18px; max-height: 8.5em; }
-.ai-expert-subtitle-text.ai-font-xlarge { font-size: 20px; max-height: 9em; }
+.ai-expert-subtitle-text.ai-font-small {
+  font-size: 14px;
+  max-height: 7em;
+}
+.ai-expert-subtitle-text.ai-font-medium {
+  font-size: 16px;
+  max-height: 8em;
+}
+.ai-expert-subtitle-text.ai-font-large {
+  font-size: 18px;
+  max-height: 8.5em;
+}
+.ai-expert-subtitle-text.ai-font-xlarge {
+  font-size: 20px;
+  max-height: 9em;
+}
 
 /* Yazma imleci */
 .ai-expert-subtitle-text.ai-expert-typing::after {
@@ -204,7 +229,7 @@ html[data-theme="light"] .ai-expert-subtitle-etiket {
 }
 
 /* --- Duyarlı yerleşim (ölçüm yoksa) --- */
-@media (max-width: 992px) {
+@media (width <= 992px) {
   .ai-expert-subtitle-strip {
     left: 0;
     margin: 0 12px;

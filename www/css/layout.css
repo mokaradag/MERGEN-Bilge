@@ -285,7 +285,7 @@ body {
 .mb-topbar-tool { position: relative; }
 
 /* Açık araç menüsü bildirimlerin üstünde kalır; kapanınca katman geri döner. */
-.skin-blue .main-header:has(.mb-topbar-tool.open) { z-index: 10000; }
+.skin-blue .main-header:has(.mb-topbar-tool.open) { z-index: 1032; }
 .mb-topbar-tool[hidden],
 .main-header .navbar-nav > li.mb-topbar-company[hidden] { display: none !important; }
 

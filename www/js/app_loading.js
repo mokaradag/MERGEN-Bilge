@@ -287,6 +287,16 @@
     // Shiny bağlantıyı jQuery olayıyla bildirir; yerel DOM dinleyicisi
     // bu olayı görmez. Dinleyici geç kurulursa açık soketi de tanı.
     if (window.jQuery) {
+      window.jQuery(document).one("shiny:disconnected.mergenAppLoading", function kesildi() {
+        if (fadeStarted) return;
+        // Kapıyı bırakmadan bağlantı penceresini görünür kıl.
+        overlay.style.display = "none";
+        window.jQuery(document).one("shiny:connected.mergenAppLoading", function () {
+          if (fadeStarted) return;
+          overlay.style.display = "";
+          window.jQuery(document).one("shiny:disconnected.mergenAppLoading", kesildi);
+        });
+      });
       window.jQuery(document).one("shiny:connected.mergenAppLoading", function () {
         setStage("connect");
       });
@@ -586,6 +596,8 @@
   }
 
   function boot() {
+    // İçerik katmanının altında kalan şerit seçiciyi pencere perdesinden ayır.
+    document.body.appendChild(overlay);
     if (isSsoPreAuthRedirectPass()) {
       holdForSsoPreAuthRedirect();
       return;

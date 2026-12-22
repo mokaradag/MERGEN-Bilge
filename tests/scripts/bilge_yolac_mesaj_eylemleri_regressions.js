@@ -6,14 +6,15 @@
 // Çalıştır düğmesiyle göndermesi ve çalışma sürerken hiçbir şey yapmaması.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
-const kaynak = fs.readFileSync(path.resolve(__dirname, '../../www/js/claude_code.js'), 'utf8');
+const kaynak = fs.readFileSync(require.resolve('../../www/js/claude_code.js'), 'utf8');
 
 // --- Sahte belge ve Shiny ---------------------------------------------------
 const tiklamaDinleyicileri = [];
+let tus;
 const belge = {
-  addEventListener(tur, fn) { if (tur === 'click') tiklamaDinleyicileri.push(fn); },
+  addEventListener(tur, fn) { if (tur === 'click') tiklamaDinleyicileri.push(fn);
+    if (tur === 'keydown') tus = fn; },
   querySelector() { return null; },
   querySelectorAll() { return []; },
   getElementById() { return null; }
@@ -97,6 +98,11 @@ kutu.value = '';
 tikla(sahteDugme('yeniden', yanit));
 assert.equal(kutu.value, 'Satış dosyasını özetle (çğıİöşü)');
 assert.equal(calistir.tiklama, 1);
+assert.equal(kutu.odak, 2, 'Yeniden çalıştır odağı eski çıktıdan almalı');
+const tekrar = { key: 'Enter', repeat: true, target: { matches: s => s.includes('.cc-prompt-input') },
+  preventDefault() { this.engellendi = true; } };
+tus(tekrar);
+assert.ok(!tekrar.engellendi, 'Düz Enter satır eklemeye devam etmeli');
 
 // Çalışma sürerken (Çalıştır devre dışı) hiçbir şey değişmez.
 kutu.value = 'taslak';

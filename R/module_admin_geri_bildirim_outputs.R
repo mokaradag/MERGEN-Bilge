@@ -393,7 +393,10 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # NPS segment dağılımı (oran çubuğu)
     output$gb_nps_pie_chart <- renderUI({
       t <- gb_data()$nps_dagilim
-      if (isTRUE(t$toplam[1] == 0) || identical(nrow(t), 0L)) return(div(class = "text-muted", "Henüz veri yok"))
+      if (identical(nrow(t), 0L) || isTRUE(t$toplam[1] == 0))
+        return(div(class = "admin-oran admin-oran-bos", "Henüz veri yok"))
+      if (!isTRUE(is.finite(t$toplam[1]) & t$toplam[1] > 0))
+        return(div(class = "admin-oran admin-oran-bos", "Veri eksik"))
       deger <- function(x) if (length(x)) x[1] else NA_real_
       admin_oran_cubugu(
         adlar = c("Destekçi (9-10)", "Pasif (7-8)", "Eleştirmen (0-6)"),

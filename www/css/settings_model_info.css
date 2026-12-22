@@ -34,7 +34,7 @@
 }
 
 /* Düşünme rozeti yalnızca destekleyen modellerde görünür. */
-.model-badge.thinking-inactive {
+.model-badge.thinking-inactive:not(.sr-only) {
   display: none;
 }
 

@@ -155,7 +155,7 @@ admin_feedback_outputs <- function(output, analytics_data_fn, turkish_dt_languag
 
 	  DT::datatable(
 		display_data,
-		escape = FALSE,
+		escape = -c(3L, 5L),
 		options = list(
 		  dom = 'ftp',
 		  pageLength = 10,

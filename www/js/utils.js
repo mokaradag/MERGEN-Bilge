@@ -293,9 +293,14 @@ window.extractMessageTextFromNode = function(node) {
   });
   clone.querySelectorAll('a[href]:not([aria-disabled="true"])').forEach(function(el) {
     var adres = el.getAttribute('href').trim();
-    if (/^https?:\/\//i.test(adres) && el.hostname && el.textContent.trim() !== adres) el.append(' (' + adres + ')');
+    if (!/^https?:\/\//i.test(adres) || !el.hostname) return;
+    var etiket = el.textContent.trim();
+    try {
+      if (new URL(etiket).href === el.href) return;
+    } catch (e) { /* Bağlantı metni adres olmayabilir. */ }
+    el.append(' (' + adres + ')');
   });
-  clone.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6, pre').forEach(function(el) {
+  clone.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6').forEach(function(el) {
     el.appendChild(document.createTextNode('\n'));
   });
   clone.querySelectorAll('table').forEach(function(table) {
@@ -303,9 +308,25 @@ window.extractMessageTextFromNode = function(node) {
       return Array.from(row.cells, function(cell) { return cell.textContent.trim(); }).join('\t');
     }).join('\n') + '\n';
   });
-  var text = (clone.textContent || '').replace(/\r\n/g, '\n');
-  if (!clone.querySelector('pre')) text = text.replace(/\n{3,}/g, '\n\n');
-  return text.replace(/^[ \n]+|[ \n]+$/g, '');
+  // Yalnız düzyazının paragraf aralarını daralt, kodun girintisine dokunma.
+  var parcalar = [''];
+  function oku(dugum) {
+    if (dugum.nodeName === 'PRE') {
+      parcalar.push(dugum.textContent, '\n');
+    } else if (dugum.nodeType === 3) {
+      parcalar[parcalar.length - 1] += dugum.data;
+    } else {
+      dugum.childNodes.forEach(oku);
+    }
+  }
+  oku(clone);
+  parcalar[0] = parcalar[0].replace(/^[ \n]+/, '');
+  var son = parcalar.length - 1;
+  parcalar[son] = parcalar[son].replace(/[ \n]+$/, '');
+  return parcalar.map(function(metin, i) {
+    metin = metin.replace(/\r\n/g, '\n');
+    return i % 2 ? metin : metin.replace(/\n{3,}/g, '\n\n');
+  }).join('');
 };
 
 // Mesajı mesaj kimliğine göre kopyala

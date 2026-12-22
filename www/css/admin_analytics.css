@@ -113,7 +113,7 @@ section.content,
 .admin-tabs-container .nav-pills > li.active > a:focus {
   background: var(--color-surface-3);
   color: var(--color-text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 0 0 1px var(--color-border);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 16%), 0 0 0 1px var(--color-border);
 }
 
 html[data-theme="light"] .admin-tabs-container .nav-pills {
@@ -191,7 +191,7 @@ html[data-theme="light"] .admin-tabs-container .nav-pills > li.active > a {
   grid-template-columns: minmax(0, 1fr);
 }
 
-@media (min-width: 769px) {
+@media (width >= 769px) {
   .metrics-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -208,7 +208,7 @@ html[data-theme="light"] .admin-tabs-container .nav-pills > li.active > a {
   }
 }
 
-@media (min-width: 1201px) {
+@media (width >= 1201px) {
   .metrics-grid:has(> :last-child:nth-child(5)),
   .metrics-grid:has(> :last-child:nth-child(10)) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -270,6 +270,7 @@ html[data-theme="light"] .admin-tabs-container .nav-pills > li.active > a {
    sessiz bilgi düğmesidir, lacivert şerit ya da başlık simgesi yoktur. */
 .analytics-card {
   --mb-card-pad: 18px;
+
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 14px;

@@ -252,6 +252,14 @@
       check(window.extractMessageTextFromNode(mesaj) ===
         'ilk\n\n\nson\nA\t\tC\n\tB\t\n[x] ~~önce~~[ ] sonra (https://example.org/yeni)',
         'mesaj kopyasında satırlar, boş sütunlar, görevler ve bağlantılar korunur');
+      var ayrac = new DOMParser();
+      mesaj = ayrac.parseFromString('<p>Bir</p>\n\n\n<p>İki</p><pre>  satır\n\n\nson</pre>' +
+        '<a href="https://example.org/%C3%A7">https://example.org/ç</a>', 'text/html').body;
+      check(window.extractMessageTextFromNode(mesaj) === 'Bir\n\nİki\n  satır\n\n\nson\nhttps://example.org/ç',
+        'kod içi boşluklar korunur ve Türkçe bağlantı tek kez yazılır');
+      mesaj = ayrac.parseFromString('<a href="https://example.org/a%2Fb">https://example.org/a/b</a>', 'text/html').body;
+      check(window.extractMessageTextFromNode(mesaj).endsWith('(https://example.org/a%2Fb)'),
+        'kodlanmış eğik çizgi yol ayırıcısına çevrilmez');
       mesaj.innerHTML = '<div class="cc-generated-files">Dosya</div>';
       check(window.extractMessageTextFromNode(mesaj) === '', 'indirme kartı kopyalanacak metin değildir');
       window.copyMessageContent(null, '');

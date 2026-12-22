@@ -179,11 +179,12 @@ $(document).ready(function() {
     if (window.pendingTimeouts) {
       window.pendingTimeouts.forEach(clearTimeout);
     }
-    $('.disconnect-overlay').css('display', 'flex');
+    $('.disconnect-overlay').appendTo(document.body).css('display', 'flex');
   });
  
   // Shiny yeniden bağlandığında tekrar başlat
   $(document).on('shiny:connected', function(event) {
+    $('.disconnect-overlay').hide();
     attachMessageObserver(true);
     attachCMObserver(true);
   });

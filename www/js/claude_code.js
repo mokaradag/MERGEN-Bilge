@@ -292,8 +292,8 @@
         !window.confirm('Gönderilmemiş taslak bu komutla değiştirilsin mi?')) return;
     kutu.value = deger;
     kutu.dispatchEvent(new Event('input', { bubbles: true }));
+    kutu.focus();
     if (eylem === 'yeniden') calistir.click();
-    else kutu.focus();
   });
 
   // -------------------------------------------------------------------------
@@ -522,7 +522,7 @@
 
   // Ctrl+Enter veya Shift+Enter ile gönder
   document.addEventListener('keydown', function(e) {
-    if (e.repeat && e.key === 'Enter' && e.target.matches('.cc-msg-action, .cc-run-btn, .cc-prompt-input')) {
+    if (e.repeat && e.key === 'Enter' && e.target.matches('.cc-msg-action, .cc-run-btn')) {
       e.preventDefault();
       return;
     }

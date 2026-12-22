@@ -77,19 +77,19 @@
    DURUM GÜNCELLEME MODALI
    ============================================================================== */
 
-.admin-analytics-container .modal .form-group label {
+.admin-durum-modal .form-group label {
   color: var(--color-text-soft);
   font-weight: 500;
 }
 
-.admin-analytics-container .modal .form-control {
+.admin-durum-modal .form-control {
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border-strong);
   border-radius: 8px;
 }
 
-.admin-analytics-container .modal .form-control:focus {
+.admin-durum-modal .form-control:focus {
   border-color: var(--color-focus);
   box-shadow: none;
   outline: 2px solid var(--color-focus);

@@ -585,15 +585,17 @@
     var grid = doc.createElement("div");
     grid.className = "ccs-session-list";
 
+    // Yalnız bu dosyadaki sabit sınama örneklerini ayrı belgede ayrıştır.
+    var ayrac = new DOMParser();
     var aktif = doc.createElement("div");
     aktif.className = "ccs-session-row";
     aktif.setAttribute("data-ux-smoke-card", "active");
-    aktif.innerHTML = ccsBuildSessionRowMarkup("active");
+    aktif.append(...ayrac.parseFromString(ccsBuildSessionRowMarkup("active"), "text/html").body.children);
 
     var arsiv = doc.createElement("div");
     arsiv.className = "ccs-session-row ccs-row-archived";
     arsiv.setAttribute("data-ux-smoke-card", "archived");
-    arsiv.innerHTML = ccsBuildSessionRowMarkup("archived");
+    arsiv.append(...ayrac.parseFromString(ccsBuildSessionRowMarkup("archived"), "text/html").body.children);
 
     grid.appendChild(aktif);
     grid.appendChild(arsiv);
@@ -607,7 +609,7 @@
     var modalContent = doc.createElement("div");
     modalContent.className = "ccs-detail-modal-content";
     modalContent.setAttribute("data-ux-smoke", "ccs-detail");
-    modalContent.innerHTML = ccsBuildDetailTimelineMarkup();
+    modalContent.append(...ayrac.parseFromString(ccsBuildDetailTimelineMarkup(), "text/html").body.children);
 
     modalBody.appendChild(modalContent);
 

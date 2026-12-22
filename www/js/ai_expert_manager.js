@@ -842,9 +842,9 @@ window.AIExpertManager = AIExpertManager;
   if (typeof window.ResizeObserver !== 'function') return;
   var gozcu = new window.ResizeObserver(hizala);
   var bagla = function() {
-    var yazma = document.querySelector('#chat_main_wrapper .input-wrapper');
-    if (yazma) gozcu.observe(yazma);
-    return !!yazma;
+    var kap = document.querySelector('#chat_main_wrapper .input-container');
+    if (kap) gozcu.observe(kap);
+    return !!kap;
   };
   if (!bagla()) document.addEventListener('DOMContentLoaded', bagla, { once: true });
 })();

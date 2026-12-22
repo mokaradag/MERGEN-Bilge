@@ -1,7 +1,7 @@
 // Gerçek oda işleyicilerini, düğmeleri ve Shiny onay sırasını denetler.
 'use strict';
 const assert = require('node:assert/strict');
-const path = require('node:path');
+const uyarilar = [];
 const dinleyiciler = {};
 const istekler = [];
 const olay = (ad, hedef, ek = {}) => {
@@ -15,7 +15,7 @@ global.document = {
   querySelector() { return null; }, querySelectorAll() { return []; }
 };
 global.window = {
-  addEventListener() {}, setTimeout() {},
+  addEventListener() {}, setTimeout() {}, showToast(metin) { uyarilar.push(metin); },
   getComputedStyle: () => ({ visibility: 'visible' }),
   jQuery: () => ({
     on(ad, ...args) {
@@ -42,9 +42,9 @@ const alan = {
 };
 const girdi = {
   value: ' ', classList: { contains: s => s === 'oo-composer-girdi' },
-  closest: s => s === '.oo-composer' ? alan : null
+  closest: s => s === '.oo-composer' ? alan : s === '.oo-oda-yerlesim' ? oda : null
 };
-require(path.join(__dirname, '../../www/js/ortak_oturumlar.js'));
+require('../../www/js/ortak_oturumlar.js');
 
 const enter = ek => olay('keydown', girdi, { key: 'Enter', ...ek });
 function onay(istek, kabul) {
@@ -93,4 +93,34 @@ girdi.value = 'Aynı soru';
 olay('input', girdi);
 onay(istekler[3], true);
 assert.equal(girdi.value, 'Aynı soru', 'Yeni taslak önceki onayla silinmemeli');
+assert.match(uyarilar[0], /ileti yazın/);
+assert.ok(uyarilar.some(m => m.includes('onayı bekleniyor')));
+function ekle(metin, bas = girdi.value.length) {
+  girdi.selectionStart = bas;
+  olay('beforeinput', girdi, { inputType: 'insertText' });
+  girdi.value = girdi.value.slice(0, bas) + metin;
+  olay('input', girdi);
+}
+girdi.value = 'Soru';
+yaz.click();
+ekle('Yeni');
+ekle(' metin');
+onay(istekler.at(-1), true);
+assert.equal(girdi.value, 'Yeni metin');
+yaz.click();
+ekle('Yeni metin değişti', 0);
+onay(istekler.at(-1), true);
+assert.equal(girdi.value, 'Yeni metin değişti');
+yaz.click();
+ekle('!');
+onay(istekler.at(-1), false);
+assert.equal(girdi.value, 'Yeni metin değişti!');
+yaz.click();
+oda.dataset.ooOda = '24';
+onay(istekler.at(-1), true);
+assert.equal(girdi.value, 'Yeni metin değişti!');
+oda.querySelector = s => s.includes('data-oo-mod-sec') ? { click() { mod = 'yz'; } } : null;
+const senaryo = { closest: s => s === '.oo-by-senaryo-btn' ? senaryo : s === '.oo-oda-yerlesim' ? oda : null };
+olay('click', senaryo);
+assert.equal(mod, 'yz');
 console.log('Oda gönderimi doğrulandı');

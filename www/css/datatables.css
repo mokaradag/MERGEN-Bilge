@@ -105,7 +105,7 @@ table.dataTable tbody tr.selected {
 }
 
 /* Tablo satır numaraları stili */
-table.dataTable tbody tr td:first-child {
+table.dataTable:not(.admin-bos-tablo) tbody tr td:first-child:not(.row-number-col) {
   color: var(--color-text-dim) !important;
   font-weight: 500 !important;
   background-color: color-mix(in oklab, var(--color-surface-2) 60%, transparent) !important;

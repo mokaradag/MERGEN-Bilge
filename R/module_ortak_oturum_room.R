@@ -208,7 +208,7 @@ ortakOturumRoomServer <- function(id,
       req(bilgi)
 
       by_odasi <- identical(bilgi$KaynakTuru[1], "BilgeYolaç")
-      durum <- as.character(bilgi$OturumDurumu[1] %||% "")
+      durum <- oo_gorunen_metin(bilgi$OturumDurumu, "")
       kisi_sayisi <- nrow(baslik_katilimcilari())
       belge_df <- belgeler()
       belge_sayisi <- if (is.data.frame(belge_df)) nrow(belge_df) else 0L

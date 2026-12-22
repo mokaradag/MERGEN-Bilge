@@ -477,8 +477,12 @@ cc_dispatch_run_preparation <- function(ctx, attempt = 1L) {
       identical(as.character(ctx$rv$active_runtime_source), as.character(ctx$workdir))) {
     existing <- as.character(ctx$rv$active_runtime_workdir)[1]
   }
-  if (nzchar(existing %||% "") && !is.null(ctx$user_id) &&
-      !cc_runtime_handoff_eligible(existing, ctx$user_id)) {
+  ctx$user_id <- mergen_canonical_user_id(ctx$user_id)
+  if (ctx$user_id <= 0L) {
+    cc_fail_run_preparation(ctx, "Çalışma alanı için kullanıcı doğrulanamadı.")
+    return(invisible(FALSE))
+  }
+  if (nzchar(existing %||% "") && !cc_runtime_handoff_eligible(existing, ctx$user_id)) {
     # Aşağıdaki hazırlığa yalnızca önceden doğrulanmış kaynak proje girer.
     ctx$rv$cli_session_id <- ctx$rv$active_runtime_source <- ctx$rv$active_runtime_workdir <- NULL
     existing <- NULL

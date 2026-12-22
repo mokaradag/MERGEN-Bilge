@@ -134,10 +134,10 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
     }
   });
   ctx.window = ctx;
-  vm.runInContext(fs.readFileSync(path.join(root, 'www/js/startup_mode_screen.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(require.resolve('../../www/js/startup_mode_screen.js'), 'utf8'), ctx);
   const tikla = n => dinleyiciler.click({ target: n });
   const kopruyuYukle = () => {
-    vm.runInContext(fs.readFileSync(path.join(root, 'www/js/theme_manager.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(require.resolve('../../www/js/theme_manager.js'), 'utf8'), ctx);
     return isleyiciler.get('saveSettings');
   };
   return { ctx, sent, storage, jq, kopruyuYukle, modlar, personalar, temalar, temaCagrilari, basla, gec, kap, ekran, tikla };
@@ -267,5 +267,25 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   s.messages.get('mergenApiKeyChoiceRemember')({ userTag: 'user-a', source: 'personal', base: 4, resultInputId: 'ack' });
   assert.deepEqual(JSON.parse(s.storage.get(key)), { v: 'default', n: 5 });
   assert.equal(s.sent.find(x => x.id === 'ack').value.ok, false);
+}
+{
+  const e = modEkrani({});
+  e.personalar.splice(0);
+  e.ctx.MergenModEkrani.goster();
+  e.tikla(e.modlar[2]);
+  let bagli = false;
+  e.ctx.Shiny.shinyapp = { isConnected: () => bagli };
+  e.tikla(e.basla);
+  assert.equal(e.ekran.getAttribute('aria-busy'), null);
+  assert.equal(e.gec.hidden, true);
+  bagli = true;
+  e.tikla(e.basla);
+  assert.equal(e.ekran.getAttribute('aria-busy'), 'true');
+  e.ctx.MergenModEkrani.kayitSonucu(true, { experience_mode: 'denge' });
+  assert.equal(e.ekran.getAttribute('aria-busy'), 'true');
+  e.ctx.MergenModEkrani.kayitSonucu(true, { experience_mode: 'kesif', selected_character: 'emre' });
+  assert.equal(e.ekran.getAttribute('aria-busy'), null);
+  assert.equal(e.sent.filter(x => x.id === 'selected_experience_mode').length, 1);
+  assert.equal(e.sent.filter(x => x.id === 'startup_mode_screen' && !x.value.goster).length, 1);
 }
 console.log('Client state regressions passed');

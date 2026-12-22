@@ -55,6 +55,8 @@ $(document).ready(function() {
   }
 
   function konusuyor(acik, duraklatildi) {
+    clearTimeout(konusmaZamanlayici);
+    konusmaZamanlayici = null;
     var el = kapsayici();
     if (!el) return;
     if (!acik && !duraklatildi && el.contains(document.activeElement)) {
@@ -128,10 +130,7 @@ $(document).ready(function() {
     mountVisualizerInHeader();
     if (!kapsayici() || !message) return;
     kimlikGuncelle(message);
-    if (konusmaZamanlayici) {
-      clearTimeout(konusmaZamanlayici);
-      konusmaZamanlayici = null;
-    }
+    if (!message.state) return;
 
     if (message.state === 'talking') {
       konusuyor(true);
@@ -168,7 +167,6 @@ $(document).ready(function() {
   // Sayfadaki TTS/AI Uzman sesi oynatıldığında hap konuşma durumuna geçer.
   document.addEventListener('play', function(e) {
     if (isVisualizerAudio(e.target)) {
-      if (konusmaZamanlayici) clearTimeout(konusmaZamanlayici);
       window.ttsVisualizerState.setTalking();
     }
   }, true);

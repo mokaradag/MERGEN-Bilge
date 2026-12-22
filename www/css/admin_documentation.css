@@ -262,13 +262,13 @@
 
 .mb-doc-body h1 {
   font-size: 1.7em;
-  border-bottom: 2px solid var(--border-color, #3a3a3a);
+  border-bottom: 2px solid var(--border-color, rgb(58 58 58));
   padding-bottom: 0.3em;
 }
 
 .mb-doc-body h2 {
   font-size: 1.4em;
-  border-bottom: 1px solid var(--border-color, #3a3a3a);
+  border-bottom: 1px solid var(--border-color, rgb(58 58 58));
   padding-bottom: 0.25em;
 }
 
@@ -321,7 +321,7 @@
   margin: 0.9em 0;
   padding: 14px 16px;
   border-radius: 10px;
-  background: #15171c;
+  background: rgb(21 23 28);
   border: 1px solid var(--border-color, #333);
   overflow-x: auto;
 }
@@ -333,7 +333,7 @@
   border-radius: 0;
   font-size: 0.85em;
   line-height: 1.55;
-  color: #e6edf3;
+  color: rgb(230 237 243);
 }
 
 /* Tablolar */
@@ -347,7 +347,7 @@
 
 .mb-doc-body th,
 .mb-doc-body td {
-  border: 1px solid var(--border-color, #3a3a3a);
+  border: 1px solid var(--border-color, rgb(58 58 58));
   padding: 8px 12px;
   text-align: left;
   font-size: 13.5px;
@@ -364,7 +364,7 @@
 
 .mb-doc-body hr {
   border: none;
-  border-top: 1px solid var(--border-color, #3a3a3a);
+  border-top: 1px solid var(--border-color, rgb(58 58 58));
   margin: 1.4em 0;
 }
 

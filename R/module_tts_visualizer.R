@@ -59,9 +59,9 @@ ttsVisualizerServer <- function(id, settings_data) {
 
     #' Görselleştirici Durumunu Güncelle
     #'
-    #' @param state Durum ("idle", "talking", "stop")
+    #' @param state Konuşma durumu, yalnızca kimlik güncellendiğinde NULL
     #' @param duration Konuşma süresi (saniye)
-    send_state <- function(state = "idle", duration = NULL) {
+    send_state <- function(state = NULL, duration = NULL) {
       # Promise/later geri çağrılarından da çağrılır; bağlamsız okuma güvenli olmalı.
       char_id <- normalize_character_id(isolate(settings_data$selected_character))
       char_info <- get_character_record(char_id)
@@ -102,7 +102,7 @@ ttsVisualizerServer <- function(id, settings_data) {
         # Sekme geçişlerinden sonra hap etkin sayfa başlığına yerleşir.
         shinyjs::delay(200, {
           session$sendCustomMessage("mountTTSVisualizer", list())
-          send_state(state = "idle")
+          send_state()
         })
       } else {
         stop_animation()
@@ -111,7 +111,7 @@ ttsVisualizerServer <- function(id, settings_data) {
 
     # Persona değiştiğinde ad ve avatar güncellenir.
     observeEvent(settings_data$selected_character, {
-      send_state(state = "idle")
+      send_state()
     }, ignoreNULL = FALSE)
 
     list(

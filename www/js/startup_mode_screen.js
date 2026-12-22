@@ -132,8 +132,11 @@
         return false;
       }
     }
-    if (!gonder() && window.jQuery) {
+    if (gonder()) return;
+    if (!window.Shiny && window.jQuery) {
       window.jQuery(document).one('shiny:connected', gonder);
+    } else if (ad === 'selected_experience_mode') {
+      kayitSonucu(false);
     }
   }
 
@@ -145,6 +148,11 @@
     if (gec) gec.hidden = true;
     durum.bekliyor = true;
     el.setAttribute('aria-busy', 'true');
+    var uygulama = window.Shiny && window.Shiny.shinyapp;
+    if (uygulama && (!uygulama.isConnected() || (uygulama.$socket && uygulama.$socket.readyState !== 1))) {
+      kayitSonucu(false);
+      return;
+    }
     var butunlesik = durum.mod === 'kesif';
 
     // Bütünleşik modda karşılama konuşması ekran kapanırken hazırlanır.
@@ -165,7 +173,7 @@
   function kayitSonucu(basarili, ayar) {
     var el = ekran();
     if (!el || !durum.bekliyor || (ayar && (ayar.experience_mode !== durum.mod ||
-        (durum.mod === 'kesif' && ayar.selected_character !== durum.persona)))) return;
+        (durum.mod === 'kesif' && durum.persona && ayar.selected_character !== durum.persona)))) return;
     durum.bekliyor = false;
     el.removeAttribute('aria-busy');
     if (!basarili) {

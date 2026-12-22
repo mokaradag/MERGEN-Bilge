@@ -848,7 +848,7 @@ html[data-theme="light"] .oo-composer .oo-composer-girdi {
   border-radius: 0;
   background: transparent !important;
   box-shadow: none !important;
-  outline: none;
+  outline: none !important;
   color: var(--color-text) !important;
   font-family: var(--font-sans);
   font-size: 15px;

@@ -146,9 +146,12 @@
     }
     // Çekmece açıkken ana sütuna tıklamak çekmeceyi kapatır.
     var acikOda = document.querySelector('.oo-oda-yerlesim.oo-cekmece-acik');
-    if (acikOda && hedef.closest('.oo-by-senaryo-btn')) {
-      ooCekmeceAyarla(acikOda, null, false);
-      acikOda.querySelector('.oo-composer-girdi')?.focus();
+    var senaryo = hedef.closest('.oo-by-senaryo-btn');
+    if (senaryo) {
+      var odaKoku = senaryo.closest('.oo-oda-yerlesim');
+      odaKoku.querySelector('[data-oo-mod-sec="yz"]')?.click();
+      if (odaKoku === acikOda) ooCekmeceAyarla(odaKoku, null, false);
+      odaKoku.querySelector('.oo-composer-girdi')?.focus();
     }
     if (acikOda && hedef.closest('.oo-oda-ana-panel') && !hedef.closest('.modal')) {
       ooCekmeceAyarla(acikOda, null, false);
@@ -212,8 +215,22 @@
     if (dugme && !dugme.disabled) dugme.click();
   });
 
+  // Yalnız gönderilmiş bölümün dışındaki düzenlemeler yeni taslağa aittir.
+  document.addEventListener('beforeinput', function(ev) {
+    var alan = ev.target;
+    var bekleyen = alan._ooBekleyen;
+    if (!bekleyen || bekleyen.duzenlendi) return;
+    var son = bekleyen.metin.length;
+    bekleyen.ekleme = alan.selectionStart >= son && alan.value.startsWith(bekleyen.metin) &&
+      (ev.inputType.startsWith('insert') || alan.selectionStart > son);
+  });
+
   document.addEventListener('input', function(ev) {
-    if (ev.target._ooBekleyen) ev.target._ooBekleyen.degisti = true;
+    var bekleyen = ev.target._ooBekleyen;
+    if (!bekleyen) return;
+    if (!bekleyen.ekleme || !ev.target.value.startsWith(bekleyen.metin)) bekleyen.duzenlendi = true;
+    bekleyen.sonDeger = ev.target.value;
+    bekleyen.ekleme = false;
   });
 
   // Onay gelene kadar ikinci eylemi engelle. Bu sırada yazılan metin yeni taslaktır.
@@ -226,8 +243,10 @@
       return;
     }
     delete girdi._ooBekleyen;
-    if (ev.message.kabul && !bekleyen.degisti && girdi.value === bekleyen.metin) {
-      ev.message.value = '';
+    var oda = girdi.closest('.oo-oda-yerlesim');
+    if (ev.message.kabul && oda?.dataset.ooOda === bekleyen.oda &&
+        !bekleyen.duzenlendi && girdi.value === (bekleyen.sonDeger ?? bekleyen.metin)) {
+      ev.message.value = girdi.value.slice(bekleyen.metin.length);
     } else {
       ev.preventDefault();
     }
@@ -509,11 +528,14 @@
         typeof Shiny === 'undefined' || document.body.classList.contains('modal-open')) return;
     var oda = buton.closest('.oo-oda-yerlesim');
     var girdi = oda.querySelector('.oo-composer-girdi');
-    if (!girdi.value.trim() || girdi._ooBekleyen || !oda.dataset.ooOda ||
-        window.getComputedStyle(buton).visibility !== 'visible') return;
+    if (!oda.dataset.ooOda || window.getComputedStyle(buton).visibility !== 'visible') return;
+    if (girdi._ooBekleyen || !girdi.value.trim()) {
+      window.showToast?.(girdi._ooBekleyen ? 'Önceki iletinin onayı bekleniyor.' : 'Önce bir ileti yazın.', 'warning');
+      return;
+    }
     // Metin alanının gecikmeli Shiny değeri yerine seçili eylemle tek paket gider.
     girdi._ooBekleyen = { oda: oda.dataset.ooOda, metin: girdi.value, nonce: Date.now() };
-    ooSetInput(buton.id, girdi._ooBekleyen);
+    ooSetInput(buton.id, { ...girdi._ooBekleyen });
     var akisi = oda.querySelector('[id$="-mesaj_akisi"]');
     if (akisi) {
       akisi._ooYakinDip = true;

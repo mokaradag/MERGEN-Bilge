@@ -219,3 +219,37 @@ test_that("hazırlık kesilince yalnızca yeni ayrılan çalışma alanı geri a
   expect_error(env$cc_prepare_run_workspace(istek), "hazırlık reddedildi")
   expect_false(dir.exists(dirname(dirname(readRDS(istek$lease_journal)))))
 })
+
+test_that("ertelenen silme gerçek istek kimliğini ve yarım kalan verinin günlüğünü korur", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  kimlik <- "ilk::istek"
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = kimlik))
+  kok <- dirname(dirname(kira))
+  env$cc_release_runtime_lease(kira)
+  gunluk <- paste0(kira, ".rds")
+  dir.create(gunluk)
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 0L)
+  unlink(gunluk, recursive = TRUE)
+  saveRDS(kira, gunluk)
+  writeLines("metin", file.path(kok, "girdi.txt"))
+  env$unlink <- function(x, ...) if (any(basename(x) == "girdi.txt")) 1L else base::unlink(x, ...)
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 0L)
+  expect_true(file.exists(paste0(kira, ".rds")))
+  expect_true(env$cc_runtime_ownership_is(kok, kimlik))
+  env$unlink <- base::unlink
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 1L)
+  expect_false(dir.exists(kok))
+})
+
+test_that("belge desteği devralınan kökte yalnız kendi eski dizinini toplar", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  kok <- file.path(env$cc_runtime_user_dir(7L), "document_support")
+  for (ad in c("eski", "etkin")) dir.create(file.path(kok, ad), recursive = TRUE)
+  etkin <- file.path(kok, "etkin")
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_identical(env$cc_cleanup_stale_document_support_dirs(7L, 0, etkin), 1L)
+  expect_true(dir.exists(etkin))
+  expect_false(dir.exists(file.path(kok, "eski")))
+})

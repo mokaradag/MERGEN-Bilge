@@ -54,6 +54,7 @@ function yeniKatman({ bagli = false } = {}) {
   katman.querySelector = sec => (sec === '.alo-status-text' ? durumMetni : sec === '.alo-readout-num' ? yuzde : null);
   const belge = {
     readyState: 'complete', documentElement: dugum(),
+    body: { appendChild: el => assert.equal(el, katman) },
     getElementById: id => (id === 'app-loading-overlay' ? katman : null),
     addEventListener: () => {}
   };
@@ -91,6 +92,7 @@ function yeniKatman({ bagli = false } = {}) {
   ilerlet(100);
   return {
     serit, durum, durumMetni, yuzde, katman, ilerlet,
+    kesildi: () => jqueryOlaylari.get("shiny:disconnected.mergenAppLoading")(),
     shinyBaglandi: () => jqueryOlaylari.get("shiny:connected.mergenAppLoading")?.(),
     kontrol: msg => shinyIsleyiciler.bootReadinessCheckpoint(msg),
     kapandi: () => katman.classList.contains('alo-complete'),
@@ -282,6 +284,17 @@ for (const bagli of [false, true]) {
   assert.ok(k.durum.kapiBirakma >= 1, 'sohbet kabuğu açılmalı');
 }
 
+{
+  const k = yeniKatman({ bagli: true });
+  k.serit.secimAcik = true;
+  for (let i = 0; i < 2; i++) {
+    k.kesildi();
+    assert.ok(k.gizlendi());
+    assert.equal(k.durum.kapiBirakma, 0);
+    k.shinyBaglandi();
+    assert.ok(!k.gizlendi());
+  }
+}
 console.log('app_loading_readiness_regressions: OK');
 
 // Şerit seçilmeden geri çekilen kimlik, yeni sunucu onayıyla geri gelmelidir.

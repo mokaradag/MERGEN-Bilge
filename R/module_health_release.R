@@ -200,8 +200,11 @@ health_release_ui <- function(overview, ns = NULL) {
     pass = "ok", degraded = "warning", fail = "critical",
     not_found = "unknown", "unknown")
 
-  hata_sayisi <- as.integer(log_saglik$error_count %||% 0L)
-  uyari_sayisi <- as.integer(log_saglik$warn_count %||% 0L)
+  log_adedi <- function(x) {
+    if (log_bulundu && is.numeric(x) && length(x) == 1L && is.finite(x) && x >= 0 && x == trunc(x)) x else NA_integer_
+  }
+  hata_sayisi <- log_adedi(log_saglik$error_count)
+  uyari_sayisi <- log_adedi(log_saglik$warn_count)
 
   # Mevcut kanıt koşuları (en yeni başta) ve gösterilen koşunun zaman damgası.
   mevcut_kosular <- as.character(vm$available_runs %||% character(0))
@@ -257,11 +260,11 @@ health_release_ui <- function(overview, ns = NULL) {
                          "VM evidence gate başarısız adım sayısı"),
       health_metric_tile("VM Atlandı", if (vm_bulundu) vm$skipped else "—",
                          "not_configured", "Atlanan adımlar kanıt değildir"),
-      health_metric_tile("Log Hataları", if (log_bulundu) hata_sayisi else "—",
-                         if (!log_bulundu) "unknown" else if (hata_sayisi > 0L) "critical" else "ok",
+      health_metric_tile("Log Hataları", health_safe_value(hata_sayisi),
+                         if (is.na(hata_sayisi)) "unknown" else if (hata_sayisi > 0L) "critical" else "ok",
                          "Bugünkü logda ERROR satırı sayısı"),
-      health_metric_tile("Log Uyarıları", if (log_bulundu) uyari_sayisi else "—",
-                         if (!log_bulundu) "unknown" else if (uyari_sayisi > 0L) "warning" else "ok",
+      health_metric_tile("Log Uyarıları", health_safe_value(uyari_sayisi),
+                         if (is.na(uyari_sayisi)) "unknown" else if (uyari_sayisi > 0L) "warning" else "ok",
                          "Bugünkü logda WARN satırı sayısı"),
       health_metric_tile("Dağıtım Sonrası", pds_etiket,
                          pds_tile_status, "Dağıtım sonrası duman testi genel sonucu")

@@ -441,7 +441,7 @@ admin_ha_detay_ui <- function(ns) {
     ),
     shiny::tags$div(
       id = ns("durum_modal"),
-      class = "modal fade",
+      class = "modal fade admin-durum-modal",
       `data-backdrop` = "static",
       `data-keyboard` = "true",
       tabindex = "-1",

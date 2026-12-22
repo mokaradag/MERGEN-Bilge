@@ -575,21 +575,22 @@
       }
 
       // Araç bloklarındaki bekleyen sonuçları temizle
-      var pendingResults = streamingMsg.querySelectorAll('.cc-tool-result-pending');
-      pendingResults.forEach(function(r) {
-        var baslik = r.closest('.cc-tool-block').querySelector('.cc-tool-header');
-        if (document.activeElement === baslik) r.closest('.cc-tool-section').querySelector('.cc-shell-visibility-toggle').focus();
+      for (var r of streamingMsg.querySelectorAll('.cc-tool-result-pending')) {
+        var baslik = r.closest('.cc-tool-block')?.querySelector('.cc-tool-header');
+        r.remove();
+        if (!baslik) continue;
+        if (document.activeElement === baslik) baslik.closest('.cc-tool-section')?.querySelector('.cc-shell-visibility-toggle')?.focus();
         baslik.removeAttribute('role');
         baslik.removeAttribute('tabindex');
         baslik.removeAttribute('aria-expanded');
-        var ok = baslik.querySelector('.cc-tool-toggle-icon');
-        if (ok) ok.remove();
-        r.remove();
-      });
+        baslik.querySelector('.cc-tool-toggle-icon')?.remove();
+      }
+      for (var bolum of streamingMsg.querySelectorAll('.cc-tool-section')) {
+        if (!bolum.querySelector('.cc-tool-result')) bolum.querySelector('.cc-tool-toggle-all')?.remove();
+      }
 
       // Çalışıyor ikonlarını güncelle
-      var runningStatuses = streamingMsg.querySelectorAll('.cc-tool-running');
-      runningStatuses.forEach(function(s) {
+      streamingMsg.querySelectorAll('.cc-tool-running').forEach(function(s) {
         s.innerHTML = '<i class="fas fa-check cc-status-ton-success" aria-hidden="true"></i>';
         s.classList.remove('cc-tool-running');
         s.classList.add('cc-tool-done');
@@ -691,10 +692,7 @@
   // ---------------------------------------------------------------------------
   function scrollToBottom(target) {
     var wrapper = target.closest('.cc-output-wrapper');
-    if (wrapper) {
-      if (target.contains(document.activeElement)) return;
-      wrapper.scrollTop = wrapper.scrollHeight;
-    }
+    if (wrapper && !target.contains(document.activeElement)) wrapper.scrollTop = wrapper.scrollHeight;
   }
 
 })();
