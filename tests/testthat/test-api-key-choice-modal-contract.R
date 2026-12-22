@@ -250,7 +250,7 @@ test_that("Yapılandırma onboarding anahtarı geç yükleme ve Shiny input senk
   expect_true(grepl("function syncSettingsToggleSoon", js_text, fixed = TRUE))
   expect_true(grepl("DOMContentLoaded", js_text, fixed = TRUE))
   expect_true(grepl(
-    "document.addEventListener(\"shiny:connected\", syncSettingsToggleSoon)",
+    "window.jQuery(document).on(\"shiny:connected.mergenApiKeyChoice\", syncSettingsToggleSoon)",
     js_text,
     fixed = TRUE
   ))

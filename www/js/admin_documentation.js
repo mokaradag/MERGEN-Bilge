@@ -173,11 +173,18 @@
 
   // Dokumantasyon icerigi yeniden render edildikce (uiOutput) yeniden olcer.
   // Yalnizca admin icerik ciktisi guncellemelerinde calisir (ucuz erken cikis).
-  document.addEventListener("shiny:value", function (ev) {
-    if (!ev || !ev.name || ev.name.indexOf("tab_content_area") === -1) {
+  // Shiny olaylari yalniz jQuery kanalindan yayilir ve cizimden ONCE gelir;
+  // bu nedenle ilk DOM degisikligi beklenir.
+  function belgeCiziminiBekle(ev) {
+    if (!ev.name || ev.name.indexOf("tab_content_area") === -1) {
       return;
     }
-    setTimeout(function () {
+    var alan = ev.target;
+    var gozlemci = new MutationObserver(function () {
+      if (!alan.firstElementChild) {
+        return;
+      }
+      gozlemci.disconnect();
       syncDocHeadOffset();
       var govde = document.querySelector(".mb-doc-body[data-rendered-doc-id]");
       if (pendingAnchor && govde) {
@@ -191,8 +198,13 @@
           pendingAnchor = null;
         }
       }
-    }, 0);
-  });
+    });
+    gozlemci.observe(alan, { childList: true });
+  }
+
+  if (window.jQuery) {
+    window.jQuery(document).on("shiny:value.mergenAdminBelge", belgeCiziminiBekle);
+  }
 
   setTimeout(syncDocHeadOffset, 0);
 })();

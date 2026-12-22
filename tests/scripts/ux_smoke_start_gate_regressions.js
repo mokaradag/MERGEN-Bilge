@@ -113,9 +113,10 @@ for (const initial of [[], [
   const settings = JSON.parse(p.store.get('mergen_settings'));
   assert.equal(settings.experience_mode_chosen, true);
   assert.equal(settings.experience_mode, 'odak');
-  for (const ad of ['enable_followups', 'enable_background_music', 'enable_tts_audio', 'enable_ai_expert']) {
-    assert.equal(settings[ad], false);
-  }
+  assert.equal(settings.enable_followups, false);
+  assert.equal(settings.enable_background_music, false);
+  assert.equal(settings.enable_tts_audio, false);
+  assert.equal(settings.enable_ai_expert, false);
   assert.equal(settings.startup_lane, 'rich_lane');
   assert.equal(p.store.has('mergen_current_chat'), false);
   p.store.set('mergen_current_chat', 'smoke sohbeti');

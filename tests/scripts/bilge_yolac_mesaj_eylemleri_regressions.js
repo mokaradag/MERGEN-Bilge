@@ -7,7 +7,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const kaynak = fs.readFileSync(require.resolve('../../www/js/claude_code.js'), 'utf8');
+process.chdir(`${__dirname}/../..`);
+const kaynak = fs.readFileSync('www/js/claude_code.js', 'utf8');
 
 // --- Sahte belge ve Shiny ---------------------------------------------------
 const tiklamaDinleyicileri = [];

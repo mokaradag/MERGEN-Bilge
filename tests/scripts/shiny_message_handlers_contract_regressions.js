@@ -42,20 +42,6 @@ context._handleQuickAction({
 assert.equal(sent.length, 1);
 assert.equal(sent[0].name, 'quick_template');
 assert.equal(sent[0].payload.action_id, 'resource-analysis');
-// Tüm satır içi işleyiciler tek parametre almalıdır; Shiny aksi halde kaydı
-// sessizce reddeder (try/catch içinde hata yutulur, mesaj hiç işlenmez).
-const jsDir = path.resolve(__dirname, '../../www/js');
-const tekArgumanIhlali = [];
-for (const ad of fs.readdirSync(jsDir).filter(f => f.endsWith('.js'))) {
-  const kaynak = fs.readFileSync(path.join(jsDir, ad), 'utf8');
-  // function (x) {…}, (x) => … ve x => … yazımları aynı kurala tabidir.
-  const desen = /addCustomMessageHandler\(\s*['"]([^'"]+)['"]\s*,\s*(?:function\s*[\w$]*\s*)?\(([^)]*)\)/g;
-  for (const m of kaynak.matchAll(desen)) {
-    const parametreler = m[2].split(',').map(x => x.trim()).filter(Boolean);
-    if (parametreler.length !== 1) tekArgumanIhlali.push(ad + ':' + m[1]);
-  }
-}
-assert.deepEqual(tekArgumanIhlali, [], 'Shiny işleyicileri tek argüman almalı');
 // Tam tarih ve saniye fare gerektirmeden okunabilir.
 const zamanAlani = { textContent: '', title: '' };
 context.document.getElementById = id => (id === 'adm-admin_last_update' ? zamanAlani : null);

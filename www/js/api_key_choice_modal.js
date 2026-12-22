@@ -377,13 +377,15 @@
   );
 
   // Yapılandırma anahtarı her bağlandığında/yeniden render edildiğinde doğru
-  // görünür duruma çek. Shiny her binding'de bu olayı tetikler.
-  document.addEventListener("shiny:bound", function (e) {
-    var el = e && e.target;
-    if (el && el.id && /show_api_key_onboarding$/.test(el.id)) {
-      setSettingsToggleChecked(el, !isSuppressed(), true);
-    }
-  });
+  // görünür duruma çek. Shiny olayları yalnız jQuery kanalından yayılır.
+  if (window.jQuery) {
+    window.jQuery(document).on("shiny:bound.mergenApiKeyChoice", function (e) {
+      var el = e.target;
+      if (el && el.id && /show_api_key_onboarding$/.test(el.id)) {
+        setSettingsToggleChecked(el, !isSuppressed(), true);
+      }
+    });
+  }
 
   if (window.Shiny && typeof Shiny.addCustomMessageHandler === "function") {
     // R, oturum başında bastırma bayrağını ister ve namespaced input id'sini
@@ -482,7 +484,9 @@
   }
 
   // Sayfa bağlandığında Yapılandırma anahtarını eşitle.
-  document.addEventListener("shiny:connected", syncSettingsToggleSoon);
+  if (window.jQuery) {
+    window.jQuery(document).on("shiny:connected.mergenApiKeyChoice", syncSettingsToggleSoon);
+  }
 
   // Bu dosya ertelenmiş yüklenebildiği için shiny:connected/shiny:bound
   // olayları daha önce kaçmış olabilir. Yükleme anında da bir kez eşitle.

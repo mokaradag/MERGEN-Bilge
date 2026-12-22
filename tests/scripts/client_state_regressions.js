@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+process.chdir(`${__dirname}/../..`);
 const root = path.resolve(__dirname, '../..');
 
 function surface() {
@@ -134,10 +135,10 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
     }
   });
   ctx.window = ctx;
-  vm.runInContext(fs.readFileSync(require.resolve('../../www/js/startup_mode_screen.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync('www/js/startup_mode_screen.js', 'utf8'), ctx);
   const tikla = n => dinleyiciler.click({ target: n });
   const kopruyuYukle = () => {
-    vm.runInContext(fs.readFileSync(require.resolve('../../www/js/theme_manager.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync('www/js/theme_manager.js', 'utf8'), ctx);
     return isleyiciler.get('saveSettings');
   };
   return { ctx, sent, storage, jq, kopruyuYukle, modlar, personalar, temalar, temaCagrilari, basla, gec, kap, ekran, tikla };
@@ -147,19 +148,19 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   assert.equal(e.ctx.MergenModEkrani.gerekliMi(), true);
   e.ctx.MergenModEkrani.goster();
   assert.equal(e.ekran.hidden, false);
-  assert.equal(e.modlar[2].getAttribute('aria-checked'), 'true', 'kayıtlı mod seçili açılmalı');
-  assert.equal(e.personalar[1].getAttribute('aria-checked'), 'true', 'kayıtlı persona seçili açılmalı');
+  assert.equal(e.modlar.at(2).getAttribute('aria-checked'), 'true', 'kayıtlı mod seçili açılmalı');
+  assert.equal(e.personalar.at(1).getAttribute('aria-checked'), 'true', 'kayıtlı persona seçili açılmalı');
   assert.equal(e.kap.getAttribute('inert'), null, 'Bütünleşik modda persona satırı etkin olmalı');
-  e.tikla(e.modlar[1]);
+  e.tikla(e.modlar.at(1));
   assert.equal(e.kap.getAttribute('inert'), '', 'diğer modlarda persona satırı devre dışı kalmalı');
-  assert.equal(e.modlar[1].tabIndex, 0);
-  assert.equal(e.modlar[2].tabIndex, -1);
+  assert.equal(e.modlar.at(1).tabIndex, 0);
+  assert.equal(e.modlar.at(2).tabIndex, -1);
   e.tikla(e.basla);
   e.tikla(e.basla);
   const secim = e.sent.filter(x => x.id === 'selected_experience_mode');
   assert.equal(secim.length, 1, 'Başla tek kez göndermeli');
-  assert.equal(secim[0].value.mode, 'denge');
-  assert.equal(secim[0].value.character, null, 'persona yalnız Bütünleşik modda iletilir');
+  assert.equal(secim.at(0).value.mode, 'denge');
+  assert.equal(secim.at(0).value.character, null, 'persona yalnız Bütünleşik modda iletilir');
   assert.equal(e.sent.filter(x => x.id === 'explore_preheat_initial_greeting').length, 0);
   assert.equal(JSON.parse(e.storage.get('mergen_settings')).experience_mode, 'kesif', 'sunucu yanıtından önce kayıt değişmemeli');
   const kaydet = e.kopruyuYukle();
@@ -198,8 +199,8 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
 {
   const e = modEkrani({ shinyHazir: false });
   e.ctx.MergenModEkrani.goster();
-  assert.equal(e.modlar[1].getAttribute('aria-checked'), 'true', 'varsayılan mod Dinamik olmalı');
-  e.tikla(e.modlar[2]);
+  assert.equal(e.modlar.at(1).getAttribute('aria-checked'), 'true', 'varsayılan mod Dinamik olmalı');
+  e.tikla(e.modlar.at(2));
   e.tikla(e.basla);
   assert.equal(e.sent.length, 0);
   const sent = [];
@@ -207,8 +208,8 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   e.jq.get('shiny:connected')();
   const secim = sent.filter(x => x.id === 'selected_experience_mode');
   assert.equal(secim.length, 1, 'bağlantı gelince seçim gönderilmeli');
-  assert.equal(secim[0].value.mode, 'kesif');
-  assert.equal(secim[0].value.character, 'emre', 'kayıt yoksa ilk persona seçilir');
+  assert.equal(secim.at(0).value.mode, 'kesif');
+  assert.equal(secim.at(0).value.character, 'emre', 'kayıt yoksa ilk persona seçilir');
 }
 {
   for (const kayit of [{ skip_intro: true }, { experience_mode: 'kesif' }]) {
@@ -225,13 +226,13 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
 {
   const e = modEkrani({ tema: 'light' });
   e.ctx.MergenModEkrani.goster();
-  assert.equal(e.temalar[1].getAttribute('aria-checked'), 'true', 'geçerli tema seçili açılmalı');
+  assert.equal(e.temalar.at(1).getAttribute('aria-checked'), 'true', 'geçerli tema seçili açılmalı');
   assert.equal(e.temaCagrilari.length, 0, 'açılışta tema değiştirilmemeli');
-  e.tikla(e.temalar[0]);
+  e.tikla(e.temalar.at(0));
   assert.deepEqual(e.temaCagrilari.map(x => x.t), ['dark'], 'Koyu seçimi temayı uygulamalı');
-  assert.equal(e.temaCagrilari[0].ops.persist, true, 'tema seçimi kalıcı olmalı');
-  assert.equal(e.temalar[0].getAttribute('aria-checked'), 'true');
-  assert.equal(e.temalar[1].getAttribute('aria-checked'), 'false');
+  assert.equal(e.temaCagrilari.at(0).ops.persist, true, 'tema seçimi kalıcı olmalı');
+  assert.equal(e.temalar.at(0).getAttribute('aria-checked'), 'true');
+  assert.equal(e.temalar.at(1).getAttribute('aria-checked'), 'false');
 }
 // İlk temizleme sürümlü mezar taşı bırakır; eski yazım geri gelemez.
 {
@@ -272,7 +273,7 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   const e = modEkrani({});
   e.personalar.splice(0);
   e.ctx.MergenModEkrani.goster();
-  e.tikla(e.modlar[2]);
+  e.tikla(e.modlar.at(2));
   let bagli = false;
   e.ctx.Shiny.shinyapp = { isConnected: () => bagli };
   e.tikla(e.basla);

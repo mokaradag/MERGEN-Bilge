@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+process.chdir(`${__dirname}/../..`);
 
 const SIMDI = new Date(2026, 11, 22, 15, 0, 0);
 class SabitTarih extends Date {
@@ -12,7 +13,7 @@ class SabitTarih extends Date {
 
 const baglam = vm.createContext({ Date: SabitTarih });
 baglam.window = baglam;
-vm.runInContext(fs.readFileSync(`${__dirname}/../../www/js/liste_tablo.js`, 'utf8'), baglam);
+vm.runInContext(fs.readFileSync('www/js/liste_tablo.js', 'utf8'), baglam);
 const { tarih, boyut, onizleme, grupAdi } = baglam.mergenListe;
 
 assert.equal(tarih('22.12.2026 - 09:05'), '09:05');
