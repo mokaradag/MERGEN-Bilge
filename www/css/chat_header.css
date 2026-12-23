@@ -172,8 +172,29 @@
     flex: 1 1 100%;
   }
 
-  .chat-header-left > .shiny-panel-conditional:has(#current_model_display) {
+  #chat_main_wrapper:not(:has(.model-selector-locked)) .chat-header-left > .shiny-panel-conditional:has(#current_model_display) {
     display: none !important;
+  }
+
+  #chat_main_wrapper:has(.model-selector-locked) .chat-header > .chat-header-left {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .chat-header-left > .shiny-panel-conditional:has(#current_model_display) {
+    max-width: 100%;
+  }
+
+  #current_model_display .header-stat-item {
+    height: auto;
+    min-height: 26px;
+    max-width: 100%;
+  }
+
+  #current_model_display .header-stat-item > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .chat-header-right.chat-actions {

@@ -150,6 +150,9 @@
 
   document.addEventListener('click', function(e) {
     var menu = e.target && e.target.closest ? e.target.closest('.ccs-row-more') : null;
+    if (menu && !e.target.closest('summary') && menu.contains(document.activeElement)) {
+      menu.querySelector('summary')?.focus();
+    }
     satirMenuleriniKapat(menu && e.target.closest('summary') ? menu : null);
   });
 

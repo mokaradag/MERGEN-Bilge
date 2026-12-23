@@ -244,6 +244,12 @@
     var btn = event.target.closest ? event.target.closest('.mb-sidebar-pin-btn') : null;
     if (!btn) return;
     var pinned = root.classList.contains('mb-sidebar-rail');
+    var klavye = !pinned && event.detail === 0 && document.activeElement === btn;
+    if (klavye) {
+      var menu = document.querySelector('.main-sidebar .sidebar-menu');
+      var hedef = menu?.querySelector('li.active > a[data-value]') || menu?.querySelector('a[data-value]');
+      hedef?.focus();
+    }
     writePinned(pinned);
     applyPinned(pinned);
     if (!pinned) {

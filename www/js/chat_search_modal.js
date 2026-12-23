@@ -222,6 +222,7 @@
     var items = data.results || [];
     var totalCount = data.count || 0;
 
+    if (results.contains(document.activeElement)) overlay.querySelector('.chat-search-input').focus();
     if (items.length === 0) {
       empty.classList.add('active');
       results.innerHTML = '';

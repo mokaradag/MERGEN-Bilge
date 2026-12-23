@@ -72,8 +72,8 @@ sessionTimeoutServer <- function(id, idle_minutes = 30, activity_inputs = charac
             round(idle_time, 1), " dakikadır işlem yapılmadı. Çalışmaya devam etmek için Devam et'i seçin."
           )),
           footer = tagList(
-            actionButton(ns("logout_session"), "Çıkış yap", class = "btn-secondary"),
-            actionButton(ns("continue_session"), "Devam et", class = "btn-primary")
+            actionButton(ns("continue_session"), "Devam et", class = "btn-primary"),
+            actionButton(ns("logout_session"), "Çıkış yap", class = "btn-secondary")
           ),
           size = "s",
           easyClose = FALSE

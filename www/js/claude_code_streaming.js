@@ -586,10 +586,12 @@
         baslik.querySelector('.cc-tool-toggle-icon')?.remove();
       }
       for (var bolum of streamingMsg.querySelectorAll('.cc-tool-section')) {
-        if (!bolum.querySelector('.cc-tool-result')) bolum.querySelector('.cc-tool-toggle-all')?.remove();
+        if (bolum.querySelector('.cc-tool-result')) continue;
+        var tumu = bolum.querySelector('.cc-tool-toggle-all');
+        if (tumu && document.activeElement === tumu) bolum.querySelector('.cc-shell-visibility-toggle')?.focus();
+        tumu?.remove();
       }
 
-      // Çalışıyor ikonlarını güncelle
       streamingMsg.querySelectorAll('.cc-tool-running').forEach(function(s) {
         s.innerHTML = '<i class="fas fa-check cc-status-ton-success" aria-hidden="true"></i>';
         s.classList.remove('cc-tool-running');

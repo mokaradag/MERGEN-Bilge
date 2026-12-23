@@ -472,48 +472,6 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
                 }
               ),
               div(class = paste("message-time", if (isTRUE(settings$enable_timestamps)) "" else "hidden"), msg$timestamp)
-            ),
-            div(
-              class = "message-actions",
-              # Tarayıcıdan geri yüklenen mesajın DB satırı yoktur: geri bildirim düğmesi çizilmez.
-              if (!isTRUE(msg$tarayicidan_geri_yuklendi)) tags$button(
-                id = paste0("like_", msg$id),
-                class = paste(
-                  "btn btn-default message-action-btn like-btn",
-                  if (is_streaming) "streaming-hidden" else "",
-                  if (isTRUE(as.character(msg$db_id) %in% as.character(liked_ids))) "active liked" else ""
-                ),
-                title = "Beğen", `aria-label` = "Beğen",
-                onclick = sprintf("Shiny.setInputValue('like_message', '%s', {priority: 'event'})", msg$id),
-                tags$i(class = "far fa-thumbs-up", `aria-hidden` = "true")
-              ),
-              if (!isTRUE(msg$tarayicidan_geri_yuklendi)) tags$button(
-                id = paste0("dislike_", msg$id),
-                class = paste(
-                  "btn btn-default message-action-btn dislike-btn",
-                  if (is_streaming) "streaming-hidden" else "",
-                  if (isTRUE(as.character(msg$db_id) %in% as.character(disliked_ids))) "active disliked" else ""
-                ),
-                title = "Beğenme", `aria-label` = "Beğenme",
-                onclick = sprintf("Shiny.setInputValue('dislike_message', '%s', {priority: 'event'})", msg$id),
-                tags$i(class = "far fa-thumbs-down", `aria-hidden` = "true")
-              ),
-              tags$button(
-                id = paste0("copy_ai_", msg$id),
-                class = paste("btn btn-default message-action-btn", if(is_streaming) "streaming-hidden" else ""),
-                title = "Kopyala", `aria-label` = "Kopyala",
-                onclick = sprintf("copyRenderedMessageById('%s', this)", msg$id),
-                tags$i(class = "far fa-copy", `aria-hidden` = "true")
-              ),
-              tags$button(
-                id = paste0("regenerate_", msg$id),
-                class = paste("btn btn-default message-action-btn mergen-alternatif-yanit",
-                              if (is_streaming) "streaming-hidden" else ""),
-                title = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
-                `aria-label` = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
-                onclick = sprintf("Shiny.setInputValue('regenerate_message', '%s', {priority: 'event'})", msg$id),
-                tags$i(class = "fas fa-arrows-rotate", `aria-hidden` = "true")
-              )
             )
           ),
           div(
@@ -530,6 +488,48 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
             msg$id,
             msg$followups %||% NULL,
             pending = isTRUE(msg$is_streaming)
+          ),
+          div(
+            class = "message-actions",
+            # Tarayıcıdan geri yüklenen mesajın DB satırı yoktur: geri bildirim düğmesi çizilmez.
+            if (!isTRUE(msg$tarayicidan_geri_yuklendi)) tags$button(
+              id = paste0("like_", msg$id),
+              class = paste(
+                "btn btn-default message-action-btn like-btn",
+                if (is_streaming) "streaming-hidden" else "",
+                if (isTRUE(as.character(msg$db_id) %in% as.character(liked_ids))) "active liked" else ""
+              ),
+              title = "Beğen", `aria-label` = "Beğen",
+              onclick = sprintf("Shiny.setInputValue('like_message', '%s', {priority: 'event'})", msg$id),
+              tags$i(class = "far fa-thumbs-up", `aria-hidden` = "true")
+            ),
+            if (!isTRUE(msg$tarayicidan_geri_yuklendi)) tags$button(
+              id = paste0("dislike_", msg$id),
+              class = paste(
+                "btn btn-default message-action-btn dislike-btn",
+                if (is_streaming) "streaming-hidden" else "",
+                if (isTRUE(as.character(msg$db_id) %in% as.character(disliked_ids))) "active disliked" else ""
+              ),
+              title = "Beğenme", `aria-label` = "Beğenme",
+              onclick = sprintf("Shiny.setInputValue('dislike_message', '%s', {priority: 'event'})", msg$id),
+              tags$i(class = "far fa-thumbs-down", `aria-hidden` = "true")
+            ),
+            tags$button(
+              id = paste0("copy_ai_", msg$id),
+              class = paste("btn btn-default message-action-btn", if(is_streaming) "streaming-hidden" else ""),
+              title = "Kopyala", `aria-label` = "Kopyala",
+              onclick = sprintf("copyRenderedMessageById('%s', this)", msg$id),
+              tags$i(class = "far fa-copy", `aria-hidden` = "true")
+            ),
+            tags$button(
+              id = paste0("regenerate_", msg$id),
+              class = paste("btn btn-default message-action-btn mergen-alternatif-yanit",
+                            if (is_streaming) "streaming-hidden" else ""),
+              title = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
+              `aria-label` = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
+              onclick = sprintf("Shiny.setInputValue('regenerate_message', '%s', {priority: 'event'})", msg$id),
+              tags$i(class = "fas fa-arrows-rotate", `aria-hidden` = "true")
+            )
           )
         )
       )

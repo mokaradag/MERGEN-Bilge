@@ -171,11 +171,6 @@
   grid-column: 1 / -1;
 }
 
-.ai-message .message-header > .message-actions {
-  order: 10;
-  grid-column: 1 / -1;
-}
-
 /* Avatarlar: satır içi 40px stilini bilinçli olarak geçersiz kılar. */
 .user-avatar,
 .ai-avatar {

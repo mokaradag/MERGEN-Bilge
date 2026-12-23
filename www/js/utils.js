@@ -300,6 +300,17 @@ window.extractMessageTextFromNode = function(node) {
     } catch (e) { /* Bağlantı metni adres olmayabilir. */ }
     el.append(' (' + adres + ')');
   });
+  // Tarayıcının liste sayaçları textContent içinde yer almaz.
+  clone.querySelectorAll('ol').forEach(function(liste) {
+    var satirlar = Array.from(liste.children).filter(el => el.tagName === 'LI');
+    var sira = liste.reversed && !liste.hasAttribute('start') ? satirlar.length : liste.start;
+    satirlar.forEach(function(satir) {
+      if (satir.hasAttribute('value')) sira = satir.value;
+      satir.prepend(sira + '. ');
+      sira += liste.reversed ? -1 : 1;
+    });
+    if (liste.parentElement?.closest('li')) liste.prepend('\n');
+  });
   clone.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6').forEach(function(el) {
     el.appendChild(document.createTextNode('\n'));
   });
