@@ -127,7 +127,8 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
     document, console, Date, JSON, Object, Array, addEventListener() {},
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
     Shiny: shinyHazir ? { setInputValue: (id, value) => sent.push({ id, value }), addCustomMessageHandler: (ad, fn) => isleyiciler.set(ad, fn) } : undefined,
-    jQuery: jquery, requestAnimationFrame: fn => fn(), setTimeout: () => 0,
+    jQuery: jquery, requestAnimationFrame: fn => fn(),
+    setTimeout: fn => { ctx.sureDoldu = fn; return 1; }, clearTimeout: () => {},
     matchMedia: () => ({ matches: true }),
     MergenTheme: {
       get: () => gecerliTema,
@@ -290,3 +291,29 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   assert.equal(e.sent.filter(x => x.id === 'startup_mode_screen' && !x.value.goster).length, 1);
 }
 console.log('Client state regressions passed');
+
+{
+  const e = modEkrani();
+  e.ctx.MergenModEkrani.goster();
+  e.tikla(e.basla);
+  e.ctx.sureDoldu();
+  assert.equal(e.gec.hidden, true, 'onaysız seçimle devam edilemez');
+  e.tikla(e.basla);
+  assert.equal(e.sent.filter(x => x.id === 'selected_experience_mode').length, 2);
+  const gonder = e.ctx.Shiny.setInputValue;
+  e.ctx.Shiny.setInputValue = () => { throw Error('gönderilemedi'); };
+  e.ctx.MergenModEkrani.kayitSonucu(true, { experience_mode: 'denge' });
+  assert.equal(e.ekran.inert, false, 'kapanış iletilemezse yeniden deneme açık kalmalı');
+  e.tikla(e.basla);
+  e.ctx.Shiny.setInputValue = gonder;
+  e.tikla(e.basla);
+  e.ctx.MergenModEkrani.kayitSonucu(false, { experience_mode: 'denge' });
+  e.ctx.Shiny.shinyapp = { isConnected: () => false };
+  e.tikla(e.gec);
+  assert.equal(e.ekran.inert, false);
+  e.ctx.Shiny.shinyapp.isConnected = () => true;
+  e.tikla(e.gec);
+  assert.equal(e.ekran.inert, true);
+  e.jq.get('shiny:connected')();
+  assert.equal(e.sent.filter(x => x.id === 'startup_mode_screen' && !x.value.goster).length, 2);
+}

@@ -283,7 +283,7 @@ body {
 
 .mb-topbar-tool { position: relative; }
 
-/* Açık araç menüsü bildirimlerin üstünde kalır; kapanınca katman geri döner. */
+/* Araç menüsü altyazı şeridinin üstünde, kurulum ve pencere perdesinin altında kalır. */
 .skin-blue .main-header:has(.mb-topbar-tool.open) { z-index: 1032; }
 
 .mb-topbar-tool[hidden],
@@ -732,4 +732,10 @@ body {
 
   .skin-blue .main-header .navbar .sidebar-toggle:hover,
   .skin-blue .main-header .navbar .sidebar-toggle:focus-visible { background: var(--tb-hover); }
+}
+
+/* Dar telefonlarda marka yazısı ile gezinme düğmeleri çakışmasın. */
+@media (width <= 350px) {
+  .main-header .brand-logo { display: none; }
+  .main-header .brand-logo + .brand-copy { padding-left: 0; border: 0; }
 }

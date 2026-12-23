@@ -122,21 +122,19 @@
       ? window.MergenTheme.get() : 'dark';
   }
 
+  function bagliMi() {
+    var uygulama = window.Shiny?.shinyapp;
+    return typeof window.Shiny?.setInputValue === 'function' &&
+      (!uygulama || (uygulama.isConnected() && (!uygulama.$socket || uygulama.$socket.readyState === 1)));
+  }
+
   function shinyGonder(ad, deger) {
-    function gonder() {
-      if (!window.Shiny || typeof window.Shiny.setInputValue !== 'function') return false;
-      try {
-        window.Shiny.setInputValue(ad, deger, { priority: 'event' });
-        return true;
-      } catch (e) {
-        return false;
-      }
-    }
-    if (gonder()) return;
-    if (!window.Shiny && window.jQuery) {
-      window.jQuery(document).one('shiny:connected', gonder);
-    } else if (ad === 'selected_experience_mode') {
-      kayitSonucu(false);
+    if (!bagliMi()) return false;
+    try {
+      window.Shiny.setInputValue(ad, deger, { priority: 'event' });
+      return true;
+    } catch (e) {
+      return false;
     }
   }
 
@@ -148,11 +146,14 @@
     if (gec) gec.hidden = true;
     durum.bekliyor = true;
     el.setAttribute('aria-busy', 'true');
-    var uygulama = window.Shiny && window.Shiny.shinyapp;
-    if (uygulama && (!uygulama.isConnected() || (uygulama.$socket && uygulama.$socket.readyState !== 1))) {
-      kayitSonucu(false);
-      return;
-    }
+    durum.sure = window.setTimeout(function () { kayitSonucu(false); }, 15000);
+    durum.baglantiBekliyor = !window.Shiny && !!window.jQuery;
+    if (!durum.baglantiBekliyor) secimiGonder();
+  }
+
+  function secimiGonder() {
+    if (!durum.bekliyor) return;
+    durum.baglantiBekliyor = false;
     var butunlesik = durum.mod === 'kesif';
 
     // Bütünleşik modda karşılama konuşması ekran kapanırken hazırlanır.
@@ -161,12 +162,12 @@
         mode: 'kesif', character: durum.persona, source: 'welcome', timestamp: Date.now()
       });
     }
-    shinyGonder('selected_experience_mode', {
+    if (!shinyGonder('selected_experience_mode', {
       mode: durum.mod,
       character: butunlesik ? durum.persona : null,
       source: 'welcome',
       timestamp: Date.now()
-    });
+    })) kayitSonucu(false);
   }
 
   // Sunucu yanıtı yoksa yalnızca yeniden deneme sunulur.
@@ -174,6 +175,7 @@
     var el = ekran();
     if (!el || !durum.bekliyor || (ayar && (ayar.experience_mode !== durum.mod ||
         (durum.mod === 'kesif' && durum.persona && ayar.selected_character !== durum.persona)))) return;
+    window.clearTimeout(durum.sure);
     durum.bekliyor = false;
     el.removeAttribute('aria-busy');
     if (!basarili) {
@@ -181,16 +183,19 @@
       if (gec) gec.hidden = !ayar;
       el.querySelector('.mb-mod-not').textContent = ayar
         ? 'Tercihiniz kaydedilemedi. Yeniden deneyin veya yalnızca bu oturumda devam edin.'
-        : 'Bağlantı kesildi. Bağlandıktan sonra yeniden deneyin.';
+        : 'Seçiminiz doğrulanamadı. Bağlantıyı kontrol edip yeniden deneyin.';
       return;
     }
     tamamla(el);
   }
 
   function tamamla(el) {
+    if (!shinyGonder('startup_mode_screen', { goster: false, ts: Date.now() })) {
+      el.querySelector('.mb-mod-not').textContent = 'Açılış tamamlanamadı. Bağlantıyı kontrol edip yeniden deneyin.';
+      return;
+    }
     durum.bitti = true;
     el.inert = true;
-    shinyGonder('startup_mode_screen', { goster: false, ts: Date.now() });
     kapat(el);
   }
 
@@ -337,6 +342,10 @@
   window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir, kayitSonucu: kayitSonucu };
   if (window.jQuery) {
     window.jQuery(document).on('shiny:disconnected', function () { kayitSonucu(false); })
+      .on('shiny:connected', function () {
+        if (durum.bitti) shinyGonder('startup_mode_screen', { goster: false, ts: Date.now() });
+        else if (durum.baglantiBekliyor) secimiGonder();
+      })
       .on('hidden.bs.modal', function (olay) {
         if (olay.target.closest('.api-key-choice-modal-root')) secimeOdaklan();
       });

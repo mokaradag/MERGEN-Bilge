@@ -15,7 +15,7 @@ global.document = {
   querySelector() { return null; }, querySelectorAll() { return []; }
 };
 global.window = {
-  addEventListener() {}, setTimeout() {}, showToast(metin) { uyarilar.push(metin); },
+  addEventListener() {}, setTimeout(fn) { window.sureDoldu = fn; }, clearTimeout() {}, showToast(metin) { uyarilar.push(metin); },
   getComputedStyle: () => ({ visibility: 'visible' }),
   jQuery: () => ({
     on(ad, ...args) {
@@ -123,4 +123,44 @@ oda.querySelector = s => s.includes('data-oo-mod-sec') ? { click() { mod = 'yz';
 const senaryo = { closest: s => s === '.oo-by-senaryo-btn' ? senaryo : s === '.oo-oda-yerlesim' ? oda : null };
 olay('click', senaryo);
 assert.equal(mod, 'yz');
+oda.querySelector = s => s === '.oo-composer-girdi' ? girdi : null;
+girdi.value = 'A';
+yaz.click();
+ekle('BC');
+girdi.selectionStart = girdi.selectionEnd = 1;
+olay('beforeinput', girdi, { inputType: 'deleteContentForward' });
+girdi.value = 'AC';
+olay('input', girdi);
+onay(istekler.at(-1), true);
+assert.equal(girdi.value, 'C');
+girdi.isConnected = true;
+yz.click();
+const son = istekler.at(-1);
+window.sureDoldu();
+window.confirm = () => false;
+yaz.click();
+assert.equal(istekler.at(-1), son, 'belirsiz gönderim kendiliğinden yinelenemez');
+ekle('D');
+onay(son, true);
+assert.equal(girdi.value, 'D');
+yaz.click();
+const eski = istekler.at(-1);
+document.querySelector = () => girdi;
+olay('shiny:disconnected.ortakOturum', girdi);
+Shiny.shinyapp = { isConnected: () => false };
+yz.click();
+assert.equal(istekler.at(-1), eski);
+Shiny.shinyapp.isConnected = () => true;
+window.confirm = () => true;
+yz.click();
+assert.notEqual(istekler.at(-1).nonce, eski.nonce);
+onay(eski, true);
+assert.equal(girdi.value, 'D');
+onay(istekler.at(-1), true);
+assert.equal(girdi.value, '');
+girdi.value = 'Son';
+Shiny.setInputValue = () => { throw Error('bağlantı'); };
+yaz.click();
+assert.ok(girdi._ooBekleyen.belirsiz);
+assert.equal(girdi.value, 'Son');
 console.log('Oda gönderimi doğrulandı');

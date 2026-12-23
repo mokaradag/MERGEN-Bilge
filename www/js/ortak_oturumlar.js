@@ -129,6 +129,7 @@
       return;
     }
     // Menü öğesi seçilince veya dışarı tıklanınca menü kapanır.
+    if (menu && hedef.closest('a[download], a.shiny-download-link')) menu.querySelector('[data-oo-menu-ac]')?.focus();
     ooMenuKapat(null);
 
     var ac = hedef.closest('[data-oo-cekmece-ac]');
@@ -222,7 +223,8 @@
     if (!bekleyen || bekleyen.duzenlendi) return;
     var son = bekleyen.metin.length;
     bekleyen.ekleme = alan.selectionStart >= son && alan.value.startsWith(bekleyen.metin) &&
-      (ev.inputType.startsWith('insert') || alan.selectionStart > son);
+      (ev.inputType.startsWith('insert') || alan.selectionStart > son ||
+       alan.selectionEnd > son || ev.inputType.endsWith('Forward'));
   });
 
   document.addEventListener('input', function(ev) {
@@ -242,6 +244,7 @@
       ev.preventDefault();
       return;
     }
+    window.clearTimeout(bekleyen.sure);
     delete girdi._ooBekleyen;
     var oda = girdi.closest('.oo-oda-yerlesim');
     if (ev.message.kabul && oda?.dataset.ooOda === bekleyen.oda &&
@@ -456,9 +459,19 @@
     heartbeatTimer = window.setInterval(ooKalpAtisiGonder, OO_HEARTBEAT_MS);
   }
 
+  // Sonucu bilinmeyen iletinin geç onayı hâlâ kullanılabilir.
+  function ooOnayBelirsiz(girdi, bekleyen) {
+    if (!bekleyen || girdi._ooBekleyen !== bekleyen || bekleyen.belirsiz) return;
+    window.clearTimeout(bekleyen.sure);
+    bekleyen.belirsiz = true;
+    if (girdi.isConnected && girdi.closest('.oo-oda-yerlesim')?.dataset.ooOda === bekleyen.oda) {
+      window.showToast?.('İletinin ulaşıp ulaşmadığı doğrulanamadı. Taslağınız korundu. Göndermeden önce odayı kontrol edin.', 'warning');
+    }
+  }
+
   function ooKalpAtisiDurdur() {
     var girdi = document.querySelector('.oo-composer-girdi');
-    if (girdi) delete girdi._ooBekleyen;
+    if (girdi) ooOnayBelirsiz(girdi, girdi._ooBekleyen);
     if (heartbeatTimer !== null) {
       window.clearInterval(heartbeatTimer);
       heartbeatTimer = null;
@@ -529,13 +542,31 @@
     var oda = buton.closest('.oo-oda-yerlesim');
     var girdi = oda.querySelector('.oo-composer-girdi');
     if (!oda.dataset.ooOda || window.getComputedStyle(buton).visibility !== 'visible') return;
-    if (girdi._ooBekleyen || !girdi.value.trim()) {
-      window.showToast?.(girdi._ooBekleyen ? 'Önceki iletinin onayı bekleniyor.' : 'Önce bir ileti yazın.', 'warning');
+    var onceki = girdi._ooBekleyen;
+    if (!girdi.value.trim() || (onceki && !onceki.belirsiz)) {
+      window.showToast?.(girdi.value.trim() ? 'Önceki iletinin onayı bekleniyor.' : 'Önce bir ileti yazın.', 'warning');
       return;
     }
+    var app = Shiny.shinyapp;
+    if ((app && (!app.isConnected() || (app.$socket && app.$socket.readyState !== 1))) ||
+        !(Shiny.setInputValue || Shiny.onInputChange)) {
+      window.showToast?.('Bağlantı yok. İletiniz gönderilmedi.', 'warning');
+      return;
+    }
+    if (onceki && girdi.value.startsWith(onceki.metin) &&
+        !window.confirm('Önceki iletiniz ulaşmış olabilir. Aynı metni tekrar göndermek istiyor musunuz?')) return;
     // Metin alanının gecikmeli Shiny değeri yerine seçili eylemle tek paket gider.
-    girdi._ooBekleyen = { oda: oda.dataset.ooOda, metin: girdi.value, nonce: Date.now() };
-    ooSetInput(buton.id, { ...girdi._ooBekleyen });
+    var nonce = Math.max(Date.now(), (girdi._ooSonGonderim || 0) + 1);
+    girdi._ooSonGonderim = nonce;
+    var istek = { oda: oda.dataset.ooOda, metin: girdi.value, nonce: nonce };
+    girdi._ooBekleyen = istek;
+    try {
+      ooSetInput(buton.id, { ...istek });
+      istek.sure = window.setTimeout(function () { ooOnayBelirsiz(girdi, istek); }, 30000);
+    } catch (hata) {
+      ooOnayBelirsiz(girdi, istek);
+      return;
+    }
     var akisi = oda.querySelector('[id$="-mesaj_akisi"]');
     if (akisi) {
       akisi._ooYakinDip = true;

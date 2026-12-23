@@ -1329,7 +1329,11 @@ html[data-theme="light"] .oo-composer:focus-within {
     display: none;
   }
 
-  /* Ad üstte; tür, kişi sayısı ve zaman altında tek satırdadır. */
+  .oo-liste-satir:not(.oo-davet-karti) > .oo-liste-zaman {
+    grid-column: 1 / 4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .oo-liste-satir:not(.oo-davet-karti) {
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     gap: 4px 12px;
@@ -1341,7 +1345,7 @@ html[data-theme="light"] .oo-composer:focus-within {
 
   .oo-liste-satir:not(.oo-davet-karti) > .oo-liste-eylemler {
     grid-column: 4;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
   }
 
   /* Çekmece ana sütunu kapladığında gizli düğmeler sekme sırasından çıkar. */

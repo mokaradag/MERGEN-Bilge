@@ -782,3 +782,14 @@ html[data-theme="light"] .mb-mod-onizleme-uzman-ad {
     max-width: none;
   }
 }
+
+@media (forced-colors: active) {
+  .mb-mod-secenek.mb-secili .mb-mod-radyo {
+    border: 6px double Highlight;
+  }
+
+  .mb-mod-ekrani .mb-secili {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
