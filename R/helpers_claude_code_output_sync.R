@@ -457,9 +457,10 @@ cc_cleanup_stale_runtime_dirs <- function(user_id = NULL,
                      error = function(e) character())
       if (length(id) == 1L && nzchar(id)) {
         gunluk <- paste0(cc_runtime_request_lease(aday, id), ".rds")
-        if (file.exists(gunluk) && !dir.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
-            isTRUE(cc_discard_unadopted_runtime(aday, id))) {
-          silinen <- silinen + 1L
+        if (file.exists(gunluk)) {
+          # Hedefli silme yarım kalırsa genel temizlik günlüğü silemez.
+          if (!dir.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
+              isTRUE(cc_discard_unadopted_runtime(aday, id))) silinen <- silinen + 1L
           next
         }
       }

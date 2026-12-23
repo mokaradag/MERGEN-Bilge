@@ -6,6 +6,7 @@
 test_that("yeniden kullanılan runtime hazırlık başlamadan önce lease alır", {
   repo_root <- resolve_repo_root_for_tests()
   env <- new.env(parent = globalenv())
+  yukle_calisma_alani_kilidi(env)
   env$`%||%` <- function(x, y) if (is.null(x)) y else x
   env$log_info <- env$log_warn <- env$log_error <- function(...) invisible(NULL)
   env$CLAUDE_CODE_LOG_PREFIX <- "[TEST]"
@@ -76,6 +77,7 @@ test_that("yeniden kullanılan runtime hazırlık başlamadan önce lease alır"
 test_that("yeniden kullanılan runtime snapshot hatasında çalıştırmayı durdurur", {
   repo_root <- resolve_repo_root_for_tests()
   env <- new.env(parent = globalenv())
+  yukle_calisma_alani_kilidi(env)
   env$`%||%` <- function(x, y) if (is.null(x)) y else x
   env$log_info <- env$log_warn <- env$log_error <- function(...) invisible(NULL)
   env$CLAUDE_CODE_LOG_PREFIX <- "[TEST]"

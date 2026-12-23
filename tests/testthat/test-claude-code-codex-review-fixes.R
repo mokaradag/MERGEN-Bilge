@@ -1642,3 +1642,24 @@ test_that("işçi, boşta sunucu ve özet işini tutan sunucu ayrılır", {
   Sys.setFileTime(kira, Sys.time() - 30)
   expect_true(env$cc_runtime_lease_reclaimable(kira, orphan_sec = 1))
 })
+
+test_that("son sahiplik denemesinde kaybolan alan geçerli kaynakla yeniden hazırlanır", {
+  env <- .cc_codex_review_env()
+  kaynak <- withr::local_tempdir()
+  alan <- withr::local_tempdir()
+  rv <- shiny::reactiveValues(active_request_id = "A", is_running = TRUE,
+    active_runtime_source = kaynak, active_runtime_workdir = alan, cli_session_id = "eski")
+  env$cc_runtime_handoff_eligible <- function(root, ...) dir.exists(root)
+  env$cc_claim_runtime_ownership <- function(...) {
+    unlink(alan, recursive = TRUE)
+    ""
+  }
+  env$.cc_codex_original_cc_dispatch_run_preparation <- function(ctx) {
+    expect_null(ctx$rv$active_runtime_workdir)
+    expect_null(ctx$rv$cli_session_id)
+    expect_identical(ctx$workdir, kaynak)
+    TRUE
+  }
+  ctx <- list(rv = rv, workdir = kaynak, user_id = 7L, run_request_id = "A")
+  expect_true(shiny::isolate(env$cc_dispatch_run_preparation(ctx, attempt = 40L)))
+})

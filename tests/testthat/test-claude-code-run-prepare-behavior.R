@@ -12,6 +12,7 @@
 .cc_prepare_env <- function() {
   repo_root <- resolve_repo_root_for_tests()
   env <- new.env(parent = globalenv())
+  yukle_calisma_alani_kilidi(env)
 
   env$`%||%` <- function(x, y) if (is.null(x)) y else x
   env$log_info <- function(...) invisible(NULL)
@@ -1294,6 +1295,7 @@ test_that("hazırlık deadline'ı reaktif bağlam dışında sonlandırır ve ye
 
 test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni alanı kaldırır", {
   env <- .cc_dispatch_env()
+  yukle_calisma_alani_kilidi(env)
   for (dosya in c("bounded_scan", "runtime_prepare", "runtime_lease", "runtime_workdir", "run_prepare_task")) {
     source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", dosya, ".R")),
            encoding = "UTF-8", local = env)

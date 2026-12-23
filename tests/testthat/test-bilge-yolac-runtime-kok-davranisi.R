@@ -8,6 +8,8 @@
 
 .runtime_kok_dosyalari <- c(
   "config_claude_code.R",
+  "helpers_process_ownership.R",
+  "helpers_claude_code_codex_runtime_lock.R",
   "helpers_claude_code_bounded_scan.R",
   "helpers_claude_code_runtime_prepare.R",
   "helpers_claude_code_runtime_lease.R",
@@ -22,6 +24,7 @@
   env$`%||%` <- function(x, y) if (is.null(x)) y else x
   env$log_info <- env$log_warn <- env$log_error <- function(...) invisible(NULL)
   env$CLAUDE_CODE_LOG_PREFIX <- "[TEST]"
+  env$.cc_codex_guard_check <- function(guard) if (is.function(guard)) guard()
   for (dosya in .runtime_kok_dosyalari) {
     source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
   }
@@ -97,6 +100,7 @@ test_that("tek kullanımlık işçide hazırlanan runtime işçi çıktıktan so
     env$`%||%` <- function(x, y) if (is.null(x)) y else x
     env$log_info <- env$log_warn <- env$log_error <- function(...) invisible(NULL)
     env$CLAUDE_CODE_LOG_PREFIX <- "[TEST]"
+  env$.cc_codex_guard_check <- function(guard) if (is.function(guard)) guard()
     for (dosya in dosyalar) {
       source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
     }
@@ -234,9 +238,13 @@ test_that("ertelenen silme gerçek istek kimliğini ve yarım kalan verinin gün
   saveRDS(kira, gunluk)
   writeLines("metin", file.path(kok, "girdi.txt"))
   env$unlink <- function(x, ...) if (any(basename(x) == "girdi.txt")) 1L else base::unlink(x, ...)
-  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 0L)
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
   expect_true(file.exists(paste0(kira, ".rds")))
   expect_true(env$cc_runtime_ownership_is(kok, kimlik))
+  # İki taşıma yolu da başarısızsa hizmet işçisi günlüğü yeniden bırakır.
+  unlink(gunluk)
+  expect_false(env$cc_discard_unadopted_runtime(kok, kimlik))
+  expect_identical(readRDS(gunluk), kira)
   env$unlink <- base::unlink
   expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 1L)
   expect_false(dir.exists(kok))
@@ -252,4 +260,18 @@ test_that("belge desteği devralınan kökte yalnız kendi eski dizinini toplar"
   expect_identical(env$cc_cleanup_stale_document_support_dirs(7L, 0, etkin), 1L)
   expect_true(dir.exists(etkin))
   expect_false(dir.exists(file.path(kok, "eski")))
+})
+
+test_that("kilit yardımcıları yüklenmemiş işçi ortak çalışma alanını silemez", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "deneme"))
+  kok <- dirname(dirname(kira))
+  env$cc_release_runtime_lease(kira)
+  environment(env$cc_with_runtime_cleanup_lock) <- list2env(list(
+    cc_runtime_cleanup_lock_dir = env$cc_runtime_cleanup_lock_dir
+  ), parent = baseenv())
+  expect_false(env$cc_discard_unadopted_runtime(kok, "deneme"))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_true(dir.exists(kok))
 })

@@ -46,7 +46,7 @@ cc_run_prepare_worker_globals <- function(refresh = FALSE,
     "cc_cleanup_stale_runtime_dirs",
     "cc_reclaim_orphaned_runtime_dirs",
     "cc_with_runtime_cleanup_lock",
-    "cc_runtime_cleanup_lock_dir",
+    "cc_runtime_cleanup_lock_dir", "cc_runtime_cleanup_lock_heartbeat", ".CC_RUNTIME_LOCK_STATE",
     "CC_RUNTIME_LOCK_DIR_NAME",
     ".cc_codex_acquire_dir_lock",
     ".cc_codex_reap_dir_lock",
@@ -239,8 +239,23 @@ cc_discard_unadopted_runtime <- function(root, request_id) {
     files <- list.files(metadata, all.files = TRUE)
     if (!"." %in% files || any(grepl("^active-run-.*[.]lease$", files))) return(FALSE)
     # Veri silinmeden sahiplik ve yeniden deneme günlüğü kaybolmamalı.
-    icerik <- setdiff(list.files(root, all.files = TRUE, no.. = TRUE, full.names = TRUE), metadata)
-    if (length(icerik) && unlink(icerik, recursive = TRUE, force = TRUE, expand = FALSE) != 0L) return(FALSE)
+    adlar <- list.files(root, all.files = TRUE, no.. = TRUE)
+    if (!"metadata" %in% adlar) return(FALSE)
+    icerik <- file.path(root, setdiff(adlar, "metadata"))
+    for (yol in icerik) {
+      if (!cc_runtime_cleanup_lock_heartbeat()) return(FALSE)
+      if (unlink(yol, recursive = TRUE, force = TRUE, expand = FALSE) != 0L) {
+        # Ana süreç günlüğü taşıyamadıysa işçi aynı işareti kilit altında bırakır.
+        kira <- cc_runtime_request_lease(root, request_id)
+        gunluk <- paste0(kira, ".rds")
+        if (!file.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
+            cc_runtime_cleanup_lock_heartbeat() && cc_runtime_ownership_is(root, request_id)) {
+          try(saveRDS(kira, gunluk), silent = TRUE)
+        }
+        return(FALSE)
+      }
+    }
+    if (!cc_runtime_cleanup_lock_heartbeat() || !cc_runtime_ownership_is(root, request_id)) return(FALSE)
     isTRUE(unlink(root, recursive = TRUE, force = TRUE, expand = FALSE) == 0L)
   })
 }

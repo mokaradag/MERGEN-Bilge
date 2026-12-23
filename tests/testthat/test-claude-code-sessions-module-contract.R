@@ -520,6 +520,24 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       testthat::expect_identical(output$count_all, "1")
       testthat::expect_identical(output$count_resumable, "1")
       testthat::expect_identical(output$count_failed, "0")
+      say <- test_env$cc_db_count_sessions
+      oku <- test_env$cc_db_list_sessions
+      test_env$cc_db_count_sessions <- function(conn, ...) {
+        conn$sayildi <- TRUE
+        stop("sayaç işlemi bozdu")
+      }
+      test_env$cc_db_list_sessions <- function(conn, ...) {
+        stopifnot(!conn$sayildi)
+        data.frame(ClaudeSessionRecordID = 2L, UserID = 7L, ModelUsed = "m2")
+      }
+      session$returned$refresh("test")
+      testthat::expect_identical(rv$sessions$ClaudeSessionRecordID, 2L)
+      testthat::expect_null(rv$counts)
+      test_env$cc_db_list_sessions <- function(...) stop("liste de okunamadı")
+      session$returned$refresh("test")
+      testthat::expect_null(rv$sessions)
+      test_env$cc_db_count_sessions <- say
+      test_env$cc_db_list_sessions <- oku
       session$userData$sahip_degisti("sahip_degisti")
       session$flushReact()
       testthat::expect_identical(output$count_all, "")

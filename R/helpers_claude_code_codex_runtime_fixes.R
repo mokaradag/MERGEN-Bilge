@@ -493,7 +493,18 @@ cc_dispatch_run_preparation <- function(ctx, attempt = 1L) {
     ctx$lease_journal <- tempfile("runtime_lease_", fileext = ".rds")
     claim <- cc_claim_runtime_ownership(existing, ctx$run_request_id,
       handoff = list(user_id = ctx$user_id, journal = ctx$lease_journal))
-    if (!nzchar(claim)) unlink(ctx$lease_journal, force = TRUE)
+    if (!nzchar(claim)) {
+      unlink(ctx$lease_journal, force = TRUE)
+      # Son denemede de ön denetim ile devir arasında kök silinebilir.
+      if (!dir.exists(existing) && !cc_runtime_handoff_eligible(existing, ctx$user_id) &&
+          dir.exists(ctx$workdir) && cc_is_active_run(ctx$rv, ctx$run_request_id)) {
+        ctx$rv$cli_session_id <- ctx$rv$active_runtime_source <- ctx$rv$active_runtime_workdir <- NULL
+        ctx$lease_journal <- NULL
+        try(showNotification("Önceki çalışma alanı silindi. Yeni CLI oturumu açılacak.",
+                             type = "warning", session = ctx$session), silent = TRUE)
+        return(.cc_codex_original_cc_dispatch_run_preparation(ctx))
+      }
+    }
     if (!nzchar(claim) && attempt < 40L && exists("cc_is_active_run", mode = "function") &&
         cc_is_active_run(ctx$rv, ctx$run_request_id)) {
       # Kısa temizlik kilidi çekişmesi olay döngüsünü bekletmeden yeniden denenir.

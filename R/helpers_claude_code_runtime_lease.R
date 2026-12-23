@@ -227,11 +227,11 @@ cc_with_runtime_cleanup_lock <- function(runtime_dir, expr, fallback = NULL,
   lock_dir <- cc_runtime_cleanup_lock_dir(runtime_dir)
   if (!nzchar(lock_dir)) return(fallback)
 
-  # Kilit primitifleri yüklenmemişse (izole test/worker bağlamı) davranış
-  # bugünküyle aynı kalır: ifade kilitsiz çalışır.
+  # Ana süreç ve işçiler aynı kökü paylaşır. Kilitsiz devir veya silme yapılamaz.
   if (!exists(".cc_codex_acquire_dir_lock", mode = "function", inherits = TRUE) ||
+      !exists(".cc_codex_touch_dir_lock", mode = "function", inherits = TRUE) ||
       !exists(".cc_codex_reap_dir_lock", mode = "function", inherits = TRUE)) {
-    return(force(expr))
+    return(fallback)
   }
 
   dir.create(dirname(lock_dir), recursive = TRUE, showWarnings = FALSE)
@@ -242,9 +242,6 @@ cc_with_runtime_cleanup_lock <- function(runtime_dir, expr, fallback = NULL,
   # önceki kayıt geri yüklenir).
   onceki_heartbeat <- .CC_RUNTIME_LOCK_STATE$heartbeat
   .CC_RUNTIME_LOCK_STATE$heartbeat <- function() {
-    if (!exists(".cc_codex_touch_dir_lock", mode = "function", inherits = TRUE)) {
-      return(TRUE)
-    }
     isTRUE(.cc_codex_touch_dir_lock(lock_dir, jeton))
   }
   on.exit({

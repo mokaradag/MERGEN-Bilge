@@ -89,12 +89,7 @@ claudeCodeSessionsServer <- function(id,
       tum_gorunumu <- !nzchar(durum)
       arsiv_gorunumu <- identical(durum, "archived")
 
-      # Önce bütün süzülmüş küme okunur. Durum ve sayfa sınırı yalnız listeye aittir.
-      sonuc <- tryCatch(with_db_transaction(function(conn) {
-        sayilar <- tryCatch(cc_db_count_sessions(
-          user_id = user_check$user_id, query = input$filter_query,
-          model = input$filter_model, conn = conn
-        ), error = function(e) NULL)
+      liste_oku <- function(conn, sayilar = NULL) {
         liste <- cc_db_list_sessions(
           user_id = user_check$user_id, limit = rv$limit,
           include_deleted = tum_gorunumu || arsiv_gorunumu,
@@ -105,7 +100,23 @@ claudeCodeSessionsServer <- function(id,
         )
         if (!ncol(liste)) stop("Oturum görünümü okunamadı.")
         list(liste = liste, sayilar = sayilar)
+      }
+      # Sayaç işlemi bozduysa sonuçlarını kullanma. Yalnız listeyi yeni işlemde oku.
+      sayac_hatasi <- FALSE
+      sonuc <- tryCatch(with_db_transaction(function(conn) {
+        sayilar <- tryCatch(cc_db_count_sessions(
+          user_id = user_check$user_id, query = input$filter_query,
+          model = input$filter_model, conn = conn
+        ), error = function(e) NULL)
+        if (is.null(sayilar)) {
+          sayac_hatasi <<- TRUE
+          stop("Oturum sayıları okunamadı.")
+        }
+        liste_oku(conn, sayilar)
       }), error = function(e) NULL)
+      if (sayac_hatasi && refresh_guard$is_latest(refresh_id)) {
+        sonuc <- tryCatch(with_db_transaction(liste_oku), error = function(e) NULL)
+      }
 
       if (!refresh_guard$is_latest(refresh_id)) return(invisible(FALSE))
       if (is.null(sonuc)) {
