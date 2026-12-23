@@ -158,6 +158,26 @@ onay(eski, true);
 assert.equal(girdi.value, 'D');
 onay(istekler.at(-1), true);
 assert.equal(girdi.value, '');
+// Kayıp onaydan sonra sunucunun temizlediği boşluklar tekrar uyarısını atlatamaz.
+girdi.value = '  İkinci ileti  ';
+yaz.click();
+window.sureDoldu();
+const adet = istekler.length;
+let soruldu = 0;
+window.confirm = () => { soruldu++; return false; };
+for (const metin of ['İkinci ileti', ' İkinci ileti', 'İkinci ileti\t', '\nİkinci ileti ek']) {
+  girdi.value = metin;
+  olay('input', girdi);
+  yz.click();
+  assert.equal(istekler.length, adet);
+  assert.equal(girdi.value, metin);
+}
+assert.equal(soruldu, 4);
+girdi.value = 'Başka bir soru';
+yz.click();
+assert.equal(istekler.length, adet + 1);
+assert.equal(soruldu, 4);
+onay(istekler.at(-1), true);
 girdi.value = 'Son';
 Shiny.setInputValue = () => { throw Error('bağlantı'); };
 yaz.click();

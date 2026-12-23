@@ -553,7 +553,7 @@
       window.showToast?.('Bağlantı yok. İletiniz gönderilmedi.', 'warning');
       return;
     }
-    if (onceki && girdi.value.startsWith(onceki.metin) &&
+    if (onceki && girdi.value.trim().startsWith(onceki.metin.trim()) &&
         !window.confirm('Önceki iletiniz ulaşmış olabilir. Aynı metni tekrar göndermek istiyor musunuz?')) return;
     // Metin alanının gecikmeli Shiny değeri yerine seçili eylemle tek paket gider.
     var nonce = Math.max(Date.now(), (girdi._ooSonGonderim || 0) + 1);
