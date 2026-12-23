@@ -183,3 +183,20 @@ testthat::test_that("aynı görünen adlar hesapla ayrılır, boş adın yerine 
     testthat::expect_identical(vapply(opts$series[[1]]$data, function(p) p$full_name, character(1)), adlar)
   })
 })
+
+testthat::test_that("hesapla genişletilmiş ad başka bir adla çakışınca üç etiket de ayrılır", {
+  env <- .admin_users_env()
+  veri <- function() {
+    d <- .admin_users_data()
+    d$top_users$full_name <- c("Şule", "Şule", "Şule (veli)")
+    d
+  }
+  shiny::testServer(function(input, output, session) {
+    env$admin_users_outputs(output, veri, list(), c("Pzt"))
+  }, {
+    opts <- jsonlite::fromJSON(as.character(output$top_users_chart), simplifyVector = FALSE)$x$hc_opts
+    adlar <- unlist(opts$xAxis$categories)
+    testthat::expect_length(unique(adlar), 3L)
+    testthat::expect_identical(vapply(opts$series[[1]]$data, function(p) p$full_name, character(1)), adlar)
+  })
+})

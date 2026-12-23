@@ -138,3 +138,11 @@ test_that("health_checks_table NA süreyi tire ile gösterir", {
   html <- .hf_html(.hfui_env$health_checks_table(checks))
   expect_true(grepl("—", html, fixed = TRUE))  # em-dash
 })
+test_that("ölçülmüş oturum sayısına bilinmeyen durum adı eklenmez", {
+  for (n in c(0L, 12L)) {
+    html <- .hf_html(.hfui_env$health_metric_tile("Açık Oturum", n))
+    expect_false(grepl("Bilinmiyor", html, fixed = TRUE))
+    expect_match(html, 'aria-hidden="true"', fixed = TRUE)
+  }
+  expect_match(.hf_html(.hfui_env$health_metric_tile("Durum", NA_real_)), "Bilinmiyor")
+})

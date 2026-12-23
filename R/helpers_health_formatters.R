@@ -250,7 +250,9 @@ health_metric_tile <- function(title, value, status = "unknown", subtitle = NULL
     `data-health-tooltip` = subtitle %||% paste(title, "sağlık göstergesi"),
     span(
       class = "health-metric-title",
-      span(class = "health-metric-durum", role = "img", `aria-label` = health_status_label(status)),
+      if (status == "unknown" && is.numeric(value) && isTRUE(is.finite(value))) {
+        span(class = "health-metric-durum", `aria-hidden` = "true")
+      } else span(class = "health-metric-durum", role = "img", `aria-label` = health_status_label(status)),
       title
     ),
     span(class = "health-metric-value", display_value),

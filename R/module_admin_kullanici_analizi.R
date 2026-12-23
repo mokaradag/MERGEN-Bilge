@@ -92,7 +92,8 @@ admin_users_outputs <- function(output, analytics_data_fn, turkish_dt_language, 
     display_names <- ifelse(!is.na(data$full_name) & nzchar(trimws(data$full_name)), data$full_name, data$user_name)
     ayni <- duplicated(display_names) | duplicated(display_names, fromLast = TRUE)
     display_names[ayni] <- sprintf("%s (%s)", display_names[ayni], data$user_name[ayni])
-    display_names <- htmltools::htmlEscape(display_names)
+    # Bir hesabın adı, başka bir hesap için türetilen etiketle de çakışabilir.
+    display_names <- htmltools::htmlEscape(make.unique(display_names, sep = " · "))
 
     chart_data <- lapply(1:nrow(data), function(i) {
       list(
