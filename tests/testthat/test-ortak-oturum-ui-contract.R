@@ -43,7 +43,7 @@ test_that("oda yazma ve yapay zekâ sorma eylemleri ayrı ve açıklamalıdır",
   # yapay zekâ üretim motoru (motor$soru_gonder / YapayZekaSorusu) geçmez.
   odaya_yaz_blok <- regmatches(
     oda_sunucu,
-    regexpr("observeEvent\\(input\\$odaya_yaz[\\s\\S]*?\\n    \\}\\)", oda_sunucu, perl = TRUE)
+    regexpr("observeEvent\\(input\\$odaya_yaz[\\s\\S]*?\\n    \\}, ignoreInit = TRUE\\)", oda_sunucu, perl = TRUE)
   )
   expect_length(odaya_yaz_blok, 1L)
   expect_false(grepl("motor$soru_gonder", odaya_yaz_blok, fixed = TRUE, useBytes = TRUE))

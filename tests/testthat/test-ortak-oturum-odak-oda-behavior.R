@@ -237,3 +237,43 @@ test_that("Shiny olayları jQuery kanalından dinlenir; akış render sonrası d
   expect_true(grepl("ooAkisiKonumla();\n      ooAkisiGozle();", js, fixed = TRUE))
   expect_true(grepl("new window.ResizeObserver(", js, fixed = TRUE))
 })
+
+test_that("yeniden bağlanan odada eski gönderimler işlenmez, yeni eylemler birer kez kabul edilir", {
+  oda <- new.env(parent = environment())
+  source(file.path(resolve_repo_root_for_tests(), "R", "module_ortak_oturum_room.R"),
+         encoding = "UTF-8", local = oda)
+  # Odanın yalnız iki gerçek gönderim gözlemcisini denetimli oturumda bağla.
+  oda$moduleServer <- function(id, module) body(module)
+  ifadeler <- as.list(oda$ortakOturumRoomServer("oda"))
+  eylemler <- Filter(function(x) {
+    is.call(x) && identical(x[[1]], quote(observeEvent)) &&
+      (identical(x[[2]], quote(input$odaya_yaz)) || identical(x[[2]], quote(input$yapay_zekaya_sor)))
+  }, ifadeler)
+  expect_length(eylemler, 2L)
+
+  shiny::testServer(function(input, output, session) {
+    aktif_oturum <- function() 7L
+    current_user_id <- function() 1L
+    ortak_db_olay_ekle <- oo_yenile <- function(...) NULL
+    kayit <- new.env(parent = emptyenv())
+    kayit$kabul <- character()
+    ortak_db_mesaj_ekle <- function(..., mesaj_metni) {
+      kayit$kabul <- c(kayit$kabul, mesaj_metni)
+      1L
+    }
+    motor <- list(soru_gonder = function(oda, kullanici, metin) {
+      kayit$kabul <- c(kayit$kabul, metin)
+      TRUE
+    })
+    gonderimi_bildir <- function(...) NULL
+    paket <- function(metin, nonce) list(oda = "7", metin = metin, nonce = nonce)
+    session$setInputs(odaya_yaz = paket("Eski ileti", 1), yapay_zekaya_sor = paket("Eski soru", 2))
+    for (eylem in eylemler) eval(eylem)
+  }, {
+    session$flushReact()
+    expect_length(kayit$kabul, 0L)
+    session$setInputs(odaya_yaz = paket("Yeni ileti", 3))
+    session$setInputs(yapay_zekaya_sor = paket("Yeni soru", 4))
+    expect_identical(kayit$kabul, c("Yeni ileti", "Yeni soru"))
+  })
+})

@@ -464,6 +464,7 @@ ortakOturumRoomServer <- function(id,
       session$sendInputMessage("oda_mesaj_metni", list(ooGonderim = eylem$nonce, kabul = kabul))
     }
 
+    # Shiny yeniden bağlanırken eski iki eylemi ilk girdi paketiyle taşıyabilir.
     observeEvent(input$odaya_yaz, {
       oturum_id <- aktif_oturum()
       req(oturum_id)
@@ -487,7 +488,7 @@ ortakOturumRoomServer <- function(id,
 
       ortak_db_olay_ekle(oturum_id, "MesajEklendi", current_user_id())
       oo_yenile()
-    })
+    }, ignoreInit = TRUE)
 
     # Yeni bağlam başlat: odadan ayrılmadan yapay zekâ bağlamını sıfırlar.
     # Görünür transkript KORUNUR; yalnızca eklenen sistem işaretinden sonraki
@@ -563,7 +564,7 @@ ortakOturumRoomServer <- function(id,
       req(metin)
       kabul <- motor$soru_gonder(oturum_id, current_user_id(), metin)
       gonderimi_bildir(eylem, isTRUE(kabul))
-    })
+    }, ignoreInit = TRUE)
 
     # --- Katılımcı çağırma paneli (ayrı bağlayıcı dosyada) ---------------------
 
