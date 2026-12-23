@@ -244,7 +244,8 @@ test_that("ertelenen silme gerçek istek kimliğini ve yarım kalan verinin gün
   # İki taşıma yolu da başarısızsa hizmet işçisi günlüğü yeniden bırakır.
   unlink(gunluk)
   expect_false(env$cc_discard_unadopted_runtime(kok, kimlik))
-  expect_identical(readRDS(gunluk), kira)
+  # Windows'ta dirname() geçici dizinin ayırıcılarını değiştirebilir.
+  expect_identical(chartr("\\", "/", readRDS(gunluk)), chartr("\\", "/", kira))
   env$unlink <- base::unlink
   expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 1L)
   expect_false(dir.exists(kok))
