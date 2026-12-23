@@ -125,7 +125,9 @@ test_that("Başla seçimi sunucuya olay önceliğiyle bildirilir", {
   expect_true(grepl("shinyGonder('explore_preheat_initial_greeting'", js, fixed = TRUE))
   expect_true(grepl("window.Shiny.setInputValue(ad, deger, { priority: 'event' });", js, fixed = TRUE))
   # Shiny olayları jQuery üzerinden dinlenir (yerel dinleyici olay almaz).
-  expect_true(grepl("window.jQuery(document).one('shiny:connected', gonder);", js, fixed = TRUE))
+  # Bağlantı dinleyicisi ilk seçim ve tamamlanan ekranın eşitlenmesi için ortaktır.
+  expect_true(grepl(".on('shiny:connected', function ()", js, fixed = TRUE))
+  expect_true(grepl("else if (durum.baglantiBekliyor) secimiGonder();", js, fixed = TRUE))
   expect_false(grepl("document.addEventListener('shiny:", js, fixed = TRUE))
   # Çift tıklama ikinci kez göndermez.
   expect_true(grepl("if (!el || durum.bitti || durum.bekliyor || !durum.mod) return;", js, fixed = TRUE))

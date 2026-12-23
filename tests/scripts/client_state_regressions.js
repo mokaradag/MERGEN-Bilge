@@ -207,8 +207,9 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   const sent = [];
   e.ctx.Shiny = { setInputValue: (id, value) => sent.push({ id, value }) };
   e.jq.get('shiny:connected')();
+  e.jq.get('shiny:connected')();
   const secim = sent.filter(x => x.id === 'selected_experience_mode');
-  assert.equal(secim.length, 1, 'bağlantı gelince seçim gönderilmeli');
+  assert.equal(secim.length, 1, 'bağlantı olayı yinelense de seçim bir kez gönderilmeli');
   assert.equal(secim.at(0).value.mode, 'kesif');
   assert.equal(secim.at(0).value.character, 'emre', 'kayıt yoksa ilk persona seçilir');
 }
@@ -290,7 +291,6 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   assert.equal(e.sent.filter(x => x.id === 'selected_experience_mode').length, 1);
   assert.equal(e.sent.filter(x => x.id === 'startup_mode_screen' && !x.value.goster).length, 1);
 }
-console.log('Client state regressions passed');
 
 {
   const e = modEkrani();
@@ -317,3 +317,5 @@ console.log('Client state regressions passed');
   e.jq.get('shiny:connected')();
   assert.equal(e.sent.filter(x => x.id === 'startup_mode_screen' && !x.value.goster).length, 2);
 }
+
+console.log('Client state regressions passed');
