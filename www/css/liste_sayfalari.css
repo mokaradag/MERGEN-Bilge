@@ -436,7 +436,7 @@
 
 /* --- Söyleşi Geçmişi satırı ----------------------------------------------- */
 .mb-gecmis-tablo .mb-tablo-liste tbody tr:not(.mb-liste-grup-satiri, :has(.dataTables_empty)) {
-  grid-template: "soru ad tarih" auto "yanit ad tarih" auto / minmax(0, 1fr) minmax(0, 190px) 92px;
+  grid-template: "soru ad tarih" auto "yanit ad tarih" auto / minmax(0, 1fr) minmax(0, 190px) auto;
   column-gap: 20px;
   row-gap: 3px;
   padding: 11px 16px;
@@ -445,9 +445,8 @@
 .mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-ad,
 .mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-soru,
 .mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-yanit {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-soru {

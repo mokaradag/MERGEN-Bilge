@@ -347,10 +347,12 @@ imageGalleryServer <- function(id, current_user_id) {
       kaynak <- mergen_serve_image_data_url(row$file_path, session = session)
       aciklama <- if (nzchar(row$description)) row$description else row$filename
       soylesi <- row$chat_title %||% ""
+      tarih <- format(row$created_at, "%d.%m.%Y %H:%M")
+      boyut <- paste(round(row$file_size / 1024, 1), "KB")
       bilgi <- paste(c(
         aciklama,
-        paste0("Tarih: ", format(row$created_at, "%d.%m.%Y %H:%M")),
-        paste0("Boyut: ", round(row$file_size / 1024, 1), " KB"),
+        paste0("Tarih: ", tarih),
+        paste0("Boyut: ", boyut),
         paste0("Söyleşi: ", if (nzchar(soylesi)) soylesi else "Bilinmeyen söyleşi")
       ), collapse = " | ")
       kimlik <- list(chat_id = as.character(row$chat_id), file_path = as.character(row$file_path))
@@ -376,7 +378,9 @@ imageGalleryServer <- function(id, current_user_id) {
         ),
         div(
           class = "gallery-card-serit",
-          span(class = "gallery-card-aciklama", aciklama),
+          div(class = "gallery-card-bilgi",
+              span(class = "gallery-card-aciklama", aciklama),
+              span(paste(tarih, boyut, sep = " · "))),
           tags$button(
             type = "button", class = "mb-ikon-btn gallery-delete-btn",
             title = "Görseli sil", `aria-label` = paste("Görseli sil:", aciklama),

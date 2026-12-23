@@ -32,7 +32,9 @@ testthat::test_that("sayfadaki bütün söyleşiler çizilir; ay grubu satır s�
   list2env(mget(getNamespaceExports("shiny"), envir = asNamespace("shiny"), inherits = TRUE), envir = paketler)
   env <- new.env(parent = paketler)
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
-  env$TARGET_TZ <- "UTC"
+  env$TARGET_TZ <- "Europe/Istanbul"
+  env$saat <- as.POSIXct("2026-03-20 20:59:59", tz = "UTC")
+  env$Sys.time <- function() env$saat
   source(file.path(resolve_repo_root_for_tests(), "R", "module_saved_chats.R"), encoding = "UTF-8", local = env)
   zaman <- as.POSIXct("2026-03-20 10:00:00", tz = "UTC")
   sohbetler <- lapply(seq_len(34L), function(i) {
@@ -46,6 +48,11 @@ testthat::test_that("sayfadaki bütün söyleşiler çizilir; ay grubu satır s�
     satir <- lengths(regmatches(html, gregexpr("data-chat-id=", html, fixed = TRUE)))
     testthat::expect_identical(satir, nrow(paginated_chats()))
     testthat::expect_identical(satir, 30L)
+    testthat::expect_match(html, "Bugün", fixed = TRUE)
+    env$saat <- env$saat + 2
+    session$elapse(2000)
+    html <- output$saved_chats_list$html
+    testthat::expect_false(grepl("Bugün", html, fixed = TRUE))
     testthat::expect_match(html, "Mart 2026", fixed = TRUE)
     testthat::expect_match(html, "<span>34</span>", fixed = TRUE)
     # Başlık metin olarak yazılır; HTML çalışmaz.
@@ -96,4 +103,13 @@ testthat::test_that("liste tablosu betiği tarihleri ve önizlemeyi doğru biçi
   sonuc <- system2(node, shQuote(betik), stdout = TRUE, stderr = TRUE, timeout = 30)
   testthat::expect_null(attr(sonuc, "status"), info = paste(sonuc, collapse = "\n"))
   testthat::expect_match(paste(sonuc, collapse = "\n"), "liste_tablo_regressions: OK", fixed = TRUE)
+})
+
+testthat::test_that("geçmişte yalnız gerçekten kesilen yanıta üç nokta eklenir", {
+  veri <- data.frame(Tarih = c("22.12.2026 - 00:15", "03.08.2026 - 10:15", "02.01.2025 - 21:30"),
+                     Cevap = strrep("Ş", 99:101))
+  tablo <- mb_gecmis_tablosu(veri, as.POSIXct("2026-12-21 21:30:00", tz = "UTC"))
+  expect_identical(tablo$KisaTarih, c("00:15", "3 Ağu 10:15", "02.01.2025 21:30"))
+  expect_identical(tablo$Cevap, c(veri$Cevap[1:2], paste0(strrep("Ş", 100), "\u2026")))
+  expect_identical(nrow(mb_gecmis_tablosu(veri[0, ])), 0L)
 })

@@ -57,10 +57,21 @@ mb_sayfalama_guncelle <- function(sayfa, toplam) {
   shinyjs::toggle("sayfalama", condition = isTRUE(toplam > 1L))
   geri <- isTRUE(sayfa > 1L)
   ileri <- isTRUE(sayfa < toplam)
-  shinyjs::toggleState("first_page", condition = geri)
-  shinyjs::toggleState("prev_page", condition = geri)
-  shinyjs::toggleState("next_page", condition = ileri)
-  shinyjs::toggleState("last_page", condition = ileri)
+  # Hedef etkinleşmeden odak taşınamaz. Kaynak en son kapatılır.
+  hedefler <- c(first_page = geri, prev_page = geri, next_page = ileri, last_page = ileri)
+  for (ad in names(hedefler)[hedefler]) shinyjs::enable(ad)
+  if (xor(geri, ileri)) {
+    ns <- shiny::getDefaultReactiveDomain()$ns
+    hedef <- ns(if (geri) "prev_page" else "next_page")
+    shinyjs::runjs(sprintf(
+      "var nav = document.getElementById('%s');
+       if (nav && nav.contains(document.activeElement) && !document.activeElement.disabled &&
+           document.activeElement.matches('%s')) document.getElementById('%s').focus();",
+      ns("sayfalama"), if (geri) '[id$="next_page"],[id$="last_page"]' else '[id$="prev_page"],[id$="first_page"]',
+      hedef
+    ))
+  }
+  for (ad in names(hedefler)[!hedefler]) shinyjs::disable(ad)
   invisible(NULL)
 }
 
@@ -103,4 +114,17 @@ mb_kisa_tarih <- function(zaman, simdi = Sys.time()) {
   sonuc[ayni_gun] <- format(zaman[ayni_gun], "%H:%M", tz = tz)
   sonuc[is.na(zaman)] <- ""
   sonuc
+}
+
+# Arama sunucuda çalışır. Kısa tarih yalnız tabloya eklenir, dışa aktarım ham kalır.
+mb_gecmis_tablosu <- function(veri, simdi = Sys.time()) {
+  zaman <- as.POSIXct(veri$Tarih, format = "%d.%m.%Y - %H:%M", tz = "Europe/Istanbul")
+  kisa <- mb_kisa_tarih(zaman, simdi)
+  saat <- format(zaman, "%H:%M")
+  ekle <- which(!is.na(zaman) & kisa != saat)
+  kisa[ekle] <- paste(kisa[ekle], saat[ekle])
+  yanit <- veri$Cevap
+  uzun <- which(nchar(yanit) > 100L)
+  yanit[uzun] <- paste0(substr(yanit[uzun], 1L, 100L), "\u2026")
+  transform(as.data.frame(veri), Cevap = yanit, KisaTarih = kisa)
 }

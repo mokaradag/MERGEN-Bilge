@@ -18,7 +18,7 @@ const { tarih, boyut, onizleme, grupAdi } = baglam.mergenListe;
 
 assert.equal(tarih('22.12.2026 - 09:05'), '09:05');
 assert.equal(tarih('03.08.2026 - 10:00'), '3 Ağu 10:00');
-assert.equal(tarih('2025-12-22 09:05'), '22.12.2025');
+assert.equal(tarih('2025-12-22 09:05'), '22.12.2025 09:05');
 assert.equal(tarih('bilinmiyor'), 'bilinmiyor');
 assert.equal(grupAdi('22.12.2026 - 09:05'), 'Bugün');
 assert.equal(grupAdi('03.08.2026 - 10:00'), 'Ağustos 2026');
@@ -32,5 +32,13 @@ assert.equal(onizleme('| A | B | |---|---| | 1 | 2 |'), 'A · B · 1 · 2');
 assert.equal(onizleme('[GÖRSEL:a.jpg] Çiçek'), 'Görsel: Çiçek');
 // Sunucunun kaçırdığı işaretleme kaçırılmış kalır.
 assert.equal(onizleme('&lt;img src=x&gt;'), '&lt;img src=x&gt;');
-assert.ok(onizleme('ç'.repeat(100)).endsWith('…'));
+assert.equal(onizleme('ç'.repeat(100)), 'ç'.repeat(100));
+assert.equal(onizleme('3 * 7 | -5 : +1 &amp; ç'), '3 * 7 | -5 : +1 &amp; ç');
+assert.equal(onizleme('| Değer | |---| | -12 | -0,5 |'), 'Değer · -12 · -0,5');
+for (const ifade of ['a || b', '2**3 + 4**5', '|---|', '| x | |---| | a\\|b |']) {
+  assert.equal(onizleme(ifade), ifade);
+}
+SIMDI.setTime(Date.parse('2026-12-22T21:15:00Z'));
+assert.equal(grupAdi('23.12.2026 - 00:15'), 'Bugün');
+assert.equal(grupAdi('22.12.2026 - 23:55'), 'Aralık 2026');
 console.log('liste_tablo_regressions: OK');

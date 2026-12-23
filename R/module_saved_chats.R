@@ -288,8 +288,14 @@ savedChatsServer <- function(id, saved_chats) {
     observe(mb_sayfalama_guncelle(current_page(), total_pages()))
 
     # Bugünün söyleşileri ayrı grupta, geri kalanı ay grubunda gösterilir.
-    grup_anahtari <- function(meta) {
-      bugun <- format(Sys.time(), "%Y-%m-%d", tz = TARGET_TZ)
+    gun <- reactive({
+      simdi <- Sys.time()
+      yerel <- as.POSIXlt(simdi, tz = TARGET_TZ)
+      saniye <- 86400 - (yerel$hour * 3600 + yerel$min * 60 + yerel$sec)
+      invalidateLater(ceiling(saniye * 1000), session)
+      format(simdi, "%Y-%m-%d", tz = TARGET_TZ)
+    })
+    grup_anahtari <- function(meta, bugun) {
       ifelse(format(meta$timestamp, "%Y-%m-%d", tz = TARGET_TZ) == bugun, "bugun", meta$month_key)
     }
 
@@ -327,8 +333,8 @@ savedChatsServer <- function(id, saved_chats) {
                             "Yeni bir söyleşi başlattığınızda mevcut söyleşiniz otomatik olarak kaydedilir."))
       }
 
-      gruplar <- grup_anahtari(chats_meta)
-      tum_gruplar <- grup_anahtari(filtered_meta)
+      gruplar <- grup_anahtari(chats_meta, gun())
+      tum_gruplar <- grup_anahtari(filtered_meta, gun())
       tarihler <- mb_kisa_tarih(chats_meta$timestamp)
 
       tagList(lapply(unique(gruplar), function(grup) {

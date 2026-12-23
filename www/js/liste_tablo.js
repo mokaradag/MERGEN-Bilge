@@ -11,7 +11,7 @@
   const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz',
     'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   const ARAMA_GECIKMESI = 250;
-  const ONIZLEME_SINIRI = 100;
+  const takvim = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' });
   const EN_KISA_SAYFA = 10;
   const TARIH = /^(\d{2})\.(\d{2})\.(\d{4})(?: - (\d{2}:\d{2}))?/;
   const ISO_TARIH = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/;
@@ -26,9 +26,7 @@
   }
 
   function bugunMu(t) {
-    const simdi = new Date();
-    return Number(t.gun) === simdi.getDate() && Number(t.ay) === simdi.getMonth() + 1 &&
-      Number(t.yil) === simdi.getFullYear();
+    return takvim.format(new Date()) === `${t.yil}-${t.ay}-${t.gun}`;
   }
 
   // Çözülemeyen değer olduğu gibi döner; sunucu onu zaten kaçırmıştır.
@@ -36,7 +34,7 @@
     const t = tarihOku(metin);
     if (!t) return metin;
     if (bugunMu(t) && t.saat) return t.saat;
-    if (Number(t.yil) !== new Date().getFullYear()) return `${t.gun}.${t.ay}.${t.yil}`;
+    if (!takvim.format(new Date()).startsWith(t.yil)) return `${t.gun}.${t.ay}.${t.yil} ${t.saat}`.trim();
     return `${Number(t.gun)} ${AYLAR[Number(t.ay) - 1].slice(0, 3)} ${t.saat}`.trim();
   }
 
@@ -54,13 +52,13 @@
     return `${sayi} ${buyuk ? 'MB' : 'KB'}`;
   }
 
-  // Önizlemede Markdown işaretleri okunmaz. Yalnız işaret silinir; sunucunun
-  // kaçırdığı metne yeni işaretleme eklenmez.
+  // Kesme sunucuda, HTML kaçışından önce yapılır. Yalnız eşli biçim imlerini kaldır.
   function onizleme(metin) {
-    const ham = String(metin ?? '');
-    const sade = ham.replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ').replace(/(^|\s)#{1,6}(?=\s)/g, '$1').replace(/[*`]/g, '')
-      .replace(/\s*\|[\s|:-]*/g, ' · ').replace(/^[\s·]+|[\s·]+$/g, '');
-    return ham.length >= ONIZLEME_SINIRI ? `${sade}…` : sade;
+    const sade = String(metin ?? '').replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
+      .replace(/^#{1,6}\s+/, '').replace(/(^|\s)\*\*([^*]+)\*\*(?=$|[\s.,!?])/g, '$1$2').replace(/`([^`]+)`/g, '$1');
+    const ayirac = /\|\s+\|(?:\s*:?-{3,}:?\s*\|)+\s+\|/;
+    if (!sade.startsWith('|') || !ayirac.test(sade) || sade.includes('\\|') || sade.includes('||')) return sade;
+    return sade.replace(ayirac, '|').split('|').map(hucre => hucre.trim()).filter(Boolean).join(' · ');
   }
 
   window.mergenListe = { tarih, boyut, onizleme, grupAdi };
@@ -108,6 +106,7 @@
     let oncekiSatir = null;
     api.rows({ page: 'current' }).every(function() {
       const satir = this.node();
+      satir.classList.remove('mb-liste-ilk', 'mb-liste-son');
       const ad = grupAdi(this.data()[sutun]);
       if (ad !== onceki) {
         satir.before(grupSatiri(ad, satir.cells.length));

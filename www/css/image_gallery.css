@@ -70,8 +70,14 @@
   pointer-events: none;
 }
 
-.gallery-card-aciklama {
+.gallery-card-bilgi {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gallery-card-aciklama {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

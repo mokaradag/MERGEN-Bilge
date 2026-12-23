@@ -10,7 +10,7 @@ history_accessible_date_range_input <- function(ns) {
   end_id <- ns("date_range_end")
   label_id <- paste0(input_id, "-label")
 
-  today <- Sys.Date()
+  today <- as.Date(Sys.time(), tz = "Europe/Istanbul")
   start_value <- format(today - 30, "%Y-%m-%d")
   end_value <- format(today, "%Y-%m-%d")
 
@@ -77,7 +77,7 @@ historyUI <- function(id) {
       class = "mb-liste-araclar",
       mb_liste_arama(tags$input(
         type = "search", class = "form-control", `data-liste-arama` = ns("history_table"),
-        placeholder = "Soru ve yanıtlarda ara", `aria-label` = "Soru ve yanıtlarda ara",
+        placeholder = "Ad, tarih, soru ve yanıtta ara", `aria-label` = "Ad, tarih, soru ve yanıtta ara",
         autocomplete = "off"
       )),
       div(
@@ -154,7 +154,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
       stamp_obj <- chat_info$last_message_timestamp %||% chat_info$timestamp %||% NA
 
       if (inherits(stamp_obj, "POSIXt")) {
-        return(as.numeric(as.Date(stamp_obj)))
+        return(as.numeric(as.Date(stamp_obj, tz = "Europe/Istanbul")))
       }
 
       if (inherits(stamp_obj, "Date")) {
@@ -168,7 +168,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
 
       parsed_time <- suppressWarnings(as.POSIXct(
         stamp_chr,
-        tz = Sys.timezone(),
+        tz = "Europe/Istanbul",
         tryFormats = c(
           "%Y-%m-%d %H:%M:%S",
           "%Y-%m-%d %H:%M",
@@ -180,7 +180,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
       ))
 
       if (!is.na(parsed_time)) {
-        return(as.numeric(as.Date(parsed_time)))
+        return(as.numeric(as.Date(parsed_time, tz = "Europe/Istanbul")))
       }
 
       parsed_date <- suppressWarnings(as.Date(
@@ -268,7 +268,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
           Chat_ID = chat_title,
           Tarih = user_messages[[i]]$timestamp,
           Soru = substr(user_messages[[i]]$content, 1, 100),
-          Cevap = substr(ai_messages[[i]]$content, 1, 100)
+          Cevap = substr(ai_messages[[i]]$content, 1, 101)
         )
       })
     }
@@ -482,7 +482,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
     # Bugün düğmesi: yerel tarih alanlarını istemci tarafında günceller;
     # bildirim partiler tamamlandıktan sonra gösterilir.
     observeEvent(input$today_filter, {
-      today <- Sys.Date()
+      today <- as.Date(Sys.time(), tz = "Europe/Istanbul")
       today_value <- format(today, "%Y-%m-%d")
       # İstemcinin aralık yankısı (priority: event) ikinci yenileme başlatmaz.
       bugun_bekleyen(c(today, today))
@@ -613,8 +613,8 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
     })
     output$history_table <- DT::renderDT({
       DT::datatable(
-        filtered_history(),
-        colnames = c("Söyleşi Adı", "Tarih", "Soru", "Cevap"),
+        mb_gecmis_tablosu(filtered_history()),
+        colnames = c("Söyleşi Adı", "Tarih", "Soru", "Cevap", "Kısa tarih"),
         escape = TRUE,
         class = "mb-tablo-liste",
         selection = "none",
@@ -637,7 +637,8 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
           columnDefs = list(
             list(className = "mb-gecmis-ad", targets = 0),
             list(className = "mb-gecmis-tarih", targets = 1,
-                 render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.tarih(d) : d; }")),
+                 render = DT::JS("function(d, t, row) { return t === 'display' && row[4] ? row[4] : d; }")),
+            list(visible = FALSE, targets = 4),
             list(className = "mb-gecmis-soru", targets = 2),
             list(className = "mb-gecmis-yanit", targets = 3,
                  render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.onizleme(d) : d; }"))
@@ -652,7 +653,8 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
         paste0("mergen_sohbet_gecmisi_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".xlsx")
       },
       content = function(file) {
-        export_data <- filtered_history()
+        export_data <- data.table::copy(filtered_history())
+        export_data$Cevap <- substr(export_data$Cevap, 1, 100)
         if (nrow(export_data) == 0) {
           export_data <- data.frame(Bilgi = "Dışa aktarılacak veri bulunamadı.")
         }
