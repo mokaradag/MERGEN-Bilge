@@ -355,7 +355,6 @@ moduleServer(id, function(input, output, session) {
       req(input$bulk_upload)
 
       files_df <- file_ingestion_session_uploads(input$bulk_upload, session)  # yalnızca Shiny kaynaklı
-      session$sendCustomMessage("resetBulkUpload", list())  # bekleyen seçim alanı temizlenir
 
       existing_names <- vapply(module_values$file_contents, `[[`, "", "name")
       uid <- module_user_id_chr()
@@ -363,7 +362,7 @@ moduleServer(id, function(input, output, session) {
       # Doğrulama/kopyalama/bütünlük denetimi arka plana gider; observer anında
       # döner ve olay döngüsü serbest kalır. Tablo satırları ve bildirimler
       # commit geri çağrısında ana süreçte üretilir.
-      fm_dispatch_bulk_upload_batch(
+      sonuc <- fm_dispatch_bulk_upload_batch(
         files_df = files_df,
         existing_names = existing_names,
         session = session,
@@ -373,6 +372,9 @@ moduleServer(id, function(input, output, session) {
         commit_ctx = upload_runtime$commit_ctx,
         fm_debug = fm_debug
       )
+      session$sendCustomMessage("resetBulkUpload", list(
+        secim = input$execute_bulk_upload, kabul = sonuc$status %in% c("started", "queued")
+      ))
     }, ignoreInit = TRUE)
 
     # per-row actions

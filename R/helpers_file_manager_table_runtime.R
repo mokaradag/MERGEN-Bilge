@@ -3,16 +3,23 @@
 # Açıklama: Dosya Yönetimi DT tablo render ve ek işaretleme runtime yardımcıları.
 # ==============================================================================
 
+fm_sirali_dosyalar <- function(dat, secim) {
+  # Eşit zaman damgasında listeye en son eklenen dosya öne gelir.
+  sira <- order(dat$Yuklenme_Tarihi, seq_len(nrow(dat)), decreasing = TRUE)
+  if (identical(secim, "az") || identical(secim, "za")) {
+    adlar <- stringi::stri_order(dat$Dosya_Adi[sira], locale = "tr", decreasing = identical(secim, "za"))
+    sira <- sira[adlar]
+  }
+  dat[sira, , drop = FALSE]
+}
+
 fm_register_file_manager_table_runtime <- function(session,
                                                    output,
                                                    ns,
                                                    module_values_provider) {
   output$files_table <- DT::renderDT({
     module_values <- module_values_provider()
-    dat <- module_values$files
-
-    # En yeni dosya üstte; kullanıcı yüklediği belgeyi aramadan görür.
-    dat <- dat[order(dat$Yuklenme_Tarihi, decreasing = TRUE), , drop = FALSE]
+    dat <- fm_sirali_dosyalar(module_values$files, session$input$dosya_sirasi)
 
     DT::datatable(
       dat,

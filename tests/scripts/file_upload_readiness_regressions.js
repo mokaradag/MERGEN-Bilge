@@ -137,13 +137,25 @@ assert.equal(gonderilen.length, 1);
 assert.equal(gonderilen[0][0], 'file_manager_module-execute_bulk_upload');
 
 durum.addClass('active');
+secim.files = [{ name: 'İkinci.csv' }, { name: 'Üçüncü.txt' }];
 sec();
 btn = dugumler.get(aktifAnahtar);
 assert.equal(btn.disabled, true, 'yeni seçim yeniden onay beklemeli');
 
 cubuk.text('Aktarım için hazır');
 cubuk.addClass('upload-complete');
-iletiler.get('resetBulkUpload')({});
+const yanit = iletiler.get('resetBulkUpload');
+yanit({ secim: gonderilen[0][1], kabul: true });
+assert.equal(cubuk.text(), 'Aktarım için hazır', 'önceki yanıt yeni seçimin ilerlemesini silmemeli');
+durum.removeClass('active');
+izle();
+tikla(btn);
+yanit({ secim: gonderilen[1][1], kabul: false });
+assert.equal(btn.disabled, false);
+tikla(btn);
+yanit({ secim: gonderilen[1][1], kabul: true });
+assert.equal(cubuk.text(), 'Aktarım için hazır');
+yanit({ secim: gonderilen[2][1], kabul: true });
 assert.equal(cubuk.text(), '', 'yükleme teslim alınınca ilerleme metni silinmeli');
 assert.equal(cubuk.hasClass('upload-complete'), false);
 console.log('file_upload_readiness_regressions: OK');

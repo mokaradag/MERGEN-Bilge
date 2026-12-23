@@ -171,10 +171,12 @@ filePreviewServer <- function(id) {
         display_name <- gsub("\\s*&&\\s*", " - ", file_storage$preview_file$name)
         # Başlık dosya adıdır; altında tür ve boyutu veren sessiz bir satır durur.
         boyut <- suppressWarnings(as.numeric(file_storage$preview_file$size %||% NA_real_)[1])
-        boyut_metni <- if (is.na(boyut)) NULL else if (boyut >= 1024^2) {
+        boyut_metni <- if (!is.finite(boyut) || boyut < 0) NULL else if (boyut < 1024) {
+          paste(boyut, "bayt")
+        } else if (boyut >= 1024^2) {
           paste(format(round(boyut / 1024^2, 1), nsmall = 1, decimal.mark = ","), "MB")
         } else {
-          paste(format(max(1, round(boyut / 1024))), "KB")
+          paste(format(round(boyut / 1024, 2), decimal.mark = ","), "KB")
         }
         meta_metni <- paste(c("Dosya önizleme", if (nzchar(file_ext)) toupper(file_ext), boyut_metni),
                             collapse = " · ")

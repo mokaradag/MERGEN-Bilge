@@ -130,6 +130,12 @@ fileManagerUI <- function(id) {
         ),
         div(
           class = "mb-liste-araclar-son",
+          tags$select(
+            id = ns("dosya_sirasi"), class = "form-control", `aria-label` = "Dosya sırası",
+            tags$option(value = "yeni", "En yeni önce"),
+            tags$option(value = "az", "Dosya adı A–Z"),
+            tags$option(value = "za", "Dosya adı Z–A")
+          ),
           mb_ikon_dugmesi(ns("refresh_files"), "arrows-rotate", "Yenile"),
           actionButton(ns("clear_files"), "Tümünü temizle",
                        class = "mb-sessiz-btn mb-sessiz-btn-tehlike")

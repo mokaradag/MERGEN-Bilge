@@ -159,7 +159,16 @@ $(document).ready(function() {
   }
 
   if (window.Shiny?.addCustomMessageHandler) {
-    Shiny.addCustomMessageHandler('resetBulkUpload', _veri => bekleyenSecimiTemizle());
+    Shiny.addCustomMessageHandler('resetBulkUpload', veri => {
+      const dugme = $('#file_manager_module-execute_bulk_upload');
+      if (veri?.secim != null && veri.secim !== dugme.data('secim')) return;
+      if (veri?.kabul === false) {
+        dugme.data('mergenDispatched', false);
+        updateBulkUploadProgressBar();
+        return;
+      }
+      bekleyenSecimiTemizle();
+    });
   }
 
   $(document).on('change', '#file_manager_module-bulk_upload', function () {
@@ -202,8 +211,15 @@ $(document).ready(function() {
         e.preventDefault();
         if (this.disabled) return;
         // Çift tıklama aynı aktarımı iki kez başlatmasın; temizliği sunucu yapar.
-        $uploadBtn.data('mergenDispatched', true).prop('disabled', true);
-        Shiny.setInputValue('file_manager_module-execute_bulk_upload', Math.random(), {priority: 'event'});
+        const secim = String(Math.random());
+        $uploadBtn.data('secim', secim).data('mergenDispatched', true).prop('disabled', true);
+        try {
+          Shiny.setInputValue('file_manager_module-execute_bulk_upload', secim, {priority: 'event'});
+        } catch (hata) {
+          $uploadBtn.data('mergenDispatched', false);
+          updateBulkUploadProgressBar();
+          window.showToast?.('Yükleme isteği gönderilemedi.', 'error');
+        }
       });
 
       $clearBtn.off('click').on('click', function(e) {

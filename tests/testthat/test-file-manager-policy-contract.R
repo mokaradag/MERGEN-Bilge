@@ -295,6 +295,6 @@ test_that("file manager saf biçimlendirme yardımcıları modülden bağımsız
   fallback_time <- as.POSIXct("2024-01-02 03:04:05", tz = "UTC")
   expect_equal(
     env$fm_format_file_timestamp(path = NULL, fallback_time = fallback_time),
-    "2024-01-02 03:04"
+    "2024-01-02 03:04:05.000000"
   )
 })

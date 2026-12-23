@@ -237,3 +237,16 @@ test_that("DT yeniden çiziminde dosya indirme bağlantıları yeniden bağlanı
   expect_match(runtime, "drawCallback = DT::JS", fixed = TRUE)
   expect_match(runtime, "Shiny.bindAll(body)", fixed = TRUE)
 })
+
+testthat::test_that("dosyalar aynı dakikada saniye ve ekleme sırasına ya da Türkçe ada göre sıralanır", {
+  dosyalar <- .ornek_dosya_df(3L)
+  dosyalar$Dosya_Adi <- c("Z.txt", "Ç.txt", "A.txt")
+  dosyalar$Yuklenme_Tarihi <- paste0("2026-01-01 10:00:", c("38", "01", "38"))
+  siralar <- list(yeni = c(3L, 1L, 2L), az = 3:1, za = 1:3)
+  for (secim in names(siralar)) {
+    sira <- siralar[[secim]]
+    sonuc <- .fm_table_env$fm_sirali_dosyalar(dosyalar, secim)
+    expect_identical(sonuc$Dosya_Adi, dosyalar$Dosya_Adi[sira])
+    expect_identical(sonuc$Islemler, dosyalar$Islemler[sira])
+  }
+})
