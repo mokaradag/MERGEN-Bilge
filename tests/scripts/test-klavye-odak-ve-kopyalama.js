@@ -5,7 +5,7 @@ const vm = require('node:vm');
 process.chdir(`${__dirname}/../..`);
 
 // 1. Arama önizlemesinde x**2 gibi operatörlerde sahte eşleşme üretilmez.
-{
+function aramaOnizlemeTesti() {
   const kaynak = fs.readFileSync('www/js/chat_search_modal.js', 'utf8');
   const sadeEslesme = kaynak.match(/function sadeMetin\([\s\S]*?\n  \}/);
   const sayiEslesme = kaynak.match(/function eslesmeSayisi\([\s\S]*?\n  \}/);
@@ -22,7 +22,7 @@ process.chdir(`${__dirname}/../..`);
 }
 
 // 2. STT duraklatıldığında bekleyen 50 ms yeniden başlatma zamanlayıcısı iptal edilir.
-{
+function sttZamanlayiciTesti() {
   const kaynak = fs.readFileSync('www/js/stt_client.js', 'utf8');
   assert.match(kaynak, /let restartTimer = null;/, 'restartTimer durumu tanımlı olmalı');
   assert.match(kaynak, /if \(!isRecordingActive \|\| beklemeJetonu !== lifecycleToken/, 'yeniden başlatma aktiflik/jeton kontrolü yapmalı');
@@ -30,11 +30,14 @@ process.chdir(`${__dirname}/../..`);
 }
 
 // 3. Kopyalama yardımcısı: reasoning temizleme, iç içe liste girintisi, güvenli bağlantı ve görsel.
-{
+function kopyalamaButunluguTesti() {
   const kaynak = fs.readFileSync('www/js/utils.js', 'utf8');
   assert.match(kaynak, /\.reasoning-block,\s*\.reasoning-panel-wrapper,\s*\.rp-live/, 'kopyalama düşünce bloklarını temizlemeli');
   assert.match(kaynak, /querySelectorAll\('img'\)/, 'kopyalama görsel alt/src bilgisini korumalı');
   assert.match(kaynak, /ol,\s*ul|tag === 'ol'/, 'kopyalama sıralı ve sırasız listeleri işlemeli');
 }
 
+aramaOnizlemeTesti();
+sttZamanlayiciTesti();
+kopyalamaButunluguTesti();
 console.log('test-klavye-odak-ve-kopyalama: OK');
