@@ -90,12 +90,12 @@
     // Öncelik: asistan balonuna taşınmış panel; yoksa ön-kabuktaki panel.
     if (msgId) {
       var bubblePanel = document.querySelector(
-        '#message_wrapper_' + cssEscape(msgId) + ' .reasoning-panel.rp-live'
+        '#message_wrapper_' + cssEscape(msgId) + ' .reasoning-panel.rp-live:not(.rp-fading)'
       );
       if (bubblePanel) return bubblePanel;
     }
     var host = getHost();
-    if (host) return host.querySelector(".reasoning-panel.rp-live");
+    if (host) return host.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
     return null;
   }
 
@@ -239,14 +239,14 @@
     }
     host.classList.add("rp-host");
 
-    var existing = host.querySelector(".reasoning-panel.rp-live");
+    var existing = host.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
     if (existing) return existing;
 
     host.innerHTML = buildPanelHtml({
       model: model,
       subtitle: BOOT_SUBTITLE
     });
-    var panel = host.querySelector(".reasoning-panel.rp-live");
+    var panel = host.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
     attachPanelBehaviors(panel);
     renderBufferIntoPanel(panel);
     return panel;
@@ -386,7 +386,7 @@
     if (!aiRoot) return null;
 
     // Balonun içinde zaten panel varsa onu kullan; yoksa yeni panel yarat.
-    var existing = aiRoot.querySelector(".reasoning-panel.rp-live");
+    var existing = aiRoot.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
     var panel;
     if (existing) {
       panel = existing;
@@ -412,7 +412,7 @@
     // Ön-kabuktaki kopyayı temizle.
     var host = getHost();
     if (host) {
-      var shellPanel = host.querySelector(".reasoning-panel.rp-live");
+      var shellPanel = host.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
       if (shellPanel && shellPanel !== panel) {
         shellPanel.remove();
       }
@@ -552,15 +552,25 @@
   }
 
   function fadeOutAndRemove(panel) {
-    if (!panel) return;
-    panel.classList.remove("rp-live");
+    if (!panel || panel.classList.contains("rp-fading")) return;
+    var baloncuk = panel.closest ? panel.closest(".ai-message, .message-bubble") : null;
+    if (panel.contains(document.activeElement)) {
+      var hedef = (baloncuk && baloncuk.querySelector(".message-actions button, .copy-btn")) ||
+        document.getElementById("user_input");
+      if (hedef && typeof hedef.focus === "function") hedef.focus();
+    }
     panel.classList.add("rp-fading");
     setTimeout(function () {
+      if (panel.contains(document.activeElement)) {
+        var gecHedef = (baloncuk && baloncuk.querySelector(".message-actions button, .copy-btn")) ||
+          document.getElementById("user_input");
+        if (gecHedef && typeof gecHedef.focus === "function") gecHedef.focus();
+      }
       if (panel && panel.parentNode) {
         panel.parentNode.removeChild(panel);
       }
       var h = getHost();
-      if (h && !h.querySelector(".reasoning-panel.rp-live")) h.classList.remove("rp-host");
+      if (h && !h.querySelector(".reasoning-panel.rp-live:not(.rp-fading)")) h.classList.remove("rp-host");
     }, 320);
   }
 

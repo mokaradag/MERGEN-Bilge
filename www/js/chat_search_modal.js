@@ -184,18 +184,26 @@
     return div.innerHTML;
   }
 
-  // Önizleme parçasındaki Markdown işaretlerini sadeleştirir; sonuç düz
-  // metindir ve vurgulamadan önce yine kaçışlanır.
+  // Önizleme parçasındaki yalnızca eşli Markdown biçim işaretlerini sadeleştirir;
+  // kod/operatör ifadelerini (x**2 vb.) bozmaz.
   function sadeMetin(str) {
     return String(str || '')
       .replace(/\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?/g, ' ')
-      .replace(/\*\*|__|`/g, '')
+      .replace(/(^|[\s(])\*\*([^*\n]+?)\*\*(?=$|[\s.,!?:;)])/g, '$1$2')
+      .replace(/(^|[\s(])__([^_\n]+?)__(?=$|[\s.,!?:;)])/g, '$1$2')
+      .replace(/`([^`\n]+)`/g, '$1')
       .replace(/(^|\s)#{1,6}\s+/g, '$1')
       .replace(/\s*\|\s*/g, ' · ')
       .replace(/(\s*·\s*){2,}/g, ' · ')
       .replace(/^\s*·\s*|\s*·\s*$/g, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
+  }
+
+  function eslesmeSayisi(metin, terim) {
+    if (!metin || !terim) return 0;
+    var eslesmeler = String(metin).match(new RegExp(escapeRegExp(terim), 'gi'));
+    return eslesmeler ? eslesmeler.length : 0;
   }
 
   // Regex özel karakterlerini güvenli hale getir
@@ -258,7 +266,9 @@
           }
           var ham = String(snippet.snippet || '');
           var sade = sadeMetin(ham);
-          html += highlightTerm(new RegExp(escapeRegExp(term), 'i').test(sade) ? sade : ham, term);
+          var hamSayi = eslesmeSayisi(ham, term);
+          var sadeSayi = eslesmeSayisi(sade, term);
+          html += highlightTerm(sadeSayi > 0 && sadeSayi === hamSayi ? sade : ham, term);
           html += '</div>';
         });
       }
@@ -274,8 +284,26 @@
       function sohbetiAc() {
         var chatId = card.getAttribute('data-chat-id');
         if (chatId && typeof Shiny !== 'undefined' && Shiny.setInputValue) {
+          var eskiAcan = acan;
           Shiny.setInputValue('chat_search_load_chat', chatId, { priority: 'event' });
           closeSearchModal();
+          if (window.jQuery) {
+            var zamanAsimi = null;
+            var odakDevret = function() {
+              window.clearTimeout(zamanAsimi);
+              window.jQuery(document).off('shown.bs.tab.chatSearchFocus', odakDevret);
+              var aktif = document.activeElement;
+              var gizli = !aktif || aktif === document.body || aktif === eskiAcan ||
+                (aktif.getClientRects && !aktif.getClientRects().length);
+              if (!gizli) return;
+              var hedef = document.querySelector('#user_input, .tab-pane.active .chat-header [tabindex], .tab-pane.active .chat-header button');
+              if (hedef && hedef.getClientRects && hedef.getClientRects().length) hedef.focus();
+            };
+            window.jQuery(document).one('shown.bs.tab.chatSearchFocus', odakDevret);
+            zamanAsimi = window.setTimeout(function() {
+              window.jQuery(document).off('shown.bs.tab.chatSearchFocus', odakDevret);
+            }, 3000);
+          }
         }
       }
       card.addEventListener('click', sohbetiAc);

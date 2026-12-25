@@ -77,10 +77,13 @@
 }
 
 .gallery-card-aciklama {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .gallery-card-serit .gallery-delete-btn {
@@ -101,15 +104,24 @@
   outline-offset: -2px;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .gallery-card-serit {
     opacity: 0;
     transition: opacity 0.14s ease;
   }
 
+  .gallery-card-serit .gallery-delete-btn {
+    pointer-events: none;
+  }
+
   .gallery-card:hover .gallery-card-serit,
   .gallery-card:focus-within .gallery-card-serit {
     opacity: 1;
+  }
+
+  .gallery-card:hover .gallery-card-serit .gallery-delete-btn,
+  .gallery-card:focus-within .gallery-card-serit .gallery-delete-btn {
+    pointer-events: auto;
   }
 }
 

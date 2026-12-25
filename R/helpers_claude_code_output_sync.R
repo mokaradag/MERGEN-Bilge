@@ -558,6 +558,14 @@ cc_cleanup_stale_document_support_dirs <- function(user_id = NULL,
     aday_key <- tolower(gsub("\\", "/", aday, fixed = TRUE))
     if (aday_key %in% koru || cc_path_is_reparse_link(aday)) next
 
+    # Başka bir hazırlık işçisinin etkin çıkarım kirası varken klasör silinmez.
+    destek_kira <- file.path(aday, ".active-extract.lease")
+    if (isTRUE(file.exists(destek_kira)) &&
+        exists("cc_runtime_lease_reclaimable", mode = "function", inherits = TRUE) &&
+        !isTRUE(cc_runtime_lease_reclaimable(destek_kira))) {
+      next
+    }
+
     mtime <- tryCatch(file.info(aday)$mtime[1], error = function(e) NA)
     if (is.na(mtime)) next
 

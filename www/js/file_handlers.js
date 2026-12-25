@@ -152,6 +152,9 @@ $(document).ready(function() {
   initBulkUploadProgressObserver();
 
   // Seçim, sunucu yüklemeyi teslim alınca ya da kullanıcı vazgeçince boşaltılır.
+  let secimNesli = 0;
+  let temizlikOnaySecimi = null;
+
   function bekleyenSecimiTemizle() {
     $('#file_manager_module-bulk_upload').val('').trigger('change');
     const $progress = $('#bulk_upload_div .shiny-file-input-progress');
@@ -160,6 +163,17 @@ $(document).ready(function() {
 
   if (window.Shiny?.addCustomMessageHandler) {
     Shiny.addCustomMessageHandler('resetBulkUpload', veri => {
+      if (veri?.zorla === true) {
+        bekleyenSecimiTemizle();
+        return;
+      }
+      if (veri?.temizlik === true) {
+        if (temizlikOnaySecimi === null || secimNesli === temizlikOnaySecimi) {
+          bekleyenSecimiTemizle();
+        }
+        temizlikOnaySecimi = null;
+        return;
+      }
       const dugme = $('#file_manager_module-execute_bulk_upload');
       if (veri?.secim != null && veri.secim !== dugme.data('secim')) return;
       if (veri?.kabul === false) {
@@ -173,6 +187,7 @@ $(document).ready(function() {
 
   $(document).on('change', '#file_manager_module-bulk_upload', function () {
     const hasFiles = this.files && this.files.length > 0;
+    if (hasFiles) secimNesli++;
     const $grp = $(this).closest('.input-group');
     const $txt = $grp.find('.form-control');
     if (hasFiles) {
@@ -236,7 +251,11 @@ $(document).ready(function() {
 
   // --- Dosya Aksiyonları ve İndirme ---
 
-  $(document).on('click', '.js-file-action', function (e) {
+  $(document).on('click', '.js-file-action, #file_manager_module-confirm_clear_files', function (e) {
+    if (this.id === 'file_manager_module-confirm_clear_files') {
+      temizlikOnaySecimi = secimNesli;
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     const action = $(this).data('action');
@@ -290,12 +309,7 @@ $(document).ready(function() {
   });
   
   // Varsayılan sürükle-bırak davranışını engelle
-  $(document).on('dragover dragenter', function(e) {
-    e.preventDefault();
-    e.stopPropagation();
-  });
-  
-  $(document).on('drop', function(e) {
+  $(document).on('dragover dragenter drop', function(e) {
     e.preventDefault();
     e.stopPropagation();
   });

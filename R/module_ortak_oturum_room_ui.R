@@ -40,6 +40,8 @@ ortakOturumRoomUI <- function(id, oturum_id = NULL) {
           type = "button",
           class = "oo-avatar-yigini",
           `data-oo-cekmece-ac` = "katilimcilar",
+          `aria-controls` = ns("oda_cekmece"),
+          `aria-expanded` = "false",
           title = "Katılımcılar",
           `aria-label` = "Katılımcıları göster",
           uiOutput(ns("oda_katilimci_yigini"), inline = TRUE)
@@ -191,6 +193,7 @@ ortakOturumRoomUI <- function(id, oturum_id = NULL) {
       # Çekmece: Bilge Yolaç çalışma alanı (yalnızca BY odasında), katılımcılar
       # ve ortak belgeler. Kapalıyken görünmezdir ama çıktılar askıya alınmaz.
       tags$aside(
+        id = ns("oda_cekmece"),
         class = "oo-cekmece",
         `data-oo-cekmece` = "1",
         `aria-label` = "Oda ayrıntıları",
@@ -493,11 +496,12 @@ oo_bas_harfler <- function(ad) {
 # Başlıktaki katılımcı yığını (SAF): ilk dört katılımcının baş harfleri ve
 # canlı durum noktaları; fazlası "+N" ile özetlenir. katilimcilar: ad + rozet
 # listesi (list(ad, sinif, etiket)).
-oo_katilimci_yigini_html <- function(katilimcilar, en_fazla = 4L) {
+oo_katilimci_yigini_html <- function(katilimcilar, en_fazla = 4L, toplam = length(katilimcilar)) {
   if (length(katilimcilar) == 0L) {
     return(NULL)
   }
   gorunen <- utils::head(katilimcilar, en_fazla)
+  toplam_sayi <- max(length(katilimcilar), as.integer(toplam)[1])
   tagList(
     lapply(gorunen, function(k) {
       tags$span(
@@ -507,8 +511,8 @@ oo_katilimci_yigini_html <- function(katilimcilar, en_fazla = 4L) {
         tags$span(class = paste("oo-canli-nokta", k$sinif))
       )
     }),
-    if (length(katilimcilar) > en_fazla) {
-      tags$span(class = "oo-yigin-avatar oo-yigin-fazla", sprintf("+%d", length(katilimcilar) - en_fazla))
+    if (toplam_sayi > en_fazla) {
+      tags$span(class = "oo-yigin-avatar oo-yigin-fazla", sprintf("+%d", toplam_sayi - en_fazla))
     } else {
       NULL
     }

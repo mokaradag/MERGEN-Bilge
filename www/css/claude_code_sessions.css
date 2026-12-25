@@ -563,8 +563,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
+  min-width: 0;
   min-height: 30px;
-  padding: 0 10px;
+  padding: 4px 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -575,6 +577,7 @@
 
 .ccs-run-file .fas,
 .ccs-run-file .fa {
+  flex: none;
   color: var(--color-selection-ink);
 }
 
@@ -590,10 +593,13 @@
 }
 
 .ccs-run-file-name {
+  min-width: 0;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .ccs-run-file-size {
+  flex: none;
   color: var(--color-text-dim);
 }
 

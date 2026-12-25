@@ -29,6 +29,7 @@
   function paneliKapat(panel, odakGeri) {
     if (!panel || !panel.classList.contains('cc-popover-open')) return;
     panel.classList.remove('cc-popover-open');
+    panel.inert = true;
     if (panel.boyutIzleyici) panel.boyutIzleyici.disconnect();
     var cip = document.querySelector('[data-cc-popover="' + panel.id + '"]');
     if (cip) {
@@ -61,6 +62,7 @@
         if (terminal) panel.boyutIzleyici.observe(terminal);
       }
     }
+    panel.inert = false;
     panel.tabIndex = -1;
     panel.classList.add('cc-popover-open');
     cip.setAttribute('aria-expanded', 'true');
@@ -91,7 +93,8 @@
   document.addEventListener('keydown', function(e) {
     if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
     var acik = document.querySelector('.cc-popover.cc-popover-open');
-    if (acik && acik.contains(e.target)) {
+    var acanCip = acik && e.target.closest && e.target.closest('[data-cc-popover="' + acik.id + '"]');
+    if (acik && (acik.contains(e.target) || acanCip)) {
       e.preventDefault();
       paneliKapat(acik, true);
     }
@@ -126,6 +129,9 @@
   }
 
   function cipleriBagla() {
+    document.querySelectorAll('.cc-popover').forEach(function(p) {
+      p.inert = !p.classList.contains('cc-popover-open');
+    });
     cipEtiketleriniGuncelle();
     // Sunucu güncellemeleri (updateTextInput) jQuery "change" olayı tetikler.
     if (window.jQuery) {

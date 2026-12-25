@@ -68,10 +68,7 @@
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // KABUK GÖRÜNÜRLÜĞÜNÜAÇ/KAPA
-  // Tüm kabuk/araç bloklarının görünürlüğünü değiştirir.
-  // ---------------------------------------------------------------------------
+  // KABUK GÖRÜNÜRLÜĞÜNÜ AÇ/KAPA
   window.ccToggleShellVisibility = function(el) {
     shellVisible = !shellVisible;
     kabukGorunumunuGuncelle(document);
@@ -82,19 +79,22 @@
       blok.classList.toggle('cc-shell-hidden', !shellVisible);
     }
     for (var dugme of kap.querySelectorAll('.cc-shell-visibility-toggle')) {
-      dugme.title = shellVisible ? 'Kabuk komutlarını gizle' : 'Kabuk komutlarını göster';
+      var etiket = shellVisible ? 'Kabuk komutlarını gizle' : 'Kabuk komutlarını göster';
+      dugme.title = etiket;
+      dugme.setAttribute('aria-label', etiket);
       dugme.classList.toggle('cc-shell-toggle-off', !shellVisible);
       dugme.setAttribute('aria-expanded', String(shellVisible));
     }
   }
+  window.MergenClaudeCode = window.MergenClaudeCode || {};
+  window.MergenClaudeCode.kabukEsitle = kabukGorunumunuGuncelle;
 
-  // ---------------------------------------------------------------------------
   // CANLI AKIŞ PARÇASI EKLEME
-  // Sunucudan gelen parçaları gerçek zamanlı olarak çıktı alanına ekler.
-  // ---------------------------------------------------------------------------
   Shiny.addCustomMessageHandler('cc-stream-chunk', function(data) {
     var target = document.getElementById(data.target);
     if (!target) return;
+    var w = target.closest('.cc-output-wrapper');
+    var dipte = !w || (w.scrollHeight - w.scrollTop - w.clientHeight <= 64);
 
     // Karşılama ekranını gizle
     if (data.welcomeId) {
@@ -127,7 +127,7 @@
     }
 
     // Otomatik kaydır
-    scrollToBottom(target);
+    scrollToBottom(target, dipte);
   });
 
   // ---------------------------------------------------------------------------
@@ -147,11 +147,11 @@
         '<div class="cc-tool-section-header">' +
         '<i class="fas fa-cogs"></i> Araç Kullanımları ' +
         '<span class="cc-tool-count">(0)</span>' +
-        '<span class="cc-tool-toggle-all" role="button" tabindex="0" onclick="window.ccToggleAllTools(this)" ' +
-        'title="Tümünü gizle/göster" aria-label="Tüm araç sonuçlarını gizle/göster"><i class="fas fa-eye"></i></span>' +
-        '<span class="cc-shell-visibility-toggle" role="button" tabindex="0" ' +
+        '<span class="cc-tool-toggle-all" role="button" tabindex="0" aria-expanded="true" onclick="window.ccToggleAllTools(this)" ' +
+        'title="Tüm araç sonuçlarını gizle" aria-label="Tüm araç sonuçlarını gizle"><i class="fas fa-eye"></i></span>' +
+        '<span class="cc-shell-visibility-toggle" role="button" tabindex="0" aria-expanded="true" ' +
         'onclick="window.ccToggleShellVisibility(this)" ' +
-        'title="Kabuk komutlarını gizle/göster" aria-label="Kabuk komutlarını gizle/göster">' +
+        'title="Kabuk komutlarını gizle" aria-label="Kabuk komutlarını gizle">' +
         '<i class="fas fa-terminal"></i></span>' +
         '</div>';
       kabukGorunumunuGuncelle(toolSection);
@@ -452,13 +452,12 @@
     return msgDiv;
   }
 
-  // ---------------------------------------------------------------------------
   // AKIŞ TAMAMLANDI
-  // Akış mesajını sonlandırır, süre bilgisi ekler, kaydırma ID sini kaldırır.
-  // ---------------------------------------------------------------------------
   Shiny.addCustomMessageHandler('cc-stream-end', function(data) {
     var target = document.getElementById(data.target);
     if (!target) return;
+    var w = target.closest('.cc-output-wrapper');
+    var dipte = !w || (w.scrollHeight - w.scrollTop - w.clientHeight <= 64);
 
     var streamingMsg = target.querySelector('#cc-streaming-msg');
 
@@ -560,18 +559,15 @@
         }
       }
 
-      // Mesaj gövdesini son içerikle güncelle
-      // HTML içindeki metin düğümlerinde mojibake düzeltmesi uygula
-      if (data.finalContent) {
-        var body = streamingMsg.querySelector('.cc-message-body');
-        if (body) {
-          body.innerHTML = fixHtmlMojibake(data.finalContent);
-          body.removeAttribute('data-raw-text');
-          if (body.querySelector('.cc-generated-files') && !window.extractMessageTextFromNode(body).trim()) {
-            var kopyala = streamingMsg.querySelector('[data-cc-eylem="kopyala"]');
-            if (kopyala) kopyala.remove();
-          }
-        }
+      // Mesaj gövdesini son içerikle güncelle; kopyalanabilir metin yoksa Kopyala'yı kaldır
+      var body = streamingMsg.querySelector('.cc-message-body');
+      if (body && data.finalContent) {
+        body.innerHTML = fixHtmlMojibake(data.finalContent);
+        body.removeAttribute('data-raw-text');
+      }
+      if (body && !window.extractMessageTextFromNode(body).trim()) {
+        var kopyala = streamingMsg.querySelector('[data-cc-eylem="kopyala"]');
+        if (kopyala) kopyala.remove();
       }
 
       // Araç bloklarındaki bekleyen sonuçları temizle
@@ -599,7 +595,7 @@
       });
     }
 
-    scrollToBottom(target);
+    scrollToBottom(target, dipte);
   });
 
   // ---------------------------------------------------------------------------
@@ -692,9 +688,9 @@
   // ---------------------------------------------------------------------------
   // YARDIMCI: ALT KAYDIRMA
   // ---------------------------------------------------------------------------
-  function scrollToBottom(target) {
+  function scrollToBottom(target, dipte) {
     var wrapper = target.closest('.cc-output-wrapper');
-    if (wrapper && !target.contains(document.activeElement)) wrapper.scrollTop = wrapper.scrollHeight;
+    if (wrapper && (dipte || !target.contains(document.activeElement))) wrapper.scrollTop = wrapper.scrollHeight;
   }
 
 })();

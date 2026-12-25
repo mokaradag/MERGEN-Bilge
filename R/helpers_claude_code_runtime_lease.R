@@ -22,8 +22,23 @@ cc_release_runtime_lease <- function(runtime_lease = NULL) {
     return(invisible(FALSE))
   }
 
-  silindi <- try(unlink(lease, force = TRUE), silent = TRUE)
-  if (inherits(silindi, "try-error")) return(invisible(FALSE))
+  for (deneme in 1:3) {
+    silindi <- try(unlink(lease, force = TRUE), silent = TRUE)
+    if (!inherits(silindi, "try-error") && !isTRUE(file.exists(lease))) {
+      return(invisible(TRUE))
+    }
+  }
+
+  # Bırakma çağrısı yalnız çalıştırma/özet bittiğinde gelir. Geçici paylaşım
+  # hatası nedeniyle dosya silinemediyse, canlı sunucu PID'sine bağlı `worker=`
+  # işareti emekliye ayrılır ki kira kalıcı kilide dönüşmesin.
+  if (isTRUE(file.exists(lease))) {
+    satirlar <- .cc_read_runtime_lease(lease)
+    if (!is.null(satirlar) && any(grepl("^worker=", satirlar))) {
+      .cc_write_runtime_lease(lease, satirlar[!grepl("^worker=", satirlar)])
+    }
+    try(unlink(lease, force = TRUE), silent = TRUE)
+  }
 
   invisible(!isTRUE(file.exists(lease)))
 }
@@ -96,7 +111,8 @@ cc_runtime_lease_reclaimable <- function(lease, stale_sec = 60,
   if (!length(sunucu))
     sunucu <- c(Sys.getpid(), tryCatch(ps::ps_ppid(ps::ps_handle()), error = function(e) NA_integer_))
   # Hazırlık veya özet işini tutan canlı süreç boşta sunucu sayılamaz.
-  worker <- sub("^worker=", "", lines[startsWith(lines, "worker=")])
+  worker <- suppressWarnings(as.integer(sub("^worker=", "", lines[startsWith(lines, "worker=")])))
+  worker <- worker[!is.na(worker)]
   if (any(pids %in% worker & durum %in% 1L)) return(FALSE)
   if (any(durum %in% 1L & !pids %in% sunucu)) return(FALSE)
   if (any(durum %in% 1L) || anyNA(durum)) return(yetim)
@@ -349,4 +365,12 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
   }
 
   invisible(geri_kazanilan)
+}
+
+# Ortak yedek doküman destek dizininde eşzamanlı temizlik yarışını önlemek için
+# istek ömrüne bağlı kira dosyası oluşturur; serbest bırakma yolunu döndürür.
+cc_bind_doc_support_extract_lease <- function(destek_dizini, support_base_dir = NULL) {
+  if (nzchar(as.character(support_base_dir %||% "")[1])) return(NULL)
+  kira <- file.path(destek_dizini, ".active-extract.lease")
+  if (isTRUE(cc_bind_runtime_lease(kira, preparing = TRUE))) kira else NULL
 }

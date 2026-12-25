@@ -200,6 +200,21 @@ cc_bind_server_setup <- function(input,
       return()
     }
 
+    # Geri yüklenmiş bozuk oturumda input$workdir zaten yükleme klasörüyse
+    # updateTextInput aynı değeri gönderir ve workdir gözlemcisi tetiklenmez;
+    # bayat oturum bağını burada açıkça kopar.
+    if (isTRUE(rv$claude_session_loaded) &&
+        identical(isolate(input$workdir), yukle_dizin) &&
+        !identical(rv$claude_session_workdir, yukle_dizin)) {
+      rv$cli_session_id <- NULL
+      rv$conversation_context <- list()
+      rv$active_runtime_workdir <- NULL
+      rv$active_runtime_source <- NULL
+      if (exists("cc_persist_detach_session", mode = "function", inherits = TRUE)) {
+        cc_persist_detach_session(rv)
+      }
+    }
+
     updateTextInput(session, "workdir", value = yukle_dizin)
 
     log_info(paste(

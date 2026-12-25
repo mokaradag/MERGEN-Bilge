@@ -84,9 +84,17 @@
       var gizli = result.classList.toggle('cc-tool-result-hidden');
       el.setAttribute('aria-expanded', String(!gizli));
       var icon = el.querySelector('.cc-tool-toggle-icon');
-      if (icon) {
-        icon.classList.toggle('fa-chevron-down');
-        icon.classList.toggle('fa-chevron-right');
+      if (icon) { icon.classList.toggle('fa-chevron-down'); icon.classList.toggle('fa-chevron-right'); }
+      var section = el.closest('.cc-tool-section');
+      var tumu = section && section.querySelector('.cc-tool-toggle-all');
+      if (tumu) {
+        var hepsiGizli = Array.from(section.querySelectorAll('.cc-tool-result')).every(function(r) { return r.classList.contains('cc-tool-result-hidden'); });
+        var etiket = hepsiGizli ? 'Tüm araç sonuçlarını göster' : 'Tüm araç sonuçlarını gizle';
+        tumu.setAttribute('aria-expanded', String(!hepsiGizli));
+        tumu.setAttribute('aria-label', etiket);
+        tumu.setAttribute('title', etiket);
+        var ti = tumu.querySelector('i');
+        if (ti) { ti.classList.remove('fa-eye', 'fa-eye-slash'); ti.classList.add(hepsiGizli ? 'fa-eye-slash' : 'fa-eye'); }
       }
     }
   }
@@ -97,31 +105,20 @@
     if (!section) return;
     var results = section.querySelectorAll('.cc-tool-result');
     var icon = el.querySelector('i');
-    // Hepsi gizli mi kontrol et
-    var allHidden = true;
-    results.forEach(function(r) {
-      if (!r.classList.contains('cc-tool-result-hidden')) allHidden = false;
-    });
-    results.forEach(function(r) {
-      if (allHidden) {
-        r.classList.remove('cc-tool-result-hidden');
-      } else {
-        r.classList.add('cc-tool-result-hidden');
-      }
-    });
-    // İkonu güncelle
+    var allHidden = Array.from(results).every(function(r) { return r.classList.contains('cc-tool-result-hidden'); });
+    results.forEach(function(r) { r.classList.toggle('cc-tool-result-hidden', !allHidden); });
     section.querySelectorAll('.cc-tool-header[role="button"]').forEach(function(baslik) {
       baslik.setAttribute('aria-expanded', String(allHidden));
     });
-    var headers = section.querySelectorAll('.cc-tool-toggle-icon');
-    headers.forEach(function(h) {
+    section.querySelectorAll('.cc-tool-toggle-icon').forEach(function(h) {
       h.classList.remove('fa-chevron-right', 'fa-chevron-down');
       h.classList.add(allHidden ? 'fa-chevron-down' : 'fa-chevron-right');
     });
-    if (icon) {
-      icon.classList.remove('fa-eye', 'fa-eye-slash');
-      icon.classList.add(allHidden ? 'fa-eye' : 'fa-eye-slash');
-    }
+    var etiket = allHidden ? 'Tüm araç sonuçlarını gizle' : 'Tüm araç sonuçlarını göster';
+    el.setAttribute('aria-expanded', String(allHidden));
+    el.setAttribute('aria-label', etiket);
+    el.setAttribute('title', etiket);
+    if (icon) { icon.classList.remove('fa-eye', 'fa-eye-slash'); icon.classList.add(allHidden ? 'fa-eye' : 'fa-eye-slash'); }
   };
 
   // Araç blokları için tıklama işleyicisi (event delegation)
@@ -142,9 +139,7 @@
     // Karşılama ekranını gizle ve animasyonu durdur
     if (data.welcomeId) {
       var welcome = document.getElementById(data.welcomeId);
-      if (welcome) {
-        welcome.classList.remove('cc-welcome-active');
-      }
+      if (welcome) welcome.classList.remove('cc-welcome-active');
     }
 
     var msgDiv = document.createElement('div');
@@ -158,23 +153,15 @@
     // Başlık
     var headerHtml = '<div class="cc-message-header">';
     if (data.type === 'user') {
-      var senderName = data.senderName || 'Siz';
-      headerHtml += '<span class="cc-message-sender">' + senderName + '</span>';
+      headerHtml += '<span class="cc-message-sender">' + (data.senderName || 'Siz') + '</span>';
     } else if (data.type === 'error') {
       headerHtml += '<span class="cc-message-sender">Hata</span>';
     } else {
-      // Gönderen adı nötr metin rengindedir (persona rengi açık zeminde okunmaz).
-      var charName = data.characterName || 'Claude Code';
-      headerHtml += '<span class="cc-message-sender">' + charName + '</span>';
+      headerHtml += '<span class="cc-message-sender">' + (data.characterName || 'Claude Code') + '</span>';
     }
 
-    if (data.timestamp) {
-      headerHtml += '<span class="cc-message-time">' + data.timestamp + '</span>';
-    }
-    if (data.duration) {
-      // Türkçe ondalık ayırıcı: 2.1 -> 2,1
-      headerHtml += '<span class="cc-message-duration">' + String(data.duration).replace('.', ',') + ' sn</span>';
-    }
+    if (data.timestamp) headerHtml += '<span class="cc-message-time">' + data.timestamp + '</span>';
+    if (data.duration) headerHtml += '<span class="cc-message-duration">' + String(data.duration).replace('.', ',') + ' sn</span>';
     headerHtml += '</div>';
 
     // Araç kullanımı (açılır/kapanır bloklar, tümünü gizle/göster düğmesi)
@@ -185,7 +172,7 @@
       toolHtml = '<div class="cc-tool-section">' +
                  '<div class="cc-tool-section-header">' +
                  '<i class="fas fa-cogs"></i> Araç Kullanımları' +
-                 '<span class="cc-tool-toggle-all" role="button" tabindex="0" onclick="window.ccToggleAllTools(this)" aria-label="Tüm araç sonuçlarını gizle/göster" title="Tümünü gizle/göster">' +
+                 '<span class="cc-tool-toggle-all" role="button" tabindex="0" aria-expanded="true" onclick="window.ccToggleAllTools(this)" aria-label="Tüm araç sonuçlarını gizle" title="Tüm araç sonuçlarını gizle">' +
                  '<i class="fas fa-eye"></i></span>' +
                  '</div>' + data.toolContent + '</div>';
     }
@@ -193,30 +180,19 @@
     // İçerik (mojibake düzeltmesi: R/Shiny çift kodlama sorunu)
     var content = data.content || '';
     if (data.type !== 'user') {
-      // Asistan/hata mesajlarında HTML içindeki mojibake'yi düzelt
       content = content.replace(/>([^<]+)</g, function(match, txt) {
         var fixed = txt;
-
-        if (typeof window.ccFixMojibake === 'function') {
-          fixed = window.ccFixMojibake(fixed);
-        }
-
-        if (typeof window.ccFixMojibakeText === 'function') {
-          fixed = window.ccFixMojibakeText(fixed);
-        }
-
+        if (typeof window.ccFixMojibake === 'function') fixed = window.ccFixMojibake(fixed);
+        if (typeof window.ccFixMojibakeText === 'function') fixed = window.ccFixMojibakeText(fixed);
         return '>' + fixed + '<';
       });
     }
-    var bodyHtml = '<div class="cc-message-body">';
-    if (data.type === 'user') {
-      bodyHtml += '<pre class="cc-user-pre">' + data.content + '</pre>';
-    } else {
-      bodyHtml += content;
-    }
-    bodyHtml += '</div>';
+    var bodyHtml = '<div class="cc-message-body">' + (data.type === 'user' ? '<pre class="cc-user-pre">' + data.content + '</pre>' : content) + '</div>';
 
     msgDiv.innerHTML = headerHtml + toolHtml + bodyHtml;
+    if (window.MergenClaudeCode && typeof window.MergenClaudeCode.kabukEsitle === 'function' && msgDiv.querySelector('.cc-tool-section')) {
+      window.MergenClaudeCode.kabukEsitle(msgDiv);
+    }
 
     var baslikEl = msgDiv.querySelector('.cc-message-header');
     if (data.type === 'user') {
@@ -228,16 +204,16 @@
       baslikEl.insertAdjacentHTML('beforeend', eylemCubugu(data.type === 'user' ? 'user' : 'assistant'));
     }
 
-    if (msgDiv.querySelector('.cc-generated-files') &&
-        !window.extractMessageTextFromNode(msgDiv.querySelector('.cc-message-body')).trim()) {
+    if (data.type !== 'user' && !window.extractMessageTextFromNode(msgDiv.querySelector('.cc-message-body')).trim()) {
       var kopyala = msgDiv.querySelector('[data-cc-eylem="kopyala"]');
       if (kopyala) kopyala.remove();
     }
+    var wrapper = target.closest('.cc-output-wrapper');
+    var dipte = !wrapper || (wrapper.scrollHeight - wrapper.scrollTop - wrapper.clientHeight <= 64);
     target.appendChild(msgDiv);
 
-    // Otomatik kaydır
-    var wrapper = target.closest('.cc-output-wrapper');
-    if (wrapper && !target.contains(document.activeElement)) {
+    // Otomatik kaydır: kullanıcı dipteyse odak içeride olsa da akışı izle
+    if (wrapper && (dipte || !target.contains(document.activeElement))) {
       wrapper.scrollTop = wrapper.scrollHeight;
     }
   }

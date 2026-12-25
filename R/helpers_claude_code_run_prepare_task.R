@@ -256,7 +256,28 @@ cc_discard_unadopted_runtime <- function(root, request_id) {
       }
     }
     if (!cc_runtime_cleanup_lock_heartbeat() || !cc_runtime_ownership_is(root, request_id)) return(FALSE)
-    isTRUE(unlink(root, recursive = TRUE, force = TRUE, expand = FALSE) == 0L)
+    kira <- cc_runtime_request_lease(root, request_id)
+    gunluk <- paste0(kira, ".rds")
+    durum <- unlink(root, recursive = TRUE, force = TRUE, expand = FALSE)
+    if (identical(as.integer(durum)[1], 0L) && !isTRUE(dir.exists(root))) return(TRUE)
+    # Kök dizin açık tanıtıcı/izin nedeniyle kaldıysa özyinelemeli unlink
+    # metadata/runtime-owner ve yeniden deneme günlüğünü önce silmiş olabilir.
+    # Kilit bırakılmadan sahiplik ve günlük güvenli biçimde geri konur.
+    if (isTRUE(dir.exists(root)) && !cc_path_is_reparse_link(root) &&
+        cc_runtime_cleanup_lock_heartbeat()) {
+      if (!dir.exists(metadata)) try(dir.create(metadata, showWarnings = FALSE), silent = TRUE)
+      if (dir.exists(metadata) && !cc_path_is_reparse_link(metadata)) {
+        sahip_yol <- cc_runtime_owner_file(root)
+        if (!file.exists(sahip_yol) && !cc_path_is_reparse_link(sahip_yol)) {
+          try(writeLines(as.character(request_id %||% "")[1], sahip_yol, useBytes = TRUE), silent = TRUE)
+        }
+        if (!file.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
+            cc_runtime_ownership_is(root, request_id)) {
+          try(saveRDS(kira, gunluk), silent = TRUE)
+        }
+      }
+    }
+    FALSE
   })
 }
 

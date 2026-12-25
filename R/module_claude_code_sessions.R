@@ -57,6 +57,20 @@ claudeCodeSessionsServer <- function(id,
     }
     session$onSessionEnded(mergen_session_on_owner_change(session, oturumu_temizle))
 
+    # Kimlik geçici olarak düşüp tekrar hazır olduğunda veya kullanıcı değiştiğinde
+    # görünür Oturumlar sekmesini otomatik yenile (gizli sekmede DB sorgusu atma).
+    if (exists("mergen_session_identity_signal", mode = "function", inherits = TRUE)) {
+      kimlik_sinyali <- mergen_session_identity_signal(session)
+      observeEvent(kimlik_sinyali(), {
+        gorunur <- is.null(parent_session) ||
+          identical(isolate(parent_session$input$tabs), "claude_code_sessions")
+        if (!isTRUE(gorunur)) return()
+        if (isTRUE(resolve_user()$ok)) {
+          refresh_sessions("identity")
+        }
+      }, ignoreInit = TRUE)
+    }
+
     # --- Liste yenileme (stale sonuç korumalı) --------------------------------
     refresh_sessions <- function(trigger = "manual") {
       user_check <- resolve_user()
@@ -88,6 +102,11 @@ claudeCodeSessionsServer <- function(id,
       durum <- as.character(input$filter_status %||% "")[1]
       tum_gorunumu <- !nzchar(durum)
       arsiv_gorunumu <- identical(durum, "archived")
+      uygun_runtime <- if (exists("cc_list_eligible_runtime_dirs", mode = "function", inherits = TRUE)) {
+        cc_list_eligible_runtime_dirs(user_check$user_id)
+      } else {
+        NULL
+      }
 
       liste_oku <- function(conn, sayilar = NULL) {
         liste <- cc_db_list_sessions(
@@ -96,7 +115,8 @@ claudeCodeSessionsServer <- function(id,
           only_deleted = arsiv_gorunumu, query = input$filter_query,
           status = if (tum_gorunumu || arsiv_gorunumu) NULL else durum,
           model = input$filter_model, sort = input$filter_sort %||% "last_activity",
-          conn = conn
+          conn = conn,
+          eligible_runtime_dirs = uygun_runtime
         )
         if (!ncol(liste)) stop("Oturum görünümü okunamadı.")
         list(liste = liste, sayilar = sayilar)
@@ -106,7 +126,8 @@ claudeCodeSessionsServer <- function(id,
       sonuc <- tryCatch(with_db_transaction(function(conn) {
         sayilar <- tryCatch(cc_db_count_sessions(
           user_id = user_check$user_id, query = input$filter_query,
-          model = input$filter_model, conn = conn
+          model = input$filter_model, conn = conn,
+          eligible_runtime_dirs = uygun_runtime
         ), error = function(e) NULL)
         if (is.null(sayilar)) {
           sayac_hatasi <<- TRUE
@@ -266,7 +287,13 @@ claudeCodeSessionsServer <- function(id,
           role = "list",
           `aria-label` = "Bilge Yolaç oturum listesi",
           lapply(seq_len(nrow(df)), function(i) {
-            ccs_session_row(as.list(df[i, , drop = FALSE]), ns = ns)
+            satir <- as.list(df[i, , drop = FALSE])
+            devam_ok <- if (exists("cc_session_row_resumable", mode = "function", inherits = TRUE)) {
+              cc_session_row_resumable(satir, user_id = rv$owner_id)
+            } else {
+              NULL
+            }
+            ccs_session_row(satir, ns = ns, resumable = devam_ok)
           })
         )
       )
@@ -327,7 +354,10 @@ claudeCodeSessionsServer <- function(id,
           if (!silinmis) {
             actionButton(
               ns("detail_resume"),
-              label = tagList(icon("play"), span("Devam Et")),
+              label = tagList(
+                icon(if (isTRUE(plan$resume$ok)) "play" else "history"),
+                span(if (isTRUE(plan$resume$ok)) "Devam Et" else "Geçmişi Yükle")
+              ),
               class = "btn-modern btn-primary"
             )
           }

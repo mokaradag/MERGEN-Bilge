@@ -207,7 +207,7 @@ aiExpertHandlersInit <- function(input, session, values, settings_data,
   observe({
     if (is.function(kimlik_sinyali)) kimlik_sinyali()
     karar <- input$startup_mode_screen
-    if (is.list(karar) && isTRUE(karar$goster)) return()
+    if (!is.list(karar) || isTRUE(karar$goster)) return()
     ai_on <- isTRUE(settings_data$enable_ai_expert)
     mode <- settings_data$experience_mode
     if (ai_on && identical(mode, "kesif") && !isTRUE(isolate(greeting_done()))) {
@@ -223,7 +223,7 @@ aiExpertHandlersInit <- function(input, session, values, settings_data,
   # karşılama SÖYLENMEZ (fail-closed) ve uygulama akışı bozulmaz.
   trigger_greeting <- function() {
     karar <- isolate(input$startup_mode_screen)
-    if (is.list(karar) && isTRUE(karar$goster)) return()
+    if (!is.list(karar) || isTRUE(karar$goster)) return()
     if (isTRUE(greeting_done())) return()
     if (!isTRUE(settings_data$enable_ai_expert)) return()
     if (!identical(settings_data$experience_mode, "kesif")) return()

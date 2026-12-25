@@ -146,6 +146,19 @@
   box-shadow: inset 0 0 0 1px var(--color-selection-line);
 }
 
+@media (forced-colors: active) {
+  .destek-satisfaction-item.active,
+  .destek-nps-btn.active,
+  .destek-tag-btn.active,
+  .destek-category-btn.active,
+  .destek-priority-btn.active {
+    border: 2px solid Highlight;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
 .destek-satisfaction-item:focus-visible,
 .destek-nps-btn:focus-visible,
 .destek-tag-btn:focus-visible,

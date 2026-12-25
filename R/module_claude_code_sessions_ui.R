@@ -201,7 +201,7 @@ ccs_time_label <- function(x, now = Sys.time()) {
 # Tek bir oturum kaydından liste satırı üretir (saf fonksiyon). Kullanıcı
 # metinleri düz metin düğümü / öznitelik olarak verilir; htmltools kaçışlar
 # (XSS sınırı). Satır tıklaması fare kısayoludur; klavye yolu eylem düğmeleridir.
-ccs_session_row <- function(row, ns) {
+ccs_session_row <- function(row, ns, resumable = NULL) {
   kayit_id <- suppressWarnings(as.integer(row$ClaudeSessionRecordID))
   baslik <- as.character(row$SessionTitle %||% "Adsız Oturum")[1]
   if (is.na(baslik) || !nzchar(baslik)) baslik <- "Adsız Oturum"
@@ -216,7 +216,11 @@ ccs_session_row <- function(row, ns) {
     identical(suppressWarnings(as.integer(row$IsDeleted %||% 0L)), 1L)
 
   cli_id <- as.character(row$ClaudeCliSessionID %||% "")[1]
-  devam_edilebilir <- !is.na(cli_id) && nzchar(cli_id) && !silinmis
+  devam_edilebilir <- if (!is.null(resumable)) {
+    isTRUE(resumable) && !silinmis
+  } else {
+    !is.na(cli_id) && nzchar(cli_id) && !silinmis
+  }
 
   rozet <- ccs_status_badge_info(row$Status, devam_edilebilir, silinmis)
   son_zaman <- row$LastRunAt %||% row$CreatedAt
@@ -224,7 +228,7 @@ ccs_session_row <- function(row, ns) {
 
   set_input <- function(input_ad) {
     sprintf(
-      "event.stopPropagation();var d=this.closest('details');if(d){d.removeAttribute('open');}Shiny.setInputValue('%s', %d, {priority:'event'});",
+      "event.stopPropagation();var d=this.closest('details');if(d){var s=d.querySelector('summary');if(s&&d.contains(document.activeElement)){s.focus();}d.removeAttribute('open');}Shiny.setInputValue('%s', %d, {priority:'event'});",
       ns(input_ad),
       kayit_id
     )

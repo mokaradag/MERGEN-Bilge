@@ -474,7 +474,8 @@ cc_db_list_sessions <- function(user_id,
                                 date_to = NULL,
                                 sort = "last_activity",
                                 conn = NULL,
-                                only_deleted = FALSE) {
+                                only_deleted = FALSE,
+                                eligible_runtime_dirs = NULL) {
   bos <- data.frame()
 
   user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
@@ -509,7 +510,8 @@ cc_db_list_sessions <- function(user_id,
       date_to = date_to,
       sort = sort,
       sqlite_yolu = .cc_db_sessions_is_sqlite(handle$conn),
-      only_deleted = only_deleted
+      only_deleted = only_deleted,
+      eligible_runtime_dirs = eligible_runtime_dirs
     )
 
     sonuc <- DBI::dbGetQuery(
@@ -533,7 +535,8 @@ cc_db_list_sessions <- function(user_id,
 #'
 #' @return list(all, resumable, failed, archived) tamsayıları; kullanıcı
 #'   geçersizse, tablo yoksa veya hata olursa NULL (sayılar gösterilmez).
-cc_db_count_sessions <- function(user_id, query = NULL, model = NULL, conn = NULL) {
+cc_db_count_sessions <- function(user_id, query = NULL, model = NULL, conn = NULL,
+                                 eligible_runtime_dirs = NULL) {
   user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
   if (is.na(user_id) || user_id <= 0L) {
     return(NULL)
@@ -551,7 +554,9 @@ cc_db_count_sessions <- function(user_id, query = NULL, model = NULL, conn = NUL
 
   .cc_db_try({
     plan <- .cc_db_sessions_count_query(
-      user_id, query, model, sqlite_yolu = .cc_db_sessions_is_sqlite(handle$conn)
+      user_id, query, model,
+      sqlite_yolu = .cc_db_sessions_is_sqlite(handle$conn),
+      eligible_runtime_dirs = eligible_runtime_dirs
     )
     sonuc <- DBI::dbGetQuery(
       handle$conn,

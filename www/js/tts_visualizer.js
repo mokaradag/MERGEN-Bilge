@@ -35,11 +35,23 @@ $(document).ready(function() {
     return $();
   }
 
+  function listeYapiskanGuncelle(el, aktif) {
+    document.querySelectorAll('.mb-liste-araclar.mb-tts-aktif').forEach(function(bar) {
+      bar.classList.remove('mb-tts-aktif');
+    });
+    var araclar = el && aktif && el.closest ? el.closest('.mb-liste-araclar') : null;
+    if (araclar) araclar.classList.add('mb-tts-aktif');
+  }
+
   function mountVisualizerInHeader() {
     var $wrapper = $('#tts_visualizer_floating');
     if (!$wrapper.length) return;
     var $header = getActiveHeader();
-    if (!$header.length || $wrapper.parent().is($header)) return;
+    if (!$header.length || $wrapper.parent().is($header)) {
+      var elMevcut = kapsayici();
+      if (elMevcut) listeYapiskanGuncelle(elMevcut, elMevcut.classList.contains('talking-mode') || elMevcut.classList.contains('paused-mode'));
+      return;
+    }
     if ($header.hasClass('destek-page')) {
       $header.prepend($wrapper);
       return;
@@ -51,6 +63,8 @@ $(document).ready(function() {
     } else {
       $header.append($wrapper);
     }
+    var elYeni = kapsayici();
+    if (elYeni) listeYapiskanGuncelle(elYeni, elYeni.classList.contains('talking-mode') || elYeni.classList.contains('paused-mode'));
   }
 
   function konusuyor(acik, duraklatildi) {
@@ -59,11 +73,19 @@ $(document).ready(function() {
     var el = kapsayici();
     if (!el) return;
     if (!acik && !duraklatildi && el.contains(document.activeElement)) {
-      el.tabIndex = -1;
-      el.focus();
+      var acikOda = el.closest && el.closest('.oo-oda-acik');
+      var hedef = acikOda && acikOda.querySelector('.oo-composer-girdi, .oo-btn-kapat, .oo-oda-baslik-metin');
+      if (hedef) {
+        if (hedef.tabIndex < 0 && hedef.matches('.oo-oda-baslik-metin')) hedef.tabIndex = -1;
+        hedef.focus();
+      } else {
+        el.tabIndex = -1;
+        el.focus();
+      }
     }
     el.classList.toggle('talking-mode', !!acik);
     el.classList.toggle('paused-mode', !!duraklatildi);
+    listeYapiskanGuncelle(el, !!(acik || duraklatildi));
   }
 
   // Ad, baş harf ve avatar sunucudan gelir; görsel yüklenemezse baş harf kalır.

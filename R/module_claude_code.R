@@ -245,10 +245,11 @@ claudeCodeServer <- function(id, current_user_id, settings_data = NULL,
         )
       )
 
-      # Prompt giriş alanını temizle
+      # Prompt giriş alanını yalnız sunucunun kabul ettiği komut hâlâ kutudaysa temizle
       shinyjs::runjs(sprintf(
-        "var el = document.getElementById('%s'); if(el && el.value === el._ccGonderilen) el.value = '';",
-        ns("prompt_input")
+        "var el = document.getElementById('%s'); var kabul = %s; if(el && el.value === el._ccGonderilen && el.value.trim() === kabul){ el.value = ''; delete el._ccGonderilen; }",
+        ns("prompt_input"),
+        as.character(jsonlite::toJSON(kullanici_prompt, auto_unbox = TRUE))
       ))
       shinyjs::disable("run_command")
       shinyjs::runjs(sprintf(

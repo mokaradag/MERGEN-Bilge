@@ -82,6 +82,17 @@ historyUI <- function(id) {
       )),
       div(
         class = "mb-liste-araclar-son",
+        tags$select(
+          class = "form-control mb-liste-sira",
+          `data-liste-sira` = ns("history_table"),
+          `aria-label` = "Sıralama düzeni",
+          tags$option(value = "1:desc", "En yeni tarih"),
+          tags$option(value = "1:asc", "En eski tarih"),
+          tags$option(value = "0:asc", "Söyleşi adı (A–Z)"),
+          tags$option(value = "0:desc", "Söyleşi adı (Z–A)"),
+          tags$option(value = "2:asc", "Soru (A–Z)"),
+          tags$option(value = "3:asc", "Yanıt (A–Z)")
+        ),
         history_accessible_date_range_input(ns),
         actionButton(ns("today_filter"), "Bugün", class = "mb-sessiz-btn"),
         downloadButton(ns("export_history"), label = "Excel", class = "btn-modern", title = "Excel'e aktar"),
@@ -152,47 +163,15 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
 
     history_chat_activity_day_num <- function(chat_info) {
       stamp_obj <- chat_info$last_message_timestamp %||% chat_info$timestamp %||% NA
-
-      if (inherits(stamp_obj, "POSIXt")) {
-        return(as.numeric(as.Date(stamp_obj, tz = "Europe/Istanbul")))
+      if (inherits(stamp_obj, "Date")) return(as.numeric(stamp_obj))
+      sn <- mergen_chat_activity_seconds(stamp_obj, tz = "Europe/Istanbul")
+      if (is.finite(sn)) {
+        return(as.numeric(as.Date(as.POSIXct(sn, origin = "1970-01-01", tz = "Europe/Istanbul"), tz = "Europe/Istanbul")))
       }
-
-      if (inherits(stamp_obj, "Date")) {
-        return(as.numeric(stamp_obj))
-      }
-
       stamp_chr <- as.character(stamp_obj %||% "")
-      if (!nzchar(stamp_chr) || is.na(stamp_chr)) {
-        return(NA_real_)
-      }
-
-      parsed_time <- suppressWarnings(as.POSIXct(
-        stamp_chr,
-        tz = "Europe/Istanbul",
-        tryFormats = c(
-          "%Y-%m-%d %H:%M:%S",
-          "%Y-%m-%d %H:%M",
-          "%Y-%m-%d",
-          "%d.%m.%Y - %H:%M",
-          "%d.%m.%Y %H:%M",
-          "%d/%m/%Y"
-        )
-      ))
-
-      if (!is.na(parsed_time)) {
-        return(as.numeric(as.Date(parsed_time, tz = "Europe/Istanbul")))
-      }
-
-      parsed_date <- suppressWarnings(as.Date(
-        stamp_chr,
-        tryFormats = c("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y")
-      ))
-
-      if (!is.na(parsed_date)) {
-        return(as.numeric(parsed_date))
-      }
-
-      NA_real_
+      if (!nzchar(stamp_chr) || is.na(stamp_chr)) return(NA_real_)
+      parsed_date <- suppressWarnings(as.Date(stamp_chr, tryFormats = c("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y")))
+      if (!is.na(parsed_date)) as.numeric(parsed_date) else NA_real_
     }
     history_normalize_date_range <- function(date_range) {
       if (is.null(date_range)) {
@@ -611,9 +590,11 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
 
       return(history_data)
     })
+    istanbul_gun <- mb_istanbul_gun_reaktif(session, simdi_fn = Sys.time)
     output$history_table <- DT::renderDT({
+      istanbul_gun()
       DT::datatable(
-        mb_gecmis_tablosu(filtered_history()),
+        mb_gecmis_tablosu(filtered_history(), simdi = Sys.time()),
         colnames = c("Söyleşi Adı", "Tarih", "Soru", "Cevap", "Kısa tarih"),
         escape = TRUE,
         class = "mb-tablo-liste",
@@ -622,7 +603,8 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
         options = list(
           pageLength = 10,
           autoWidth = FALSE,
-          ordering = FALSE,
+          ordering = TRUE,
+          order = list(),
           lengthMenu = list(c(10, 25, 50, -1), c("10", "25", "50", "Tümü")),
           dom = 't<"mb-liste-tablo-alt"lip>',
           language = list(
@@ -637,7 +619,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
           columnDefs = list(
             list(className = "mb-gecmis-ad", targets = 0),
             list(className = "mb-gecmis-tarih", targets = 1,
-                 render = DT::JS("function(d, t, row) { return t === 'display' && row[4] ? row[4] : d; }")),
+                 render = DT::JS("function(d, t, row) { if (t === 'sort' || t === 'type') return window.mergenListe ? mergenListe.siraAnahtari(d) : d; if (t === 'display') return window.mergenListe ? mergenListe.tarih(d) : (row[4] || d); return d; }")),
             list(visible = FALSE, targets = 4),
             list(className = "mb-gecmis-soru", targets = 2),
             list(className = "mb-gecmis-yanit", targets = 3,

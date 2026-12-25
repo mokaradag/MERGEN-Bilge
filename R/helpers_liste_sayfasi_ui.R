@@ -103,7 +103,7 @@ mb_kisa_tarih <- function(zaman, simdi = Sys.time()) {
   aylar <- c("Oca", "Şub", "Mar", "Nis", "May", "Haz",
              "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara")
   tz <- attr(zaman, "tzone")
-  tz <- if (length(tz) && nzchar(tz[1])) tz[1] else ""
+  tz <- if (length(tz) && nzchar(tz[1])) tz[1] else "Europe/Istanbul"
   gun <- format(zaman, "%Y-%m-%d", tz = tz)
   bugun <- format(simdi, "%Y-%m-%d", tz = tz)
   sonuc <- paste(as.integer(format(zaman, "%d", tz = tz)),
@@ -114,6 +114,17 @@ mb_kisa_tarih <- function(zaman, simdi = Sys.time()) {
   sonuc[ayni_gun] <- format(zaman[ayni_gun], "%H:%M", tz = tz)
   sonuc[is.na(zaman)] <- ""
   sonuc
+}
+
+# İstanbul gece yarısına tek atımlık geçersizleştirme kurar; sürekli yoklama yapmaz.
+mb_istanbul_gun_reaktif <- function(session, simdi_fn = Sys.time) {
+  shiny::reactive({
+    simdi <- simdi_fn()
+    yerel <- as.POSIXlt(simdi, tz = "Europe/Istanbul")
+    saniye <- 86400 - (yerel$hour * 3600 + yerel$min * 60 + yerel$sec)
+    shiny::invalidateLater(ceiling(max(1, saniye) * 1000), session)
+    format(simdi, "%Y-%m-%d", tz = "Europe/Istanbul")
+  })
 }
 
 # Arama sunucuda çalışır. Kısa tarih yalnız tabloya eklenir, dışa aktarım ham kalır.

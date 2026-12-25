@@ -38,6 +38,14 @@
   margin-bottom: 18px;
 }
 
+.mb-liste-araclar.mb-tts-aktif {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  padding: 8px 0;
+  background: var(--color-bg);
+}
+
 .mb-liste-araclar-son {
   display: flex;
   flex-wrap: wrap;
@@ -250,15 +258,26 @@
   z-index: 1;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mb-liste-satir > .mb-ikon-btn {
     opacity: 0;
+    pointer-events: none;
   }
 
   .mb-liste-satir:hover > .mb-ikon-btn,
   .mb-liste-satir:focus-within > .mb-ikon-btn {
     opacity: 1;
+    pointer-events: auto;
   }
+}
+
+.mb-liste-sira.form-control {
+  width: auto;
+  min-width: 150px;
+  height: 36px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 13px;
 }
 
 /* --- Sayfalama ------------------------------------------------------------ */
@@ -267,7 +286,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  margin-top: 20px;
+  margin: 0 0 12px;
   color: var(--color-text-soft);
   font-size: 13px;
   font-variant-numeric: tabular-nums;

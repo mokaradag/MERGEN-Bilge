@@ -20,6 +20,14 @@ fm_register_file_manager_table_runtime <- function(session,
   output$files_table <- DT::renderDT({
     module_values <- module_values_provider()
     dat <- fm_sirali_dosyalar(module_values$files, session$input$dosya_sirasi)
+    ekli_idler <- names(shiny::isolate(module_values$files_in_context))
+    if (length(ekli_idler) && nrow(dat) > 0L && ncol(dat) >= 6L && is.character(dat[[6L]])) {
+      for (fid in ekli_idler) {
+        kalip <- paste0('(<input\\b[^>]*data-file-id="', gsub("([\\^$.|?*+()\\[\\]{}])", "\\\\\\1", fid), '"[^>]*?)(\\s*/?>)')
+        esles <- grepl(kalip, dat[[6L]], perl = TRUE) & !grepl("\\bchecked\\b", dat[[6L]], perl = TRUE)
+        if (any(esles)) dat[[6L]][esles] <- sub(kalip, '\\1 checked="checked"\\2', dat[[6L]][esles], perl = TRUE)
+      }
+    }
 
     DT::datatable(
       dat,

@@ -139,11 +139,14 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
     }
     kalan <- data[!data$ModelUsed %in% one_cikan, , drop = FALSE]
     if (nrow(kalan)) {
-      kalan$ModelUsed[is.na(kalan$ModelUsed)] <- "Model belirtilmemiş"
+      kalan$ModelUsed[is.na(kalan$ModelUsed) | !nzchar(trimws(kalan$ModelUsed))] <- "Model belirtilmemiş"
       noktalar <- lapply(dates, function(d) {
         gun <- kalan[kalan$usage_date %in% d, , drop = FALSE]
-        ayrinti <- sprintf("%s: %s", htmltools::htmlEscape(gun$ModelUsed), gun$cnt)
-        list(y = sum(gun$cnt), kirilim = paste(ayrinti, collapse = "<br/>"))
+        if (!nrow(gun)) return(list(y = 0, kirilim = ""))
+        birlesik <- tapply(gun$cnt, gun$ModelUsed, sum, na.rm = TRUE)
+        birlesik <- sort(birlesik, decreasing = TRUE)
+        ayrinti <- sprintf("%s: %s", htmltools::htmlEscape(names(birlesik)), as.numeric(birlesik))
+        list(y = sum(gun$cnt, na.rm = TRUE), kirilim = paste(ayrinti, collapse = "<br/>"))
       })
       hc <- hc %>% highcharter::hc_add_series(
         name = if ("Diğer" %in% one_cikan) "Diğer (toplam)" else "Diğer",
@@ -217,12 +220,14 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
   output$model_distribution_chart <- admin_renderHighchart({
     data <- analytics_data_fn()$model_performance
     if (nrow(data) == 0) return(highcharter::highchart())
-    data <- data[order(-as.numeric(data$total_count)), , drop = FALSE]
-    adet <- as.numeric(data$total_count)
+    ham_ad <- as.character(data$ModelUsed)
+    ham_ad[is.na(ham_ad) | !nzchar(trimws(ham_ad))] <- "Model belirtilmemiş"
+    birlesik <- tapply(as.numeric(data$total_count), ham_ad, sum, na.rm = TRUE)
+    birlesik <- sort(birlesik, decreasing = TRUE)
+    modeller <- names(birlesik)
+    adet <- as.numeric(birlesik)
     toplam <- sum(adet)
     pay <- admin_yuzde_metni(adet, toplam)
-    modeller <- as.character(data$ModelUsed)
-    modeller[is.na(modeller) | !nzchar(trimws(modeller))] <- "Model belirtilmemiş"
 
     highcharter::highchart() %>%
       highcharter::hc_chart(type = "bar") %>%
@@ -230,7 +235,7 @@ admin_advanced_analytics_outputs <- function(output, analytics_data_fn, format_t
       highcharter::hc_xAxis(categories = as.list(htmltools::htmlEscape(modeller))) %>%
       highcharter::hc_yAxis(title = list(text = "Çağrı Sayısı"), min = 0) %>%
       highcharter::hc_plotOptions(
-        bar = list(borderWidth = 0, borderRadius = 4, dataLabels = list(enabled = TRUE))
+        bar = list(borderWidth = 0, borderRadius = 4, dataLabels = list(enabled = TRUE, inside = FALSE, crop = FALSE, overflow = "allow"))
       ) %>%
       highcharter::hc_add_series(
         name = "Kullanım", color = admin_grafik_renk$ana,

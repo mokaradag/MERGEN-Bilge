@@ -56,6 +56,7 @@
 
   function modSec(el, mod) {
     if (MODLAR.indexOf(mod) === -1) return;
+    if (durum.mod !== mod) durum.gonderilen = null;
     durum.mod = mod;
     radyoIsaretle(dugmeler(el, '.mb-mod-secenek'), 'data-mode', mod);
     el.setAttribute('data-secili-mod', mod);
@@ -85,7 +86,9 @@
     var liste = dugmeler(el, '.mb-mod-persona');
     if (liste.length === 0) return;
     var hedef = liste.filter(function (d) { return d.getAttribute('data-character') === kimlik; })[0] || liste[0];
-    durum.persona = hedef.getAttribute('data-character');
+    var yeniPersona = hedef.getAttribute('data-character');
+    if (durum.persona !== yeniPersona) durum.gonderilen = null;
+    durum.persona = yeniPersona;
     radyoIsaretle(liste, 'data-character', durum.persona);
 
     var tamAd = hedef.getAttribute('data-ad') || '';
@@ -145,6 +148,7 @@
     var gec = el.querySelector('.mb-mod-gec');
     if (gec) gec.hidden = true;
     durum.bekliyor = true;
+    durum.gonderilen = { mod: durum.mod, persona: durum.mod === 'kesif' ? durum.persona : null };
     el.setAttribute('aria-busy', 'true');
     durum.sure = window.setTimeout(function () { kayitSonucu(false); }, 15000);
     durum.baglantiBekliyor = !window.Shiny && !!window.jQuery;
@@ -170,11 +174,17 @@
     })) kayitSonucu(false);
   }
 
-  // Sunucu yanıtı yoksa yalnızca yeniden deneme sunulur.
+  // Sunucu yanıtı yoksa yalnızca yeniden deneme sunulur; zaman aşımından sonra
+  // gelen ve hâlâ seçili tercihle eşleşen başarılı kayıt onayı da kabul edilir.
   function kayitSonucu(basarili, ayar) {
     var el = ekran();
-    if (!el || !durum.bekliyor || (ayar && (ayar.experience_mode !== durum.mod ||
-        (durum.mod === 'kesif' && durum.persona && ayar.selected_character !== durum.persona)))) return;
+    if (!el || durum.bitti) return;
+    var gecOnay = !durum.bekliyor && basarili && !!ayar && !!durum.gonderilen &&
+      durum.gonderilen.mod === durum.mod &&
+      (durum.mod !== 'kesif' || !durum.persona || durum.gonderilen.persona === durum.persona);
+    if (!durum.bekliyor && !gecOnay) return;
+    if (ayar && (ayar.experience_mode !== durum.mod ||
+        (durum.mod === 'kesif' && durum.persona && ayar.selected_character !== durum.persona))) return;
     window.clearTimeout(durum.sure);
     durum.bekliyor = false;
     el.removeAttribute('aria-busy');
@@ -186,6 +196,7 @@
         : 'Seçiminiz doğrulanamadı. Bağlantıyı kontrol edip yeniden deneyin.';
       return;
     }
+    durum.gonderilen = null;
     tamamla(el);
   }
 
@@ -206,9 +217,11 @@
     document.documentElement.classList.remove('mb-mod-ekrani-acik');
     var sure = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420;
     window.setTimeout(function () {
+      var aktif = document.activeElement;
+      var odakBosta = !aktif || aktif === document.body || aktif === document.documentElement || el.contains(aktif);
       if (el.parentNode) el.parentNode.removeChild(el);
       var girdi = document.getElementById('user_input');
-      if (girdi && !document.querySelector('.modal.in') && typeof girdi.focus === 'function') {
+      if (odakBosta && girdi && !document.querySelector('.modal.in') && typeof girdi.focus === 'function') {
         try { girdi.focus({ preventScroll: true }); } catch (e) { /* odak zorunlu değil */ }
       }
     }, sure);

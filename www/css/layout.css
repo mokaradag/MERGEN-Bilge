@@ -612,10 +612,14 @@ body {
   }
 
   html.mb-sidebar-rail.mb-sidebar-peek .skin-blue .main-header .logo {
+    z-index: 1035;
     background: var(--color-topbar-bg);
     box-shadow: 18px 0 36px -22px rgb(0 0 0 / 0.55);
   }
-  html.mb-sidebar-rail.mb-sidebar-peek .skin-blue .main-sidebar { box-shadow: 18px 0 36px -22px rgb(0 0 0 / 0.55); }
+  html.mb-sidebar-rail.mb-sidebar-peek .skin-blue .main-sidebar {
+    z-index: 1035;
+    box-shadow: 18px 0 36px -22px rgb(0 0 0 / 0.55);
+  }
 
   /* Genişleyen marka alanının altında kalan sayfa başlığı yumuşakça çekilir. */
   .mb-topbar-page-copy { transition: opacity 0.2s ease; }

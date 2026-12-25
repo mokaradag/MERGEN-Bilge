@@ -346,11 +346,11 @@ format_tool_uses_html_enhanced <- function(tool_uses) {
     '<span class="cc-tool-count">(', length(tool_uses), ')</span>',
     # Başlık düğmeleri klavyeyle de kullanılır (claude_code.js Enter/Boşluk).
     if (any(vapply(tool_uses, function(a) nzchar(a$result %||% ""), logical(1)))) paste0(
-    '<span class="cc-tool-toggle-all" role="button" tabindex="0" ',
+    '<span class="cc-tool-toggle-all" role="button" tabindex="0" aria-expanded="true" ',
     'onclick="window.ccToggleAllTools(this)" ',
     'title="Tümünü gizle/göster" aria-label="Tüm araç sonuçlarını gizle/göster">',
     '<i class="fas fa-eye"></i></span>'),
-    '<span class="cc-shell-visibility-toggle" role="button" tabindex="0" ',
+    '<span class="cc-shell-visibility-toggle" role="button" tabindex="0" aria-expanded="true" ',
     'onclick="window.ccToggleShellVisibility(this)" ',
     'title="Kabuk komutlarını gizle/göster" aria-label="Kabuk komutlarını gizle/göster">',
     '<i class="fas fa-terminal"></i></span>',

@@ -355,7 +355,10 @@ test_that("araç/indirme küçültme yalnızca güvenli metadata bırakır ve ke
 }
 
 test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
-  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  withr::local_options(
+    mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"),
+    mergen.claude_code_download_root = "/dl"
+  )
   for (ad in c("bounded_scan", "runtime_prepare")) {
     source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", ad, ".R")),
            encoding = "UTF-8", local = TRUE)
@@ -365,12 +368,14 @@ test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
   kok <- file.path(cc_runtime_user_dir(7L), "run_oturum")
   dir.create(file.path(kok, "metadata"), recursive = TRUE)
   kayit <- .ccsp_fake_record(runtime_dir = kok)
+  kayit$runs$GeneratedDownloadsJson[1] <- '[{"display_name":"r.docx","download_path":"/dl/user_7/s1/r.docx"},{"display_name":"yabanci.docx","download_path":"/dl/user_8/s1/yabanci.docx"}]'
   uygun <- function(id, var) cc_session_hydration_plan(kayit, user_id = id, dir_exists_fn = var)
   expect_false(uygun(8L, function(p) TRUE)$resume$ok)
   expect_false(uygun(7L, function(p) identical(p, kok))$resume$ok)
   expect_false(uygun(7L, function(p) !identical(p, kok))$resume$ok)
 
   arac_html_args <- NULL
+  indirme_args <- NULL
   plan <- cc_session_hydration_plan(
     kayit, user_id = 7L,
     format_output_fn = function(x) paste0("<div class='fmt'>", htmltools::htmlEscape(x), "</div>"),
@@ -378,7 +383,10 @@ test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
       arac_html_args <<- araclar
       "<div class='tools'>1 araç</div>"
     },
-    downloads_html_fn = function(d) "<div class='dl'>kart</div>",
+    downloads_html_fn = function(d) {
+      indirme_args <<- d
+      "<div class='dl'>kart</div>"
+    },
     dir_exists_fn = function(p) TRUE,
     file_exists_fn = function(p) TRUE
   )
@@ -401,6 +409,8 @@ test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
   expect_identical(plan$messages[[2]]$type, "assistant")
   expect_true(grepl("class='fmt'", plan$messages[[2]]$content, fixed = TRUE))
   expect_true(grepl("class='dl'", plan$messages[[2]]$content, fixed = TRUE))
+  expect_length(indirme_args, 1L)
+  expect_identical(indirme_args[[1]]$display_name, "r.docx")
   expect_identical(plan$messages[[2]]$toolContent, "<div class='tools'>1 araç</div>")
   expect_identical(arac_html_args[[1]]$name, "Write")
 

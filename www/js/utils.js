@@ -254,7 +254,7 @@ window.extractMessageTextFromNode = function(node) {
   var clone = node.cloneNode(true);
 
   clone.querySelectorAll(
-    '.message-actions, .followup-suggestions-box, .tts-audio-player, .tts-audio-container, .image-actions, .image-watermark, .cc-generated-files, .cc-tool-warning'
+    '.message-actions, .followup-suggestions-box, .tts-audio-player, .tts-audio-container, .image-actions, .image-watermark, .cc-generated-files, .cc-tool-warning, .reasoning-block, .reasoning-panel-wrapper, .rp-live'
   ).forEach(function(el) {
     el.remove();
   });
@@ -291,25 +291,55 @@ window.extractMessageTextFromNode = function(node) {
     el.prepend('~~');
     el.append('~~');
   });
+  clone.querySelectorAll('img').forEach(function(img) {
+    var alt = (img.getAttribute('alt') || '').trim();
+    var src = (img.getAttribute('src') || '').trim();
+    var guvenliSrc = src && !/[\r\n]/.test(src) && (
+      /^https?:\/\//i.test(src) ||
+      (/^(\/|\.\.?\/|[A-Za-z0-9._-]+\/)/.test(src) && !/^\/\//.test(src) && !/^[a-z][a-z0-9+.-]*:/i.test(src))
+    );
+    var metin = alt && guvenliSrc ? '![' + alt + '](' + src + ')' : (alt || (guvenliSrc ? src : ''));
+    img.replaceWith(document.createTextNode(metin));
+  });
   clone.querySelectorAll('a[href]:not([aria-disabled="true"])').forEach(function(el) {
-    var adres = el.getAttribute('href').trim();
-    if (!/^https?:\/\//i.test(adres) || !el.hostname) return;
+    var adres = (el.getAttribute('href') || '').trim();
+    if (!adres || /[\r\n]/.test(adres)) return;
+    var httpMi = /^https?:\/\//i.test(adres) && !!el.hostname;
+    var mailtoMi = /^mailto:[^\s]+$/i.test(adres);
+    var goreliMi = /^(\/|\.\.?\/|#)/.test(adres) && !/^\/\//.test(adres) && !/^[a-z][a-z0-9+.-]*:/i.test(adres);
+    if (!httpMi && !mailtoMi && !goreliMi) return;
     var etiket = el.textContent.trim();
-    try {
-      if (new URL(etiket).href === el.href) return;
-    } catch (e) { /* Bağlantı metni adres olmayabilir. */ }
+    if (etiket === adres || (mailtoMi && etiket.toLowerCase() === adres.slice(7).toLowerCase())) return;
+    if (httpMi) {
+      try {
+        if (new URL(etiket).href === el.href) return;
+      } catch (e) { /* Bağlantı metni adres olmayabilir. */ }
+    }
     el.append(' (' + adres + ')');
   });
-  // Tarayıcının liste sayaçları textContent içinde yer almaz.
-  clone.querySelectorAll('ol').forEach(function(liste) {
-    var satirlar = Array.from(liste.children).filter(el => el.tagName === 'LI');
-    var sira = liste.reversed && !liste.hasAttribute('start') ? satirlar.length : liste.start;
-    satirlar.forEach(function(satir) {
-      if (satir.hasAttribute('value')) sira = satir.value;
-      satir.prepend(sira + '. ');
-      sira += liste.reversed ? -1 : 1;
-    });
-    if (liste.parentElement?.closest('li')) liste.prepend('\n');
+  // Tarayıcının liste sayaçları ve iç içe girintiler textContent içinde yer almaz.
+  clone.querySelectorAll('ol, ul').forEach(function(liste) {
+    var derinlik = 0;
+    for (var ata = liste.parentElement; ata && ata !== clone; ata = ata.parentElement) {
+      if (ata.tagName === 'OL' || ata.tagName === 'UL') derinlik++;
+    }
+    var girinti = '  '.repeat(derinlik);
+    var satirlar = Array.from(liste.children).filter(function(el) { return el.tagName === 'LI'; });
+    if (liste.tagName === 'OL') {
+      var sira = liste.reversed && !liste.hasAttribute('start') ? satirlar.length : (liste.start || 1);
+      satirlar.forEach(function(satir) {
+        if (satir.hasAttribute('value')) sira = satir.value;
+        satir.prepend(girinti + sira + '. ');
+        sira += liste.reversed ? -1 : 1;
+      });
+    } else {
+      satirlar.forEach(function(satir) {
+        var ilkMetin = (satir.textContent || '').trimStart();
+        var gorevMi = ilkMetin.startsWith('[x] ') || ilkMetin.startsWith('[ ] ');
+        satir.prepend(gorevMi ? girinti : girinti + '- ');
+      });
+    }
+    if (liste.parentElement && liste.parentElement.closest('li')) liste.prepend('\n');
   });
   clone.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6').forEach(function(el) {
     el.appendChild(document.createTextNode('\n'));

@@ -350,9 +350,18 @@ moduleServer(id, function(input, output, session) {
       if (!new_file$name %in% existing) process_uploaded_file(new_file, generate_message = TRUE)
     }, ignoreInit = TRUE)
 
+    observeEvent(input$bulk_upload, {
+      module_values$yukleme_secim_nesli <- fm_owner_generation(session)
+    }, ignoreInit = TRUE)
+
     # bulk upload button
 	observeEvent(input$execute_bulk_upload, {
       req(input$bulk_upload)
+      if (!identical(module_values$yukleme_secim_nesli, fm_owner_generation(session))) {
+        showToast(session, "Oturum kimliği değişti; dosyayı yeniden seçin.", "warning")
+        session$sendCustomMessage("resetBulkUpload", list(secim = input$execute_bulk_upload, kabul = TRUE))
+        return(invisible(NULL))
+      }
 
       files_df <- file_ingestion_session_uploads(input$bulk_upload, session)  # yalnızca Shiny kaynaklı
 
@@ -504,7 +513,7 @@ moduleServer(id, function(input, output, session) {
       session$userData$current_session_files <- list()
       all_files_cleared(TRUE)
       showToast(session, "Tüm dosyalar (diskten de) temizlendi.", "warning")
-      session$sendCustomMessage("resetBulkUpload", list())
+      session$sendCustomMessage("resetBulkUpload", list(temizlik = TRUE))
       message_data(list(type = "system", content = "Tüm dosyalar kalıcı klasörden silindi.", html = NULL))
       message_trigger(message_trigger() + 1)
       shinyjs::delay(100, { all_files_cleared(FALSE) })

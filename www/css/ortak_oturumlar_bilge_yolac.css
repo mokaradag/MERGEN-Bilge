@@ -212,8 +212,18 @@
 }
 
 .oo-by-yerel-yukleme .progress {
-  height: 4px;
+  height: auto;
+  min-height: 4px;
   margin: 6px 0 0;
+}
+
+.oo-by-yerel-yukleme .progress-bar:not(:empty) {
+  min-height: 20px;
+  padding: 2px 8px;
+  line-height: 1.35;
+  white-space: normal;
+  word-break: break-word;
+  text-align: left;
 }
 
 /* --- Hazır senaryolar: sessiz liste satırları ------------------------------- */
@@ -269,19 +279,32 @@
   font-size: 12.5px;
 }
 
+.oo-by-gecmis-satiri {
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 2px;
+}
+
 .oo-by-eklenti-satiri:first-child,
 .oo-by-gecmis-satiri:first-child {
   border-top: 0;
 }
 
-.oo-by-eklenti-ad,
-.oo-by-gecmis-komut {
+.oo-by-eklenti-ad {
   min-width: 0;
   overflow: hidden;
   color: var(--color-text);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.oo-by-gecmis-komut {
+  flex: 1 1 180px;
+  min-width: 0;
+  color: var(--color-text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .oo-by-eklenti-bilesen,
@@ -300,8 +323,10 @@
 /* --- Yazma alanı: model katmanı grubu (bölümlü seçici dili) ----------------- */
 .oo-by-composer-model {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
+  max-width: 100%;
   min-width: 0;
   padding-left: 4px;
 }
@@ -317,7 +342,9 @@
 
 .oo-by-model-grup {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 2px;
+  max-width: 100%;
   padding: 2px;
   border-radius: var(--radius-md);
   background: var(--color-surface);

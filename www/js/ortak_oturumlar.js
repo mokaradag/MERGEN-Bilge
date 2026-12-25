@@ -73,21 +73,45 @@
   // Çekmece ve menü kapalıyken display:none DEĞİL, visibility ile gizlenir;
   // içlerindeki Shiny çıktıları (katılımcılar, belgeler, indirme bağlantısı)
   // askıya alınmaz.
+  function ooCekmeceAriaEsitle(oda, bolum) {
+    if (!oda) return;
+    var cekmece = oda.querySelector('[data-oo-cekmece]');
+    var hedefId = cekmece && cekmece.id ? cekmece.id : '';
+    oda.querySelectorAll('[data-oo-cekmece-ac]').forEach(function (btn) {
+      if (hedefId) btn.setAttribute('aria-controls', hedefId);
+      btn.setAttribute('aria-expanded', String(!!bolum && btn.getAttribute('data-oo-cekmece-ac') === bolum));
+    });
+  }
+
   function ooCekmeceAyarla(oda, bolum, odagiDondur) {
     if (!oda) return;
     var onceki = oda.dataset.ooBolum;
+    var oncekiOdak = document.activeElement;
     oda.classList.toggle('oo-cekmece-acik', !!bolum);
     var cekmece = oda.querySelector('[data-oo-cekmece]');
     cekmece.inert = !bolum;
     if (bolum) {
       oda.dataset.ooBolum = bolum;
-      cekmece.querySelector('[data-oo-cekmece-kapat]').focus({ preventScroll: true });
+      ooCekmeceAriaEsitle(oda, bolum);
+      var kapatBtn = cekmece.querySelector('[data-oo-cekmece-kapat]');
+      if (kapatBtn) {
+        kapatBtn.focus({ preventScroll: true });
+        if (document.activeElement !== kapatBtn && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(function () {
+            if (oda.dataset.ooBolum === bolum &&
+                (document.activeElement === document.body || document.activeElement === oncekiOdak || !document.activeElement)) {
+              kapatBtn.focus({ preventScroll: true });
+            }
+          });
+        }
+      }
       var icerik = cekmece.querySelector('.oo-cekmece-icerik');
       var hedef = icerik.querySelector(bolum === 'katilimcilar' ? '.oo-katilimcilar' : '.oo-belgeler');
       icerik.scrollTop = bolum === 'calisma' ? 0 :
         icerik.scrollTop + hedef.getBoundingClientRect().top - icerik.getBoundingClientRect().top;
     } else {
       delete oda.dataset.ooBolum;
+      ooCekmeceAriaEsitle(oda, null);
       if (!odagiDondur) return;
       // Shiny belge sayısını güncellerken düğmenin kendisini de yeniler.
       var acan = onceki === 'katilimcilar' && oda.querySelector('.oo-avatar-yigini');
@@ -128,9 +152,20 @@
       menuDugme.setAttribute('aria-expanded', acilacak ? 'true' : 'false');
       return;
     }
-    // Menü öğesi seçilince veya dışarı tıklanınca menü kapanır.
-    if (menu && hedef.closest('a[download], a.shiny-download-link')) menu.querySelector('[data-oo-menu-ac]')?.focus();
+    // Menü öğesi seçilince veya dışarı tıklanınca menü kapanır; odak kaybolmaz.
+    if (menu && hedef.closest('.oo-oda-menu-oge, a[download], a.shiny-download-link')) {
+      menu.querySelector('[data-oo-menu-ac]')?.focus();
+    }
     ooMenuKapat(null);
+
+    // Kullanıcının genişlettiği kod bloğunda akış dibe sıçramasın.
+    if (hedef.closest('[id$="-mesaj_akisi"] .code-collapse-btn, [id$="-mesaj_akisi"] .code-collapse-info')) {
+      var akisKabi = hedef.closest('[id$="-mesaj_akisi"]');
+      if (akisKabi) {
+        akisKabi._ooYakinDip = false;
+        akisKabi._ooSonKonum = akisKabi.scrollTop;
+      }
+    }
 
     var ac = hedef.closest('[data-oo-cekmece-ac]');
     if (ac) {
@@ -223,8 +258,8 @@
     if (!bekleyen || bekleyen.duzenlendi) return;
     var son = bekleyen.metin.length;
     bekleyen.ekleme = alan.selectionStart >= son && alan.value.startsWith(bekleyen.metin) &&
-      (ev.inputType.startsWith('insert') || alan.selectionStart > son ||
-       alan.selectionEnd > son || ev.inputType.endsWith('Forward'));
+      (ev.inputType.startsWith('insert') || ev.inputType === 'historyRedo' ||
+       alan.selectionStart > son || alan.selectionEnd > son || ev.inputType.endsWith('Forward'));
   });
 
   document.addEventListener('input', function(ev) {
@@ -625,6 +660,21 @@
   // dinleyicisi shiny:value olayını HİÇ almaz. Tek dinleyici jQuery kanalındadır.
   function ooCiktiDegeriniIsle(ev) {
     var ad = ev && ev.name ? String(ev.name) : '';
+
+    if (ad.indexOf('oda_cekmece_dugmesi_alani') !== -1) {
+      var hedefKap = ev && ev.target ? ev.target : null;
+      var odakliydi = !!(hedefKap && hedefKap.contains(document.activeElement));
+      var odaKoku = hedefKap && hedefKap.closest ? hedefKap.closest('.oo-oda-yerlesim') : null;
+      window.setTimeout(function () {
+        if (!odaKoku) return;
+        ooCekmeceAriaEsitle(odaKoku, odaKoku.dataset.ooBolum || null);
+        if (odakliydi && (document.activeElement === document.body || !document.activeElement ||
+            !document.activeElement.getClientRects || !document.activeElement.getClientRects().length)) {
+          odaKoku.querySelector('.oo-btn-cekmece')?.focus({ preventScroll: true });
+        }
+      }, 0);
+      return;
+    }
 
     // Üretim durumu paneli (kısmi yanıt/süre) büyürken kullanıcı dipteyse
     // akış dibe sabit kalır; geçmiş okuyan katılımcı çekilmez.

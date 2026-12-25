@@ -716,8 +716,10 @@ source_manifest_required_order <- list(
 # yüklenmez. Aksi halde yalnızca runtime dosyası eksik olan bir çalışma
 # kopyasında uygulama yine açılmaz.
 source_manifest_optional_source_groups <- list(
+  # Kilit primitifleri (helpers_claude_code_codex_runtime_lock.R) tüm Bilge
+  # Yolaç çalıştırmaları için zorunludur; yalnız isteğe bağlı sertleştirme
+  # katmanları bu opsiyonel grupta kalır.
   codex_hardening = c(
-    "R/helpers_claude_code_codex_runtime_lock.R",
     "R/helpers_claude_code_codex_runtime_fixes.R",
     "R/helpers_claude_code_codex_output_fixes.R"
   ),

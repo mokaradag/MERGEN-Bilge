@@ -23,8 +23,8 @@ imageGalleryUI <- function(id) {
                      class = "mb-sessiz-btn mb-sessiz-btn-tehlike")
       )
     ),
-    uiOutput(ns("gallery_content")),
-    mb_sayfalama_ui(ns)
+    mb_sayfalama_ui(ns),
+    uiOutput(ns("gallery_content"))
   )
 }
 

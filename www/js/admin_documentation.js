@@ -172,6 +172,8 @@
   window.addEventListener("resize", syncDocHeadOffset, { passive: true });
 
   // Dokumantasyon icerigi yeniden render edildikce (uiOutput) yeniden olcer.
+  var cizimGozlemci = null;
+
   // Yalnizca admin icerik ciktisi guncellemelerinde calisir (ucuz erken cikis).
   // Shiny olaylari yalniz jQuery kanalindan yayilir ve cizimden ONCE gelir;
   // bu nedenle ilk DOM degisikligi beklenir.
@@ -180,11 +182,16 @@
       return;
     }
     var alan = ev.target;
+    if (cizimGozlemci) {
+      cizimGozlemci.disconnect();
+      cizimGozlemci = null;
+    }
     var gozlemci = new MutationObserver(function () {
       if (!alan.firstElementChild) {
         return;
       }
       gozlemci.disconnect();
+      if (cizimGozlemci === gozlemci) cizimGozlemci = null;
       syncDocHeadOffset();
       var govde = document.querySelector(".mb-doc-body[data-rendered-doc-id]");
       if (pendingAnchor && govde) {
@@ -199,6 +206,7 @@
         }
       }
     });
+    cizimGozlemci = gozlemci;
     gozlemci.observe(alan, { childList: true });
   }
 

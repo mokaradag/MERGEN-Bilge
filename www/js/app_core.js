@@ -79,8 +79,21 @@ $(document).ready(function() {
            document.querySelector('.chat-container');
   }
 
+  function sonIstemiIsaretle(root) {
+    if (!root || !root.children) return;
+    let son = null;
+    for (let i = root.children.length - 1; i >= 0; i--) {
+      const c = root.children[i];
+      if (c.classList && c.classList.contains('mergen-kullanici-istemi')) { son = c; break; }
+    }
+    const oncekiler = root.querySelectorAll('.mergen-son-istem');
+    for (let i = 0; i < oncekiler.length; i++) if (oncekiler[i] !== son) oncekiler[i].classList.remove('mergen-son-istem');
+    if (son && !son.classList.contains('mergen-son-istem')) son.classList.add('mergen-son-istem');
+  }
+
   // Mesaj gözlemcisini güncel sohbet köküne bağla.
   const messageObserver = new MutationObserver(muts => {
+    sonIstemiIsaretle(getChatContentRoot());
     let shouldScroll = false;
     muts.forEach(m => {
       m.addedNodes && m.addedNodes.forEach(node => {
@@ -112,6 +125,7 @@ $(document).ready(function() {
       globalMessageObserver.disconnect();
     }
 
+    sonIstemiIsaretle(root);
     globalMessageObserver = messageObserver;
     globalMessageObserver.observe(root, {
       childList: true,

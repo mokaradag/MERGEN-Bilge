@@ -343,10 +343,17 @@ oo_gonderim_metni <- function(eylem, oturum_id) {
 
 # Oda gece yarısı açık kalsa da damga değişmez. Kayıtlar Türkiye saatindedir.
 oo_mesaj_zaman_etiketi <- function(zaman) {
-  zaman <- trimws(sub("T", " ", as.character(zaman %||% "")[1], fixed = TRUE))
-  if (is.na(zaman) || !grepl("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}", zaman)) {
+  if (inherits(zaman, "POSIXt")) {
+    if (length(zaman) == 0L || is.na(zaman[1])) return("")
+    zaman <- format(zaman[1], "%Y-%m-%d %H:%M")
+  } else {
+    zaman <- trimws(sub("T", " ", as.character(zaman %||% "")[1], fixed = TRUE))
+  }
+  if (is.na(zaman) || !grepl("^\\d{4}-\\d{2}-\\d{2}(?: \\d{2}:\\d{2})?", zaman)) {
     return(if (is.na(zaman)) "" else zaman)
   }
+  if (grepl("^\\d{4}-\\d{2}-\\d{2}$", zaman)) zaman <- paste(zaman, "00:00")
+  if (!grepl("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}", zaman)) return(zaman)
   gun <- substr(zaman, 1L, 10L)
   saat <- substr(zaman, 12L, 16L)
   paste(paste(rev(strsplit(gun, "-", fixed = TRUE)[[1]]), collapse = "."), saat)

@@ -197,9 +197,14 @@ html[data-theme="light"] .tts-cubuklar {
   outline-offset: 2px;
 }
 
-/* Dar ekranda yalnız avatar ve çubuklar kalır */
+/* Dar ekranda yalnız avatar ve çubuklar görünür; persona adı ekran okuyucuda kalır */
 @media (max-width: 576px) {
   .tts-name-text {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

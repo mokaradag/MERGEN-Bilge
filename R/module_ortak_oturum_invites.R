@@ -178,7 +178,7 @@ ortakOturumInvitesBind <- function(input, output, session, ctx) {
     if (length(satirlar) == 0L) {
       bos_mesaj <- switch(
         filtre,
-        "Çevrim İçi Kullanıcılar" = "Şu an çevrim içi başka kullanıcı yok. “Tüm Kullanıcılar” sekmesinden davet edebilirsiniz.",
+        "Çevrim İçi Kullanıcılar" = "Şu an çevrim içi başka kullanıcı yok. “Tümü” sekmesinden davet edebilirsiniz.",
         "Davet Edilenler" = "Henüz bekleyen davet yok.",
         "Gösterilecek kullanıcı yok."
       )

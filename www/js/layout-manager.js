@@ -132,7 +132,15 @@
       if (!menu) return;
       var group = toolGroup(tool.getAttribute('data-mb-tool'));
       var links = group ? group.querySelectorAll('.treeview-menu a[data-value]') : [];
+      var imza = Array.prototype.map.call(links, function (l) {
+        var ic = l.querySelector('i');
+        return (l.getAttribute('data-value') || '') + '|' + linkLabel(l) + '|' + (ic ? ic.className : '');
+      }).join('\n');
       tool.hidden = links.length === 0;
+      if (menu.dataset.mbImza === imza) return;
+      var odakli = menu.contains(document.activeElement) ? document.activeElement : null;
+      var odakHedef = odakli ? odakli.getAttribute('data-mb-target') : null;
+      menu.dataset.mbImza = imza;
       while (menu.firstChild) menu.removeChild(menu.firstChild);
       Array.prototype.forEach.call(links, function (link) {
         var li = document.createElement('li');
@@ -154,6 +162,12 @@
         li.appendChild(item);
         menu.appendChild(li);
       });
+      if (odakli) {
+        var yeni = odakHedef && menu.querySelector('a[data-mb-target="' + CSS.escape(odakHedef) + '"]');
+        var dugme = tool.querySelector('.mb-topbar-tool-btn');
+        if (yeni && !tool.hidden) yeni.focus();
+        else if (dugme && !tool.hidden) dugme.focus();
+      }
     });
     syncActiveTool();
   }
@@ -240,21 +254,34 @@
     return !!(node && node.closest && node.closest('.main-sidebar, .main-header .logo'));
   }
 
+  function gorunurMenuBaglantisi(menu) {
+    if (!menu) return null;
+    var adaylar = [
+      menu.querySelector(':scope > li.active > a[data-value]'),
+      menu.querySelector('li.active > a[data-value]')
+    ].concat(Array.prototype.slice.call(menu.querySelectorAll(':scope > li > a[data-value], a[data-value]')));
+    for (var i = 0; i < adaylar.length; i++) {
+      var a = adaylar[i];
+      if (!a || a.closest('.treeview-menu')) continue;
+      if (a.getClientRects && a.getClientRects().length > 0) return a;
+    }
+    return null;
+  }
+
   document.addEventListener('click', function (event) {
     var btn = event.target.closest ? event.target.closest('.mb-sidebar-pin-btn') : null;
     if (!btn) return;
     var pinned = root.classList.contains('mb-sidebar-rail');
     var klavye = !pinned && event.detail === 0 && document.activeElement === btn;
     if (klavye) {
-      var menu = document.querySelector('.main-sidebar .sidebar-menu');
-      var hedef = menu?.querySelector('li.active > a[data-value]') || menu?.querySelector('a[data-value]');
-      hedef?.focus();
+      var hedef = gorunurMenuBaglantisi(document.querySelector('.main-sidebar .sidebar-menu'));
+      if (hedef) hedef.focus();
     }
     writePinned(pinned);
     applyPinned(pinned);
     if (!pinned) {
       if (document.activeElement === btn) btn.blur();
-      setPeek(false);
+      setPeek(inShellEdge(document.activeElement));
     }
     notifyResize();
   });

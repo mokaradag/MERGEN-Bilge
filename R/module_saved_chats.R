@@ -27,8 +27,8 @@ savedChatsUI <- function(id) {
                      class = "mb-sessiz-btn mb-sessiz-btn-tehlike")
       )
     ),
-    uiOutput(ns("saved_chats_list")),
-    mb_sayfalama_ui(ns)
+    mb_sayfalama_ui(ns),
+    uiOutput(ns("saved_chats_list"))
   )
 }
 
@@ -288,15 +288,11 @@ savedChatsServer <- function(id, saved_chats) {
     observe(mb_sayfalama_guncelle(current_page(), total_pages()))
 
     # Bugünün söyleşileri ayrı grupta, geri kalanı ay grubunda gösterilir.
-    gun <- reactive({
-      simdi <- Sys.time()
-      yerel <- as.POSIXlt(simdi, tz = TARGET_TZ)
-      saniye <- 86400 - (yerel$hour * 3600 + yerel$min * 60 + yerel$sec)
-      invalidateLater(ceiling(saniye * 1000), session)
-      format(simdi, "%Y-%m-%d", tz = TARGET_TZ)
-    })
+    istanbul_gun <- mb_istanbul_gun_reaktif(session, simdi_fn = Sys.time)
     grup_anahtari <- function(meta, bugun) {
-      ifelse(format(meta$timestamp, "%Y-%m-%d", tz = TARGET_TZ) == bugun, "bugun", meta$month_key)
+      gun_str <- format(meta$timestamp, "%Y-%m-%d", tz = TARGET_TZ)
+      ay <- ifelse(is.na(meta$month_key) | !nzchar(meta$month_key), "diger", meta$month_key)
+      ifelse(!is.na(gun_str) & gun_str == bugun, "bugun", ay)
     }
 
     soylesi_satiri <- function(satir, tarih) {
@@ -333,17 +329,23 @@ savedChatsServer <- function(id, saved_chats) {
                             "Yeni bir söyleşi başlattığınızda mevcut söyleşiniz otomatik olarak kaydedilir."))
       }
 
-      gruplar <- grup_anahtari(chats_meta, gun())
-      tum_gruplar <- grup_anahtari(filtered_meta, gun())
-      tarihler <- mb_kisa_tarih(chats_meta$timestamp)
+      gruplar <- grup_anahtari(chats_meta, istanbul_gun())
+      tum_gruplar <- grup_anahtari(filtered_meta, istanbul_gun())
+      tarihler <- mb_kisa_tarih(chats_meta$timestamp, simdi = Sys.time())
 
       tagList(lapply(unique(gruplar), function(grup) {
         sira <- which(gruplar == grup)
+        if (length(sira) == 0L) return(NULL)
+        baslik <- if (identical(grup, "bugun")) {
+          "Bugün"
+        } else if (identical(grup, "diger")) {
+          "Diğer"
+        } else {
+          etiket <- chats_meta$month_label[sira[1]]
+          if (is.na(etiket) || !nzchar(etiket)) "Diğer" else etiket
+        }
         tagList(
-          mb_liste_grup_basligi(
-            if (identical(grup, "bugun")) "Bugün" else chats_meta$month_label[sira[1]],
-            sum(tum_gruplar == grup)
-          ),
+          mb_liste_grup_basligi(baslik, sum(tum_gruplar == grup, na.rm = TRUE)),
           tags$ul(
             class = "mb-liste",
             lapply(sira, function(i) soylesi_satiri(chats_meta[i, ], tarihler[i]))

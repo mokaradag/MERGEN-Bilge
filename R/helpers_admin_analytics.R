@@ -197,6 +197,15 @@ admin_hc_sade <- function(hc) {
   etiket$textOutline <- etiket$textOutline %||% "none"
   etiket$fontWeight <- etiket$fontWeight %||% "500"
   o$plotOptions$series$dataLabels$style <- etiket
+  if (identical(o$chart$type, "bar") && isTRUE(o$plotOptions$bar$dataLabels$enabled)) {
+    o$plotOptions$bar$dataLabels$inside <- o$plotOptions$bar$dataLabels$inside %||% FALSE
+    o$plotOptions$bar$dataLabels$crop <- o$plotOptions$bar$dataLabels$crop %||% FALSE
+    o$plotOptions$bar$dataLabels$overflow <- o$plotOptions$bar$dataLabels$overflow %||% "allow"
+    o$chart$marginRight <- o$chart$marginRight %||% 44
+    if (length(o$yAxis) && !is.null(names(o$yAxis))) {
+      o$yAxis$maxPadding <- o$yAxis$maxPadding %||% 0.22
+    }
+  }
   # Dilimler/sütunlar arasında yüzey renginde ince boşluk
   o$plotOptions$series$borderColor <- o$plotOptions$series$borderColor %||% admin_grafik_renk$yuzey
   # İnce işaret: az kategorili çubuk kartı dolduran bloğa dönüşmez

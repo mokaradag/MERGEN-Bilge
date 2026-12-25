@@ -97,26 +97,56 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
   list(where = where, params = params)
 }
 
+# Devam edilebilirlik SQL koşulunu üretir. `eligible_runtime_dirs` verildiğinde
+# yalnızca mevcut uygulama sürecine ait (veya doğrudan/runtime'sız) kayıtlar
+# devam edilebilir sayılır; başka sürecin çalışma alanı elenir.
+.cc_db_sessions_resumable_clause <- function(eligible_runtime_dirs = NULL) {
+  base_sql <- "s.ClaudeCliSessionID IS NOT NULL AND s.ClaudeCliSessionID <> ''"
+  if (is.null(eligible_runtime_dirs)) {
+    return(list(sql = base_sql, params = list()))
+  }
+  norm <- unique(tolower(sub(
+    "/+$", "",
+    gsub("\\", "/", as.character(eligible_runtime_dirs), fixed = TRUE)
+  )))
+  norm <- norm[nzchar(norm)]
+  if (!length(norm)) {
+    return(list(
+      sql = paste0(base_sql, " AND (s.RuntimeWorkdir IS NULL OR s.RuntimeWorkdir = '')"),
+      params = list()
+    ))
+  }
+  yer_tutucu <- paste(rep("?", length(norm)), collapse = ", ")
+  list(
+    sql = paste0(
+      base_sql,
+      " AND (s.RuntimeWorkdir IS NULL OR s.RuntimeWorkdir = '' OR LOWER(REPLACE(s.RuntimeWorkdir, '\\', '/')) IN (",
+      yer_tutucu, "))"
+    ),
+    params = as.list(norm)
+  )
+}
+
 # Durum sekmelerinin sayılarını tek toplu sorguyla üretir. Sekme anlamları
 # liste süzgeçleriyle aynıdır: Tümü arşivi de kapsar; devam edilebilir ve
 # başarısız yalnız arşivlenmemiş oturumları sayar.
-.cc_db_sessions_count_query <- function(user_id, query, model, sqlite_yolu = FALSE) {
+.cc_db_sessions_count_query <- function(user_id, query, model, sqlite_yolu = FALSE,
+                                        eligible_runtime_dirs = NULL) {
   arama <- .cc_db_sessions_search_where(query, model)
+  devam <- .cc_db_sessions_resumable_clause(eligible_runtime_dirs)
   where <- c("s.UserID = ?", arama$where)
 
   sql <- paste(
     "SELECT",
     "  COUNT(*) AS Tumu,",
-    "  SUM(CASE WHEN s.IsDeleted = 0 AND s.ClaudeCliSessionID IS NOT NULL",
-    "           AND s.ClaudeCliSessionID <> '' THEN 1 ELSE 0 END) AS DevamEdilebilir,",
+    "  SUM(CASE WHEN s.IsDeleted = 0 AND (", devam$sql, ") THEN 1 ELSE 0 END) AS DevamEdilebilir,",
     "  SUM(CASE WHEN s.IsDeleted = 0 AND s.Status = 'failed' THEN 1 ELSE 0 END) AS Basarisiz,",
     "  SUM(CASE WHEN s.IsDeleted = 1 THEN 1 ELSE 0 END) AS Arsiv",
-    # SQL Server'da aynı işlemdeki liste okunana kadar küme sabit kalır.
-    "FROM MB_ClaudeCode_Sessions s", if (!sqlite_yolu) "WITH (HOLDLOCK)" else "",
+    "FROM MB_ClaudeCode_Sessions s",
     "WHERE", paste(where, collapse = " AND ")
   )
 
-  list(sql = sql, params = c(list(user_id), arama$params))
+  list(sql = sql, params = c(devam$params, list(user_id), arama$params))
 }
 
 # Kullanıcı bazlı oturum listeleme sorgusunu ve parametrelerini üretir.
@@ -133,7 +163,8 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
                                        date_to,
                                        sort,
                                        sqlite_yolu,
-                                       only_deleted = FALSE) {
+                                       only_deleted = FALSE,
+                                       eligible_runtime_dirs = NULL) {
   where <- c("s.UserID = ?")
   params <- list(user_id)
 
@@ -151,7 +182,9 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
 
   if (!is.null(status) && nzchar(as.character(status)[1])) {
     if (identical(as.character(status)[1], "resumable")) {
-      where <- c(where, "s.ClaudeCliSessionID IS NOT NULL AND s.ClaudeCliSessionID <> ''")
+      devam <- .cc_db_sessions_resumable_clause(eligible_runtime_dirs)
+      where <- c(where, paste0("(", devam$sql, ")"))
+      params <- c(params, devam$params)
     } else {
       where <- c(where, "s.Status = ?")
       params <- c(params, list(as.character(status)[1]))

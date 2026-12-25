@@ -352,7 +352,9 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
   uc <- settings$user_config %||% user_config
 
   div(id = paste0("message_wrapper_", msg$id),
-      class = if (identical(msg$type, "user")) "mergen-kullanici-istemi", {
+      class = if (identical(msg$type, "user")) {
+        if (isTRUE(is_last_user_message)) "mergen-kullanici-istemi mergen-son-istem" else "mergen-kullanici-istemi"
+      }, {
 
     if (msg$type == "user") {
       div(

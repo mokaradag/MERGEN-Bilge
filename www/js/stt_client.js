@@ -42,6 +42,7 @@ window.STT_Client = (function() {
     
     let isRecordingActive = false;
     let chunkTimer = null;
+    let restartTimer = null;
     let audioChunks = [];
     let currentSegmentMaxRMS = 0;
     let lifecycleToken = 0;
@@ -263,7 +264,11 @@ window.STT_Client = (function() {
                 }
             }
             if (isRecordingActive) {
-                setTimeout(() => {
+                const beklemeJetonu = lifecycleToken;
+                if (restartTimer) clearTimeout(restartTimer);
+                restartTimer = setTimeout(() => {
+                    restartTimer = null;
+                    if (!isRecordingActive || beklemeJetonu !== lifecycleToken || !stream) return;
                     startRecordingLoop(stream, nsPrefix);
                 }, 50);
             }
@@ -290,7 +295,14 @@ window.STT_Client = (function() {
     function stopRecording(nsPrefix) {
         isRecordingActive = false;
         currentMode = MODES.IDLE;
-        if (chunkTimer) clearTimeout(chunkTimer);
+        if (chunkTimer) {
+            clearTimeout(chunkTimer);
+            chunkTimer = null;
+        }
+        if (restartTimer) {
+            clearTimeout(restartTimer);
+            restartTimer = null;
+        }
         if (mediaRecorder && mediaRecorder.state === "recording") {
             mediaRecorder.stop();
         }
@@ -310,7 +322,14 @@ window.STT_Client = (function() {
 			lifecycleToken++;
 			isRecordingActive = false;
 			currentMode = MODES.IDLE;
-        if (chunkTimer) clearTimeout(chunkTimer);
+        if (chunkTimer) {
+            clearTimeout(chunkTimer);
+            chunkTimer = null;
+        }
+        if (restartTimer) {
+            clearTimeout(restartTimer);
+            restartTimer = null;
+        }
         if (timerInterval) clearInterval(timerInterval);
         if (animationId) cancelAnimationFrame(animationId);
         

@@ -1,0 +1,116 @@
+# ==============================================================================
+# Dosya Yolu: tests/testthat/test-oturum-sahipligi.R
+# Açıklama: Bilge Yolaç oturum devam edilebilirliği, sayaç/liste SQL tutarlılığı,
+#           HOLDLOCK kaldırılması, ortak oturum gece yarısı damgası, avatar
+#           dilimleme ve yönetici grafik etiket kontrastı regresyon testleri.
+# ==============================================================================
+
+.repo_koku <- function() {
+  normalizePath(file.path(testthat::test_path(), "..", ".."), winslash = "/", mustWork = TRUE)
+}
+
+test_that("salt okunur oturum sayaç sorgusu HOLDLOCK kullanmaz ve devam filtresi üretir", {
+  kok <- .repo_koku()
+  env <- new.env(parent = globalenv())
+  env$`%||%` <- function(a, b) if (is.null(a) || length(a) == 0L) b else a
+  sys.source(file.path(kok, "R", "helpers_db_claude_code_session_queries.R"), envir = env)
+
+  sorgu <- env$.cc_db_sessions_count_query(
+    user_id = 7L,
+    query = NULL,
+    model = NULL,
+    eligible_runtime_dirs = c("/tmp/rt1", "/tmp/rt2")
+  )
+  expect_false(grepl("HOLDLOCK", sorgu$sql, ignore.case = TRUE))
+  expect_true(grepl("RuntimeWorkdir.*IN \\(\\?, \\?\\)", sorgu$sql))
+  expect_true("/tmp/rt1" %in% unlist(sorgu$params))
+
+  bos <- env$.cc_db_sessions_count_query(
+    user_id = 7L,
+    query = NULL,
+    model = NULL,
+    eligible_runtime_dirs = character(0)
+  )
+  expect_false(grepl("HOLDLOCK", bos$sql, ignore.case = TRUE))
+  expect_true(grepl("RuntimeWorkdir IS NULL", bos$sql, fixed = TRUE))
+})
+
+test_that("oturum devam edilebilirliği başka sürece ait runtime ve arşivli kaydı reddeder", {
+  kok <- .repo_koku()
+  env <- new.env(parent = globalenv())
+  env$`%||%` <- function(a, b) if (is.null(a) || length(a) == 0L) b else a
+  env$log_info <- function(...) invisible(NULL)
+  env$log_warning <- function(...) invisible(NULL)
+  env$log_error <- function(...) invisible(NULL)
+  sys.source(file.path(kok, "R", "helpers_claude_code_session_persistence.R"), envir = env)
+
+  gecerli_rt <- tempfile("rt-gecerli-")
+  yabanci_rt <- tempfile("rt-yabanci-")
+  proje <- tempfile("proje-gecerli-")
+  dir.create(gecerli_rt, recursive = TRUE, showWarnings = FALSE)
+  dir.create(yabanci_rt, recursive = TRUE, showWarnings = FALSE)
+  dir.create(proje, recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(c(gecerli_rt, yabanci_rt, proje), recursive = TRUE, force = TRUE), add = TRUE)
+
+  env$cc_runtime_handoff_eligible <- function(rt, user_id = NULL) {
+    identical(normalizePath(rt, winslash = "/", mustWork = FALSE),
+              normalizePath(gecerli_rt, winslash = "/", mustWork = FALSE))
+  }
+
+  satir_aktif <- list(IsDeleted = 0L, ClaudeCliSessionID = "cli-1", SourceWorkdir = proje, Workdir = proje, RuntimeWorkdir = gecerli_rt)
+  satir_yabanci <- list(IsDeleted = 0L, ClaudeCliSessionID = "cli-2", SourceWorkdir = proje, Workdir = proje, RuntimeWorkdir = yabanci_rt)
+  satir_arsiv <- list(IsDeleted = 1L, ClaudeCliSessionID = "cli-3", SourceWorkdir = proje, Workdir = proje, RuntimeWorkdir = gecerli_rt)
+  satir_eksik <- list(IsDeleted = 0L, ClaudeCliSessionID = "cli-4", SourceWorkdir = file.path(proje, "yok"), Workdir = "", RuntimeWorkdir = gecerli_rt)
+
+  expect_true(env$cc_session_row_resumable(satir_aktif, user_id = 11L))
+  expect_false(env$cc_session_row_resumable(satir_yabanci, user_id = 11L))
+  expect_false(env$cc_session_row_resumable(satir_arsiv, user_id = 11L))
+  expect_false(env$cc_session_row_resumable(satir_eksik, user_id = 11L))
+})
+
+test_that("ortak oturum tam gece yarısı POSIXct ve tarih metnini 00:00 olarak biçimlendirir", {
+  kok <- .repo_koku()
+  env <- new.env(parent = globalenv())
+  env$`%||%` <- function(a, b) if (is.null(a) || length(a) == 0L) b else a
+  sys.source(file.path(kok, "R", "helpers_ortak_oturum_sunum.R"), envir = env)
+
+  gece <- as.POSIXct("2026-12-25 00:00:00", tz = "UTC")
+  expect_identical(env$oo_mesaj_zaman_etiketi(gece), "25.12.2026 00:00")
+  expect_identical(env$oo_mesaj_zaman_etiketi("2026-12-25"), "25.12.2026 00:00")
+  expect_identical(env$oo_mesaj_zaman_etiketi("2026-12-25 00:00:30"), "25.12.2026 00:00")
+})
+
+test_that("katılımcı yığını toplam parametresiyle ilk 4 avatar ve +N özetini üretir", {
+  kok <- .repo_koku()
+  env <- new.env(parent = globalenv())
+  env$`%||%` <- function(a, b) if (is.null(a) || length(a) == 0L) b else a
+  env$tagList <- htmltools::tagList
+  env$tags <- htmltools::tags
+  sys.source(file.path(kok, "R", "module_ortak_oturum_room_ui.R"), envir = env)
+
+  ilk_dort <- lapply(1:4, function(i) list(ad = paste("Kişi", i), sinif = "oo-canli-odada", etiket = "Odada"))
+  html <- as.character(env$oo_katilimci_yigini_html(ilk_dort, en_fazla = 4L, toplam = 11L))
+  expect_true(grepl("\\+7", html))
+  expect_identical(length(gregexpr("oo-yigin-avatar", html)[[1]]), 5L)
+})
+
+test_that("admin_hc_sade yatay çubuk veri etiketlerini dışarıda ve yüksek kontrastla tutar", {
+  kok <- .repo_koku()
+  env <- new.env(parent = globalenv())
+  env$`%||%` <- function(a, b) if (is.null(a) || length(a) == 0L) b else a
+  env$JS <- htmlwidgets::JS
+  sys.source(file.path(kok, "R", "helpers_admin_analytics.R"), envir = env)
+
+  hc <- highcharter::highchart() |>
+    highcharter::hc_chart(type = "bar") |>
+    highcharter::hc_yAxis(title = list(text = "Çağrı")) |>
+    highcharter::hc_plotOptions(bar = list(dataLabels = list(enabled = TRUE))) |>
+    highcharter::hc_add_series(name = "Model", data = list(12000, 7000))
+
+  sade <- env$admin_hc_sade(hc)
+  dl <- sade$x$hc_opts$plotOptions$bar$dataLabels
+  expect_false(isTRUE(dl$inside))
+  expect_false(isTRUE(dl$crop))
+  expect_identical(dl$overflow, "allow")
+  expect_gte(sade$x$hc_opts$chart$marginRight, 40)
+})

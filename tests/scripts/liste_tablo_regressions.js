@@ -14,15 +14,21 @@ class SabitTarih extends Date {
 const baglam = vm.createContext({ Date: SabitTarih });
 baglam.window = baglam;
 vm.runInContext(fs.readFileSync('www/js/liste_tablo.js', 'utf8'), baglam);
-const { tarih, boyut, onizleme, grupAdi } = baglam.mergenListe;
+const { tarih, siraAnahtari, boyut, onizleme, grupAdi } = baglam.mergenListe;
 
 assert.equal(tarih('22.12.2026 - 09:05'), '09:05');
 assert.equal(tarih('03.08.2026 - 10:00'), '3 Ağu 10:00');
 assert.equal(tarih('2025-12-22 09:05'), '22.12.2025 09:05');
 assert.equal(tarih('bilinmiyor'), 'bilinmiyor');
+assert.equal(tarih('15.13.2026 - 10:00'), '15.13.2026 - 10:00');
+assert.equal(tarih('2026-00-15 10:00'), '2026-00-15 10:00');
 assert.equal(grupAdi('22.12.2026 - 09:05'), 'Bugün');
 assert.equal(grupAdi('03.08.2026 - 10:00'), 'Ağustos 2026');
+assert.equal(grupAdi('15.99.2026 - 10:00'), 'Diğer');
 assert.equal(grupAdi(''), 'Diğer');
+assert.equal(siraAnahtari('22.12.2026 - 09:05'), '2026-12-22 09:05');
+assert.equal(siraAnahtari('2025-01-02 08:04'), '2025-01-02 08:04');
+assert.equal(siraAnahtari('15.13.2026 - 10:00'), '');
 assert.equal(boyut('0.17 KB'), '0,17 KB');
 assert.equal(boyut('2048 KB'), '2 MB');
 assert.equal(boyut('-'), '-');
@@ -35,6 +41,14 @@ assert.equal(onizleme('&lt;img src=x&gt;'), '&lt;img src=x&gt;');
 assert.equal(onizleme('ç'.repeat(100)), 'ç'.repeat(100));
 assert.equal(onizleme('3 * 7 | -5 : +1 &amp; ç'), '3 * 7 | -5 : +1 &amp; ç');
 assert.equal(onizleme('| Değer | |---| | -12 | -0,5 |'), 'Değer · -12 · -0,5');
+// Boş hücreli tablolarda sütun sırası kaybolmaz, ham önizleme korunur.
+for (const bosTablo of [
+  '| A | B | C | | --- | --- | --- | | 12 | 34 |  |',
+  '| A | B | C | | --- | --- | --- | |  | 12 | 34 |',
+  '| A | B | C | | --- | --- | --- | | 12 |  | 34 |'
+]) {
+  assert.equal(onizleme(bosTablo), bosTablo);
+}
 for (const ifade of ['a || b', '2**3 + 4**5', '|---|', '| x | |---| | a\\|b |']) {
   assert.equal(onizleme(ifade), ifade);
 }

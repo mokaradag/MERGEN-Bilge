@@ -95,7 +95,7 @@ test_that("file manager tablo satırı kullanıcıya görünen alanları korur",
   expect_equal(row$Dosya_Adi[[1]], "rapor.pdf")
   expect_equal(row$Boyut[[1]], "2 KB")
   expect_true(grepl("PDF", row$Tur[[1]], fixed = TRUE))
-  expect_equal(row$Yuklenme_Tarihi[[1]], "2024-01-02 03:04:05.000000")
+  expect_equal(row$Yuklenme_Tarihi[[1]], "2024-01-02 06:04:05.000000")
   expect_true(grepl("data-download-id=\"f1\"", row$Islemler[[1]], fixed = TRUE))
   expect_true(grepl("id=\"fm-attach_f1\"", row$Model_Baglam[[1]], fixed = TRUE))
 })
@@ -141,6 +141,6 @@ test_that("ortak eylem şablonu her satırın indirme ve işlem kimliklerini ayr
     kimlik <- paste0("file_", i)
     yardim$append_uploaded_file_row(paste0(i, ".txt"), 1024, list(mtime = zaman), kimlik)
     expect_identical(durum$files$Islemler[i], env$fm_build_file_actions_html(kimlik, ns))
-    expect_identical(durum$files$Yuklenme_Tarihi[i], "2025-04-19 13:45:23.000000")
+    expect_identical(durum$files$Yuklenme_Tarihi[i], "2025-04-19 16:45:23.000000")
   }
 })

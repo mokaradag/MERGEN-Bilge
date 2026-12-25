@@ -242,6 +242,8 @@ ortakOturumRoomServer <- function(id,
         type = "button",
         class = "oo-oda-btn oo-oda-btn-sessiz oo-btn-cekmece",
         `data-oo-cekmece-ac` = if (by_odasi) "calisma" else "belgeler",
+        `aria-controls` = ns("oda_cekmece"),
+        `aria-expanded` = "false",
         `aria-label` = if (by_odasi) "Çalışma alanını ve katılımcıları göster" else "Ortak belgeleri ve katılımcıları göster",
         icon(if (by_odasi) "folder-tree" else "file-lines"),
         span(if (by_odasi) "Çalışma alanı" else "Belgeler"),
@@ -254,7 +256,8 @@ ortakOturumRoomServer <- function(id,
       if (!nrow(df)) {
         return(NULL)
       }
-      kisiler <- lapply(seq_len(nrow(df)), function(i) {
+      gorunen_n <- min(nrow(df), 4L)
+      kisiler <- lapply(seq_len(gorunen_n), function(i) {
         kid <- as.integer(df$KullaniciID[i])
         rozet <- ortak_sunum_rozeti(
           kullanici_canli_durumu(kid),
@@ -266,7 +269,7 @@ ortakOturumRoomServer <- function(id,
           etiket = rozet$etiket
         )
       })
-      oo_katilimci_yigini_html(kisiler)
+      oo_katilimci_yigini_html(kisiler, toplam = nrow(df))
     })
 
     # --- Mesaj akışı / katılımcılar / belgeler -------------------------------

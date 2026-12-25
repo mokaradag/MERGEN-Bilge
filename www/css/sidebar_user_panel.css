@@ -16,8 +16,9 @@
   left: 0;
   right: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px 4px;
 
   /* Avatar rayın ortasında durur: genişlemede yerinden kaymaz. */
   padding: 12px 8px 14px calc((var(--shell-rail-w) - 36px) / 2);
@@ -28,12 +29,17 @@
 
 .mb-sidebar-user-slot {
   position: relative;
-  flex: 1 1 auto;
+  flex: 1 1 100%;
   min-width: 0;
 }
 
 .mb-sidebar-controls-slot {
   position: relative;
+  flex: none;
+  margin-left: auto;
+}
+
+html.mb-sidebar-rail:not(.mb-sidebar-peek) .mb-sidebar-user-slot {
   flex: none;
 }
 
@@ -92,7 +98,7 @@
   overflow: hidden;
 }
 
-/* Uzun tam ad ve departman iki satıra kadar sarar; title tam metni korur. */
+/* Tam ad ve departman tam satır genişliğinde iki satıra kadar sarar. */
 .mb-sidebar-user-name {
   display: -webkit-box;
   font-size: 13px;

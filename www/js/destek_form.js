@@ -582,7 +582,9 @@ function destekResetBugForm(nsPrefix) {
 // destek formu gönderilir; başka sayfadaki (ör. Ana Söyleşi) kısayol gizli
 // geri bildirim formunu tetiklemez.
 document.addEventListener('keydown', function(e) {
-  if (e.key === 'Enter' && e.repeat && e.target.closest('.destek-checkbox-wrapper, .destek-submit-btn')) {
+  if (e.key === 'Enter' && e.repeat && e.target.closest(
+    '.destek-checkbox-wrapper, .destek-submit-btn, .destek-satisfaction-item, .destek-nps-btn, .destek-tag-btn, .destek-category-btn, .destek-priority-btn'
+  )) {
     e.preventDefault();
     return;
   }
