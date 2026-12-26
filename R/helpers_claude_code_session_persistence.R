@@ -660,15 +660,21 @@ cc_session_runtime_ready <- function(yol, uid) {
 
 # Aynı proje ve çalışma alanı bir yenilemede yalnız bir kez doğrulanır.
 cc_session_eligible_ids <- function(aday, uid, kok) {
-  eski <- options(stats::setNames(list(kok), CC_RUNTIME_OWNER_BASE_OPTION))
-  on.exit(options(eski), add = TRUE)
   kaynak <- aday$SourceWorkdir
   bos <- is.na(kaynak) | kaynak == ""
   kaynak[bos] <- aday$Workdir[bos]
   projeler <- unique(kaynak[!is.na(kaynak) & nzchar(kaynak)])
-  mevcut <- projeler[dir.exists(projeler)]
   rt <- aday$RuntimeWorkdir
   alanlar <- unique(rt[!is.na(rt) & nzchar(rt)])
+  if (is.null(kok)) {
+    # Ana döngüde en çok iki yerel dizin tek çağrıda sınanır.
+    # Ağ, çalışma alanı ve daha büyük kümeler daima işçiye bırakılır.
+    if (length(alanlar) || length(projeler) > 2L || any(cc_session_network_path(projeler))) return(NULL)
+  } else {
+    eski <- options(stats::setNames(list(kok), CC_RUNTIME_OWNER_BASE_OPTION))
+    on.exit(options(eski), add = TRUE)
+  }
+  mevcut <- projeler[dir.exists(projeler)]
   uygun <- vapply(alanlar, function(yol) {
     cc_session_runtime_ready(yol, uid)
   }, logical(1))

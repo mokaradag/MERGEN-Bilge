@@ -116,3 +116,28 @@ test_that("admin_hc_sade yatay çubuk veri etiketlerini dışarıda ve yüksek k
   expect_identical(dl$overflow, "allow")
   expect_gte(sade$x$hc_opts$chart$marginRight, 40)
 })
+
+test_that("ana döngüde yalnız küçük yerel proje kümesi tek çağrıyla doğrulanır", {
+  ortam <- new.env(parent = globalenv())
+  sys.source(file.path(.repo_koku(), "R", "helpers_claude_code_session_persistence.R"), envir = ortam)
+  okunan <- list()
+  ortam$dir.exists <- function(yollar) {
+    okunan[[length(okunan) + 1L]] <<- yollar
+    yollar == "C:/İşler"
+  }
+  aday <- data.frame(ClaudeSessionRecordID = 1:3000, RuntimeWorkdir = "",
+                     SourceWorkdir = NA_character_, Workdir = "C:/İşler")
+  aday$SourceWorkdir[1] <- "C:/Silinen"
+  sonuc <- ortam$cc_session_eligible_ids(aday, 7L, NULL)
+  expect_identical(sonuc$ids, 2:3000)
+  for (yol in c("//paylasim/alan", "\\\\paylasim\\alan", "C:/Üçüncü")) {
+    aday$SourceWorkdir[1:2] <- c("C:/Silinen", yol)
+    expect_null(ortam$cc_session_eligible_ids(aday, 7L, NULL))
+  }
+  aday$SourceWorkdir <- "//paylasim/alan"
+  expect_null(ortam$cc_session_eligible_ids(aday, 7L, NULL))
+  aday$SourceWorkdir <- ""
+  aday$RuntimeWorkdir[1] <- "C:/alan"
+  expect_null(ortam$cc_session_eligible_ids(aday, 7L, NULL))
+  expect_identical(okunan, list(c("C:/Silinen", "C:/İşler")))
+})

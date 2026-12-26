@@ -193,6 +193,8 @@ claudeCodeSessionsServer <- function(id,
       }
       if (is.null(aday)) return(hata(NULL))
       if (!nrow(aday)) return(sayfayi_yaz(bos))
+      yerel <- tryCatch(cc_session_eligible_ids(aday, uid, kok = NULL), error = function(e) NULL)
+      if (!is.null(yerel)) return(sayfayi_yaz(yerel))
       # DB bağlantısı işçi boyunca tutulmaz. İşçi ana sürecin güven kökünü alır.
       rv$checking <- TRUE
       sure <- cc_runtime_limit("prepare_timeout_sec", 180)
