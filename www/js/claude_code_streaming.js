@@ -581,7 +581,10 @@
         baslik.querySelector('.cc-tool-toggle-icon')?.remove();
       }
       for (var bolum of streamingMsg.querySelectorAll('.cc-tool-section')) {
-        if (bolum.querySelector('.cc-tool-result')) continue;
+        if (bolum.querySelector('.cc-tool-result')) {
+          mcc.topluAracDurumunuYaz(bolum);
+          continue;
+        }
         var tumu = bolum.querySelector('.cc-tool-toggle-all');
         if (tumu && document.activeElement === tumu) bolum.querySelector('.cc-shell-visibility-toggle')?.focus();
         tumu?.remove();

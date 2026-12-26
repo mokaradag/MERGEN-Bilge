@@ -242,7 +242,10 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
     kaynak <- paste("(SELECT s.*, CASE WHEN s.IsDeleted = 0 AND (", devam$sql,
                     ") THEN 1 ELSE 0 END AS Devam FROM", kaynak, ") s")
     params <- c(durum_param, devam$params, params)
-    ek <- paste("s.Devam, CASE WHEN", uygun, "THEN 1 ELSE 0 END AS Eslesme,",
+    # Son aday okumasından sonra eklenen CLI kaydını sayfa dışında da fark et.
+    ek <- paste("SUM(CASE WHEN s.IsDeleted = 0 AND", .cc_db_sessions_resumable_clause()$sql,
+                "THEN 1 ELSE 0 END) OVER () AS AdaySayisi,",
+                "s.Devam, CASE WHEN", uygun, "THEN 1 ELSE 0 END AS Eslesme,",
                 "COUNT(*) OVER () AS Tumu, SUM(s.Devam) OVER () AS DevamEdilebilir,",
                 "SUM(CASE WHEN s.IsDeleted = 0 AND s.Status = 'failed' THEN 1 ELSE 0 END) OVER () AS Basarisiz,",
                 "SUM(CASE WHEN s.IsDeleted = 1 THEN 1 ELSE 0 END) OVER () AS Arsiv,")
@@ -275,12 +278,14 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
     "    WHERE r.ClaudeSessionRecordID = s.ClaudeSessionRecordID",
     "      AND r.GeneratedDownloadsJson IS NOT NULL",
     "      AND r.GeneratedDownloadsJson <> ''",
-    "      AND r.GeneratedDownloadsJson <> '[]') AS RunsWithFiles,",
-    "  (SELECT r.Prompt FROM MB_ClaudeCode_Runs r",
+    "      AND r.GeneratedDownloadsJson <> '[]') AS RunsWithFiles",
+    # Eski doğrudan çağrı sözleşmesi korunur. Kartlar istem metnini kullanmaz.
+    if (is.null(eligible_session_ids)) paste(
+    ", (SELECT r.Prompt FROM MB_ClaudeCode_Runs r",
     "    WHERE r.ClaudeSessionRecordID = s.ClaudeSessionRecordID",
     "      AND r.RunOrder = (SELECT MAX(r2.RunOrder) FROM MB_ClaudeCode_Runs r2",
     "                         WHERE r2.ClaudeSessionRecordID = s.ClaudeSessionRecordID)",
-    "  ) AS LastPrompt",
+    "  ) AS LastPrompt") else "",
     "FROM", kaynak,
     "ORDER BY", order_by, ", s.ClaudeSessionRecordID DESC",
     limit_sql

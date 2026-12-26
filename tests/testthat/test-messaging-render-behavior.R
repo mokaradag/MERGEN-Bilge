@@ -147,3 +147,28 @@ test_that("eski satır ayraçları düzyazıyı açar ve kod kaçışlarını ko
     expect_match(sonuc$html, '\\n', fixed = TRUE)
   }
 })
+
+test_that("kaçırılan ters tırnak düzyazıyı kapatmaz, çok satırlı kod aynen kalır", {
+  girdi <- "Önce\\nİşaret: \\`\\n- Sonra"
+  expect_identical(.msg_env$mb_mesaj_satirlari(girdi), "Önce\nİşaret: \\`\n- Sonra")
+  expect_identical(.msg_env$mb_mesaj_satirlari("a\\\\nb"), "a\\\\nb")
+  for (cit in c("~~~", "```")) {
+    govde <- paste0('işaret = "', cit, '"\nmetin = "İş\\nb"')
+    ileti <- paste0(cit, "python\n", govde, "\n", cit)
+    expect_identical(.msg_env$mb_mesaj_satirlari(ileti), ileti)
+    for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+      sonuc <- if (identical(isle, .msg_env$process_message_content)) isle(ileti, "ai") else isle(ileti)
+      belge <- xml2::read_html(sonuc$html, encoding = "UTF-8")
+      expect_identical(trimws(xml2::xml_text(xml2::xml_find_first(belge, "//textarea | //code"))), govde)
+      expect_match(isle(girdi)$html, "<li>Sonra", fixed = TRUE)
+    }
+  }
+})
+
+test_that("eski kodun komutları ayrılır, kopyalanan metinde tırnak içi kaçış korunur", {
+  eski <- 'Örnek\\n```python\\nx = 1\\nprint(x)\\nprint("a\\nb")\\n```\\nBitti'
+  for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+    belge <- xml2::read_html(isle(eski)$html, encoding = "UTF-8")
+    expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "//textarea")), 'x = 1\nprint(x)\nprint("a\\nb")')
+  }
+})

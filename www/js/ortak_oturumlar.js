@@ -276,7 +276,7 @@
       alan.addEventListener('compositionend', function() {
         bekleyen.bilesim = false;
         if (bekleyen.onaylandi && alan._ooBekleyen === bekleyen) {
-          delete alan._ooBekleyen;
+          alan._ooBekleyen = bekleyen.onceki;
           if (!bekleyen.duzenlendi && alan.value.startsWith(bekleyen.metin) &&
               alan.closest('.oo-oda-yerlesim')?.dataset.ooOda === bekleyen.oda) {
             alan.setRangeText('', 0, bekleyen.metin.length, 'preserve');
@@ -295,14 +295,20 @@
     var girdi = ev.target;
     if (!ev.message || !ev.message.ooGonderim) return;
     var bekleyen = girdi._ooBekleyen;
-    if (!bekleyen || bekleyen.nonce !== ev.message.ooGonderim) {
+    var sonraki;
+    while (bekleyen && bekleyen.nonce !== ev.message.ooGonderim) {
+      sonraki = bekleyen;
+      bekleyen = bekleyen.onceki;
+    }
+    // Geç yanıt yalnız kendi kaydını sonuçlandırır, güncel taslağa dokunamaz.
+    if (!bekleyen || sonraki) {
+      if (bekleyen && !ev.message.tekrarOnayi) sonraki.onceki = bekleyen.onceki;
       ev.preventDefault();
       return;
     }
     window.clearTimeout(bekleyen.sure);
-    if (ev.message.tekrarOnayi || (!ev.message.kabul && bekleyen.onceki)) {
+    if (ev.message.tekrarOnayi) {
       bekleyen.belirsiz = true;
-      if (!ev.message.tekrarOnayi) girdi._ooBekleyen = bekleyen.onceki;
       ev.preventDefault();
       return;
     }
@@ -311,7 +317,7 @@
       ev.preventDefault();
       return;
     }
-    delete girdi._ooBekleyen;
+    girdi._ooBekleyen = bekleyen.onceki;
     var oda = girdi.closest('.oo-oda-yerlesim');
     if (ev.message.kabul && oda?.dataset.ooOda === bekleyen.oda &&
         !bekleyen.duzenlendi && girdi.value === (bekleyen.sonDeger ?? bekleyen.metin)) {
@@ -323,7 +329,7 @@
         const son = Math.max(0, girdi.selectionEnd - uzunluk);
         const yon = girdi.selectionDirection;
         queueMicrotask(function() {
-          if (document.activeElement === girdi && girdi.value === kalan && !girdi._ooBekleyen) {
+          if (document.activeElement === girdi && girdi.value === kalan && girdi._ooBekleyen === bekleyen.onceki) {
             girdi.setSelectionRange(bas, son, yon);
           }
         });
@@ -621,6 +627,7 @@
     var girdi = oda.querySelector('.oo-composer-girdi');
     if (!oda.dataset.ooOda || window.getComputedStyle(buton).visibility !== 'visible') return;
     var onceki = girdi._ooBekleyen;
+    if (onceki?.oda !== oda.dataset.ooOda) onceki = null;
     if (!girdi.value.trim() || (onceki && !onceki.belirsiz)) {
       window.showToast?.(girdi.value.trim() ? 'Önceki iletinin onayı bekleniyor.' : 'Önce bir ileti yazın.', 'warning');
       return;
@@ -631,9 +638,9 @@
       window.showToast?.('Bağlantı yok. İletiniz gönderilmedi.', 'warning');
       return;
     }
-    var belirsiz = onceki?.oda === oda.dataset.ooOda && (onceki.onceki || onceki);
     var metin = girdi.value.trim();
-    var tekrar = belirsiz && (metin.startsWith(belirsiz.metin.trim()) || metin.startsWith(onceki.metin.trim()));
+    var tekrar = onceki;
+    while (tekrar && !metin.startsWith(tekrar.metin.trim())) tekrar = tekrar.onceki;
     if (tekrar &&
         !window.confirm('Önceki iletiniz ulaşmış olabilir. Aynı metni tekrar göndermek istiyor musunuz?')) return;
     // Metin alanının gecikmeli Shiny değeri yerine seçili eylemle tek paket gider.
@@ -641,8 +648,13 @@
     girdi._ooSonGonderim = nonce;
     var istek = { oda: oda.dataset.ooOda, metin: girdi.value, nonce: nonce };
     girdi._ooBekleyen = istek;
-    // Önceki kanıt yalnız istemcide kalır. Taşıma hatası da onu silmemeli.
-    if (belirsiz) istek.onceki = belirsiz;
+    // Önceki teslim kanıtına taslak düzenleme veya zamanlayıcı sahipliği taşıma.
+    if (onceki) {
+      istek.onceki = {
+        oda: onceki.oda, metin: onceki.metin, nonce: onceki.nonce,
+        belirsiz: true, duzenlendi: true, onceki: onceki.onceki
+      };
+    }
     try {
       ooSetInput(buton.id, { oda: istek.oda, metin: istek.metin, nonce: nonce });
       istek.sure = window.setTimeout(function () { ooOnayBelirsiz(girdi, istek); }, 30000);

@@ -1341,7 +1341,7 @@ test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni a
     if (durum %in% c("dolu", "zaman", "kilit")) {
       expect_true(dir.exists(kok))
       kira <- env$cc_runtime_request_lease(kok, durum)
-      expect_identical(readRDS(paste0(kira, ".rds")), kira)
+      expect_identical(chartr("\\", "/", readRDS(paste0(kira, ".rds"))), chartr("\\", "/", kira))
       expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, max_age_sec = 86400), 1L)
     }
     expect_false(dir.exists(kok), info = durum)

@@ -72,27 +72,8 @@
       const tablo = tabloOnizlemesi(ham);
       if (tablo != null) return tablo;
     }
-    const sade = ham.split(/((?<!\\)\\+`|(?<!`)`+(?!`))/).reduce((durum, parca, i) => {
-      if (i % 2) {
-        if (parca.startsWith('\\')) {
-          if (durum.acik || parca.length % 2 === 0) {
-            durum.metin += durum.acik ? parca : parca.slice(1);
-            return durum;
-          }
-          durum.metin += parca.slice(0, -1);
-          parca = '`';
-        }
-        if (!durum.acik) durum.acik = parca;
-        else if (durum.acik === parca) durum.acik = '';
-        else durum.metin += parca;
-      } else {
-        durum.metin += durum.acik ? parca : parca.replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
-          .replace(/^#{1,6}[ \t]+/gm, '').replace(/(^|[\s(])\*\*([^*\n]+)\*\*(?=$|[\s.,!?:;)'’])/g, '$1$2');
-      }
-      return durum;
-    }, { acik: '', metin: '' });
-    if (sade.acik) return ham;
-    const temiz = sade.metin;
+    const temiz = duzyaziOnizlemesi(ham);
+    if (temiz == null) return ham;
     const ayirac = /\|\s+\|(?:\s*:?-{3,}:?\s*\|)+\s+\|/;
     if (!temiz.startsWith('|') || !ayirac.test(temiz) || ham.includes('`') || temiz.includes('\\|') || temiz.includes('||')) return temiz;
     const [baslik, govde] = temiz.replace(/\r?\n/g, ' ').replace(ayirac, '|\n|').split('\n');
@@ -113,23 +94,47 @@
     return [...baslikHucre, ...temizVeri].join(' · ');
   }
 
-  // Tablo satırlarını korurken çevresindeki düzyazıyı da biçimlendir.
+  function duzyaziOnizlemesi(ham) {
+    const sade = ham.split(/((?<!\\)\\+`|(?<!`)`+(?!`))/).reduce((durum, parca, i) => {
+      if (i % 2) {
+        if (parca.startsWith('\\')) {
+          if (durum.acik || parca.length % 2 === 0) {
+            durum.metin += durum.acik ? parca : parca.slice(1);
+            return durum;
+          }
+          durum.metin += parca.slice(0, -1);
+          parca = '`';
+        }
+        if (!durum.acik) durum.acik = parca;
+        else if (durum.acik === parca) durum.acik = '';
+        else durum.metin += parca;
+      } else {
+        durum.metin += durum.acik ? parca : parca.replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
+          .replace(/^#{1,6}[ \t]+/gm, '').replace(/(^|[\s(])\*\*([^*\n]+)\*\*(?=$|[\s.,!?:;)'’])/g, '$1$2');
+      }
+      return durum;
+    }, { acik: '', metin: '' });
+    return sade.acik ? null : sade.metin;
+  }
+
+  // Düzyazıyı bütün olarak işle. Kod sınırına veya eksik hücreye denk gelen tabloyu birleştirme.
   function tabloOnizlemesi(ham) {
     const satir = ham.split(/\r?\n/);
     const ayrac = satir.findIndex(x => /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(x));
-    if (ayrac > 0 && satir[ayrac - 1].trim().startsWith('|')) {
-      let son = ayrac + 1;
-      while (son < satir.length && satir[son].trim().startsWith('|')) son++;
-      const tablo = satir.slice(ayrac - 1, son).join(' ').trim();
-      const ozet = tablo.endsWith('|...') ? onizleme(tablo.slice(0, -3)) + '...' : onizleme(tablo);
-      // Ham tabloya dönüşte satırları ve boş hücrelerin konumunu koru.
-      for (let i = 0; i < satir.length; i++) {
-        if ((i < ayrac - 1 || i >= son) && /[`*#\[]/.test(satir[i])) satir[i] = onizleme(satir[i]);
-      }
-      if (!ozet.startsWith('|')) satir.splice(ayrac - 1, son - ayrac + 1, ozet);
-      return satir.join('\n');
-    }
-    return null;
+    if (ayrac < 1 || !satir[ayrac - 1].trim().startsWith('|')) return null;
+    let son = ayrac + 1;
+    while (son < satir.length && satir[son].trim().startsWith('|')) son++;
+    const once = duzyaziOnizlemesi(satir.slice(0, ayrac - 1).join('\n'));
+    const sonra = duzyaziOnizlemesi(satir.slice(son).join('\n'));
+    if (once == null || sonra == null) return ham;
+    const tablo = satir.slice(ayrac - 1, son);
+    const kesik = tablo.at(-1).trim().endsWith('|...');
+    if (kesik) tablo[tablo.length - 1] = tablo.at(-1).trimEnd().slice(0, -3);
+    const genislik = satir[ayrac].split('|').length;
+    const tam = tablo.every(x => x.trim().endsWith('|') && x.split('|').length === genislik);
+    const ozet = tam ? onizleme(tablo.join(' ').trim()) : '';
+    const sonuc = ozet && !ozet.startsWith('|') ? ozet + (kesik ? '...' : '') : satir.slice(ayrac - 1, son).join('\n');
+    return (ayrac > 1 ? once + '\n' : '') + sonuc + (son < satir.length ? '\n' + sonra : '');
   }
 
   window.mergenListe = { tarih, siraAnahtari, boyut, onizleme, grupAdi };

@@ -467,8 +467,10 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
   test_env$cc_db_soft_delete_session <- function(...) TRUE
   test_env$.cc_db_session_candidates <- function(conn, ...) {
     stopifnot(identical(conn, baglanti))
-    data.frame()
+    data.frame(ClaudeSessionRecordID = "1", SourceWorkdir = "C:/proje",
+               ClaudeCliSessionID = "cli-1", Workdir = "C:/proje", RuntimeWorkdir = "")
   }
+  test_env$cc_session_eligible_ids <- function(...) list(ids = "1", ag = data.frame())
   test_env$cc_session_hydration_plan <- function(...) list(resume = list(ok = FALSE))
   test_env$cc_db_list_sessions <- function(conn, with_counts, ...) {
     stopifnot(identical(conn, baglanti), isTRUE(with_counts))
@@ -480,7 +482,7 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       RuntimeModel = "m1", CharacterID = "emre", Status = "completed",
       CreatedAt = "2026-07-01 10:00:00", LastRunAt = "2026-07-01 11:00:00",
       IsDeleted = 0L, RunCount = 2L, FailedRunCount = 0L, RunsWithFiles = 1L,
-      LastPrompt = "son komut", stringsAsFactors = FALSE
+      AdaySayisi = 1L, stringsAsFactors = FALSE
     )
   }
 
@@ -591,7 +593,7 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
         if (okuma == 1L) aday_oku()[0, ] else aday_oku()
       }
       test_env$cc_db_list_sessions <- function(with_counts, ...) {
-        if (with_counts) return(oku(baglanti, TRUE))
+        if (with_counts) return(transform(oku(baglanti, TRUE), SourceWorkdir = "//sunucu/dizin", Workdir = ""))
         data.frame(ClaudeSessionRecordID = "1", Devam = 0L, ModelUsed = "m1")
       }
       session$returned$refresh("test")
@@ -601,6 +603,33 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       isler[[3]]$bitir(list(ids = "1", ag = aday_oku()))
       for (i in 1:5) later::run_now(0)
       expect_identical(rv$detail_network, aday_oku())
+      # Aday okumasından sonraki ekleme, sayfanın dışında da olsa sayaçları geçersiz kılar.
+      test_env$.cc_db_session_candidates <- aday_oku
+      test_env$cc_db_list_sessions <- function(with_counts, ...) {
+        transform(oku(baglanti, TRUE), AdaySayisi = if (with_counts) 2L else 1L,
+                  SourceWorkdir = "//sunucu/dizin", Workdir = "", Devam = 0L)
+      }
+      session$returned$refresh("test")
+      isler[[length(isler)]]$bitir(list(ids = "1", ag = aday_oku()))
+      for (i in 1:5) later::run_now(0)
+      expect_true(rv$checking)
+      expect_null(rv$counts)
+      # CLI kimliği olmayan yeni veya taşınmış proje için de kanıtı yeniden al.
+      test_env$.cc_db_session_candidates <- function(...) aday_oku()[0, ]
+      for (yeni in c(TRUE, FALSE)) {
+        test_env$cc_db_list_sessions <- function(with_counts, ...) {
+          transform(oku(baglanti, TRUE), AdaySayisi = 0L, Devam = 0L, ClaudeCliSessionID = NA_character_,
+                    ClaudeSessionRecordID = if (with_counts && yeni) 42L else 41L,
+                    SourceWorkdir = if (with_counts) "//sunucu/yeni" else "//sunucu/eski")
+        }
+        session$returned$refresh("test")
+        isler[[length(isler)]]$bitir(list(ids = character(), ag = data.frame()))
+        for (i in 1:5) later::run_now(0)
+        expect_true(rv$checking)
+        expect_null(rv$counts)
+        expect_identical(rv$sessions$SourceWorkdir, "//sunucu/eski")
+      }
+      test_env$.cc_db_session_candidates <- aday_oku
       session$setInputs(filter_status = "resumable")
       session$returned$refresh("test")
       expect_true(rv$checking)

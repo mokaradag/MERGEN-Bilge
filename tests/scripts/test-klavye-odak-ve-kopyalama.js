@@ -146,6 +146,92 @@ function sttZamanlayiciTesti() {
   izin(akis);
   assert.equal(kayitlar.length, adet);
   assert.equal(kapatilan, 2);
+  // Okuma tamamlanmadan duraklat ve sürdür. İkinci parça ilkini geçemez.
+  let aygitKaybi;
+  akis.getAudioTracks = () => [{ addEventListener(ad, fn) { if (ad === 'ended') aygitKaybi = fn; } }];
+  const baslat = () => {
+    ses.init({ barsId: 'ses', nsPrefix: 'ses' });
+    izin(akis);
+    okumalar.length = sesler.length = 0;
+  };
+  function bitir(kayit) {
+    kayit.maxRMS = 1;
+    kayit.dataavailableOlayi({ data: new Blob(['ses']) });
+    kayit.stopOlayi();
+  }
+  function zaman(ms) {
+    const is = [...kuyruk].find(x => x[1] === ms)?.[0];
+    assert.ok(is, 'zamanlayıcı kurulmuş olmalı');
+    kuyruk.delete(is);
+    is();
+  }
+  function bol() {
+    zaman(3000);
+    bitir(kayitlar.at(-1));
+    zaman(50);
+  }
+  baslat();
+  bol();
+  ses.stopRecording('ses', 'dur-3-1');
+  bitir(kayitlar.at(-1));
+  ses.startRecording('ses');
+  assert.equal(kayitlar.at(-1).state, 'recording', 'önceki iki okuma sürerken mikrofon etkin olmalı');
+  ses.stopRecording('ses', 'dur-3-3');
+  bitir(kayitlar.at(-1));
+  ses.startRecording('ses');
+  assert.notEqual(durum.textContent, 'Dinleniyor', 'okuma sınırında dinleme durumu gösterilmemeli');
+  okumalar[2].onloadend();
+  okumalar[1].onloadend();
+  assert.equal(sesler.length, 0);
+  okumalar[0].onloadend();
+  assert.deepEqual(sesler.map(x => x[1].token), [undefined, 'dur-3-1', 'dur-3-3']);
+  assert.equal(kayitlar.filter(k => k.state === 'recording').length, 1);
+
+  // Kayıtçı hatasından sonra eski zamanlayıcı sıradaki hata sonucunu ezemez.
+  baslat();
+  bol();
+  const eskiZaman = [...kuyruk.keys()][0];
+  const hatali = kayitlar.at(-1);
+  hatali.errorOlayi();
+  hatali.state = 'inactive';
+  bitir(hatali);
+  eskiZaman();
+  zaman(50);
+  okumalar[0].onloadend();
+  assert.equal(kayitlar.at(-1).state, 'recording');
+  ses.finalize('ses', 18);
+  bitir(kayitlar.at(-1));
+  okumalar[1].onloadend();
+  assert.equal(sesler.at(-1)[1].ok, false);
+
+  // Başarılı son kayıt, önceki okuma hatasını örtemez.
+  baslat();
+  bol();
+  ses.finalize('ses', 19);
+  bitir(kayitlar.at(-1));
+  okumalar[1].onloadend();
+  okumalar[0].result = null;
+  okumalar[0].onloadend();
+  assert.equal(sesler.length, 1);
+  assert.equal(sesler[0][1].token, 19);
+  assert.equal(sesler[0][1].veri, 'YQ==');
+  assert.equal(sesler[0][1].ok, false);
+
+  // Aygıt kaybında önceden tamamlanan kayıt teslim edilir. İptalde ise düşer.
+  baslat();
+  bol();
+  aygitKaybi();
+  bitir(kayitlar.at(-1));
+  okumalar[0].onloadend();
+  assert.equal(sesler[0][1], 'YQ==');
+  assert.equal(durum.textContent, 'Mikrofon kapalı');
+  const eskiOkuma = okumalar[1];
+  ses.stopAndCleanup('ses');
+  baslat();
+  eskiOkuma.onloadend();
+  assert.equal(sesler.length, 0);
+  assert.equal(kayitlar.at(-1).state, 'recording');
+  ses.stopAndCleanup('ses');
   assert.match(kaynak, /let restartTimer = null;/, 'restartTimer durumu tanımlı olmalı');
   assert.match(kaynak, /if \(!isRecordingActive \|\| beklemeJetonu !== lifecycleToken/, 'yeniden başlatma aktiflik/jeton kontrolü yapmalı');
   assert.match(kaynak, /function stopRecording[\s\S]*?clearTimeout\(restartTimer\)/, 'stopRecording restartTimer iptal etmeli');

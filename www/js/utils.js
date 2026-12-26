@@ -358,6 +358,10 @@ window.extractMessageTextFromNode = function(node) {
     if (liste.parentElement && liste.parentElement.closest('li')) liste.prepend('\n');
   });
   clone.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6').forEach(function(el) {
+    // Alt listeler kendi girintisini taşır. Yalnız aynı maddenin devam paragrafını hizala.
+    if (el.tagName === 'P' && el.previousElementSibling && el.parentElement._altGirinti) {
+      el.before('\n' + el.parentElement._altGirinti);
+    }
     el.appendChild(document.createTextNode('\n'));
   });
   clone.querySelectorAll('blockquote pre').forEach(function(kod) {

@@ -337,13 +337,9 @@ test_that("yarım kalan yaş ve yetim temizliği kanıtı korur ve ikinci deneme
     expect_true(env$cc_runtime_ownership_is(kok, "alan"))
     expect_identical(file.exists(kira), yetim)
     rm("unlink", envir = env)
-    if (yetim && .Platform$OS.type == "windows") {
-      expect_identical(temizle(), 0L)
-      expect_true(file.exists(engel))
-    } else {
-      expect_identical(temizle(), 1L)
-      expect_false(dir.exists(kok))
-    }
+    expect_identical(temizle(), 1L)
+    expect_false(dir.exists(kok))
+    expect_identical(temizle(), 0L)
   }
 })
 
@@ -377,7 +373,7 @@ test_that("bir adayın kira hatası diğer adayın temizliğini engellemez", {
     oku(lease)
   }
   sayi <- env$cc_reclaim_orphaned_runtime_dirs(7L)
-  expect_identical(sayi, if (.Platform$OS.type == "windows") 0L else 1L)
+  expect_identical(sayi, 1L)
   expect_true(dir.exists(file.path(env$cc_runtime_user_dir(7L), "run_a")))
 })
 
@@ -397,8 +393,83 @@ test_that("ayrılamayan alan yalnız doğrudan ve belgesiz projeyi engellemez", 
   expect_identical(sonuc$runtime_workdir, istek$workdir)
   expect_identical(sonuc$runtime_lease, "")
   env$prepare_claude_code_document_context <- function(support_base_dir, ...) force(support_base_dir)
-  expect_error(env$cc_prepare_run_workspace(istek), "Alan ayrılamadı")
+  expect_error(env$cc_prepare_run_workspace(istek), "Belge metni için korumalı çalışma alanı ayrılamadı")
   env$is_problematic_windows_workdir <- function(...) TRUE
   expect_error(env$cc_prepare_run_workspace(istek), "Alan ayrılamadı")
   expect_false(dir.exists(env$cc_runtime_user_dir(7L)))
+})
+
+test_that("özel kökte uygunluk ve devir aynı tekil sahibi gerektirir", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "özel_alan"))
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "ilk"))
+  kok <- dirname(dirname(kira))
+  env$mergen_pid_status <- function(...) FALSE
+  Sys.setFileTime(kira, Sys.time() - 3600)
+  writeLines("baska", env$cc_runtime_owner_file(kok))
+  expect_true(env$cc_runtime_has_foreign_lease(kok, ""))
+  expect_identical(env$cc_claim_runtime_ownership(kok, "takip"), "")
+  writeLines("ilk", env$cc_runtime_owner_file(kok))
+  expect_false(env$cc_runtime_has_foreign_lease(kok, ""))
+  expect_true(file.exists(kira))
+  devir <- list(user_id = 7L, journal = withr::local_tempfile())
+  expect_true(nzchar(env$cc_claim_runtime_ownership(kok, "takip", devir)))
+  expect_false(file.exists(kira))
+  expect_identical(env$cc_acquire_reused_runtime_lease(kok, 7L, "takip"), readRDS(devir$journal))
+})
+
+test_that("yalnız doğrulanmış ölü kira ve eşleşen günlük birlikte temizlenir", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  env$cc_runtime_limit <- function(...) 60
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "kesildi"))
+  kok <- dirname(dirname(kira))
+  gunluk <- paste0(kira, ".rds")
+  saveRDS(kira, gunluk)
+  Sys.setFileTime(c(kira, kok), Sys.time() - 7200)
+  for (durum in c(TRUE, NA)) {
+    env$mergen_pid_status <- function(...) durum
+    expect_identical(env$cc_reclaim_orphaned_runtime_dirs(7L), 0L)
+    expect_true(file.exists(kira))
+  }
+  env$mergen_pid_status <- function(...) FALSE
+  saveRDS(paste0(kira, ".baska"), gunluk)
+  expect_identical(env$cc_reclaim_orphaned_runtime_dirs(7L), 0L)
+  expect_true(file.exists(kira))
+  saveRDS(kira, gunluk, compress = FALSE)
+  expect_identical(env$cc_reclaim_orphaned_runtime_dirs(7L, keep_paths = kok), 0L)
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_identical(env$cc_reclaim_orphaned_runtime_dirs(7L), 1L)
+  expect_false(dir.exists(kok))
+  expect_identical(env$cc_reclaim_orphaned_runtime_dirs(7L), 0L)
+})
+
+test_that("yaş temizliği salt okunur girdiyi kaldırır, bağlantı hedefini korur", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  dis <- withr::local_tempdir()
+  hedef <- file.path(dis, "dış.txt")
+  writeLines("koru", hedef)
+  for (id in c("dosya", "bag")) {
+    kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = id))
+    kok <- dirname(dirname(kira))
+    girdi <- file.path(kok, "input")
+    dir.create(girdi)
+    if (id == "dosya") {
+      dosya <- file.path(girdi, "özet.txt")
+      writeLines("metin", dosya)
+      expect_true(Sys.chmod(dosya, "0444"))
+      expect_true(env$cc_release_runtime_lease(kira))
+      expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 1L)
+      expect_false(dir.exists(kok))
+    } else {
+      bag <- file.path(girdi, "bağ")
+      expect_true(if (.Platform$OS.type == "windows") Sys.junction(dis, bag) else file.symlink(dis, bag))
+      env$mergen_pid_status <- function(...) FALSE
+      Sys.setFileTime(c(kira, kok), Sys.time() - 100000)
+      expect_identical(env$cc_reclaim_orphaned_runtime_dirs(7L), 0L)
+      expect_true(file.exists(kira))
+      expect_true(file.exists(hedef))
+    }
+  }
 })

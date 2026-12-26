@@ -1179,7 +1179,9 @@ test_that("kimlik düşünce kuyruktaki çeviri işi sesi STT ucuna göndermez",
   testthat::local_mocked_bindings(av_audio_convert = function(input, output, ...) {
     writeBin(as.raw(rep(1L, 4000L)), output); output
   }, .package = "av")
-  calisan$mergen_stt_transcribe_chunk(ses, "http://stt.test/v1", "m", "k", iptal_dosyasi = isaret)
+  expect_error(calisan$mergen_stt_transcribe_chunk(
+    ses, "http://stt.test/v1", "m", "k", iptal_dosyasi = isaret
+  ), "Ses hizmeti isteği başarısız")
   expect_identical(post_sayisi, 1L)
 
   # Son denetimden SONRA, POST sürerken gelen kilit: POST'a verilen curl ilerleme
@@ -1414,4 +1416,78 @@ test_that("erken onay mikrofon açmaz ve ara parça hatası son sesi düşürmez
     expect_false(rv$accept_after_pending)
     expect_identical(session$returned$final_text(), "")
   })
+})
+
+test_that("ardışık duraklamaların uçuşta kalan jetonları tek kez ve yalnız aynı açılışta geçer", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama")
+  sayac <- .stt_gonderim_sayaci()
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    testthat::local_mocked_bindings(runjs = function(...) NULL, .package = "shinyjs")
+    rv$is_recording <- TRUE
+    session$setInputs(toggle_record_btn = 1L)
+    bir <- list(token = rv$duraklama, veri = "YQ==")
+    session$setInputs(toggle_record_btn = 2L)
+    session$setInputs(toggle_record_btn = 3L)
+    iki <- list(token = tail(rv$duraklama, 1), veri = "Yg==")
+    session$setInputs(toggle_record_btn = 4L)
+    session$setInputs(audio_chunk = bir)
+    session$setInputs(audio_chunk = bir)
+    session$setInputs(audio_chunk = iki)
+    expect_identical(sayac$n, 2L)
+    expect_null(rv$duraklama)
+    session$setInputs(toggle_record_btn = 5L)
+    eski <- list(token = rv$duraklama, veri = "Yw==")
+    session$setInputs(dismiss_btn = 1L)
+    session$setInputs(audio_chunk = eski)
+    expect_identical(sayac$n, 2L)
+  })
+})
+
+test_that("ara HTTP veya okuma hatasında son metin korunur ve yeniden onay gerekir", {
+  skip_if_not_installed("av")
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama", LOCAL_STT_ENDPOINT = "http://stt.test/v1")
+  calisan <- new.env(parent = globalenv())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_stt_transcription.R"), envir = calisan)
+  testthat::local_mocked_bindings(av_audio_convert = function(input, output, ...) {
+    writeBin(raw(4000L), output)
+  }, .package = "av")
+  yanit <- list2env(list(durum = 200L, metin = ""))
+  testthat::local_mocked_bindings(POST = function(...) {
+    structure(list(status_code = yanit$durum, url = "http://stt.test/v1",
+                   headers = list(`content-type` = "application/json"),
+                   content = charToRaw(jsonlite::toJSON(list(text = yanit$metin), auto_unbox = TRUE))),
+              class = "response")
+  }, .package = "httr")
+  expect_identical(calisan$mergen_stt_transcribe_chunk("YQ==", "http://stt.test", "m", "k"), "")
+  .stt_askida_gonderim()
+  .stt_env$mergen_stt_transcribe_chunk <- calisan$mergen_stt_transcribe_chunk
+  withr::defer(rm("mergen_stt_transcribe_chunk", envir = .stt_env))
+  .stt_env$tracked_future_promise <- function(task_fn, ...) {
+    promises::promise(function(resolve, reject) resolve(task_fn()))
+  }
+  for (hata in c("hizmet", "okuma")) {
+    shiny::testServer(.stt_env$sttServer, args = list(
+      id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+      testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(...) NULL,
+                                      .package = "shinyjs")
+      testthat::local_mocked_bindings(showNotification = function(...) NULL, .package = "shiny")
+      rv$is_recording <- rv$accept_chunks <- TRUE
+      if (hata == "hizmet") {
+        yanit$durum <- 500L
+        session$setInputs(audio_chunk = "YQ==")
+      }
+      session$setInputs(accept_btn = 1L)
+      yanit$durum <- 200L
+      yanit$metin <- "son"
+      session$setInputs(audio_chunk = list(token = rv$onay, veri = "Yg==", ok = hata != "okuma"))
+      for (i in 1:20) later::run_now(0)
+      expect_false(rv$accept_after_pending)
+      expect_identical(rv$transcription_history, "son")
+      expect_identical(session$returned$final_text(), "")
+      session$setInputs(transcribed_text = "düzenlenmiş son")
+      session$setInputs(accept_btn = 2L)
+      expect_identical(session$returned$final_text(), "düzenlenmiş son")
+    })
+  }
 })

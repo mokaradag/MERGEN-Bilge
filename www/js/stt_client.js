@@ -43,7 +43,10 @@ window.STT_Client = (function() {
     let isRecordingActive = false;
     let chunkTimer = null;
     let restartTimer = null;
-    let okunan = null;
+    // Bir önceki okuma, duraklatılan parça ve son kayıt aynı anda bekleyebilir.
+    const okumalar = [];
+    const OKUMA_SINIRI = 3;
+    let eksik = false;
 
     let lifecycleToken = 0;
 
@@ -122,7 +125,7 @@ window.STT_Client = (function() {
 		config = config || {};
 
 		// Önceki bekleyen mikrofon isteğini ve kayıt oturumunu geçersiz kıl
-		if (stream || mediaRecorder || audioContext || isRecordingActive) {
+		if (stream || mediaRecorder || audioContext || isRecordingActive || okumalar.length) {
 			stopAndCleanup(config.nsPrefix || '');
 		}
 		const token = ++lifecycleToken;
@@ -162,10 +165,10 @@ window.STT_Client = (function() {
 
                 stream = audioStream;
                 stream.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
-                    if (token === lifecycleToken) stopAndCleanup(nsPrefix);
+                    if (token !== lifecycleToken || !stream) return;
+                    // Aygıt kaybı iptal değildir. Alınmış sesleri sırayla teslim et.
+                    kaydiKes(nsPrefix, 'Mikrofon bağlantısı kesildi. Metni kontrol edin.');
                 }, { once: true }));
-                const status = barsElement.closest('.modal')?.querySelector('.stt-status');
-                if (status && isRecordingActive) status.textContent = 'Dinleniyor';
                 const button = barsElement.closest('.modal')?.querySelector('.btn-stt-record');
                 if (button) button.disabled = false;
                 startVisualizer(stream);
@@ -174,10 +177,10 @@ window.STT_Client = (function() {
                 
                 startTime = Date.now();
                 startTimer();
-                if (isRecordingActive) startRecordingLoop(stream, nsPrefix);
+                if (isRecordingActive) kaydiBaslat(nsPrefix);
                 
                 // Start Animation Loop
-                draw(); 
+                if (barsElement) draw();
             })
             .catch(err => {
                 if (token !== lifecycleToken) return;
@@ -258,115 +261,128 @@ window.STT_Client = (function() {
         }, 1000);
     }
     
-    function startRecordingLoop(stream, nsPrefix) {
-        const options = { mimeType: 'audio/webm' };
-        try {
-            mediaRecorder = new MediaRecorder(stream, options);
-        } catch (e) {
-            mediaRecorder = new MediaRecorder(stream); 
-        }
+    function kaydiKes(nsPrefix, uyari) {
+        eksik = true;
+        stopRecording(nsPrefix);
+        microphoneOff();
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+        window.showToast?.(uyari, 'warning');
+        if (!mediaRecorder && !okumalar.length) stopAndCleanup(nsPrefix);
+    }
 
+    function kaydiBaslat(nsPrefix) {
+        if (!isRecordingActive || !stream || mediaRecorder) return;
+        if (okumalar.length >= OKUMA_SINIRI) {
+            const durum = barsElement?.closest('.modal')?.querySelector('.stt-status');
+            if (durum) durum.textContent = 'Ses işleniyor';
+            return;
+        }
+        try {
+            startRecordingLoop(stream, nsPrefix);
+        } catch {
+            if (mediaRecorder?.state === 'inactive') mediaRecorder = null;
+            kaydiKes(nsPrefix, 'Ses kaydı başlatılamadı. Metni kontrol edin.');
+        }
+    }
+
+    function siraylaGonder(nsPrefix) {
+        while (okumalar.length && okumalar[0].veri !== undefined) {
+            const { veri, duraklama, onay } = okumalar.shift();
+            const token = onay ?? duraklama;
+            if (veri === false) {
+                eksik = true;
+                window.showToast?.('Ses parçası okunamadı. Metni kontrol edin.', 'warning');
+            }
+            if (veri) {
+                const paket = token == null ? veri : { token, veri };
+                if (token != null && eksik) paket.ok = false;
+                Shiny.setInputValue(nsPrefix + "-audio_chunk", paket, { priority: "event" });
+            } else if (token != null) {
+                Shiny.setInputValue(nsPrefix + "-audio_final", { token, ok: !eksik }, { priority: "event" });
+            }
+            if (onay != null) return stopAndCleanup(nsPrefix);
+        }
+        if (!stream && !mediaRecorder && !okumalar.length) return stopAndCleanup(nsPrefix);
+        if (!okumalar.length && mediaRecorder?.sureDoldu && mediaRecorder.state === 'recording') {
+            mediaRecorder.stop();
+        } else if (!restartTimer) kaydiBaslat(nsPrefix);
+    }
+
+    function startRecordingLoop(stream, nsPrefix) {
+        try {
+            mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+        } catch {
+            mediaRecorder = new MediaRecorder(stream);
+        }
         const kayit = mediaRecorder;
         const beklemeJetonu = lifecycleToken;
         const audioChunks = [];
         kayit.maxRMS = 0;
-
         kayit.addEventListener('dataavailable', event => {
             if (event.data.size > 0) audioChunks.push(event.data);
         });
-
-        // Kodlama uzarsa etkin bölümü bölme. Son kayıt eşzamanlı okunabilir,
-        // ancak önceki parça gönderilene dek sırasını bekler.
         function tamamla(veri) {
-            if (beklemeJetonu !== lifecycleToken) return;
-            if (okunan && okunan !== kayit && kayit === mediaRecorder) {
-                okunan.ardindan = () => {
-                    mediaRecorder = null;
-                    okunan = kayit;
-                    tamamla(veri);
-                };
-                return;
-            }
-            if (okunan !== kayit) return;
-            okunan = null;
-            const token = kayit.onay ?? kayit.duraklama;
-            if (veri) Shiny.setInputValue(nsPrefix + "-audio_chunk",
-                token == null ? veri : { token, veri }, { priority: "event" });
-            if (kayit.onay != null) {
-                stopAndCleanup(nsPrefix);
-                if (!veri) Shiny.setInputValue(nsPrefix + "-audio_final",
-                    { token: kayit.onay, ok: veri !== false }, { priority: "event" });
-            } else {
-                if (veri === false) window.showToast?.('Ses parçası okunamadı. Metni kontrol edin.', 'warning');
-                kayit.ardindan?.();
-            }
+            if (beklemeJetonu !== lifecycleToken || kayit.veri !== undefined) return;
+            kayit.veri = veri;
+            siraylaGonder(nsPrefix);
         }
-        function oku() {
+        kayit.addEventListener('error', () => { kayit.hata = true; });
+        kayit.addEventListener('stop', () => {
             if (beklemeJetonu !== lifecycleToken || kayit !== mediaRecorder) return;
-            if (!okunan) {
-                mediaRecorder = null;
-                okunan = kayit;
-            } else {
-                okunan.ardindan = () => {
-                    mediaRecorder = null;
-                    okunan = kayit;
-                };
-            }
+            clearTimeout(chunkTimer);
+            chunkTimer = mediaRecorder = null;
+            okumalar.push(kayit);
             if (isRecordingActive) {
+                const durum = barsElement?.closest('.modal')?.querySelector('.stt-status');
+                if (durum) durum.textContent = 'Ses işleniyor';
                 restartTimer = setTimeout(() => {
+                    if (!isRecordingActive || beklemeJetonu !== lifecycleToken) return;
                     restartTimer = null;
-                    if (!isRecordingActive || beklemeJetonu !== lifecycleToken || mediaRecorder || !stream) return;
-                    startRecordingLoop(stream, nsPrefix);
+                    kaydiBaslat(nsPrefix);
                 }, 50);
             }
             if (kayit.hata) return tamamla(false);
             if (kayit.maxRMS < SILENCE_THRESHOLD) return tamamla(null);
             if (!audioChunks.length) return tamamla(false);
-            const reader = new FileReader();
-            reader.onloadend = () => tamamla(reader.result?.split(',')[1] || false);
             try {
+                const reader = new FileReader();
+                reader.onloadend = () => tamamla(reader.result?.split(',')[1] || false);
                 reader.readAsDataURL(new Blob(audioChunks, { type: 'audio/webm' }));
             } catch {
                 tamamla(false);
             }
-        }
-        kayit.addEventListener('error', () => { kayit.hata = true; });
-        kayit.addEventListener('stop', () => {
-            if (beklemeJetonu !== lifecycleToken || kayit !== mediaRecorder || kayit.okunuyor) return;
-            kayit.okunuyor = true;
-            if (okunan && kayit.onay == null) okunan.ardindan = oku;
-            else oku();
         });
-        mediaRecorder.start();
-
+        kayit.start();
+        const durum = barsElement?.closest('.modal')?.querySelector('.stt-status');
+        if (durum) durum.textContent = 'Dinleniyor';
         chunkTimer = setTimeout(() => {
-            const bol = () => {
-                if (kayit === mediaRecorder && kayit.state === "recording") kayit.stop();
-            };
-            if (okunan) okunan.ardindan = bol;
-            else bol();
+            if (kayit !== mediaRecorder || kayit.state !== 'recording') return;
+            // Önceki okuma bitmeden ikinci bir olağan paket oluşturma.
+            if (okumalar.length) kayit.sureDoldu = true;
+            else kayit.stop();
         }, CHUNK_INTERVAL_MS);
     }
-    
+
     function finalize(nsPrefix, token) {
-        if (!stream) {
-            stopAndCleanup(nsPrefix);
-            Shiny.setInputValue(nsPrefix + "-audio_final", { token, ok: false }, { priority: "event" });
-            return;
-        }
-        const son = mediaRecorder || okunan;
+        const son = mediaRecorder || okumalar.at(-1);
         if (son) son.onay = token;
         stopRecording(nsPrefix);
         microphoneOff();
         if (stream) stream.getTracks().forEach(track => track.stop());
         if (!son) {
+            const ok = !!stream && !eksik;
             stopAndCleanup(nsPrefix);
-            Shiny.setInputValue(nsPrefix + "-audio_final", { token, ok: true }, { priority: "event" });
+            Shiny.setInputValue(nsPrefix + "-audio_final", { token, ok }, { priority: "event" });
         }
     }
 
     function stopRecording(nsPrefix, duraklama) {
-        if (mediaRecorder && duraklama != null) mediaRecorder.duraklama = duraklama;
+        if (duraklama != null && mediaRecorder && mediaRecorder.duraklama == null) {
+            mediaRecorder.duraklama = duraklama;
+        } else if (duraklama != null && !okumalar.length) {
+            Shiny.setInputValue(nsPrefix + "-audio_final", { token: duraklama, ok: !eksik }, { priority: "event" });
+        }
         isRecordingActive = false;
         currentMode = MODES.IDLE;
         if (chunkTimer) {
@@ -384,15 +400,13 @@ window.STT_Client = (function() {
     
     function startRecording(nsPrefix) {
         if (!stream) {
-            if (barsElement) isRecordingActive = true;
+            if (barsElement && !eksik) isRecordingActive = true;
             return;
         }
-        if (!isRecordingActive && mediaRecorder?.onay == null && okunan?.onay == null) {
+        if (!isRecordingActive && mediaRecorder?.onay == null && okumalar.at(-1)?.onay == null) {
             isRecordingActive = true;
             currentMode = MODES.LISTENING;
-            if (mediaRecorder) mediaRecorder.duraklama = null;
-            if (okunan) okunan.duraklama = null;
-            if (!mediaRecorder) startRecordingLoop(stream, nsPrefix);
+            kaydiBaslat(nsPrefix);
         }
     }
     
@@ -401,7 +415,8 @@ window.STT_Client = (function() {
 			unbindModalHiddenCleanup();
 
 			lifecycleToken++;
-            okunan = null;
+            okumalar.length = 0;
+            eksik = false;
 			isRecordingActive = false;
 			currentMode = MODES.IDLE;
         if (chunkTimer) {

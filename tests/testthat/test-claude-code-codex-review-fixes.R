@@ -1283,14 +1283,14 @@ test_that("başka sunucunun terk edilmiş kirası kayıtlı sunucu rolüyle geri
   expect_true(paste0("server=", Sys.getpid()) %in% readLines(lease))
 })
 
-test_that("okunamayan kira yalnız yetim eşiğinden sonra geri kazanılır", {
+test_that("okunamayan kira yetim eşiğinden sonra da korunur", {
   env <- .cc_codex_review_env()
   lease <- withr::local_tempfile()
   writeLines("kira", lease)
   env$.cc_read_runtime_lease <- function(...) NULL
   expect_false(env$cc_runtime_lease_reclaimable(lease, orphan_sec = 3600))
   Sys.setFileTime(lease, Sys.time() - 7200)
-  expect_true(env$cc_runtime_lease_reclaimable(lease, orphan_sec = 3600))
+  expect_false(env$cc_runtime_lease_reclaimable(lease, orphan_sec = 3600))
 })
 
 test_that("okunamayan kira dizini yabancı kira yok sayılmaz", {

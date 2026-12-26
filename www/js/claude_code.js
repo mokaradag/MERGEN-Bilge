@@ -85,17 +85,22 @@
       el.setAttribute('aria-expanded', String(!gizli));
       var icon = el.querySelector('.cc-tool-toggle-icon');
       if (icon) { icon.classList.toggle('fa-chevron-down'); icon.classList.toggle('fa-chevron-right'); }
-      var section = el.closest('.cc-tool-section');
-      var tumu = section && section.querySelector('.cc-tool-toggle-all');
-      if (tumu) {
-        var hepsiGizli = Array.from(section.querySelectorAll('.cc-tool-result')).every(function(r) { return r.classList.contains('cc-tool-result-hidden'); });
-        var etiket = hepsiGizli ? 'Tüm araç sonuçlarını göster' : 'Tüm araç sonuçlarını gizle';
-        tumu.setAttribute('aria-expanded', String(!hepsiGizli));
-        tumu.setAttribute('aria-label', etiket);
-        tumu.setAttribute('title', etiket);
-        var ti = tumu.querySelector('i');
-        if (ti) { ti.classList.remove('fa-eye', 'fa-eye-slash'); ti.classList.add(hepsiGizli ? 'fa-eye-slash' : 'fa-eye'); }
-      }
+      topluAracDurumunuYaz(el.closest('.cc-tool-section'));
+    }
+  }
+
+  function topluAracDurumunuYaz(section) {
+    var tumu = section?.querySelector('.cc-tool-toggle-all');
+    if (!tumu) return;
+    var acik = !!section.querySelector('.cc-tool-result:not(.cc-tool-result-hidden)');
+    var etiket = acik ? 'Tüm araç sonuçlarını gizle' : 'Tüm araç sonuçlarını göster';
+    tumu.setAttribute('aria-expanded', String(acik));
+    tumu.setAttribute('aria-label', etiket);
+    tumu.setAttribute('title', etiket);
+    var icon = tumu.querySelector('i');
+    if (icon) {
+      icon.classList.toggle('fa-eye', acik);
+      icon.classList.toggle('fa-eye-slash', !acik);
     }
   }
 
@@ -104,8 +109,7 @@
     var section = el.closest('.cc-tool-section');
     if (!section) return;
     var results = section.querySelectorAll('.cc-tool-result');
-    var icon = el.querySelector('i');
-    var allHidden = Array.from(results).every(function(r) { return r.classList.contains('cc-tool-result-hidden'); });
+    var allHidden = !section.querySelector('.cc-tool-result:not(.cc-tool-result-hidden)');
     results.forEach(function(r) { r.classList.toggle('cc-tool-result-hidden', !allHidden); });
     section.querySelectorAll('.cc-tool-header[role="button"]').forEach(function(baslik) {
       baslik.setAttribute('aria-expanded', String(allHidden));
@@ -114,11 +118,7 @@
       h.classList.remove('fa-chevron-right', 'fa-chevron-down');
       h.classList.add(allHidden ? 'fa-chevron-down' : 'fa-chevron-right');
     });
-    var etiket = allHidden ? 'Tüm araç sonuçlarını gizle' : 'Tüm araç sonuçlarını göster';
-    el.setAttribute('aria-expanded', String(allHidden));
-    el.setAttribute('aria-label', etiket);
-    el.setAttribute('title', etiket);
-    if (icon) { icon.classList.remove('fa-eye', 'fa-eye-slash'); icon.classList.add(allHidden ? 'fa-eye' : 'fa-eye-slash'); }
+    topluAracDurumunuYaz(section);
   };
 
   // Araç blokları için tıklama işleyicisi (event delegation)
@@ -226,6 +226,7 @@
   // tüketicisi yoktur; mesaj görünümü tek kaynaktan (addMessage) üretilir.
   window.MergenClaudeCode = window.MergenClaudeCode || {};
   window.MergenClaudeCode.addMessage = addMessage;
+  window.MergenClaudeCode.topluAracDurumunuYaz = topluAracDurumunuYaz;
   window.MergenClaudeCode.markaAvatari = MARKA_AVATARI;
   window.MergenClaudeCode.eylemCubugu = eylemCubugu;
 

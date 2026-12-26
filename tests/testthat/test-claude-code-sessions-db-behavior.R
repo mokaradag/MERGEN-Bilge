@@ -646,6 +646,8 @@ test_that("tek sorguda sekme sayısı, boş sekme ve kararlı sayfa aynı uygunl
         query = "İş", model = "m", with_counts = TRUE, eligible_session_ids = seq_len(adet))
       expect_equal(sayfa$ClaudeSessionRecordID, adet - 0:2)
       expect_equal(sayfa$DevamEdilebilir, rep(adet, 3))
+      expect_equal(sayfa$AdaySayisi, rep(n, 3))
+      expect_false("LastPrompt" %in% names(sayfa))
       expect_true(all(sayfa$Eslesme == 1L))
     }
     bos <- cc_db_list_sessions(7L, status = "failed", limit = 1L, conn = conn,

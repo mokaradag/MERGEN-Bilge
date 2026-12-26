@@ -97,37 +97,46 @@ create_code_block_html <- function(code, language = "auto") {
   ))
 }
 
-# Eski iletilerde yalnız düzyazı ve çitin yapısal satır sonları açılır.
+# Geçmişteki tek satırlı gösterimde ayraçlar da ters bölü+n idi.
+# Sınırları CommonMark belirler. Gerçek satırlı kodun içine dokunulmaz.
 mb_mesaj_satirlari <- function(metin) {
   if (!grepl("\\n", metin, fixed = TRUE)) return(metin)
-  if (!grepl("[`]|~~~", metin)) return(gsub("\\n", "\n", metin, fixed = TRUE))
-  konum <- gregexpr("`+|~{3,}|\\\\n", metin, perl = TRUE)
-  parca <- regmatches(metin, konum)[[1]]
-  acik <- ""
-  eski <- FALSE
-  for (i in seq_along(parca)) {
-    simge <- parca[i]
-    if (simge != "\\n") {
-      if (acik == "") {
-        acik <- simge
-        bas <- konum[[1]][i] + nchar(simge)
-        eski <- FALSE
-      } else if (simge == acik) acik <- ""
-    } else if (acik == "") {
-      parca[i] <- "\n"
-    } else if (nchar(acik) >= 3L) {
-      yer <- konum[[1]][i]
-      if (!eski && yer - bas <= 20L &&
-          grepl("^[A-Za-z0-9+#._-]*$", substr(metin, bas, yer - 1L))) {
-        eski <- TRUE
-        parca[i] <- "\n"
-      } else if (eski && substr(metin, yer + 2L, yer + 1L + nchar(acik)) == acik) {
-        parca[i] <- "\n"
+  ayir <- r"((?<!\\)\\n)"
+  if (!grepl("`|~~~", metin)) return(gsub(ayir, "\n", metin, perl = TRUE))
+  desen <- paste0(ayir, "|\r\n?|\n")
+  satir <- stringi::stri_split_regex(metin, desen)[[1]]
+  son <- stringi::stri_extract_all_regex(metin, desen, omit_no_match = TRUE)[[1]]
+  if (!length(son)) return(metin)
+
+  belge <- commonmark::markdown_xml(paste(satir, collapse = "\n"), sourcepos = TRUE)
+  agac <- tryCatch(xml2::read_xml(belge, options = "NONET"), error = function(e) NULL)
+  if (is.null(agac)) return(metin)
+  kod <- xml2::xml_find_all(agac, "//*[local-name()='code' or local-name()='code_block']")
+  konum <- stringi::stri_match_first_regex(xml2::xml_attr(kod, "sourcepos"), "^([0-9]+):[0-9]+-([0-9]+):")
+  bas <- as.integer(konum[, 2])
+  bit <- as.integer(konum[, 3])
+  tur <- xml2::xml_name(kod)
+  ac <- son == "\\n"
+  for (i in which(bit > bas)) {
+    aralik <- bas[i]:(bit[i] - 1L)
+    if (tur[i] == "code" || !all(ac[aralik])) {
+      ac[aralik] <- FALSE
+    } else {
+      # Eski çitte tırnaklı metnin kaçışları saklanır. Kayıtta dil veya
+      # serileştirme bilgisi yoksa diğer ayraçlar eski sözleşmeyi izler.
+      govde <- paste(satir[(bas[i] + 1L):bit[i]], collapse = "\\n")
+      alinti <- r"{("(?:[^"\\]++|\\.)*+"|'(?:[^'\\]++|\\.)*+')(*SKIP)(*F)|(?<!\\)\\n}"
+      govde <- gsub(alinti, "\n", govde, perl = TRUE)
+      satir[bas[i] + 1L] <- govde
+      if (bit[i] > bas[i] + 1L) {
+        kalan <- (bas[i] + 2L):bit[i]
+        satir[kalan] <- son[kalan - 1L] <- ""
+        ac[kalan - 1L] <- FALSE
       }
     }
   }
-  regmatches(metin, konum) <- list(parca)
-  metin
+  son[ac] <- "\n"
+  paste0(satir, c(son, ""), collapse = "")
 }
 
 #' AI Yanıtını Tek Kod Bloğuyla Dayanıklı Biçimde Ayrıştır
@@ -288,7 +297,8 @@ process_message_content <- function(content, type = "user") {
   }
   
   # İçeriği kod bloklarına göre böl
-  parts <- strsplit(content, "```", fixed = TRUE)[[1]]
+  # Satır ortasındaki ters tırnaklar kodun parçasıdır.
+  parts <- strsplit(content, "(?m)^ {0,3}```(?!`)", perl = TRUE)[[1]]
   html_parts <- list()
   has_code <- FALSE
   

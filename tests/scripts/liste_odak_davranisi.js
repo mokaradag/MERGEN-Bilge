@@ -5,7 +5,7 @@
   const alan = document.createElement('div');
   alan.id = 'ornek-akis';
   document.body.append(alan);
-  try {
+  function panoIceriginiDogrula() {
     alan.innerHTML = '<ol start="4"><li><p>İlk</p><ol><li>İç</li></ol></li>' +
       '<li value="8">Sekiz</li><li>Dokuz</li></ol><pre>  x = -1</pre>';
     const metin = window.extractMessageTextFromNode(alan);
@@ -31,6 +31,12 @@
     ornek.innerHTML = '<ol start="9"><li>Üst<ul><li>Alt</li></ul></li><li>Son<ol><li>İç</li></ol></li></ol>';
     const adimlar = window.extractMessageTextFromNode(ornek);
     denetle(adimlar.includes('9. Üst\n   - Alt') && adimlar.includes('10. Son\n    1. İç'), adimlar);
+    ornek.innerHTML = '<ul>\n<li>\n<p>Hizmet A</p>\n<p>Silme yetkisi yok.</p>\n' +
+      '<ol start="10"><li><p>Rapor</p><p>Yalnız görüntüle.</p></li></ol></li><li>Hizmet B</li></ul>';
+    const maddeler = window.extractMessageTextFromNode(ornek);
+    denetle(maddeler.includes('- Hizmet A\n\n  Silme yetkisi yok.\n\n  10. Rapor\n\n      Yalnız görüntüle.'),
+      maddeler);
+    denetle(maddeler.endsWith('\n- Hizmet B'), 'Sonraki madde üst listeden ayrıldı.');
     ornek.innerHTML = '<p>=düz</p><table><tr><td> =1+1</td><td>@ad</td><td>-12,5</td><td>+1e3</td><td>-1+2</td></tr></table>';
     const hucreler = window.extractMessageTextFromNode(ornek);
     denetle(hucreler.includes("=düz\n'=1+1\t'@ad\t-12,5\t+1e3\t'-1+2"), hucreler);
@@ -40,6 +46,9 @@
     denetle(!window.extractMessageTextFromNode(ornek).includes('print'), 'Görünmeyen kaynak kopyalandı.');
     ornek.querySelector('pre').textContent = 'print("\\n")';
     denetle(window.extractMessageTextFromNode(ornek) === kod, 'Özgün kod bozuldu.');
+  }
+
+  async function aracSonuclariniDogrula() {
     const arac = id => {
       const blok = document.createElement('div');
       blok.className = 'cc-tool-block';
@@ -67,11 +76,31 @@
     denetle(sonuclar[0].textContent === 'önce' && sonuclar[1].textContent === 'sonra', 'Sonuç başka mesaja yazıldı.');
     denetle(tumu.getAttribute('aria-expanded') === 'false' && tumu.title.endsWith('göster') &&
       sonuclar[2].classList.contains('cc-tool-result-hidden'), 'Yeni sonuç toplu görünümü bozdu.');
+    tumu.click();
+    const ilk = sonuclar[1];
+    ilk.closest('.cc-tool-block').querySelector('.cc-tool-header').click();
+    sonuclar[2].classList.add('cc-tool-result-pending');
+    await gonder('cc-stream-end', { target: alan.id });
+    const topluDurum = (acik, eylem, ikon) => {
+      denetle(tumu.getAttribute('aria-expanded') === String(acik) &&
+        tumu.title === 'Tüm araç sonuçlarını ' + eylem && tumu.getAttribute('aria-label') === tumu.title &&
+        tumu.querySelector('i').classList.contains(ikon) &&
+        ilk.classList.contains('cc-tool-result-hidden') !== acik, 'Toplu araç düğmesi kalan sonuçla uyuşmuyor.');
+    };
+    denetle(!sonuclar[2].isConnected, 'Bekleyen araç sonucu kaldırılmadı.');
+    topluDurum(false, 'göster', 'fa-eye-slash');
+    tumu.click();
+    topluDurum(true, 'gizle', 'fa-eye');
     alan.replaceChildren();
     await gonder('cc-stream-chunk', { target: alan.id, chunkType: 'tool_use', toolName: 'Read', toolId: 'tek' });
     alan.querySelector('.cc-tool-toggle-all').focus();
     await gonder('cc-stream-end', { target: alan.id });
     denetle(document.activeElement === alan.querySelector('.cc-shell-visibility-toggle'), 'Akışta odak kayboldu.');
+  }
+
+  try {
+    panoIceriginiDogrula();
+    await aracSonuclariniDogrula();
     alan.innerHTML = '<details class="ccs-row-more" open><summary>Menü</summary><button>Sil</button></details>';
     const sil = alan.querySelector('button');
     sil.focus();

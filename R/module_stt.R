@@ -146,6 +146,7 @@ sttServer <- function(id, parent_session, settings) {
       rv$pending_stt_chunks <- 0L
       rv$completed_stt_chunks <- list()
       rv$accept_after_pending <- FALSE
+      rv$accept_failed <- FALSE
       rv$onay <- NULL
       rv$duraklama <- NULL
       rv$expect_final_chunk <- FALSE
@@ -206,13 +207,13 @@ sttServer <- function(id, parent_session, settings) {
     }
 
     finish_accept <- function(hata = FALSE) shiny::withReactiveDomain(session, {
-      if (!isTRUE(isolate(rv$accept_after_pending))) return(invisible(NULL))
-      # Önceki parçanın hatası son parçanın jetonunu tüketemez.
+      # Gönder'e basılmadan önceki kayıplar da ilk onayı durdurur.
       if (hata) rv$accept_failed <- TRUE
+      if (!isTRUE(isolate(rv$accept_after_pending))) return(invisible(NULL))
       if (!is.null(isolate(rv$onay)) || isolate(rv$pending_stt_chunks) > 0L) return(invisible(NULL))
       rv$duraklama <- NULL
       if (isTRUE(isolate(rv$accept_failed))) {
-        rv$accept_after_pending <- rv$expect_final_chunk <- FALSE
+        rv$accept_failed <- rv$accept_after_pending <- rv$expect_final_chunk <- FALSE
         rv$onay <- NULL
         shinyjs::enable("accept_btn")
         updateActionButton(session, "accept_btn", label = "Metni gönder", icon = icon("check"))
@@ -382,7 +383,8 @@ sttServer <- function(id, parent_session, settings) {
     })
 
     duraklat <- function(jeton = NULL) {
-      rv$duraklama <- jeton
+      # İstemcide aynı anda en fazla üç kayıt okunabilir. Her jeton tek kullanımlıktır.
+      rv$duraklama <- utils::tail(c(rv$duraklama, jeton), 3L)
       rv$is_recording <- FALSE
       rv$accept_chunks <- FALSE
       updateActionButton(session, "toggle_record_btn", label = "Devam et", icon = icon("microphone"))
@@ -432,18 +434,27 @@ sttServer <- function(id, parent_session, settings) {
         rv$last_pushed_value <- edited_text
         rv$last_push_time <- Sys.time()
 
-        rv$duraklama <- NULL
         rv$is_recording <- TRUE
         rv$accept_chunks <- TRUE # Kilidi aç
 
         updateActionButton(session, "toggle_record_btn", label = "Durdur", icon = icon("stop"))
         shinyjs::runjs(sprintf("$('#%s').removeClass('paused').addClass('recording');", ns("toggle_record_btn")))
-        shinyjs::runjs(sprintf("$('#%s').text('Dinleniyor').removeClass('paused').addClass('recording');", ns("stt_status")))
+        shinyjs::runjs(sprintf("$('#%s').text('Mikrofon açılıyor').removeClass('paused').addClass('recording');", ns("stt_status")))
         shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').removeClass('paused-mode');"))
         if (mikrofon_bekliyor) mikrofonu_baslat() else
           shinyjs::runjs(sprintf("window.STT_Client.startRecording('%s');", id))
       }
     })
+
+    duraklama_paketi <- function(paket) {
+      is.list(paket) && is.character(paket$token) && length(paket$token) == 1L &&
+        paket$token %in% rv$duraklama
+    }
+    duraklamayi_tuket <- function(jeton) {
+      kalan <- setdiff(rv$duraklama, jeton)
+      rv$duraklama <- if (length(kalan)) kalan else NULL
+      if (!length(kalan) && is.null(rv$onay)) rv$expect_final_chunk <- FALSE
+    }
 
     observeEvent(input$audio_chunk, {
       req(input$audio_chunk)
@@ -457,7 +468,7 @@ sttServer <- function(id, parent_session, settings) {
       # Onaydan önce yola çıkmış tek düz paket, jetonlu son paketi tüketemez.
       paket <- input$audio_chunk
       # Önceki kodlama sürerken durdurulan kayıt kendi tek kullanımlık jetonuyla gelir.
-      durdu <- is.list(paket) && !is.null(rv$duraklama) && identical(paket$token, rv$duraklama)
+      durdu <- duraklama_paketi(paket)
       son <- is.list(paket) && !durdu
       if (son) {
         if (!isTRUE(rv$accept_after_pending) || is.null(rv$onay) || !identical(paket$token, rv$onay)) return(NULL)
@@ -506,6 +517,7 @@ sttServer <- function(id, parent_session, settings) {
       if (!is.finite(max_chunk_mb) || max_chunk_mb <= 0) max_chunk_mb <- 8
       chunk_bytes <- nchar(chunk_b64, type = "bytes")
       if (is.na(chunk_bytes) || chunk_bytes > max_chunk_mb * 1024 * 1024) {
+        rv$accept_failed <- TRUE
         cat("[STT] Parça boyut sınırını aştı; atlandı.\n")
         showNotification(
           "Ses parçası çok büyük olduğu için işlenmedi; konuşmanın bir bölümü eksik olabilir.",
@@ -518,6 +530,7 @@ sttServer <- function(id, parent_session, settings) {
       max_pending <- suppressWarnings(as.integer(Sys.getenv("MERGEN_STT_MAX_PENDING_CHUNKS", "6")))
       if (is.na(max_pending) || max_pending <= 0L) max_pending <- 6L
       if (isolate(rv$pending_stt_chunks) >= max_pending) {
+        rv$accept_failed <- TRUE
         cat("[STT] Uçuştaki parça sınırına ulaşıldı; parça atlandı.\n")
         showNotification(
           "Ses işleme kuyruğu dolu; bir parça atlandı ve metne eklenmedi.",
@@ -532,9 +545,10 @@ sttServer <- function(id, parent_session, settings) {
       # dolu) erken dönerken bütçe zaten harcanmış oluyor, kayıtçının hemen
       # ardından gönderdiği GEÇERLİ final parça reddediliyor ve konuşmanın son
       # bölümü kayboluyordu.
-      rv$expect_final_chunk <- FALSE
-      if (son || durdu) rv$duraklama <- NULL
-      if (son) rv$onay <- NULL
+      if (!durdu) rv$expect_final_chunk <- FALSE
+      if (durdu) duraklamayi_tuket(paket$token)
+      if (son) rv$onay <- rv$duraklama <- NULL
+      if (is.list(paket) && identical(paket$ok, FALSE)) rv$accept_failed <- TRUE
 
       dispatch_gen <- isolate(rv$transcribe_gen)
       is_iptal_dosyasi <- iptal_dosyasi(kimlik_donemi)
@@ -625,7 +639,6 @@ sttServer <- function(id, parent_session, settings) {
           flush_completed_stt_chunks()
 
           rv$pending_stt_chunks <- max(0L, isolate(rv$pending_stt_chunks) - 1L)
-          # İşçi dönüştürme veya HTTP hatasında da boş metin döndürebilir.
           finish_accept(hata = son && !nzchar(trimws(clean_text)))
         }
         invisible(NULL)
@@ -649,7 +662,10 @@ sttServer <- function(id, parent_session, settings) {
     # Sessizlikte parça gelmez. Yalnız aynı onayın açık bitiş bildirimi geçerlidir.
     observeEvent(input$audio_final, {
       sonuc <- input$audio_final
-      if (isTRUE(rv$accept_after_pending) && is.list(sonuc) && !is.null(rv$onay) && identical(sonuc$token, rv$onay)) {
+      if (duraklama_paketi(sonuc)) {
+        duraklamayi_tuket(sonuc$token)
+        if (!isTRUE(sonuc$ok)) rv$accept_failed <- TRUE
+      } else if (isTRUE(rv$accept_after_pending) && is.list(sonuc) && !is.null(rv$onay) && identical(sonuc$token, rv$onay)) {
         rv$onay <- NULL
         rv$expect_final_chunk <- FALSE
         finish_accept(hata = !isTRUE(sonuc$ok))
@@ -664,7 +680,6 @@ sttServer <- function(id, parent_session, settings) {
         return(invisible(NULL))
       }
       mikrofon_bekliyor <<- FALSE
-      rv$accept_failed <- FALSE
       kabul_jetonu <- paste(stt_acilis_jetonu, as.integer(input$accept_btn)[1], sep = "-")
       accepted_text <- as.character(isolate(input$transcribed_text) %||% "")[1]
       if (is.na(accepted_text)) accepted_text <- ""

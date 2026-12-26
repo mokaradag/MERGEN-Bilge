@@ -48,28 +48,26 @@ test_that("kaynak manifestinde runtime kilit dosyası zorunlu gruptadır", {
   expect_true("R/helpers_claude_code_codex_runtime_lock.R" %in% env$source_manifest_runtime_paths)
 })
 
-test_that("kira dosyası silinemezse bile worker alanı temizlenerek kalıcı kilit önlenir", {
+test_that("terminalde silinemeyen kira taşınır, iki işlem de reddedilirse kanıt korunur", {
   env <- .yukle_kilit_ortami()
   kok <- tempfile("kira-serbest-")
   dir.create(kok, recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(kok, recursive = TRUE, force = TRUE), add = TRUE)
 
-  kira_yolu <- file.path(kok, "active-run-ozet.lease")
+  dir.create(file.path(kok, "metadata"))
+  kira_yolu <- file.path(kok, "metadata", "active-run-ozet.lease")
   expect_true(env$cc_bind_runtime_lease(kira_yolu, summary = TRUE))
   expect_false(env$cc_runtime_lease_reclaimable(kira_yolu, stale_sec = 3600))
 
-  # unlink başarısız olduğunda worker satırının silinip devralınabilir hale gelmesini doğrula
-  eski_unlink <- base::unlink
   env$unlink <- function(...) 1L
-  env$cc_release_runtime_lease(kira_yolu)
-  rm("unlink", envir = env)
-
-  expect_true(file.exists(kira_yolu))
-  satirlar <- readLines(kira_yolu, warn = FALSE)
-  expect_false(any(grepl("^worker=", satirlar)))
-  Sys.setFileTime(kira_yolu, Sys.time() - 7200)
-  expect_true(env$cc_runtime_lease_reclaimable(kira_yolu, stale_sec = 60))
-  eski_unlink(kira_yolu, force = TRUE)
+  env$file.rename <- function(...) FALSE
+  expect_false(env$cc_release_runtime_lease(kira_yolu))
+  expect_true(any(startsWith(readLines(kira_yolu), "worker=")))
+  rm("file.rename", envir = env)
+  expect_true(env$cc_release_runtime_lease(kira_yolu))
+  expect_false(file.exists(kira_yolu))
+  expect_false(env$cc_touch_runtime_lease(kira_yolu))
+  expect_false(env$cc_runtime_has_foreign_lease(kok, "takip"))
 })
 
 test_that("kısmi silme başarısızlığında benimsenmemiş runtime sahiplik ve kira kayıtlarını korur", {
@@ -101,6 +99,10 @@ test_that("kısmi silme başarısızlığında benimsenmemiş runtime sahiplik v
     0L
   }
 
+  env$file.remove <- function(yol) {
+    if (identical(yol, rt_kok)) return(FALSE)
+    base::file.remove(yol)
+  }
   sonuc <- env$cc_discard_unadopted_runtime(rt_kok, istek_id)
   expect_false(isTRUE(sonuc))
   expect_true(dir.exists(rt_kok))

@@ -128,13 +128,26 @@ claudeCodeSessionsServer <- function(id,
                 !identical(aday, .cc_db_session_candidates(conn, uid, arama, model, sabitle = TRUE))) {
               return(FALSE)
             }
-            cc_db_list_sessions(
+            sayfa <- cc_db_list_sessions(
               user_id = uid, limit = sinir, query = arama,
               status = if (tum_gorunumu || (!sayac && arsiv_gorunumu)) NULL else durum,
               include_deleted = tum_gorunumu || arsiv_gorunumu, only_deleted = arsiv_gorunumu,
               model = model, sort = sirala, conn = conn, eligible_session_ids = uygun$ids,
               with_counts = sayac
             )
+            if (gecici || !ncol(sayfa)) return(sayfa)
+            if (sayac && nrow(sayfa) && sayfa$AdaySayisi[1] != nrow(aday)) return(FALSE)
+            # Yalnız gösterilecek etkin kayıtları, işçiye giden aynı yol ve kimlikle eşleştir.
+            gorunen <- sayfa$IsDeleted == 0
+            if (sayac) gorunen <- gorunen & sayfa$Eslesme == 1L
+            if (!any(gorunen)) return(sayfa)
+            satir <- sayfa[which(gorunen), names(denetim), drop = FALSE]
+            satir$ClaudeSessionRecordID <- as.character(satir$ClaudeSessionRecordID)
+            sira <- match(satir$ClaudeSessionRecordID, denetim$ClaudeSessionRecordID)
+            if (anyNA(sira) || !all(vapply(names(denetim), function(ad) {
+              identical(satir[[ad]], denetim[[ad]][sira])
+            }, logical(1)))) return(FALSE)
+            sayfa
           }
           # Geçmiş tek salt okunur sorgudur. Devam kanıtı yalnız işlemden yayımlanır.
           if (gecici) listeyi_oku(NULL) else with_db_transaction(listeyi_oku)
@@ -436,7 +449,7 @@ claudeCodeSessionsServer <- function(id,
               ns("detail_resume"),
               label = tagList(
                 icon(if (isTRUE(plan$resume$ok)) "play" else "history"),
-                span(if (isTRUE(plan$resume$ok)) "Devam Et" else if (isTRUE(rv$checking)) "Yükle" else "Geçmişi Yükle")
+                span(if (isTRUE(plan$resume$ok)) "Devam Et" else "Geçmişi Yükle")
               ),
               class = "btn-modern btn-primary"
             )
@@ -469,6 +482,10 @@ claudeCodeSessionsServer <- function(id,
 
       kimlik <- resolve_user()
       if (!isTRUE(kimlik$ok) || !identical(rv$owner_id, kimlik$user_id)) return(invisible(FALSE))
+      if (isTRUE(rv$checking) && !record_id %in% dogrulama$ClaudeSessionRecordID) {
+        showNotification(paste("Şu anda yalnızca geçmiş yükleniyor.",
+          "Projeyi açmak için doğrulama bitince Oturumlar listesinden tekrar yükleyin."), type = "message")
+      }
       basarili <- isTRUE(workbench$load_persisted_session(record_id, verified_network = dogrulama))
 
       if (basarili && !is.null(parent_session)) {

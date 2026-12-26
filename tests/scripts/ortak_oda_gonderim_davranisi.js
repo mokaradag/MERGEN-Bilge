@@ -256,6 +256,10 @@ onay(istekler.at(-1), true);
 queueMicrotask(() => {
   assert.deepEqual(secim, [1, 3, 'backward']);
   girdi.value = 'A';
+  const once = istekler.length;
+  yaz.click();
+  assert.equal(istekler.length, once, 'Başka bir kabul ilk teslimin belirsizliğini gidermez');
+  window.confirm = () => true;
   yaz.click();
   girdi.selectionStart = 1;
   let bitir;
@@ -273,8 +277,49 @@ queueMicrotask(() => {
   girdi.value = 'A仮名';
   bitir();
   assert.equal(girdi.value, '仮名');
+  belirsizTeslimler();
   baglantiHatasi();
 });
+function belirsizTeslimler() {
+  const gonder = metin => {
+    girdi.value = metin;
+    yz.click();
+    return istekler.at(-1);
+  };
+  const beklet = metin => {
+    const adet = istekler.length;
+    gonder(metin);
+    assert.equal(istekler.length, adet, metin + ' için tekrar onayı atlandı');
+  };
+  window.confirm = () => false;
+  const ilk = gonder('Birinci rapor');
+  onay(ilk, false, true);
+  const ikinci = gonder('İkinci rapor');
+  onay(ikinci, false, true);
+  const ucuncu = gonder('Üçüncü rapor');
+  assert.equal(ucuncu.onceki, undefined);
+  onay(ucuncu, false);
+  assert.equal(girdi._ooBekleyen.nonce, ikinci.nonce);
+  beklet('Birinci rapor');
+  beklet(' İkinci rapor ek');
+  const dorduncu = gonder('Dördüncü rapor');
+  olay('shiny:disconnected.ortakOturum', girdi);
+  const besinci = gonder('Beşinci rapor');
+  onay(dorduncu, false);
+  assert.equal(girdi._ooBekleyen.nonce, besinci.nonce, 'Geç ret son gönderimi bozdu');
+  onay(besinci, true);
+  assert.equal(girdi.value, '');
+  beklet('İkinci rapor');
+  const yeni = gonder('Dördüncü rapor');
+  assert.notEqual(yeni.nonce, besinci.nonce, 'Kesin ret tekrar onayı istememeli');
+  onay(yeni, false);
+  oda.dataset.ooOda = '25';
+  const farkliOda = gonder('Birinci rapor');
+  assert.equal(farkliOda.oda, '25');
+  onay(ikinci, true);
+  assert.equal(girdi.value, 'Birinci rapor', 'Diğer odanın geç onayı taslağı değiştirdi');
+  onay(farkliOda, true);
+}
 function baglantiHatasi() {
   girdi.value = 'Son';
   Shiny.setInputValue = () => { throw Error('bağlantı'); };

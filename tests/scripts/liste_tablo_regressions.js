@@ -74,6 +74,17 @@ assert.equal(onizleme('**Önemli**\n| A | B |\n|---|---|\n| 1 | |\n## Son'),
 assert.equal(onizleme('**Özet**\n| A | B |\n|---|---|\n| 1 | 2 |\n[GÖRSEL:a] Son'),
   'Özet\nA · B · 1 · 2\nGörsel: Son');
 
+const tablo = '| A | B |\n|---|---|\n| 1 | 2 |';
+const ornek = 'Örnek: `başlangıç\n**ham**\nson`.';
+assert.equal(onizleme(ornek + '\n\n' + tablo), 'Örnek: başlangıç\n**ham**\nson.\n\nA · B · 1 · 2');
+assert.equal(onizleme(tablo + '\n' + ornek), 'A · B · 1 · 2\nÖrnek: başlangıç\n**ham**\nson.');
+const kodTablosu = '`örnek\n' + tablo + '\nson`';
+assert.equal(onizleme(kodTablosu), kodTablosu);
+for (const satir of ['| 1', '| 1 |', '| 1 | 2 | 3 |', '| 1 ||']) {
+  const eksik = '| A | B |\n|---|---|\n' + satir + '\n| 3 | 4 |';
+  assert.equal(onizleme(eksik), eksik, 'Uyumsuz satırda sütunlar kaymamalı');
+}
+
 // Bir listenin gecikmesi diğer sekmenin süzgecini iptal etmez.
 const zamanlar = new Set();
 const sorgular = {};

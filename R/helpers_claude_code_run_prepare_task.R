@@ -35,7 +35,7 @@ cc_run_prepare_worker_globals <- function(refresh = FALSE,
     "cc_claim_runtime_ownership", "cc_runtime_handoff_eligible",
     "cc_runtime_ownership_is",
     "cc_acquire_reused_runtime_lease",
-    "cc_discard_unadopted_runtime",
+    "cc_discard_unadopted_runtime", "cc_runtime_journal_matches", "cc_runtime_unlink_stepwise",
     "cc_runtime_request_lease",
     "cc_reserve_fresh_runtime",
     "cc_runtime_has_foreign_lease",
@@ -238,30 +238,11 @@ cc_discard_unadopted_runtime <- function(root, request_id) {
         cc_path_is_reparse_link(cc_runtime_owner_file(root)) || !cc_runtime_ownership_is(root, request_id)) return(FALSE)
     files <- list.files(metadata, all.files = TRUE)
     if (!"." %in% files || any(grepl("^active-run-.*[.]lease$", files))) return(FALSE)
-    # Veri silinmeden sahiplik ve yeniden deneme günlüğü kaybolmamalı.
-    adlar <- list.files(root, all.files = TRUE, no.. = TRUE)
-    if (!"metadata" %in% adlar) return(FALSE)
-    icerik <- file.path(root, setdiff(adlar, "metadata"))
-    for (yol in icerik) {
-      if (!cc_runtime_cleanup_lock_heartbeat()) return(FALSE)
-      if (unlink(yol, recursive = TRUE, force = TRUE, expand = FALSE) != 0L) {
-        # Ana süreç günlüğü taşıyamadıysa işçi aynı işareti kilit altında bırakır.
-        kira <- cc_runtime_request_lease(root, request_id)
-        gunluk <- paste0(kira, ".rds")
-        if (!file.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
-            cc_runtime_cleanup_lock_heartbeat() && cc_runtime_ownership_is(root, request_id)) {
-          try(saveRDS(kira, gunluk), silent = TRUE)
-        }
-        return(FALSE)
-      }
-    }
-    if (!cc_runtime_cleanup_lock_heartbeat() || !cc_runtime_ownership_is(root, request_id)) return(FALSE)
+    if (!isTRUE(try(cc_runtime_journal_matches(root, request_id, files), silent = TRUE))) return(FALSE)
+    if (isTRUE(try(cc_runtime_unlink_stepwise(root, sahip = request_id), silent = TRUE))) return(TRUE)
     kira <- cc_runtime_request_lease(root, request_id)
     gunluk <- paste0(kira, ".rds")
-    durum <- unlink(root, recursive = TRUE, force = TRUE, expand = FALSE)
-    if (identical(as.integer(durum)[1], 0L) && !isTRUE(dir.exists(root))) return(TRUE)
-    # Kök dizin açık tanıtıcı/izin nedeniyle kaldıysa özyinelemeli unlink
-    # metadata/runtime-owner ve yeniden deneme günlüğünü önce silmiş olabilir.
+    # Son adımda açık tanıtıcı nedeniyle kök kalırsa sahiplik silinmiş olabilir.
     # Kilit bırakılmadan sahiplik ve günlük güvenli biçimde geri konur.
     if (isTRUE(dir.exists(root)) && !cc_path_is_reparse_link(root) &&
         cc_runtime_cleanup_lock_heartbeat()) {
@@ -451,7 +432,9 @@ cc_prepare_run_workspace <- function(request) {
       request_id = request$request_id,
       explicit_files = request$explicit_files,
       # Doğrudan projede de belgeler CLI bitene kadar aynı kira altında kalır.
-      support_base_dir = if (!is.null(ayirma_hatasi)) stop(ayirma_hatasi) else
+      support_base_dir = if (!is.null(ayirma_hatasi)) {
+        stop("Belge metni için korumalı çalışma alanı ayrılamadı. Lütfen yeniden deneyin.", call. = FALSE)
+      } else
         if (is.list(layout)) layout$document_support else if (nzchar(runtime_lease))
         file.path(dirname(dirname(runtime_lease)), "document_support") else NULL,
       limits = limits

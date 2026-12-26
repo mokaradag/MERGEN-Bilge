@@ -23,21 +23,19 @@ cc_release_runtime_lease <- function(runtime_lease = NULL) {
   }
 
   for (deneme in 1:3) {
-    silindi <- try(unlink(lease, force = TRUE), silent = TRUE)
+    silindi <- try(unlink(lease, force = TRUE, expand = FALSE), silent = TRUE)
     if (!inherits(silindi, "try-error") && !isTRUE(file.exists(lease))) {
       return(invisible(TRUE))
     }
   }
 
-  # Bırakma çağrısı yalnız çalıştırma/özet bittiğinde gelir. Geçici paylaşım
-  # hatası nedeniyle dosya silinemediyse, canlı sunucu PID'sine bağlı `worker=`
-  # işareti emekliye ayrılır ki kira kalıcı kilide dönüşmesin.
-  if (isTRUE(file.exists(lease))) {
-    satirlar <- .cc_read_runtime_lease(lease)
-    if (!is.null(satirlar) && any(grepl("^worker=", satirlar))) {
-      .cc_write_runtime_lease(lease, satirlar[!grepl("^worker=", satirlar)])
+  # Terminalde silme başarısızsa aynı dizinde atomik olarak emekliye ayır.
+  # Taşıma da reddedilirse etkin kira kanıtını değiştirmeden koru.
+  if (isTRUE(fs::file_info(lease, follow = FALSE, fail = FALSE)$type == "file")) {
+    gecici <- tempfile(pattern = basename(lease), tmpdir = dirname(lease), fileext = ".tmp")
+    if (isTRUE(suppressWarnings(file.rename(lease, gecici)))) {
+      try(unlink(gecici, force = TRUE, expand = FALSE), silent = TRUE)
     }
-    try(unlink(lease, force = TRUE), silent = TRUE)
   }
 
   invisible(!isTRUE(file.exists(lease)))
@@ -89,7 +87,7 @@ cc_bind_runtime_lease <- function(lease, process = NULL, preparing = FALSE, summ
 #  - yalnız uzun ömürlü sunucu süreci canlı (bu süreç ya da işçinin ebeveyni):
 #    tazeleme yetim eşiği boyunca kesildiyse terk edilmiş sayılır
 #  - tüm süreçler kanıtlı ölü: kısa devir penceresi yeter
-#  - eski/uzak/okunamayan kira: yalnız yetim eşiğinden sonra
+#  - uzak, okunamayan veya çelişkili kira: asla
 cc_runtime_lease_reclaimable <- function(lease, stale_sec = 60,
                                           orphan_sec = cc_runtime_limit("runtime_lease_orphan_sec", 86400)) {
   mtime <- tryCatch(file.info(lease)$mtime[1], error = function(e) NA)
@@ -104,7 +102,10 @@ cc_runtime_lease_reclaimable <- function(lease, stale_sec = 60,
   orphan_sec <- suppressWarnings(as.numeric(orphan_sec)[1])
   if (!length(orphan_sec) || !is.finite(orphan_sec) || orphan_sec <= 0) orphan_sec <- Inf
   yetim <- is.finite(age) && age > orphan_sec
-  if (length(host) != 1L || !length(pids)) return(yetim)
+  if (length(host) != 1L || !nzchar(host) || !length(pids) ||
+      any(!grepl("^(host|pid|server|worker)=", lines))) return(FALSE)
+  roller <- lines[startsWith(lines, "server=") | startsWith(lines, "worker=")]
+  if (!all(sub("^[^=]+=", "pid=", roller) %in% kimlikler)) return(FALSE)
   durum <- vapply(pids, function(pid) {
     v <- mergen_pid_status(pid, host, since = mtime)
     if (isTRUE(v)) 1L else if (identical(v, FALSE)) 0L else NA_integer_
@@ -117,7 +118,8 @@ cc_runtime_lease_reclaimable <- function(lease, stale_sec = 60,
   worker <- worker[!is.na(worker)]
   if (any(pids %in% worker & durum %in% 1L)) return(FALSE)
   if (any(durum %in% 1L & !pids %in% sunucu)) return(FALSE)
-  if (any(durum %in% 1L) || anyNA(durum)) return(yetim)
+  if (anyNA(durum)) return(FALSE)
+  if (any(durum %in% 1L)) return(yetim)
   is.finite(age) && age > stale_sec
 }
 
@@ -128,22 +130,21 @@ cc_runtime_has_foreign_lease <- function(runtime_dir, request_id, devral = FALSE
   if (!isTRUE(dir.exists(metadata))) return(FALSE)
   girdiler <- tryCatch(list.files(metadata, all.files = TRUE, no.. = FALSE),
                        error = function(e) character())
-  if (!"." %in% girdiler) return(TRUE)
+  if (!"." %in% girdiler || any(grepl("[.]lease[.]rds$", girdiler))) return(TRUE)
   leases <- file.path(metadata, grep("^active-run-.*\\.lease$", girdiler, value = TRUE))
   own <- paste0("active-run-", gsub("[^A-Za-z0-9_.-]", "_", request_id), ".lease")
-  leases <- leases[basename(leases) != own]
+  if (nzchar(request_id)) leases <- leases[basename(leases) != own]
   if (!length(leases)) return(FALSE)
-  if (!isTRUE(all(fs::file_info(leases, follow = FALSE, fail = FALSE)$type == "file")) ||
-      !all(vapply(leases, cc_runtime_lease_reclaimable, logical(1), orphan_sec = Inf))) return(TRUE)
-  if (!devral) return(FALSE)
-
-  # Devir kilidi altında yalnız kanıtlı ölü önceki sahibin kirası bırakılır.
+  if (length(leases) != 1L || !isTRUE(fs::file_info(leases, follow = FALSE, fail = FALSE)$type == "file") ||
+      !cc_runtime_lease_reclaimable(leases, orphan_sec = Inf)) return(TRUE)
+  # Listeleme ve devir aynı sahiplik kanıtını ister. Yalnız kilitli devir yazar.
   owner <- cc_runtime_owner_file(runtime_dir)
   if (!isTRUE(fs::file_info(owner, follow = FALSE, fail = FALSE)$type == "file")) return(TRUE)
   sahip <- .cc_read_runtime_lease(owner)
-  if (length(sahip) != 1L || !nzchar(sahip) || length(leases) != 1L ||
-      basename(leases) != paste0("active-run-", gsub("[^A-Za-z0-9_.-]", "_", sahip), ".lease") ||
-      !cc_runtime_cleanup_lock_heartbeat()) return(TRUE)
+  if (length(sahip) != 1L || is.na(sahip) || !nzchar(sahip) ||
+      basename(leases) != paste0("active-run-", gsub("[^A-Za-z0-9_.-]", "_", sahip), ".lease")) return(TRUE)
+  if (!devral) return(FALSE)
+  if (!cc_runtime_cleanup_lock_heartbeat()) return(TRUE)
   unlink(leases, expand = FALSE) != 0L || file.exists(leases)
 }
 
@@ -208,6 +209,30 @@ cc_runtime_cleanup_lock_heartbeat <- function() {
   invisible(isTRUE(sonuc))
 }
 
+# Günlük bir yetki belgesi değildir. Yalnız bu isteğin kaydettiği tek yol
+# kabul edilir. Çalışma dizininden gelen bir R nesnesini geri yüklemeyiz.
+cc_runtime_journal_matches <- function(root, sahip, adlar) {
+  gunlukler <- grep("[.]lease[.]rds$", adlar, value = TRUE)
+  if (!length(gunlukler)) return(TRUE)
+  kira <- cc_runtime_request_lease(root, sahip)
+  gunluk <- paste0(kira, ".rds")
+  if (!identical(gunlukler, basename(gunluk)) ||
+      !identical(basename(root), .cc_runtime_workdir_token(sahip)) ||
+      !isTRUE(fs::file_info(gunluk, follow = FALSE, fail = FALSE)$type == "file") ||
+      cc_path_is_reparse_link(gunluk)) return(FALSE)
+  # saveRDS hem sıkıştırılmış dosyaya hem açık ikili bağlantıya yazabilir.
+  bag <- gzfile(gunluk, "rb")
+  on.exit(close(bag))
+  beklenen <- serialize(kira, NULL)
+  kayit <- readBin(bag, raw(), n = length(beklenen) + 1L)
+  if (identical(kayit, beklenen)) return(TRUE)
+  if (.Platform$OS.type != "windows") return(FALSE)
+  # dirname() ayraçları dönüştürebilir. İlk kayıtta ana sürecin kökü kullanılır.
+  ilk <- file.path(cc_runtime_base_dir(), basename(dirname(root)), basename(root))
+  identical(kayit, serialize(cc_runtime_request_lease(ilk, sahip), NULL)) ||
+    identical(kayit, serialize(chartr("\\", "/", kira), NULL))
+}
+
 #' Bir dizini ADIM ADIM sil; her adımda kira tazelenir ve sahiplik doğrulanır
 #'
 #' Tek bir `unlink(recursive = TRUE)` çağrısı büyük/yavaş bir UNC çalışma alanında
@@ -225,21 +250,45 @@ cc_runtime_unlink_stepwise <- function(dizin, derinlik = 32L, sahip = NULL) {
   # dolduğunda kalan ağacı topluca silmek de güvenli değildir.
   tur <- fs::file_info(yol, follow = FALSE, fail = FALSE)$type
   if (is.na(tur) || tur != "directory" || (windows && cc_path_is_reparse_link(yol))) return(invisible(FALSE))
+  # libuv dizin girdisinde tüm reparse türlerini bağlantı sayar. Tek başına
+  # lstat bilinmeyen reparse türünü normal dosya olarak bildirebilir.
+  if (windows && derinlik == 32L) {
+    if (numeric_version(getNamespaceVersion("fs")) < "1.6.5") return(invisible(FALSE))
+    metadata <- file.path(yol, "metadata")
+    for (kok in c(dirname(dirname(yol)), dirname(yol), yol, metadata)) {
+      if (!basename(kok) %in% basename(fs::dir_ls(dirname(kok), all = TRUE, type = "directory")))
+        return(invisible(FALSE))
+    }
+    # Veri silinmeden önce sahiplik ve kira dosyaları da doğrulanmalıdır.
+    kanit <- list.files(metadata, all.files = TRUE, pattern = "^(runtime-owner|active-run-.*[.]lease([.]rds)?)$")
+    dosyalar <- basename(fs::dir_ls(metadata, all = TRUE, type = "file"))
+    if (!"runtime-owner" %in% kanit || !all(kanit %in% dosyalar)) return(invisible(FALSE))
+  }
   adlar <- list.files(yol, all.files = TRUE)
   if (!"." %in% adlar) return(invisible(FALSE))
   adlar <- setdiff(adlar, c(".", ".."))
+  if (windows) {
+    normal <- fs::dir_ls(yol, all = TRUE, type = c("file", "directory"))
+    if (!setequal(adlar, basename(normal))) return(invisible(FALSE))
+  }
   # Önce veri, sonra kira, en son sahiplik. Yarım kalan veri yeniden sınanabilir.
   sira <- if (derinlik == 32L) order(adlar == "metadata") else
     order(adlar == "runtime-owner", grepl("^active-run-.*[.]lease$", adlar))
   cocuklar <- if (length(adlar)) file.path(yol, adlar[sira])
-  if (derinlik == 32L && !is.null(sahip) && !cc_runtime_ownership_is(yol, sahip)) return(invisible(FALSE))
+  if (derinlik == 32L && !is.null(sahip) &&
+      !identical(.cc_read_runtime_lease(cc_runtime_owner_file(yol)), sahip)) return(invisible(FALSE))
   for (cocuk in cocuklar) {
     if (!isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
-    tur <- fs::file_info(cocuk, follow = FALSE, fail = FALSE)$type
+    bilgi <- fs::file_info(cocuk, follow = FALSE, fail = FALSE)
+    tur <- bilgi$type
     if (is.na(tur) || (windows && cc_path_is_reparse_link(cocuk))) return(invisible(FALSE))
     if (tur == "directory") {
       if (!isTRUE(cc_runtime_unlink_stepwise(cocuk, derinlik - 1L, sahip))) return(invisible(FALSE))
-    } else if (tur != "file" || unlink(cocuk, expand = FALSE) != 0L) return(invisible(FALSE))
+    } else {
+      # Salt okunur özniteliği yalnız tek bağlantılı sıradan dosyada kaldır.
+      zorla <- windows && isTRUE(bilgi$hard_links == 1)
+      if (tur != "file" || unlink(cocuk, force = zorla, expand = FALSE) != 0L) return(invisible(FALSE))
+    }
   }
   if (!isTRUE(cc_runtime_cleanup_lock_heartbeat()) ||
       !setequal(list.files(yol, all.files = TRUE), c(".", "..")) ||
@@ -298,8 +347,6 @@ cc_with_runtime_cleanup_lock <- function(runtime_dir, expr, fallback = NULL,
 #' @return Geri kazanılan çalışma alanı sayısı
 cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
                                              keep_paths = character(0)) {
-  # Windows bağlantı türlerinin tamamı taşınabilir lstat ile ayırt edilemez.
-  if (.Platform$OS.type == "windows") return(invisible(0L))
   kullanici_dizin <- cc_runtime_user_dir(user_id)
   if (!dir.exists(kullanici_dizin)) return(invisible(0L))
 
@@ -344,8 +391,7 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
       owner <- cc_runtime_owner_file(aday)
       sahip <- if (length(kiralar) == 1L && isTRUE(fs::file_info(owner, follow = FALSE)$type == "file"))
         .cc_read_runtime_lease(owner)
-      if (!"." %in% adlar || length(kiralar) != 1L || length(sahip) != 1L || !nzchar(sahip) ||
-          any(grepl("[.]lease[.]rds$", adlar))) {
+      if (!"." %in% adlar || length(kiralar) != 1L || length(sahip) != 1L || is.na(sahip) || !nzchar(sahip)) {
         FALSE
       } else {
         kira <- file.path(metadata, kiralar)
@@ -355,7 +401,8 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
           isTRUE(fs::file_info(kira, follow = FALSE)$type == "file") &&
           is.finite(yas) && yas >= esik &&
           cc_runtime_lease_reclaimable(kira, stale_sec = esik, orphan_sec = Inf) &&
-          cc_runtime_ownership_is(aday, sahip) && cc_runtime_unlink_stepwise(aday)
+          cc_runtime_journal_matches(aday, sahip, adlar) &&
+          cc_runtime_unlink_stepwise(aday, sahip = sahip)
       }
     }), error = function(e) FALSE)
 

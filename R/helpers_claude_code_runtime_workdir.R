@@ -149,18 +149,7 @@ mirror_directory_to_local_workspace <- function(source_dir,
   yol <- as.character(existing_runtime_workdir %||% "")[1]
   if (is.na(yol) || !nzchar(yol)) return(FALSE)
 
-  yol_slash <- gsub("\\", "/", yol, fixed = TRUE)
-
-  beklenen_kullanici_segmenti <- paste0("/claude_code_runtime/user_", user_id %||% "default", "/")
-  if (.Platform$OS.type == "windows") {
-    yol_slash <- tolower(enc2utf8(yol_slash))
-    beklenen_kullanici_segmenti <- tolower(enc2utf8(beklenen_kullanici_segmenti))
-  }
-  if (!grepl(beklenen_kullanici_segmenti, yol_slash, fixed = TRUE)) {
-    return(FALSE)
-  }
-
-  isTRUE(tryCatch(dir.exists(yol), error = function(e) FALSE))
+  isTRUE(tryCatch(cc_runtime_handoff_eligible(yol, user_id), error = function(e) FALSE))
 }
 
 .cc_runtime_prepare_result <- function(workdir,

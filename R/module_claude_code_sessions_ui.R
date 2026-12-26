@@ -501,7 +501,7 @@ ccs_session_detail_content <- function(record, resume_ok = FALSE, project_ok = F
   tagList(
     if (isTRUE(checking)) {
       div(class = "ccs-detail-note", icon("circle-info"),
-          tags$span("Geçmiş yüklenebilir. Devam için yükleme anındaki dizin doğrulaması kullanılır."))
+          tags$span("Dizinler doğrulanıyor. Şimdi yalnızca geçmişi yükleyebilirsiniz. Projeyi açmak için doğrulama bitince tekrar yükleyin."))
     } else if (isTRUE(resume_ok)) {
       div(
         class = "ccs-detail-note ccs-note-ok",
