@@ -247,9 +247,9 @@ claudeCodeServer <- function(id, current_user_id, settings_data = NULL,
 
       # Prompt giriş alanını yalnız sunucunun kabul ettiği komut hâlâ kutudaysa temizle
       shinyjs::runjs(sprintf(
-        "var el = document.getElementById('%s'); var kabul = %s; if(el && el.value === el._ccGonderilen && el.value.trim() === kabul){ el.value = ''; delete el._ccGonderilen; }",
+        "var el = document.getElementById('%s'); var kabul = %s; if(el && el.value === el._ccGonderilen && el.value === kabul){ el.value = ''; delete el._ccGonderilen; }",
         ns("prompt_input"),
-        as.character(jsonlite::toJSON(kullanici_prompt, auto_unbox = TRUE))
+        as.character(jsonlite::toJSON(prompt_from_js, auto_unbox = TRUE))
       ))
       shinyjs::disable("run_command")
       shinyjs::runjs(sprintf(

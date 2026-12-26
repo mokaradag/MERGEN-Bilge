@@ -220,8 +220,12 @@
     try {
       window.Shiny.addCustomMessageHandler('saveSettings', function (data) {
         if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+        var acilis = data.experience_mode_chosen === true;
+        if (acilis && !window.MergenModEkrani?.kayitGuncel(data)) return;
         var current = readSettingsObject() || {};
-        Object.keys(data).forEach(function (k) { current[k] = data[k]; });
+        Object.keys(data).forEach(function (k) {
+          if (k !== 'startup_timestamp') current[k] = data[k];
+        });
         var saved = writeSettingsObject(current);
         if (data.experience_mode_chosen === true && window.MergenModEkrani) {
           window.MergenModEkrani.kayitSonucu(saved, data);

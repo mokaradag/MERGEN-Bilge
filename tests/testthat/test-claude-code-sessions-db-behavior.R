@@ -630,3 +630,32 @@ testthat::test_that("eksik filtreler liste ve sayaç için koşul oluşturmaz", 
   }
   testthat::expect_length(.cc_db_sessions_search_where("İzmir", NA_character_)$params, 3L)
 })
+
+test_that("tek sorguda sekme sayısı, boş sekme ve kararlı sayfa aynı uygunluk kümesini kullanır", {
+  .ccs_with_test_db(function(conn) {
+    n <- 3000L
+    kayit <- data.frame(UserID = rep(7L, n), ClaudeCliSessionID = paste0("oturum", seq_len(n)),
+                        SessionTitle = "İş", ModelUsed = "m", Status = "completed",
+                        CreatedAt = "2026-01-01 09:00:00")
+    DBI::dbAppendTable(conn, "MB_ClaudeCode_Sessions", kayit)
+    expect_equal(nrow(.cc_db_session_candidates(conn, 7L, "İş", "m")), n)
+    expect_equal(nrow(.cc_db_session_candidates(conn, 8L, "İş", "m")), 0L)
+    expect_error(.cc_db_session_candidates(NULL, c(7, 8), NULL, NULL), "Geçersiz")
+    for (adet in c(2099L, 2100L, 2101L, n)) {
+      sayfa <- cc_db_list_sessions(7L, status = "resumable", limit = 3L, conn = conn,
+        query = "İş", model = "m", with_counts = TRUE, eligible_session_ids = seq_len(adet))
+      expect_equal(sayfa$ClaudeSessionRecordID, adet - 0:2)
+      expect_equal(sayfa$DevamEdilebilir, rep(adet, 3))
+      expect_true(all(sayfa$Eslesme == 1L))
+    }
+    bos <- cc_db_list_sessions(7L, status = "failed", limit = 1L, conn = conn,
+                                with_counts = TRUE, eligible_session_ids = integer())
+    expect_equal(bos$Eslesme, 0L)
+    expect_equal(bos$Tumu, n)
+    expect_equal(bos$DevamEdilebilir, 0L)
+    for (uid in list(NULL, NA, TRUE, "7.1", 7.1, c(7, 8), list(7))) {
+      expect_null(cc_db_count_sessions(uid, conn = conn))
+      expect_identical(nrow(cc_db_list_sessions(uid, conn = conn)), 0L)
+    }
+  })
+})

@@ -262,7 +262,7 @@
     var adim = kurulumAdimi();
     if (!adim) return;
     root.classList.add("akc-kurulum", "mb-lacivert-yuzey");
-    var kaydet = root.querySelector(".akc-devam--kisisel .action-label");
+    var kaydet = root.querySelector(".akc-devam--kisisel");
     if (kaydet) kaydet.textContent = "Devam";
     var etiket = root.querySelector(".akc-adim");
     if (etiket && adim.toplam > 1) {

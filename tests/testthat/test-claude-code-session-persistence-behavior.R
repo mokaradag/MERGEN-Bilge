@@ -359,12 +359,13 @@ test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
     mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"),
     mergen.claude_code_download_root = "/dl"
   )
-  for (ad in c("bounded_scan", "runtime_prepare")) {
+  for (ad in c("bounded_scan", "runtime_prepare", "runtime_lease")) {
     source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", ad, ".R")),
            encoding = "UTF-8", local = TRUE)
   }
   ortam <- environment()
   environment(cc_session_hydration_plan) <- ortam
+  environment(cc_session_runtime_ready) <- ortam
   kok <- file.path(cc_runtime_user_dir(7L), "run_oturum")
   dir.create(file.path(kok, "metadata"), recursive = TRUE)
   kayit <- .ccsp_fake_record(runtime_dir = kok)
@@ -373,6 +374,19 @@ test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
   expect_false(uygun(8L, function(p) TRUE)$resume$ok)
   expect_false(uygun(7L, function(p) identical(p, kok))$resume$ok)
   expect_false(uygun(7L, function(p) !identical(p, kok))$resume$ok)
+
+  expect_true(cc_session_runtime_ready(paste0(kok, "/"), 7L))
+  expect_false(cc_session_runtime_ready(paste0(kok, "/"), 8L))
+  expect_false(cc_session_runtime_ready("//sunucu/ortak/run_alan", 7L))
+  kira <- file.path(kok, "metadata", "active-run-yabanci.lease")
+  writeLines("etkin", kira)
+  expect_false(uygun(7L, function(p) TRUE)$resume$ok)
+  unlink(kira)
+  if (.Platform$OS.type != "windows") {
+    bag <- file.path(dirname(kok), "run_bag")
+    expect_true(file.symlink(kok, bag))
+    expect_false(cc_session_runtime_ready(paste0(bag, "/"), 7L))
+  }
 
   arac_html_args <- NULL
   indirme_args <- NULL

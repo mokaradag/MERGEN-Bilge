@@ -143,6 +143,7 @@
   }
 
   function cleanupTransient(reason) {
+    window.STT_Client?.stopAndCleanup?.();
     releaseMany(
       ['tts', 'ai_expert', 'stt', 'external_audio', 'tts_manual'],
       reason || 'cleanup'

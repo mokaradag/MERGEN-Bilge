@@ -691,6 +691,6 @@
   display: none !important;
 }
 
-#chat_content_container > .mergen-son-istem ~ * .mergen-alternatif-yanit {
+#chat_content_container > .mergen-son-istem ~ * .mergen-alternatif-yanit:not(.streaming-message *) {
   display: inline-flex !important;
 }

@@ -595,7 +595,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
       istanbul_gun()
       DT::datatable(
         mb_gecmis_tablosu(filtered_history(), simdi = Sys.time()),
-        colnames = c("Söyleşi Adı", "Tarih", "Soru", "Cevap", "Kısa tarih"),
+        colnames = c("Söyleşi Adı", "Tarih", "Soru", "Cevap", "Kısa tarih", "Zaman"),
         escape = TRUE,
         class = "mb-tablo-liste",
         selection = "none",
@@ -618,9 +618,10 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
           ),
           columnDefs = list(
             list(className = "mb-gecmis-ad", targets = 0),
-            list(className = "mb-gecmis-tarih", targets = 1,
+            list(className = "mb-gecmis-tarih", targets = 1, orderData = 5L,
                  render = DT::JS("function(d, t, row) { if (t === 'sort' || t === 'type') return window.mergenListe ? mergenListe.siraAnahtari(d) : d; if (t === 'display') return window.mergenListe ? mergenListe.tarih(d) : (row[4] || d); return d; }")),
             list(visible = FALSE, targets = 4),
+            list(visible = FALSE, searchable = FALSE, targets = 5),
             list(className = "mb-gecmis-soru", targets = 2),
             list(className = "mb-gecmis-yanit", targets = 3,
                  render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.onizleme(d) : d; }"))

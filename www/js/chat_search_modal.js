@@ -187,17 +187,13 @@
   // Önizleme parçasındaki yalnızca eşli Markdown biçim işaretlerini sadeleştirir;
   // kod/operatör ifadelerini (x**2 vb.) bozmaz.
   function sadeMetin(str) {
-    return String(str || '')
-      .replace(/\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?/g, ' ')
+    const ham = String(str || '');
+    if (ham.startsWith('|') && window.mergenListe) return window.mergenListe.onizleme(ham);
+    return ham.split(/(`[^`]*`)/).map((parca, i) => i % 2 ? parca.slice(1, -1) : parca
       .replace(/(^|[\s(])\*\*([^*\n]+?)\*\*(?=$|[\s.,!?:;)])/g, '$1$2')
       .replace(/(^|[\s(])__([^_\n]+?)__(?=$|[\s.,!?:;)])/g, '$1$2')
-      .replace(/`([^`\n]+)`/g, '$1')
       .replace(/(^|\s)#{1,6}\s+/g, '$1')
-      .replace(/\s*\|\s*/g, ' · ')
-      .replace(/(\s*·\s*){2,}/g, ' · ')
-      .replace(/^\s*·\s*|\s*·\s*$/g, '')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
+      .replace(/\s{2,}/g, ' ')).join('').trim();
   }
 
   function eslesmeSayisi(metin, terim) {

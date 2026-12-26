@@ -498,7 +498,8 @@
 
   // Ctrl+Enter veya Shift+Enter ile gönder
   document.addEventListener('keydown', function(e) {
-    if (e.repeat && e.key === 'Enter' && e.target.matches('.cc-msg-action, .cc-run-btn')) {
+    if (!e.isComposing && e.repeat && e.key === 'Enter' && (e.target.matches('.cc-msg-action, .cc-run-btn') ||
+        (e.target.matches('.cc-prompt-input') && e.target._ccGonderilen !== undefined && !e.shiftKey))) {
       e.preventDefault();
       return;
     }

@@ -97,53 +97,52 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
   list(where = where, params = params)
 }
 
-# Devam edilebilirlik SQL koşulunu üretir. `eligible_runtime_dirs` verildiğinde
-# yalnızca mevcut uygulama sürecine ait (veya doğrudan/runtime'sız) kayıtlar
-# devam edilebilir sayılır; başka sürecin çalışma alanı elenir.
-.cc_db_sessions_resumable_clause <- function(eligible_runtime_dirs = NULL) {
-  base_sql <- "s.ClaudeCliSessionID IS NOT NULL AND s.ClaudeCliSessionID <> ''"
-  if (is.null(eligible_runtime_dirs)) {
-    return(list(sql = base_sql, params = list()))
-  }
-  norm <- unique(tolower(sub(
-    "/+$", "",
-    gsub("\\", "/", as.character(eligible_runtime_dirs), fixed = TRUE)
-  )))
-  norm <- norm[nzchar(norm)]
-  if (!length(norm)) {
-    return(list(
-      sql = paste0(base_sql, " AND (s.RuntimeWorkdir IS NULL OR s.RuntimeWorkdir = '')"),
-      params = list()
-    ))
-  }
-  yer_tutucu <- paste(rep("?", length(norm)), collapse = ", ")
-  list(
-    sql = paste0(
-      base_sql,
-      " AND (s.RuntimeWorkdir IS NULL OR s.RuntimeWorkdir = '' OR LOWER(REPLACE(s.RuntimeWorkdir, '\\', '/')) IN (",
-      yer_tutucu, "))"
-    ),
-    params = as.list(norm)
-  )
+# Yolları SQL karşılaştırmaz. Sahipliği doğrulanmış kayıt kimlikleri tek
+# parametrede taşınır; küçük kümelerde de parametre sayısı sabittir.
+.cc_db_sessions_resumable_clause <- function(eligible_session_ids = NULL, sqlite_yolu = FALSE) {
+  cli <- "s.ClaudeCliSessionID IS NOT NULL AND s.ClaudeCliSessionID <> ''"
+  if (is.null(eligible_session_ids)) return(list(sql = cli, params = list()))
+  ids <- unique(as.character(eligible_session_ids))
+  if (!length(ids)) return(list(sql = "1 = 0", params = list()))
+  stopifnot(!anyNA(ids), all(grepl("^[1-9][0-9]*$", ids)))
+  kaynak <- if (sqlite_yolu) "SELECT value FROM json_each(?)" else
+    "SELECT id FROM OPENJSON(CAST(? AS nvarchar(max))) WITH (id bigint '$')"
+  list(sql = paste0(cli, " AND s.ClaudeSessionRecordID IN (", kaynak, ")"),
+       params = list(as.character(jsonlite::toJSON(ids))))
+}
+
+# CLI adayları ve yeni komut için ağ projesi doğrulanacak kayıtlar seçilir.
+.cc_db_session_candidates_query <- function(uid, query, model) {
+  arama <- .cc_db_sessions_search_where(query, model)
+  kaynak <- "COALESCE(NULLIF(s.SourceWorkdir, ''), s.Workdir)"
+  ag <- if (.Platform$OS.type == "windows") c("LIKE '/%'", "LIKE '\\%'") else c("LIKE '//%'", "LIKE '\\\\%'")
+  aday <- paste("(", .cc_db_sessions_resumable_clause()$sql,
+                "OR", kaynak, ag[1], "OR", kaynak, ag[2], ")")
+  kosul <- c("s.UserID = ?", "s.IsDeleted = 0", aday, arama$where)
+  list(sql = paste(
+    "SELECT s.ClaudeSessionRecordID, s.SourceWorkdir, s.Workdir, s.RuntimeWorkdir",
+    "FROM MB_ClaudeCode_Sessions s WHERE", paste(kosul, collapse = " AND ")
+  ), params = c(list(uid), arama$params))
 }
 
 # Durum sekmelerinin sayılarını tek toplu sorguyla üretir. Sekme anlamları
 # liste süzgeçleriyle aynıdır: Tümü arşivi de kapsar; devam edilebilir ve
 # başarısız yalnız arşivlenmemiş oturumları sayar.
 .cc_db_sessions_count_query <- function(user_id, query, model, sqlite_yolu = FALSE,
-                                        eligible_runtime_dirs = NULL) {
+                                        eligible_session_ids = NULL) {
   arama <- .cc_db_sessions_search_where(query, model)
-  devam <- .cc_db_sessions_resumable_clause(eligible_runtime_dirs)
+  devam <- .cc_db_sessions_resumable_clause(eligible_session_ids, sqlite_yolu)
   where <- c("s.UserID = ?", arama$where)
 
   sql <- paste(
     "SELECT",
     "  COUNT(*) AS Tumu,",
-    "  SUM(CASE WHEN s.IsDeleted = 0 AND (", devam$sql, ") THEN 1 ELSE 0 END) AS DevamEdilebilir,",
+    "  SUM(Devam) AS DevamEdilebilir,",
     "  SUM(CASE WHEN s.IsDeleted = 0 AND s.Status = 'failed' THEN 1 ELSE 0 END) AS Basarisiz,",
     "  SUM(CASE WHEN s.IsDeleted = 1 THEN 1 ELSE 0 END) AS Arsiv",
-    "FROM MB_ClaudeCode_Sessions s",
-    "WHERE", paste(where, collapse = " AND ")
+    "FROM (SELECT s.IsDeleted, s.Status, CASE WHEN s.IsDeleted = 0 AND (", devam$sql,
+    ") THEN 1 ELSE 0 END AS Devam FROM MB_ClaudeCode_Sessions s",
+    "WHERE", paste(where, collapse = " AND "), ") s"
   )
 
   list(sql = sql, params = c(devam$params, list(user_id), arama$params))
@@ -164,13 +163,16 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
                                        sort,
                                        sqlite_yolu,
                                        only_deleted = FALSE,
-                                       eligible_runtime_dirs = NULL) {
+                                       eligible_session_ids = NULL,
+                                       with_counts = FALSE) {
   where <- c("s.UserID = ?")
   params <- list(user_id)
 
   # Arşiv görünümü süzgeci LIMIT'ten ÖNCE, SQL tarafında uygulanmalıdır; aksi
   # halde ilk N satır arşivsizse arşivlenmiş oturumlar hiç listelenmiyordu.
-  if (isTRUE(only_deleted)) {
+  if (isTRUE(with_counts)) {
+    include_deleted <- TRUE
+  } else if (isTRUE(only_deleted)) {
     where <- c(where, "s.IsDeleted = 1")
   } else if (!isTRUE(include_deleted)) {
     where <- c(where, "s.IsDeleted = 0")
@@ -180,9 +182,9 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
   where <- c(where, arama$where)
   params <- c(params, arama$params)
 
-  if (!is.null(status) && nzchar(as.character(status)[1])) {
+  if (!with_counts && !is.null(status) && nzchar(as.character(status)[1])) {
     if (identical(as.character(status)[1], "resumable")) {
-      devam <- .cc_db_sessions_resumable_clause(eligible_runtime_dirs)
+      devam <- .cc_db_sessions_resumable_clause(eligible_session_ids, sqlite_yolu)
       where <- c(where, paste0("(", devam$sql, ")"))
       params <- c(params, devam$params)
     } else {
@@ -214,6 +216,24 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
     "COALESCE(s.LastRunAt, s.CreatedAt) DESC"
   )
 
+  kaynak <- paste("MB_ClaudeCode_Sessions s WHERE", paste(where, collapse = " AND "))
+  ek <- ""
+  if (with_counts) {
+    # Önce aynı satır kümesi üzerinde say, sonra seçilen sekmeyi öne al.
+    # Boş sekmede de ilk satır sayaçları taşır; eşleşmeyen kartlar gösterilmez.
+    devam <- .cc_db_sessions_resumable_clause(eligible_session_ids, sqlite_yolu)
+    uygun <- switch(as.character(status %||% "")[1],
+      resumable = "s.Devam = 1", failed = "s.IsDeleted = 0 AND s.Status = 'failed'",
+      archived = "s.IsDeleted = 1", "1 = 1")
+    kaynak <- paste("(SELECT s.*, CASE WHEN s.IsDeleted = 0 AND (", devam$sql,
+                    ") THEN 1 ELSE 0 END AS Devam FROM", kaynak, ") s")
+    params <- c(devam$params, params)
+    ek <- paste("s.Devam, CASE WHEN", uygun, "THEN 1 ELSE 0 END AS Eslesme,",
+                "COUNT(*) OVER () AS Tumu, SUM(s.Devam) OVER () AS DevamEdilebilir,",
+                "SUM(CASE WHEN s.IsDeleted = 0 AND s.Status = 'failed' THEN 1 ELSE 0 END) OVER () AS Basarisiz,",
+                "SUM(CASE WHEN s.IsDeleted = 1 THEN 1 ELSE 0 END) OVER () AS Arsiv,")
+    order_by <- paste("Eslesme DESC,", order_by)
+  }
   limit_sql <- if (isTRUE(sqlite_yolu)) {
     "LIMIT ?"
   } else {
@@ -222,7 +242,7 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
   params <- c(params, list(as.integer(limit)))
 
   sql <- paste(
-    "SELECT",
+    "SELECT", ek,
     "  s.ClaudeSessionRecordID, s.UserID, s.ClaudeCliSessionID, s.SessionTitle,",
     "  s.Workdir, s.SourceWorkdir, s.RuntimeWorkdir, s.ModelUsed, s.RuntimeModel,",
     "  s.CharacterID, s.Status, s.CreatedAt, s.LastRunAt, s.IsDeleted,",
@@ -241,9 +261,8 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
     "      AND r.RunOrder = (SELECT MAX(r2.RunOrder) FROM MB_ClaudeCode_Runs r2",
     "                         WHERE r2.ClaudeSessionRecordID = s.ClaudeSessionRecordID)",
     "  ) AS LastPrompt",
-    "FROM MB_ClaudeCode_Sessions s",
-    "WHERE", paste(where, collapse = " AND "),
-    "ORDER BY", order_by,
+    "FROM", kaynak,
+    "ORDER BY", order_by, ", s.ClaudeSessionRecordID DESC",
     limit_sql
   )
 

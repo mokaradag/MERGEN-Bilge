@@ -421,7 +421,14 @@ body {
 }
 
 /* Alt kullanıcı paneli (sidebar_user_panel.css) menünün üstüne binmesin. */
-.main-sidebar .sidebar { padding: 10px 0 84px; }
+.main-sidebar .sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 10px 0 0;
+}
+
+.main-sidebar .sidebar-menu { flex: 1 0 auto; }
 
 /* Ayarlar, Destek ve yönetici grubu üst çubuk simge menülerinden açılır;
  * sekme yönlendirmesi için kenar çubuğunda gizli olarak durur. */
@@ -644,8 +651,6 @@ body {
     gap: 6px;
     padding-inline: 0;
   }
-
-  html.mb-sidebar-rail .main-sidebar .sidebar { padding-bottom: 116px; }
 
   .skin-blue .sidebar-menu > li > a > :not(:first-child) { transition: opacity 0.2s ease 0.06s; }
 }

@@ -465,15 +465,15 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
   test_env$cc_db_claude_tables_available <- function(...) TRUE
   test_env$cc_db_load_session <- function(...) NULL
   test_env$cc_db_soft_delete_session <- function(...) TRUE
-  test_env$cc_db_count_sessions <- function(conn, ...) {
+  test_env$.cc_db_session_candidates <- function(conn, ...) {
     stopifnot(identical(conn, baglanti))
-    conn$sayildi <- TRUE
-    list(all = 1L, resumable = 1L, failed = 0L, archived = 0L)
+    data.frame()
   }
   test_env$cc_session_hydration_plan <- function(...) list(resume = list(ok = FALSE))
-  test_env$cc_db_list_sessions <- function(conn, ...) {
-    stopifnot(identical(conn, baglanti), isTRUE(conn$sayildi))
+  test_env$cc_db_list_sessions <- function(conn, with_counts, ...) {
+    stopifnot(identical(conn, baglanti), isTRUE(with_counts))
     data.frame(
+      Tumu = 1L, DevamEdilebilir = 1L, Basarisiz = 0L, Arsiv = 0L, Eslesme = 1L, Devam = 1L,
       ClaudeSessionRecordID = 1L, UserID = 7L, ClaudeCliSessionID = "cli-1",
       SessionTitle = "Türkçe oturum başlığı", Workdir = "C:/proje",
       SourceWorkdir = "C:/proje", RuntimeWorkdir = "", ModelUsed = "m1",
@@ -520,13 +520,12 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       testthat::expect_identical(output$count_all, "1")
       testthat::expect_identical(output$count_resumable, "1")
       testthat::expect_identical(output$count_failed, "0")
-      say <- test_env$cc_db_count_sessions
       oku <- test_env$cc_db_list_sessions
-      test_env$cc_db_count_sessions <- function(conn, ...) {
-        conn$sayildi <- TRUE
-        stop("sayaç işlemi bozdu")
-      }
-      test_env$cc_db_list_sessions <- function(conn, ...) {
+      test_env$cc_db_list_sessions <- function(conn, with_counts, ...) {
+        if (with_counts) {
+          conn$sayildi <- TRUE
+          stop("sayaç işlemi bozdu")
+        }
         stopifnot(!conn$sayildi)
         data.frame(ClaudeSessionRecordID = 2L, UserID = 7L, ModelUsed = "m2")
       }
@@ -536,7 +535,6 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       test_env$cc_db_list_sessions <- function(...) stop("liste de okunamadı")
       session$returned$refresh("test")
       testthat::expect_null(rv$sessions)
-      test_env$cc_db_count_sessions <- say
       test_env$cc_db_list_sessions <- oku
       session$userData$sahip_degisti("sahip_degisti")
       session$flushReact()

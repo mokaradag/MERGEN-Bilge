@@ -318,4 +318,41 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
   assert.equal(e.sent.filter(x => x.id === 'startup_mode_screen' && !x.value.goster).length, 2);
 }
 
+// Zaman aşımı önceki seçime kalıcı yazma yetkisi vermez.
+{
+  const e = modEkrani();
+  e.ctx.MergenModEkrani.goster();
+  e.tikla(e.basla);
+  const kaydet = e.kopruyuYukle();
+  e.ctx.sureDoldu();
+  e.tikla(e.modlar[0]);
+  const once = e.storage.get('mergen_settings');
+  kaydet({ experience_mode_chosen: true, experience_mode: 'denge' });
+  assert.equal(e.storage.get('mergen_settings'), once, 'geç yanıt eski seçimi saklamamalı');
+  e.tikla(e.basla);
+  e.ctx.sureDoldu();
+  e.ctx.localStorage.setItem = () => { throw Error('kota'); };
+  kaydet({ experience_mode_chosen: true, experience_mode: 'odak' });
+  assert.equal(e.gec.hidden, false, 'geç depolama hatası oturumluk geçişi açmalı');
+}
+
+// Yeniden denenen aynı modun eski onayı da kalıcı ayara yazılmamalı.
+{
+  const e = modEkrani();
+  e.ctx.MergenModEkrani.goster();
+  const kaydet = e.kopruyuYukle();
+  const once = e.storage.get('mergen_settings');
+  e.tikla(e.basla);
+  e.ctx.sureDoldu();
+  e.tikla(e.basla);
+  const denemeler = e.sent.filter(x => x.id === 'selected_experience_mode').map(x => x.value.timestamp);
+  const etkin = { experience_mode_chosen: true, experience_mode: 'denge' };
+  kaydet({ ...etkin, startup_timestamp: denemeler[0] });
+  assert.equal(e.storage.get('mergen_settings'), once);
+  kaydet({ ...etkin, startup_timestamp: denemeler[1] });
+  const sonuc = JSON.parse(e.storage.get('mergen_settings'));
+  assert.equal(sonuc.experience_mode_chosen, true);
+  assert.equal('startup_timestamp' in sonuc, false);
+}
+
 console.log('Client state regressions passed');

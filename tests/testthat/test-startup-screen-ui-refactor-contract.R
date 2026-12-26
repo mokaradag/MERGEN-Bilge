@@ -110,7 +110,7 @@ test_that("önizleme dekoratiftir ve ekran okuyucudan gizlenir", {
 
 test_that("ekran yalnız ilk Zengin Deneyim açılışında gösterilir", {
   js <- .startup_js()
-  expect_true(grepl("window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir, kayitSonucu: kayitSonucu };", js, fixed = TRUE))
+  expect_true(grepl("window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir, kayitGuncel: kayitGuncel, kayitSonucu: kayitSonucu };", js, fixed = TRUE))
   expect_true(grepl("ayar.experience_mode_chosen !== true", js, fixed = TRUE))
   expect_false(grepl("localStorage.setItem", js, fixed = TRUE))
 

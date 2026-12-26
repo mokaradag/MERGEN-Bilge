@@ -24,7 +24,9 @@ $(document).ready(function() {
   function showKeyboardShortcuts() {
     if ($('.modal:visible, [aria-modal="true"]:visible').length) return;
     $('.mb-topbar-tool.open .dropdown-toggle').each(function() { this.click(); this.focus(); });
-    const onceki = document.activeElement;
+    const odak = document.activeElement;
+    const panel = odak?.closest('.cc-popover-open');
+    const onceki = panel ? document.querySelector('[data-cc-popover="' + CSS.escape(panel.id) + '"]') : odak;
 
     const satirlar = KISAYOLLAR.map(function(k) {
       return $('<tr>')

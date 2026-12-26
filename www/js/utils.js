@@ -291,19 +291,22 @@ window.extractMessageTextFromNode = function(node) {
     el.prepend('~~');
     el.append('~~');
   });
+  const ozelGorsel = /(?:^|\/)session\/[^/?#]+\/dataobj\//i;
   clone.querySelectorAll('img').forEach(function(img) {
     var alt = (img.getAttribute('alt') || '').trim();
     var src = (img.getAttribute('src') || '').trim();
-    var guvenliSrc = src && !/[\r\n]/.test(src) && (
+    var guvenliSrc = src && !ozelGorsel.test(src) && !/[\r\n]/.test(src) && (
       /^https?:\/\//i.test(src) ||
       (/^(\/|\.\.?\/|[A-Za-z0-9._-]+\/)/.test(src) && !/^\/\//.test(src) && !/^[a-z][a-z0-9+.-]*:/i.test(src))
     );
-    var metin = alt && guvenliSrc ? '![' + alt + '](' + src + ')' : (alt || (guvenliSrc ? src : ''));
+    var etiket = alt.replace(/[\\[\]]/g, '\\$&');
+    var hedef = src.replace(/[()\\\s<>]/g, function(c) { return c === '(' ? '%28' : c === ')' ? '%29' : encodeURIComponent(c); });
+    var metin = alt && guvenliSrc ? '![' + etiket + '](' + hedef + ')' : (alt || (guvenliSrc ? src : ''));
     img.replaceWith(document.createTextNode(metin));
   });
   clone.querySelectorAll('a[href]:not([aria-disabled="true"])').forEach(function(el) {
     var adres = (el.getAttribute('href') || '').trim();
-    if (!adres || /[\r\n]/.test(adres)) return;
+    if (!adres || ozelGorsel.test(adres) || /[\r\n]/.test(adres)) return;
     var httpMi = /^https?:\/\//i.test(adres) && !!el.hostname;
     var mailtoMi = /^mailto:[^\s]+$/i.test(adres);
     var goreliMi = /^(\/|\.\.?\/|#)/.test(adres) && !/^\/\//.test(adres) && !/^[a-z][a-z0-9+.-]*:/i.test(adres);
@@ -326,7 +329,7 @@ window.extractMessageTextFromNode = function(node) {
     var girinti = '  '.repeat(derinlik);
     var satirlar = Array.from(liste.children).filter(function(el) { return el.tagName === 'LI'; });
     if (liste.tagName === 'OL') {
-      var sira = liste.reversed && !liste.hasAttribute('start') ? satirlar.length : (liste.start || 1);
+      var sira = liste.reversed && !liste.hasAttribute('start') ? satirlar.length : liste.start;
       satirlar.forEach(function(satir) {
         if (satir.hasAttribute('value')) sira = satir.value;
         satir.prepend(girinti + sira + '. ');
@@ -348,6 +351,9 @@ window.extractMessageTextFromNode = function(node) {
     table.textContent = Array.from(table.rows, function(row) {
       return Array.from(row.cells, function(cell) { return cell.textContent.trim(); }).join('\t');
     }).join('\n') + '\n';
+  });
+  Array.from(clone.querySelectorAll('blockquote')).reverse().forEach(function(alinti) {
+    alinti.replaceWith(document.createTextNode('\n' + alinti.textContent.trimEnd().replace(/^/gm, '> ') + '\n'));
   });
   // Yalnız düzyazının paragraf aralarını daralt, kodun girintisine dokunma.
   var parcalar = [''];

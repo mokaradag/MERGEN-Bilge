@@ -484,7 +484,7 @@ ccs_run_generated_files_ui <- function(files) {
 }
 
 # Oturum detayı modal içeriği (saf fonksiyon).
-ccs_session_detail_content <- function(record, resume_ok = FALSE) {
+ccs_session_detail_content <- function(record, resume_ok = FALSE, project_ok = FALSE) {
   oturum <- record$session
   runs <- record$runs
 
@@ -509,10 +509,11 @@ ccs_session_detail_content <- function(record, resume_ok = FALSE) {
       div(
         class = "ccs-detail-note ccs-note-warn",
         icon("circle-info"),
-        tags$span(paste(
-          "CLI oturumu devam ettirilemez; geçmiş salt okunur yüklenir ve",
-          "takip soruları yeni bir CLI oturumu başlatır."
-        ))
+        tags$span(if (isTRUE(project_ok)) {
+          "Geçmiş yüklenir. Takip soruları yeni bir CLI oturumu başlatır."
+        } else {
+          "Proje dizini doğrulanamadı. Yalnızca geçmiş görüntülenebilir."
+        })
       )
     },
     tags$dl(

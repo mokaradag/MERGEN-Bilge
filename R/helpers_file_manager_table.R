@@ -173,6 +173,7 @@ fm_build_unsupported_file_table_row <- function(file_name, file_size, file_id, n
   )
 
   data.frame(
+    row.names = file_id,
     Dosya_Adi = display_name,
     Boyut = paste(round((file_size %||% 0) / 1024, 2), "KB"),
     Tur = status_html,
@@ -190,6 +191,7 @@ fm_build_file_table_row <- function(file_name, file_size, file_info, file_id, ns
   datapath <- if (is.null(file_info)) NULL else file_info$datapath
 
   data.frame(
+    row.names = file_id,
     Dosya_Adi = display_name,
     Boyut = paste(round((file_size %||% 0) / 1024, 2), "KB"),
     Tur = fm_file_ext_icon_html(ext),

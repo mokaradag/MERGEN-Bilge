@@ -16,6 +16,7 @@
   var VARSAYILAN_MOD = 'denge';
   var KAPI_SINIFI = 'mergen-boot-shell-gate';
 
+  var sonIstek = 0;
   var durum = { mod: null, persona: null, acik: false, bekliyor: false, bitti: false };
 
   function ekran() {
@@ -148,7 +149,8 @@
     var gec = el.querySelector('.mb-mod-gec');
     if (gec) gec.hidden = true;
     durum.bekliyor = true;
-    durum.gonderilen = { mod: durum.mod, persona: durum.mod === 'kesif' ? durum.persona : null };
+    sonIstek = Math.max(Date.now(), sonIstek + 1);
+    durum.gonderilen = { mod: durum.mod, persona: durum.mod === 'kesif' ? durum.persona : null, zaman: sonIstek };
     el.setAttribute('aria-busy', 'true');
     durum.sure = window.setTimeout(function () { kayitSonucu(false); }, 15000);
     durum.baglantiBekliyor = !window.Shiny && !!window.jQuery;
@@ -170,21 +172,21 @@
       mode: durum.mod,
       character: butunlesik ? durum.persona : null,
       source: 'welcome',
-      timestamp: Date.now()
+      timestamp: durum.gonderilen.zaman
     })) kayitSonucu(false);
   }
 
-  // Sunucu yanıtı yoksa yalnızca yeniden deneme sunulur; zaman aşımından sonra
-  // gelen ve hâlâ seçili tercihle eşleşen başarılı kayıt onayı da kabul edilir.
+  // Aynı seçimin yeniden gönderilmesi de önceki denemeyi geçersiz kılar.
+  function kayitGuncel(ayar) {
+    var istek = durum.gonderilen;
+    return !!istek && !durum.bitti && istek.mod === durum.mod && ayar.experience_mode === istek.mod &&
+      (ayar.startup_timestamp == null || ayar.startup_timestamp === istek.zaman) &&
+      (!istek.persona || ayar.selected_character === istek.persona);
+  }
+
   function kayitSonucu(basarili, ayar) {
     var el = ekran();
-    if (!el || durum.bitti) return;
-    var gecOnay = !durum.bekliyor && basarili && !!ayar && !!durum.gonderilen &&
-      durum.gonderilen.mod === durum.mod &&
-      (durum.mod !== 'kesif' || !durum.persona || durum.gonderilen.persona === durum.persona);
-    if (!durum.bekliyor && !gecOnay) return;
-    if (ayar && (ayar.experience_mode !== durum.mod ||
-        (durum.mod === 'kesif' && durum.persona && ayar.selected_character !== durum.persona))) return;
+    if (!el || durum.bitti || (ayar ? !kayitGuncel(ayar) : !durum.bekliyor)) return;
     window.clearTimeout(durum.sure);
     durum.bekliyor = false;
     el.removeAttribute('aria-busy');
@@ -352,7 +354,7 @@
       .some(function (ad) { return typeof ayar[ad] !== 'boolean'; });
   }
 
-  window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir, kayitSonucu: kayitSonucu };
+  window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir, kayitGuncel: kayitGuncel, kayitSonucu: kayitSonucu };
   if (window.jQuery) {
     window.jQuery(document).on('shiny:disconnected', function () { kayitSonucu(false); })
       .on('shiny:connected', function () {

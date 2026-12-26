@@ -178,7 +178,7 @@
   // Shiny olaylari yalniz jQuery kanalindan yayilir ve cizimden ONCE gelir;
   // bu nedenle ilk DOM degisikligi beklenir.
   function belgeCiziminiBekle(ev) {
-    if (!ev.name || ev.name.indexOf("tab_content_area") === -1) {
+    if (ev.name !== "admin_dokumantasyon_module-tab_content_area" || ev.target.id !== ev.name) {
       return;
     }
     var alan = ev.target;
@@ -193,7 +193,7 @@
       gozlemci.disconnect();
       if (cizimGozlemci === gozlemci) cizimGozlemci = null;
       syncDocHeadOffset();
-      var govde = document.querySelector(".mb-doc-body[data-rendered-doc-id]");
+      var govde = alan.querySelector(".mb-doc-body[data-rendered-doc-id]");
       if (pendingAnchor && govde) {
         // Hedef belge çizildiyse kaydırılır; başka belge/grup çizildiyse
         // gezinme geçersizleşmiştir, eski hedef sonraki ziyarette uygulanmaz.

@@ -282,7 +282,7 @@ Ayrıca senaryo şablonları yer alır:
 
 **Yerel klasör kopyalama:** Bilge Yolaç'ta "yerel klasör" düğmesi, seçilen klasörü bilgisayardan çalışma alanına kopyalar. Bu işlem basit bir yükleme değil, çalışma ortamına aktarmadır.
 
-Bilge Yolaç sol kenar çubuğunda bir **Eklentiler** paneli bulunur. Bu panel varsayılan olarak daraltılmış gelir. Kullanıcı başlığa tıklayarak paneli açabilir ve yüklü eklentileri görebilir. Eklentiler, kod odaklı ajana farklı uzmanlık alanları kazandırır.
+Bilge Yolaç’ta komut yazma alanındaki **Eklentiler** düğmesi yüklü eklentileri gösterir. Eklentiler, kod odaklı ajana farklı uzmanlık alanları kazandırır.
 
 Bu sayfa anlatılırken, kullanıcının seçili klasör üzerinde çalışan daha araç odaklı bir ajan deneyimi yaşadığı vurgulanmalıdır.
 
@@ -292,7 +292,7 @@ Bu sayfa anlatılırken, kullanıcının seçili klasör üzerinde çalışan da
 
 Bilge Yolaç, çevrimdışı çalışan bir eklenti sistemine sahiptir. Eklentiler, kod ajanına belirli görevler için özelleşmiş rehberlik ve hazır kod şablonları sağlar. Kullanıcı internete veya harici bir servise bağlanmak zorunda kalmaz.
 
-Eklentiler Bilge Yolaç sol kenar çubuğundaki **Eklentiler** panelinde listelenir. Panel varsayılan olarak kapalı gelir; kullanıcı başlığa tıklayarak açabilir.
+Yüklü eklentileri listelemek için komut yazma alanındaki **Eklentiler** düğmesine tıklayın.
 
 Mevcut eklenti aileleri şunlardır:
 

@@ -231,6 +231,12 @@
   box-shadow: inset 3px 0 0 var(--color-selection-line);
 }
 
+@media (forced-colors: active) {
+  .cc-model-tier-btn.active {
+    border-inline-start: 4px solid Highlight;
+  }
+}
+
 .cc-model-tier-btn.active > i { color: var(--color-selection-ink); }
 
 .cc-model-tier-btn:focus-visible {

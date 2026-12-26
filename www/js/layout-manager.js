@@ -287,7 +287,7 @@
   });
 
   document.addEventListener('mouseover', function (event) {
-    if (inShellEdge(event.target)) setPeek(true);
+    if (inShellEdge(event.target) && !inShellEdge(event.relatedTarget)) setPeek(true);
   });
 
   document.addEventListener('mouseout', function (event) {
@@ -313,8 +313,10 @@
     if (!event.defaultPrevented && !event.isComposing && event.key === 'Escape' &&
         root.classList.contains('mb-sidebar-peek') && !document.querySelector('.modal.in, .chat-search-overlay.active, #shortcuts_modal, .feedback-modal-overlay:not(.hidden)')) {
       event.preventDefault();
+      if (inShellEdge(document.activeElement)) {
+        document.querySelector('.main-sidebar .mb-sidebar-pin-btn')?.focus({ preventScroll: true });
+      }
       setPeek(false);
-      if (inShellEdge(document.activeElement)) document.activeElement.blur();
     }
   });
 

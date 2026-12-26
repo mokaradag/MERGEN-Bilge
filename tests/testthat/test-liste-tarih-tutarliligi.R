@@ -44,3 +44,13 @@ test_that("mb_kisa_tarih boş saat dilimini İstanbul olarak yorumlar ve gece ya
   simdi <- as.POSIXct("2026-12-22 21:20:00", tz = "UTC")
   expect_identical(env$mb_kisa_tarih(zaman, simdi = simdi), "00:15")
 })
+
+test_that("geçmişin sıralama sütunu yıl dönümünde iki yönde kronolojiyi korur", {
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_liste_sayfasi_ui.R"), envir = env)
+  tarihler <- c("01.01.2027 - 00:01", "31.12.2026 - 23:59", "01.02.2027 - 00:00")
+  sonuc <- env$mb_gecmis_tablosu(data.frame(Tarih = tarihler, Cevap = "Yanıt"))
+  expect_identical(sonuc$Tarih, tarihler)
+  expect_identical(order(sonuc$Zaman), c(2L, 1L, 3L))
+  expect_identical(order(sonuc$Zaman, decreasing = TRUE), c(3L, 1L, 2L))
+})

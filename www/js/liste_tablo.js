@@ -16,7 +16,6 @@
   const TARIH = /^(\d{2})\.(\d{2})\.(\d{4})(?: - (\d{2}:\d{2}))?/;
   const ISO_TARIH = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/;
   let aramaZamanlayici = null;
-  let sonCizimGunu = '';
 
   function tarihOku(metin) {
     const yazi = String(metin ?? '');
@@ -58,7 +57,7 @@
   }
 
   function boyut(metin) {
-    const kb = Number.parseFloat(metin);
+    const kb = Number.parseFloat(String(metin).replace(',', '.'));
     if (!Number.isFinite(kb)) return metin;
     const buyuk = kb >= 1024;
     const sayi = (buyuk ? kb / 1024 : kb).toLocaleString('tr-TR', { maximumFractionDigits: buyuk ? 1 : 2 });
@@ -67,11 +66,14 @@
 
   // Kesme sunucuda, HTML kaçışından önce yapılır. Boş hücreli tablolarda ham düzen korunur.
   function onizleme(metin) {
-    const sade = String(metin ?? '').replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
-      .replace(/^#{1,6}\s+/, '').replace(/(^|\s)\*\*([^*]+)\*\*(?=$|[\s.,!?])/g, '$1$2').replace(/`([^`]+)`/g, '$1');
+    const ham = String(metin ?? '');
+    const sade = ham.split(/(`[^`]*`)/).map((parca, i) => i % 2 ? parca.slice(1, -1) :
+      parca.replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
+        .replace(/^#{1,6}\s+/, '').replace(/(^|\s)\*\*([^*]+)\*\*(?=$|[\s.,!?])/g, '$1$2')
+    ).join('');
     const ayirac = /\|\s+\|(?:\s*:?-{3,}:?\s*\|)+\s+\|/;
-    if (!sade.startsWith('|') || !ayirac.test(sade) || sade.includes('\\|') || sade.includes('||')) return sade;
-    const [baslik, govde] = sade.replace(ayirac, '|\n|').split('\n');
+    if (!sade.startsWith('|') || !ayirac.test(sade) || ham.includes('`') || sade.includes('\\|') || sade.includes('||')) return sade;
+    const [baslik, govde] = sade.replace(/\r?\n/g, ' ').replace(ayirac, '|\n|').split('\n');
     const baslikHucre = baslik.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(h => h.trim());
     const veriHucre = (govde || '').trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(h => h.trim());
     if (!baslikHucre.length || baslikHucre.some(h => !h) || !veriHucre.length) return sade;
@@ -131,7 +133,10 @@
     tablo.setAttribute('role', 'table');
     tablo.querySelectorAll('thead, tbody').forEach(el => el.setAttribute('role', 'rowgroup'));
     tablo.querySelectorAll('tr').forEach(el => el.setAttribute('role', 'row'));
-    tablo.querySelectorAll('th').forEach(el => el.setAttribute('role', 'columnheader'));
+    tablo.querySelectorAll('th').forEach(el => {
+      el.setAttribute('role', 'columnheader');
+      el.removeAttribute('tabindex');
+    });
     tablo.querySelectorAll('td').forEach(el => el.setAttribute('role', 'cell'));
   }
 
@@ -173,10 +178,8 @@
   function gunDonusumunuYenile() {
     if (document.hidden) return;
     const bugun = takvim.format(new Date());
-    if (!sonCizimGunu || sonCizimGunu === bugun) return;
-    sonCizimGunu = bugun;
     document.querySelectorAll('.mb-liste-tablo table.dataTable').forEach(tablo => {
-      if ($.fn.dataTable?.isDataTable(tablo)) $(tablo).DataTable().rows().invalidate('data').draw(false);
+      if (tablo.dataset.cizimGunu !== bugun && $.fn.dataTable?.isDataTable(tablo)) $(tablo).DataTable().rows().invalidate('data').draw(false);
     });
   }
   document.addEventListener('visibilitychange', gunDonusumunuYenile);
@@ -192,7 +195,7 @@
   $(document).on('draw.dt', function(olay) {
     const kap = olay.target.closest('.mb-liste-tablo');
     if (!kap) return;
-    sonCizimGunu = takvim.format(new Date());
+    olay.target.dataset.cizimGunu = takvim.format(new Date());
     const api = $(olay.target).DataTable();
     if (kap.dataset.grupSutunu) gruplariCiz(olay.target, Number(kap.dataset.grupSutunu));
     const bilgi = api.page.info();

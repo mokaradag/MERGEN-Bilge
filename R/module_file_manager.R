@@ -94,10 +94,11 @@ moduleServer(id, function(input, output, session) {
 	observeEvent(input$attach_toggled, {
 	  req(input$attach_toggled)
 	  fid <- input$attach_toggled$id
-	  fname <- input$attach_toggled$filename
+	  req(is.character(fid), length(fid) == 1L, !is.na(fid), nzchar(fid))
 	  checked <- isTRUE(input$attach_toggled$checked)
 	  info <- get_file_by_id(fid)
-	  req(info)
+	  req(info, !isTRUE(info$unsupported))
+	  fname <- info$name
 	  
 	  # Define summarization_mode BEFORE the conditional block
 	  summarization_mode <- FALSE

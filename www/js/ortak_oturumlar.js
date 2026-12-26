@@ -120,6 +120,10 @@
     }
   }
 
+  document.addEventListener('focusin', function(ev) {
+    ooMenuKapat(ev.target.closest?.('.oo-oda-menu'));
+  });
+
   function ooMenuKapat(haric) {
     var acik = document.querySelectorAll('.oo-oda-menu.oo-menu-acik');
     for (var i = 0; i < acik.length; i++) {
@@ -258,7 +262,7 @@
     if (!bekleyen || bekleyen.duzenlendi) return;
     var son = bekleyen.metin.length;
     bekleyen.ekleme = alan.selectionStart >= son && alan.value.startsWith(bekleyen.metin) &&
-      (ev.inputType.startsWith('insert') || ev.inputType === 'historyRedo' ||
+      (ev.inputType.startsWith('insert') || ev.inputType === 'historyRedo' || ev.inputType === 'historyUndo' ||
        alan.selectionStart > son || alan.selectionEnd > son || ev.inputType.endsWith('Forward'));
   });
 

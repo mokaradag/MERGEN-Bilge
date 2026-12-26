@@ -348,7 +348,7 @@ format_tool_uses_html_enhanced <- function(tool_uses) {
     if (any(vapply(tool_uses, function(a) nzchar(a$result %||% ""), logical(1)))) paste0(
     '<span class="cc-tool-toggle-all" role="button" tabindex="0" aria-expanded="true" ',
     'onclick="window.ccToggleAllTools(this)" ',
-    'title="Tümünü gizle/göster" aria-label="Tüm araç sonuçlarını gizle/göster">',
+    'title="Tüm araç sonuçlarını gizle" aria-label="Tüm araç sonuçlarını gizle">',
     '<i class="fas fa-eye"></i></span>'),
     '<span class="cc-shell-visibility-toggle" role="button" tabindex="0" aria-expanded="true" ',
     'onclick="window.ccToggleShellVisibility(this)" ',

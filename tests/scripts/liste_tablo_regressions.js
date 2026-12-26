@@ -56,3 +56,7 @@ SIMDI.setTime(Date.parse('2026-12-22T21:15:00Z'));
 assert.equal(grupAdi('23.12.2026 - 00:15'), 'Bugün');
 assert.equal(grupAdi('22.12.2026 - 23:55'), 'Aralık 2026');
 console.log('liste_tablo_regressions: OK');
+assert.equal(boyut('0,17 KB'), '0,17 KB');
+assert.equal(onizleme('| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |'), 'A · B · 1 · 2 · 3 · 4');
+assert.equal(onizleme('Python: `a ** b ** c`'), 'Python: a ** b ** c');
+assert.equal(onizleme('Kod: `**x** | y || z`'), 'Kod: **x** | y || z');

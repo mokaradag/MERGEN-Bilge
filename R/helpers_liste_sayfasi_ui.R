@@ -137,5 +137,5 @@ mb_gecmis_tablosu <- function(veri, simdi = Sys.time()) {
   yanit <- veri$Cevap
   uzun <- which(nchar(yanit) > 100L)
   yanit[uzun] <- paste0(substr(yanit[uzun], 1L, 100L), "\u2026")
-  transform(as.data.frame(veri), Cevap = yanit, KisaTarih = kisa)
+  transform(as.data.frame(veri), Cevap = yanit, KisaTarih = kisa, Zaman = as.numeric(zaman))
 }

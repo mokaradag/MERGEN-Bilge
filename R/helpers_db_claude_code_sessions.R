@@ -195,7 +195,7 @@ cc_db_create_session <- function(user_id,
                                  character_id = NULL,
                                  metadata = list(),
                                  conn = NULL) {
-  user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
+  user_id <- mergen_canonical_user_id(user_id)
   if (is.na(user_id) || user_id <= 0L) {
     return(NULL)
   }
@@ -460,6 +460,14 @@ cc_db_save_run <- function(session_record_id,
   uyari = "Bilge Yolaç çalıştırma kaydı yazılamadı:")
 }
 
+# İşçiye yalnız kullanıcının süzülmüş aday dizinlerini gönder.
+.cc_db_session_candidates <- function(conn, user_id, query, model) {
+  uid <- mergen_canonical_user_id(user_id)
+  if (!uid) stop("Geçersiz oturum sahibi.")
+  plan <- .cc_db_session_candidates_query(uid, query, model)
+  DBI::dbGetQuery(conn, plan$sql, params = normalize_db_params(plan$params))
+}
+
 #' Kullanıcının Bilge Yolaç oturumlarını listeler (kullanıcı-izole).
 #'
 #' @return data.frame (0 satır olabilir); tablo yoksa/hata olursa boş df.
@@ -475,10 +483,11 @@ cc_db_list_sessions <- function(user_id,
                                 sort = "last_activity",
                                 conn = NULL,
                                 only_deleted = FALSE,
-                                eligible_runtime_dirs = NULL) {
+                                eligible_session_ids = NULL,
+                                with_counts = FALSE) {
   bos <- data.frame()
 
-  user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
+  user_id <- mergen_canonical_user_id(user_id)
   if (is.na(user_id) || user_id <= 0L) {
     return(bos)
   }
@@ -511,7 +520,7 @@ cc_db_list_sessions <- function(user_id,
       sort = sort,
       sqlite_yolu = .cc_db_sessions_is_sqlite(handle$conn),
       only_deleted = only_deleted,
-      eligible_runtime_dirs = eligible_runtime_dirs
+      eligible_session_ids = eligible_session_ids, with_counts = with_counts
     )
 
     sonuc <- DBI::dbGetQuery(
@@ -536,8 +545,8 @@ cc_db_list_sessions <- function(user_id,
 #' @return list(all, resumable, failed, archived) tamsayıları; kullanıcı
 #'   geçersizse, tablo yoksa veya hata olursa NULL (sayılar gösterilmez).
 cc_db_count_sessions <- function(user_id, query = NULL, model = NULL, conn = NULL,
-                                 eligible_runtime_dirs = NULL) {
-  user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
+                                 eligible_session_ids = NULL) {
+  user_id <- mergen_canonical_user_id(user_id)
   if (is.na(user_id) || user_id <= 0L) {
     return(NULL)
   }
@@ -556,7 +565,7 @@ cc_db_count_sessions <- function(user_id, query = NULL, model = NULL, conn = NUL
     plan <- .cc_db_sessions_count_query(
       user_id, query, model,
       sqlite_yolu = .cc_db_sessions_is_sqlite(handle$conn),
-      eligible_runtime_dirs = eligible_runtime_dirs
+      eligible_session_ids = eligible_session_ids
     )
     sonuc <- DBI::dbGetQuery(
       handle$conn,
@@ -589,7 +598,7 @@ cc_db_load_session <- function(user_id,
                                include_runs = TRUE,
                                max_runs = 200L,
                                conn = NULL) {
-  user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
+  user_id <- mergen_canonical_user_id(user_id)
   session_record_id <- suppressWarnings(as.integer(session_record_id %||% 0L)[1])
 
   if (is.na(user_id) || user_id <= 0L ||
@@ -672,7 +681,7 @@ cc_db_load_session <- function(user_id,
 
 #' Oturumu yumuşak siler / arşivler (kullanıcı-izole; fiziksel silme yapmaz).
 cc_db_soft_delete_session <- function(user_id, session_record_id, conn = NULL) {
-  user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
+  user_id <- mergen_canonical_user_id(user_id)
   session_record_id <- suppressWarnings(as.integer(session_record_id %||% 0L)[1])
 
   if (is.na(user_id) || user_id <= 0L ||

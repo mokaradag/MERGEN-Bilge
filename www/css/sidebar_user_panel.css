@@ -11,10 +11,8 @@
  * ============================================================ */
 
 .sidebar-footer {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  position: relative;
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

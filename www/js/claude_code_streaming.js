@@ -170,18 +170,14 @@
       wrapper.innerHTML = fixHtmlMojibake(data.html);
       var block = wrapper.firstElementChild;
       if (block) {
-        // Kabuk gizleme durumu aktifse bloğu gizle
-        if (!shellVisible) {
-          block.classList.add('cc-shell-hidden');
-        }
+        if (!shellVisible) block.classList.add('cc-shell-hidden');
         toolSection.appendChild(block);
-
-        // Sayacı güncelle
-        var count = toolSection.querySelectorAll('.cc-tool-block').length;
-        var countEl = toolSection.querySelector('.cc-tool-count');
-        if (countEl) {
-          countEl.textContent = '(' + count + ')';
+        var tumu = toolSection.querySelector('.cc-tool-toggle-all');
+        if (tumu && tumu.getAttribute('aria-expanded') === 'false' && block.querySelector('.cc-tool-result:not(.cc-tool-result-hidden)')) {
+          window.ccToggleAllTools(tumu);
         }
+        var countEl = toolSection.querySelector('.cc-tool-count');
+        if (countEl) countEl.textContent = '(' + toolSection.querySelectorAll('.cc-tool-block').length + ')';
       }
     }
   }
@@ -208,7 +204,7 @@
     if (!aracId) return;
 
     // Araç bloğunu ID ile bul
-    var block = findToolBlockById(target, aracId);
+    var block = findToolBlockById(target.querySelector('#cc-streaming-msg'), aracId);
     if (!block) return;
 
     // Durum ikonunu güncelle (çalışıyor -> tamamlandı)
@@ -510,6 +506,7 @@
       // için boş gönderir.
       if (typeof data.finalToolUsesHtml === 'string') {
         var existingSection = streamingMsg.querySelector('.cc-tool-section');
+        var topluGizli = existingSection?.querySelector('.cc-tool-toggle-all')?.getAttribute('aria-expanded') === 'false';
         var trimmedFinal = data.finalToolUsesHtml.replace(/^\s+|\s+$/g, '');
 
         if (trimmedFinal.length > 0) {
@@ -539,6 +536,8 @@
               streamingMsg.appendChild(newSection);
             }
             kabukGorunumunuGuncelle(newSection);
+            var toplu = newSection.querySelector('.cc-tool-toggle-all');
+            if (topluGizli && toplu?.getAttribute('aria-expanded') === 'true') window.ccToggleAllTools(toplu);
             if (secici || aracKimligi !== null) {
               var blok = findToolBlockById(newSection, aracKimligi);
               var hedef = secici ? newSection.querySelector(secici) : blok && blok.querySelector('.cc-tool-header');

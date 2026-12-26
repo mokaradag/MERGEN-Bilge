@@ -43,8 +43,7 @@ window.STT_Client = (function() {
     let isRecordingActive = false;
     let chunkTimer = null;
     let restartTimer = null;
-    let audioChunks = [];
-    let currentSegmentMaxRMS = 0;
+
     let lifecycleToken = 0;
 	
     let modalCleanupElement = null;
@@ -200,7 +199,7 @@ window.STT_Client = (function() {
             const rms = Math.sqrt(sum / dataArray.length);
 
             if (isRecordingActive) {
-                currentSegmentMaxRMS = Math.max(currentSegmentMaxRMS, (rms / 128.0));
+                if (mediaRecorder) mediaRecorder.maxRMS = Math.max(mediaRecorder.maxRMS, rms / 128.0);
             }
 
             // Konuşma bandı (yaklaşık ilk 40 kutu) beş dilime bölünür.
@@ -249,26 +248,28 @@ window.STT_Client = (function() {
             mediaRecorder = new MediaRecorder(stream); 
         }
 
-        audioChunks = [];
-        currentSegmentMaxRMS = 0;
+        const kayit = mediaRecorder;
+        const beklemeJetonu = lifecycleToken;
+        const audioChunks = [];
+        kayit.maxRMS = 0;
 
-        mediaRecorder.addEventListener('dataavailable', event => {
+        kayit.addEventListener('dataavailable', event => {
             if (event.data.size > 0) audioChunks.push(event.data);
         });
 
-        mediaRecorder.addEventListener('stop', () => {
-            if (currentSegmentMaxRMS >= SILENCE_THRESHOLD && audioChunks.length > 0) {
+        kayit.addEventListener('stop', () => {
+            if (beklemeJetonu !== lifecycleToken) return;
+            if (kayit.maxRMS >= SILENCE_THRESHOLD && audioChunks.length > 0) {
                 const blob = new Blob(audioChunks, { type: 'audio/webm' });
                 if (blob.size > 0) {
-                    sendChunkToShiny(blob, nsPrefix);
+                    sendChunkToShiny(blob, nsPrefix, beklemeJetonu);
                 }
             }
-            if (isRecordingActive) {
-                const beklemeJetonu = lifecycleToken;
+            if (isRecordingActive && kayit === mediaRecorder) {
                 if (restartTimer) clearTimeout(restartTimer);
                 restartTimer = setTimeout(() => {
                     restartTimer = null;
-                    if (!isRecordingActive || beklemeJetonu !== lifecycleToken || !stream) return;
+                    if (!isRecordingActive || beklemeJetonu !== lifecycleToken || kayit !== mediaRecorder || !stream) return;
                     startRecordingLoop(stream, nsPrefix);
                 }, 50);
             }
@@ -277,16 +278,17 @@ window.STT_Client = (function() {
         mediaRecorder.start();
 
         chunkTimer = setTimeout(() => {
-            if (mediaRecorder && mediaRecorder.state === "recording") {
-                mediaRecorder.stop();
+            if (kayit === mediaRecorder && kayit.state === "recording") {
+                kayit.stop();
             }
         }, CHUNK_INTERVAL_MS);
     }
     
-    function sendChunkToShiny(blob, nsPrefix) {
+    function sendChunkToShiny(blob, nsPrefix, jeton) {
         const reader = new FileReader();
         reader.readAsDataURL(blob);
         reader.onloadend = function() {
+            if (jeton !== lifecycleToken) return;
             const base64data = reader.result.split(',')[1];
             Shiny.setInputValue(nsPrefix + "-audio_chunk", base64data, { priority: "event" });
         };

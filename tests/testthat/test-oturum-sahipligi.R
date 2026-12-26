@@ -19,20 +19,21 @@ test_that("salt okunur oturum sayaç sorgusu HOLDLOCK kullanmaz ve devam filtres
     user_id = 7L,
     query = NULL,
     model = NULL,
-    eligible_runtime_dirs = c("/tmp/rt1", "/tmp/rt2")
+    eligible_session_ids = seq_len(3000L)
   )
   expect_false(grepl("HOLDLOCK", sorgu$sql, ignore.case = TRUE))
-  expect_true(grepl("RuntimeWorkdir.*IN \\(\\?, \\?\\)", sorgu$sql))
-  expect_true("/tmp/rt1" %in% unlist(sorgu$params))
+  expect_true(grepl("OPENJSON", sorgu$sql, fixed = TRUE))
+  expect_length(sorgu$params, 2L)
+  expect_identical(jsonlite::fromJSON(sorgu$params[[1]]), as.character(seq_len(3000L)))
 
   bos <- env$.cc_db_sessions_count_query(
     user_id = 7L,
     query = NULL,
     model = NULL,
-    eligible_runtime_dirs = character(0)
+    eligible_session_ids = integer(0)
   )
   expect_false(grepl("HOLDLOCK", bos$sql, ignore.case = TRUE))
-  expect_true(grepl("RuntimeWorkdir IS NULL", bos$sql, fixed = TRUE))
+  expect_true(grepl("1 = 0", bos$sql, fixed = TRUE))
 })
 
 test_that("oturum devam edilebilirliği başka sürece ait runtime ve arşivli kaydı reddeder", {
@@ -52,6 +53,7 @@ test_that("oturum devam edilebilirliği başka sürece ait runtime ve arşivli k
   dir.create(proje, recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(c(gecerli_rt, yabanci_rt, proje), recursive = TRUE, force = TRUE), add = TRUE)
 
+  env$cc_runtime_has_foreign_lease <- function(...) FALSE
   env$cc_runtime_handoff_eligible <- function(rt, user_id = NULL) {
     identical(normalizePath(rt, winslash = "/", mustWork = FALSE),
               normalizePath(gecerli_rt, winslash = "/", mustWork = FALSE))

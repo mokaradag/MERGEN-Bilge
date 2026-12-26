@@ -44,7 +44,7 @@ test_that("tamamlanan araç bölümü klavyeyle erişilebilir başlık ve düğm
 
   expect_true(grepl('<div class="cc-tool-header" role="button" tabindex="0" aria-expanded="true">', html, fixed = TRUE))
   expect_true(grepl('class="cc-tool-toggle-all" role="button" tabindex="0"', html, fixed = TRUE))
-  expect_true(grepl('aria-label="Tüm araç sonuçlarını gizle/göster"', html, fixed = TRUE))
+  expect_true(grepl('aria-label="Tüm araç sonuçlarını gizle"', html, fixed = TRUE))
   expect_true(grepl('class="cc-shell-visibility-toggle" role="button" tabindex="0"', html, fixed = TRUE))
   expect_true(grepl('aria-label="Kabuk komutlarını gizle/göster"', html, fixed = TRUE))
   # Türkçe sonuç metni bozulmadan taşınır.

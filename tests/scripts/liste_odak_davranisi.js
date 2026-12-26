@@ -11,6 +11,28 @@
     const metin = window.extractMessageTextFromNode(alan);
     denetle(/4\. İlk\s+1\. İç\s+8\. Sekiz\s+9\. Dokuz\n  x = -1/.test(metin), metin);
     denetle(alan.querySelector('li').textContent === 'İlkİç', 'Kopyalama kaynağı değiştirdi.');
+    // Görsel adreslerinin indirme başlatmaması için etkin olmayan belge kullan.
+    const ornek = document.implementation.createHTMLDocument('').body;
+    ornek.innerHTML = '<ol start="0"><li>Sıfır</li><li value="5">Beş</li></ol>' +
+      '<blockquote><p>Önceki metin</p></blockquote><p>Yanıt</p>' +
+      '<img src="session/deneme/dataobj/ozel" alt="Özel">' +
+      '<img src="https://example.org/a(b).png" alt="Rapor ] Q4">';
+    const pano = window.extractMessageTextFromNode(ornek);
+    denetle(pano.startsWith('0. Sıfır\n5. Beş') && pano.includes('> Önceki metin\nYanıt'), pano);
+    denetle(!pano.includes('dataobj') && pano.includes('Özel') && pano.includes('![Rapor \\] Q4](https://example.org/a%28b%29.png)'), pano);
+    const arac = id => '<div class="cc-tool-block" data-tool-id="' + id + '">' +
+      '<div class="cc-tool-header" role="button"></div><div class="cc-tool-result">önce</div></div>';
+    alan.innerHTML = '<div class="cc-message">' + arac('ortak') + '</div>';
+    const ekle = id => gonder('cc-stream-chunk', { target: alan.id, chunkType: 'tool_use', html: arac(id) });
+    await ekle('ortak');
+    const tumu = alan.querySelector('.cc-tool-toggle-all');
+    tumu.click();
+    await ekle('ikinci');
+    await gonder('cc-stream-chunk', { target: alan.id, chunkType: 'tool_result', toolId: 'ortak', html: 'sonra' });
+    const sonuclar = alan.querySelectorAll('.cc-tool-result');
+    denetle(sonuclar[0].textContent === 'önce' && sonuclar[1].textContent === 'sonra', 'Sonuç başka mesaja yazıldı.');
+    denetle(tumu.getAttribute('aria-expanded') === 'false' && tumu.title.endsWith('göster') &&
+      sonuclar[2].classList.contains('cc-tool-result-hidden'), 'Yeni sonuç toplu görünümü bozdu.');
     alan.replaceChildren();
     await gonder('cc-stream-chunk', { target: alan.id, chunkType: 'tool_use', toolName: 'Read', toolId: 'tek' });
     alan.querySelector('.cc-tool-toggle-all').focus();
@@ -29,6 +51,9 @@
     indir.focus();
     indir.click();
     denetle(document.activeElement === alan.querySelector('button'), 'İndirme odağı kayboldu.');
+    alan.querySelector('button').click();
+    alan.appendChild(document.createElement('button')).focus();
+    denetle(!alan.querySelector('.oo-menu-acik'), 'Odak çıkınca menü kapanmadı.');
     window.openChatSearchModal();
     const sonuc = { results: [{ chat_id: '1', chat_title: 'İş' }], count: 1 };
     await gonder('chatSearchResults', sonuc);

@@ -23,7 +23,7 @@ cc_create_workbench_session_api <- function(session,
                                             kullanici_adi) {
 
   # --- Kayıtlı oturumu çalışma alanına yükle (Oturumlar sayfası çağırır) ---
-  load_persisted_session <- function(record_id) {
+  load_persisted_session <- function(record_id, verified_network = character()) {
     if (isTRUE(rv$is_running)) {
       showNotification(
         "Aktif bir çalıştırma sürerken kayıtlı oturum yüklenemez.",
@@ -48,7 +48,7 @@ cc_create_workbench_session_api <- function(session,
     }
 
     plan <- cc_session_hydration_plan(
-      kayit, user_id = user_check$user_id,
+      kayit, user_id = user_check$user_id, verified_network = verified_network,
       format_output_fn = format_claude_code_output
     )
 

@@ -106,6 +106,7 @@ startupScreenObserversInit <- function(input, session, settings_data) {
     # Tamamlanma işareti, etkin özellikler ve persona tek kayıtla saklanır.
     session$sendCustomMessage("saveSettings", c(
       list(experience_mode_chosen = TRUE, experience_mode = mode, selected_character = char_id),
+      if (!is.null(mode_data$timestamp)) list(startup_timestamp = mode_data$timestamp),
       mb_deneyim_modu_ayarlari()[[mode]]
     ))
   }, ignoreInit = TRUE)

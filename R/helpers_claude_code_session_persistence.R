@@ -486,9 +486,9 @@ cc_session_hydration_plan <- function(record,
                                       format_output_fn = NULL,
                                       tool_uses_html_fn = NULL,
                                       downloads_html_fn = NULL,
-                                      dir_exists_fn = dir.exists,
+                                      dir_exists_fn = cc_session_local_exists,
                                       file_exists_fn = file.exists,
-                                      user_id = NULL) {
+                                      user_id = NULL, verified_network = character()) {
   bos_plan <- list(
     messages = list(),
     conversation_context = list(),
@@ -520,11 +520,11 @@ cc_session_hydration_plan <- function(record,
   # ama CLI oturumu taze başlar.
   workdir_aday <- if (nzchar(source_dir)) source_dir else workdir
   proje_var <- nzchar(workdir_aday) &&
-    isTRUE(.cc_persist_try(dir_exists_fn(workdir_aday), fallback = FALSE))
+    (workdir_aday %in% verified_network || isTRUE(.cc_persist_try(dir_exists_fn(workdir_aday), fallback = FALSE)))
   workdir_restore <- if (proje_var) workdir_aday else NULL
-  resume_ok <- nzchar(cli_id) && proje_var && (!nzchar(runtime_dir) ||
+  resume_ok <- !isTRUE(as.logical(oturum$IsDeleted)) && nzchar(cli_id) && proje_var && (!nzchar(runtime_dir) ||
     (isTRUE(.cc_persist_try(dir_exists_fn(runtime_dir), fallback = FALSE)) &&
-      !is.null(user_id) && cc_runtime_handoff_eligible(runtime_dir, user_id)))
+      cc_session_runtime_ready(runtime_dir, user_id)))
 
   resume <- list(
     ok = isTRUE(resume_ok),
@@ -627,56 +627,53 @@ cc_session_hydration_plan <- function(record,
   )
 }
 
-# Geçerli uygulama sürecinde bu kullanıcı için devralınabilecek runtime köklerini
-# tek bir özyinelemesiz dizin okumasıyla döndürür (satır başına N+1 tarama yok).
-cc_list_eligible_runtime_dirs <- function(user_id) {
-  if (is.null(user_id) || !exists("cc_runtime_user_dir", mode = "function", inherits = TRUE) ||
-      !exists("cc_runtime_handoff_eligible", mode = "function", inherits = TRUE)) {
-    return(character(0))
-  }
-  ebeveyn <- cc_runtime_user_dir(user_id)
-  if (!isTRUE(dir.exists(ebeveyn))) return(character(0))
-  adaylar <- tryCatch(
-    list.dirs(ebeveyn, full.names = TRUE, recursive = FALSE),
-    error = function(e) character(0)
-  )
-  if (!length(adaylar)) return(character(0))
-  uygun <- vapply(adaylar, function(yol) {
-    isTRUE(.cc_persist_try(cc_runtime_handoff_eligible(yol, user_id), fallback = FALSE))
-  }, logical(1))
-  adaylar[uygun]
+# Ağ paylaşımının varlığı yalnız işçide denetlenir. Doğrulanmamış bir
+# kaynak ana döngüde yeni bir dosya sistemi çağrısına yol açmaz.
+cc_session_network_path <- function(path) {
+  yol <- chartr("\\", "/", path)
+  startsWith(yol, "//") | (.Platform$OS.type == "windows" & startsWith(yol, "/"))
 }
 
-# Oturum satırının mevcut süreç ve kullanıcı için gerçekten CLI ile devam
-# ettirilebilir olup olmadığını hidrasyon sözleşmesiyle aynı kuralla belirler.
-cc_session_row_resumable <- function(row, user_id = NULL, dir_exists_fn = dir.exists) {
-  if (is.null(row)) return(FALSE)
-  silinmis <- isTRUE(as.logical(row$IsDeleted %||% FALSE)) ||
-    identical(suppressWarnings(as.integer(row$IsDeleted %||% 0L)), 1L)
-  if (silinmis) return(FALSE)
-  cli_id <- .cc_persist_chr(row$ClaudeCliSessionID)
-  if (!nzchar(cli_id)) return(FALSE)
+cc_session_local_exists <- function(path) {
+  !cc_session_network_path(path) && dir.exists(path)
+}
 
-  source_dir <- .cc_persist_chr(row$SourceWorkdir)
-  workdir <- .cc_persist_chr(row$Workdir)
-  workdir_aday <- if (nzchar(source_dir)) source_dir else workdir
-  if (!nzchar(workdir_aday)) return(FALSE)
+cc_session_row_resumable <- function(row, user_id = NULL, dir_exists_fn = cc_session_local_exists) {
+  if (is.null(row) || isTRUE(as.logical(row$IsDeleted)) ||
+      !nzchar(.cc_persist_chr(row$ClaudeCliSessionID))) return(FALSE)
+  kaynak <- .cc_persist_chr(row$SourceWorkdir)
+  if (!nzchar(kaynak)) kaynak <- .cc_persist_chr(row$Workdir)
+  if (!nzchar(kaynak) || !isTRUE(.cc_persist_try(dir_exists_fn(kaynak), FALSE))) return(FALSE)
+  rt <- .cc_persist_chr(row$RuntimeWorkdir)
+  !nzchar(rt) || (!is.null(user_id) && isTRUE(.cc_persist_try(dir_exists_fn(rt) &&
+    cc_session_runtime_ready(rt, user_id), FALSE)))
+}
 
-  # UNC ağ paylaşımlarında ana olay döngüsünü kilitlememek için yerel olmayan
-  # proje dizinlerinin varlığı hidrasyon anında doğrulanır.
-  unc_mi <- grepl("^(\\\\\\\\|//)", workdir_aday)
-  if (!unc_mi && !isTRUE(.cc_persist_try(dir_exists_fn(workdir_aday), fallback = FALSE))) {
-    return(FALSE)
-  }
+cc_session_runtime_ready <- function(yol, uid) {
+  if (is.null(uid) || cc_session_network_path(yol)) return(FALSE)
+  # Son ayırıcı bağlantının kendisi yerine hedefinin incelenmesine yol açmasın.
+  if (.Platform$OS.type == "windows") yol <- chartr("\\", "/", yol)
+  yol <- sub("/+$", "", yol)
+  isTRUE(try(cc_runtime_handoff_eligible(yol, uid) &&
+    !cc_runtime_has_foreign_lease(yol, ""), silent = TRUE))
+}
 
-  runtime_dir <- .cc_persist_chr(row$RuntimeWorkdir)
-  if (!nzchar(runtime_dir)) return(TRUE)
-  if (is.null(user_id) ||
-      !exists("cc_runtime_handoff_eligible", mode = "function", inherits = TRUE)) {
-    return(FALSE)
-  }
-  isTRUE(.cc_persist_try(dir_exists_fn(runtime_dir), fallback = FALSE)) &&
-    isTRUE(.cc_persist_try(cc_runtime_handoff_eligible(runtime_dir, user_id), fallback = FALSE))
+# Aynı proje ve çalışma alanı bir yenilemede yalnız bir kez doğrulanır.
+cc_session_eligible_ids <- function(aday, uid, kok) {
+  eski <- options(stats::setNames(list(kok), CC_RUNTIME_OWNER_BASE_OPTION))
+  on.exit(options(eski), add = TRUE)
+  kaynak <- aday$SourceWorkdir
+  bos <- is.na(kaynak) | kaynak == ""
+  kaynak[bos] <- aday$Workdir[bos]
+  projeler <- unique(kaynak[!is.na(kaynak) & nzchar(kaynak)])
+  mevcut <- projeler[dir.exists(projeler)]
+  rt <- aday$RuntimeWorkdir
+  alanlar <- unique(rt[!is.na(rt) & nzchar(rt)])
+  uygun <- vapply(alanlar, function(yol) {
+    cc_session_runtime_ready(yol, uid)
+  }, logical(1))
+  list(ids = aday$ClaudeSessionRecordID[kaynak %in% mevcut & (is.na(rt) | !nzchar(rt) | rt %in% alanlar[uygun])],
+       ag = mevcut[cc_session_network_path(mevcut)])
 }
 
 # Kalıcı ToolUsesJson metnini güvenli HTML'e çevirir; hata olursa boş döner.

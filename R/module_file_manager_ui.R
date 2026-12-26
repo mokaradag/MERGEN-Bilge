@@ -133,6 +133,9 @@ fileManagerUI <- function(id) {
           tags$select(
             id = ns("dosya_sirasi"), class = "form-control", `aria-label` = "Dosya sırası",
             tags$option(value = "yeni", "En yeni önce"),
+            tags$option(value = "eski", "En eski önce"),
+            tags$option(value = "buyuk", "En büyük önce"),
+            tags$option(value = "kucuk", "En küçük önce"),
             tags$option(value = "az", "Dosya adı A–Z"),
             tags$option(value = "za", "Dosya adı Z–A")
           ),

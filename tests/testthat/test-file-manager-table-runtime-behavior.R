@@ -250,3 +250,15 @@ testthat::test_that("dosyalar aynı dakikada saniye ve ekleme sırasına ya da T
     expect_identical(sonuc$Islemler, dosyalar$Islemler[sira])
   }
 })
+
+test_that("yinelenen adlarda boyut ham bayt, tarih ise yıl sınırındaki zamanla sıralanır", {
+  dat <- .ornek_dosya_df(3L)
+  rownames(dat) <- c("a", "b", "c")
+  dat$Dosya_Adi <- c("checked-report.pdf", "İş & belge.txt", "İş & belge.txt")
+  dat$Yuklenme_Tarihi <- c("2027-01-01 00:00:00", "2026-12-31 23:59:59", "2027-01-01 00:00:01")
+  icerik <- list(a = list(size = 1027), b = list(size = 1028), c = list(size = 1026))
+  sirala <- function(yon) rownames(.fm_table_env$fm_sirali_dosyalar(dat, yon, icerik))
+  expect_identical(sirala("eski"), c("b", "a", "c"))
+  expect_identical(sirala("kucuk"), c("c", "a", "b"))
+  expect_identical(sirala("buyuk"), c("b", "a", "c"))
+})

@@ -14,6 +14,7 @@ function aramaOnizlemeTesti() {
   const baglam = vm.createContext({});
   vm.runInContext(`${kacisEslesme[0]}\n${sadeEslesme[0]}\n${sayiEslesme[0]}`, baglam);
 
+  assert.equal(baglam.sadeMetin('Koşul: `x || y` ve `x | y`'), 'Koşul: x || y ve x | y');
   const ham = 'x2 ve x ** 2 ayrı ifadeler; x**2 üs alma işlemi.';
   const sade = baglam.sadeMetin(ham);
   assert.equal(sade.includes('x**2'), true, 'x**2 operatörü korunmalı');
@@ -24,6 +25,44 @@ function aramaOnizlemeTesti() {
 // 2. STT duraklatıldığında bekleyen 50 ms yeniden başlatma zamanlayıcısı iptal edilir.
 function sttZamanlayiciTesti() {
   const kaynak = fs.readFileSync('www/js/stt_client.js', 'utf8');
+  const kayitlar = [], kuyruk = new Map(), sesler = [];
+  class Kaydedici {
+    constructor() { kayitlar.push(this); }
+    addEventListener(ad, fn) { this[ad + 'Olayi'] = fn; }
+    start() { this.state = 'recording'; }
+    stop() { this.state = 'inactive'; }
+  }
+  class Okuyucu {
+    readAsDataURL() { this.result = 'data:audio/webm;base64,YQ=='; }
+    set onloadend(fn) { fn(); }
+  }
+  const ctx = vm.createContext({
+    window: {}, MediaRecorder: Kaydedici, FileReader: Okuyucu, Blob,
+    Shiny: { addCustomMessageHandler() {}, setInputValue: (ad, veri) => sesler.push([ad, veri]) },
+    setTimeout(fn, ms) { kuyruk.set(fn, ms); return fn; },
+    clearTimeout(fn) { kuyruk.delete(fn); }
+  });
+  vm.runInContext(kaynak.replace('let stream = null;', 'let stream = { getTracks: () => [] };'), ctx);
+  const istemci = ctx.window.STT_Client;
+  istemci.startRecording('ses');
+  const ilk = kayitlar[0];
+  ilk.maxRMS = 1;
+  istemci.stopRecording('ses');
+  istemci.startRecording('ses');
+  ilk.dataavailableOlayi({ data: new Blob(['a']) });
+  ilk.stopOlayi();
+  assert.deepEqual(sesler, [['ses-audio_chunk', 'YQ==']], 'geciken son paket tek kez iletilmeli');
+  assert.deepEqual([...kuyruk.values()], [3000], 'eski kayıt yeni bir döngü kurmamalı');
+  assert.equal(kayitlar[1].state, 'recording');
+  const olaylar = {};
+  ctx.window.addEventListener = (ad, fn) => { olaylar[ad] = fn; };
+  ctx.document = {};
+  ctx.$ = ctx.window.jQuery = () => ({ on: (ad, fn) => { olaylar[ad] = fn; } });
+  vm.runInContext(fs.readFileSync('www/js/audio_lifecycle_guard.js', 'utf8'), ctx);
+  olaylar['shiny:disconnected']();
+  assert.equal(kayitlar[1].state, 'inactive', 'bağlantı kesilince mikrofon kapanmalı');
+  kayitlar[1].stopOlayi();
+  assert.equal(kuyruk.size, 0, 'pencere kapandıktan sonra yeni kayıt başlamamalı');
   assert.match(kaynak, /let restartTimer = null;/, 'restartTimer durumu tanımlı olmalı');
   assert.match(kaynak, /if \(!isRecordingActive \|\| beklemeJetonu !== lifecycleToken/, 'yeniden başlatma aktiflik/jeton kontrolü yapmalı');
   assert.match(kaynak, /function stopRecording[\s\S]*?clearTimeout\(restartTimer\)/, 'stopRecording restartTimer iptal etmeli');

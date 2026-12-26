@@ -3,9 +3,16 @@
 # Açıklama: Dosya Yönetimi DT tablo render ve ek işaretleme runtime yardımcıları.
 # ==============================================================================
 
-fm_sirali_dosyalar <- function(dat, secim) {
+fm_sirali_dosyalar <- function(dat, secim, icerik = list()) {
   # Eşit zaman damgasında listeye en son eklenen dosya öne gelir.
-  sira <- order(dat$Yuklenme_Tarihi, seq_len(nrow(dat)), decreasing = TRUE)
+  sira <- order(dat$Yuklenme_Tarihi, seq_len(nrow(dat)), decreasing = !identical(secim, "eski"))
+  if (length(secim) && secim %in% c("kucuk", "buyuk") && nrow(dat)) {
+    bayt <- vapply(rownames(dat)[sira], function(id) {
+      boyut <- icerik[[id]]$size
+      if (length(boyut) == 1L) as.numeric(boyut) else NA_real_
+    }, numeric(1))
+    sira <- sira[order(bayt, decreasing = identical(secim, "buyuk"))]
+  }
   if (identical(secim, "az") || identical(secim, "za")) {
     adlar <- stringi::stri_order(dat$Dosya_Adi[sira], locale = "tr", decreasing = identical(secim, "za"))
     sira <- sira[adlar]
@@ -19,15 +26,8 @@ fm_register_file_manager_table_runtime <- function(session,
                                                    module_values_provider) {
   output$files_table <- DT::renderDT({
     module_values <- module_values_provider()
-    dat <- fm_sirali_dosyalar(module_values$files, session$input$dosya_sirasi)
-    ekli_idler <- names(shiny::isolate(module_values$files_in_context))
-    if (length(ekli_idler) && nrow(dat) > 0L && ncol(dat) >= 6L && is.character(dat[[6L]])) {
-      for (fid in ekli_idler) {
-        kalip <- paste0('(<input\\b[^>]*data-file-id="', gsub("([\\^$.|?*+()\\[\\]{}])", "\\\\\\1", fid), '"[^>]*?)(\\s*/?>)')
-        esles <- grepl(kalip, dat[[6L]], perl = TRUE) & !grepl("\\bchecked\\b", dat[[6L]], perl = TRUE)
-        if (any(esles)) dat[[6L]][esles] <- sub(kalip, '\\1 checked="checked"\\2', dat[[6L]][esles], perl = TRUE)
-      }
-    }
+    dat <- fm_sirali_dosyalar(module_values$files, session$input$dosya_sirasi,
+                              shiny::isolate(module_values$file_contents))
 
     DT::datatable(
       dat,
@@ -86,6 +86,8 @@ fm_register_file_manager_table_runtime <- function(session,
               var tbl = table.container();
               var ns = '%s';
               var $tbl = $(tbl);
+              var host = document.getElementById(ns + 'files_table');
+              if (host && host.fmBaglamiUygula) host.fmBaglamiUygula();
 
               // Bu kutular ayrı Shiny inputları değildir. Tek sunucu girdisi
               // attach_toggled olduğundan yalnızca delege change handler bağlanır.
@@ -142,6 +144,14 @@ fm_register_file_manager_table_runtime <- function(session,
   }, once = TRUE)
 
   fm_register_attach_state_client_handler(session = session, ns = ns)
+  # Tabloyu baştan yüklemeden her değişimde yalnız yetkili kimlikleri eşitle.
+  shiny::observe({
+    secim <- module_values_provider()$files_in_context
+    ids <- names(secim)[vapply(secim, isTRUE, logical(1))]
+    session$onFlushed(function() {
+      session$sendCustomMessage(ns("setAttachState"), list(secim = as.list(ids)))
+    }, once = TRUE)
+  })
 
   invisible(TRUE)
 }

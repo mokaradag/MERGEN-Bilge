@@ -104,6 +104,9 @@ const tekrar = { key: 'Enter', repeat: true, target: { matches: s => s.includes(
   preventDefault() { this.engellendi = true; } };
 tus(tekrar);
 assert.ok(!tekrar.engellendi, 'Düz Enter satır eklemeye devam etmeli');
+tekrar.target._ccGonderilen = kutu.value;
+tus(tekrar);
+assert.ok(tekrar.engellendi, 'Yeniden çalıştırma odağı kutuya taşıyınca basılı Enter taslağı değiştirmemeli');
 
 // Çalışma sürerken (Çalıştır devre dışı) hiçbir şey değişmez.
 kutu.value = 'taslak';
