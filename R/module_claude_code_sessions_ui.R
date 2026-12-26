@@ -484,7 +484,32 @@ ccs_run_generated_files_ui <- function(files) {
 }
 
 # Oturum detayı modal içeriği (saf fonksiyon).
-ccs_session_detail_content <- function(record, resume_ok = FALSE, project_ok = FALSE, checking = FALSE) {
+ccs_detail_note <- function(oturum, resume_ok, project_ok, checking) {
+  if (isTRUE(checking)) {
+    div(class = "ccs-detail-note", icon("circle-info"),
+        tags$span("Dizinler doğrulanıyor. Şimdi yalnızca geçmişi yükleyebilirsiniz. Projeyi açmak için doğrulama bitince tekrar yükleyin."))
+  } else if (isTRUE(resume_ok)) {
+    div(
+      class = "ccs-detail-note ccs-note-ok",
+      icon("circle-check"),
+      tags$span("Bu oturuma çalışma alanında devam edilebilir.")
+    )
+  } else {
+    div(
+      class = "ccs-detail-note ccs-note-warn",
+      icon("circle-info"),
+      tags$span(if (isTRUE(as.logical(oturum$IsDeleted))) {
+        "Bu oturum arşivde. Yalnızca geçmiş görüntülenebilir."
+      } else if (isTRUE(project_ok)) {
+        "Geçmiş yüklenir. Takip soruları yeni bir CLI oturumu başlatır."
+      } else {
+        "Proje dizini doğrulanamadı. Yalnızca geçmiş görüntülenebilir."
+      })
+    )
+  }
+}
+
+ccs_session_detail_content <- function(record) {
   oturum <- record$session
   runs <- record$runs
 
@@ -499,28 +524,6 @@ ccs_session_detail_content <- function(record, resume_ok = FALSE, project_ok = F
   }
 
   tagList(
-    if (isTRUE(checking)) {
-      div(class = "ccs-detail-note", icon("circle-info"),
-          tags$span("Dizinler doğrulanıyor. Şimdi yalnızca geçmişi yükleyebilirsiniz. Projeyi açmak için doğrulama bitince tekrar yükleyin."))
-    } else if (isTRUE(resume_ok)) {
-      div(
-        class = "ccs-detail-note ccs-note-ok",
-        icon("circle-check"),
-        tags$span("Bu oturuma çalışma alanında devam edilebilir.")
-      )
-    } else {
-      div(
-        class = "ccs-detail-note ccs-note-warn",
-        icon("circle-info"),
-        tags$span(if (isTRUE(as.logical(oturum$IsDeleted))) {
-          "Bu oturum arşivde. Yalnızca geçmiş görüntülenebilir."
-        } else if (isTRUE(project_ok)) {
-          "Geçmiş yüklenir. Takip soruları yeni bir CLI oturumu başlatır."
-        } else {
-          "Proje dizini doğrulanamadı. Yalnızca geçmiş görüntülenebilir."
-        })
-      )
-    },
     tags$dl(
       class = "ccs-detail-meta",
       meta_satir("Proje dizini", oturum$SourceWorkdir %||% oturum$Workdir),

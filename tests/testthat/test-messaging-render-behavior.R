@@ -172,3 +172,29 @@ test_that("eski kodun komutları ayrılır, kopyalanan metinde tırnak içi kaç
     expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "//textarea")), 'x = 1\nprint(x)\nprint("a\\nb")')
   }
 })
+
+test_that("çit uzunluğu ve liste girintisi kopyalanan kodun sınırını bozmaz", {
+  for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+    for (girdi in c('Örnek\n```r\n1 + 2\n````\n**Sonuç**',
+                     '1. Örnek\n\n    ```r\n    1 + 2\n    ```\n\n**Sonuç**')) {
+      sonuc <- isle(girdi)
+      expect_true(sonuc$has_code)
+      belge <- xml2::read_html(sonuc$html, encoding = "UTF-8")
+      expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "//textarea")), "1 + 2")
+      expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "//strong")), "Sonuç")
+    }
+    govde <- '  x <- "A\\n\\nB"\n```\n  print(x)'
+    sonuc <- isle(paste0('````r\n', govde, '\n````'))
+    expect_identical(xml2::xml_text(xml2::xml_find_first(xml2::read_html(sonuc$html), '//textarea')), govde)
+  }
+})
+
+test_that("eski yorum kesmeleri komutu gizlemez ve satır içi çift kaçış korunur", {
+  ornek <- 'Önce\\nÖrnek: `print("A\\n\\nB")` kullanın.\\nSonra'
+  expect_identical(.msg_env$mb_mesaj_satirlari(ornek), 'Önce\nÖrnek: `print("A\\n\\nB")` kullanın.\nSonra')
+  kod <- "# Don't change this setting\nprint(123)\n# It's done"
+  eski <- gsub("\n", "\\n", paste0('Örnek\n```python\n', kod, '\n```\nSonra'), fixed = TRUE)
+  belge <- xml2::read_html(.msg_env$process_message_content(eski, 'ai')$html)
+  expect_identical(xml2::xml_text(xml2::xml_find_first(belge, '//textarea')), kod)
+  expect_identical(.msg_env$mb_mesaj_satirlari('Örnek\n\n    x = "A\\nB"'), 'Örnek\n\n    x = "A\\nB"')
+})

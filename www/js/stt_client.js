@@ -47,6 +47,7 @@ window.STT_Client = (function() {
     const okumalar = [];
     const OKUMA_SINIRI = 3;
     let eksik = false;
+    let temizlemeJetonu = null;
 
     let lifecycleToken = 0;
 
@@ -129,6 +130,7 @@ window.STT_Client = (function() {
 			stopAndCleanup(config.nsPrefix || '');
 		}
 		const token = ++lifecycleToken;
+        temizlemeJetonu = null;
 
 		// STT başlatılırken müziği tamamen sessize al - mikrofon paraziti önlenir
 		if (window.MusicManager) {
@@ -220,7 +222,7 @@ window.STT_Client = (function() {
             const rms = Math.sqrt(sum / dataArray.length);
 
             if (isRecordingActive) {
-                if (mediaRecorder) mediaRecorder.maxRMS = Math.max(mediaRecorder.maxRMS, rms / 128.0);
+                if (mediaRecorder) mediaRecorder.maxRMS = Math.max(mediaRecorder.maxRMS ?? 0, rms / 128.0);
             }
 
             // Konuşma bandı (yaklaşık ilk 40 kutu) beş dilime bölünür.
@@ -295,7 +297,8 @@ window.STT_Client = (function() {
                 window.showToast?.('Ses parçası okunamadı. Metni kontrol edin.', 'warning');
             }
             if (veri) {
-                const paket = token == null ? veri : { token, veri };
+                const kimlik = token ?? temizlemeJetonu;
+                const paket = kimlik == null ? veri : { token: kimlik, veri };
                 if (token != null && eksik) paket.ok = false;
                 Shiny.setInputValue(nsPrefix + "-audio_chunk", paket, { priority: "event" });
             } else if (token != null) {
@@ -318,12 +321,12 @@ window.STT_Client = (function() {
         const kayit = mediaRecorder;
         const beklemeJetonu = lifecycleToken;
         const audioChunks = [];
-        kayit.maxRMS = 0;
+        kayit.maxRMS = null;
         kayit.addEventListener('dataavailable', event => {
             if (event.data.size > 0) audioChunks.push(event.data);
         });
         function tamamla(veri) {
-            if (beklemeJetonu !== lifecycleToken || kayit.veri !== undefined) return;
+            if (beklemeJetonu !== lifecycleToken || !okumalar.includes(kayit) || kayit.veri !== undefined) return;
             kayit.veri = veri;
             siraylaGonder(nsPrefix);
         }
@@ -343,7 +346,7 @@ window.STT_Client = (function() {
                 }, 50);
             }
             if (kayit.hata) return tamamla(false);
-            if (kayit.maxRMS < SILENCE_THRESHOLD) return tamamla(null);
+            if (kayit.maxRMS != null && kayit.maxRMS < SILENCE_THRESHOLD) return tamamla(null);
             if (!audioChunks.length) return tamamla(false);
             try {
                 const reader = new FileReader();
@@ -364,6 +367,16 @@ window.STT_Client = (function() {
         }, CHUNK_INTERVAL_MS);
     }
 
+    function clearRecording(nsPrefix, token) {
+        const devam = isRecordingActive;
+        stopRecording(nsPrefix);
+        mediaRecorder = null;
+        okumalar.length = 0;
+        eksik = false;
+        temizlemeJetonu = token;
+        if (devam) startRecording(nsPrefix);
+    }
+
     function finalize(nsPrefix, token) {
         const son = mediaRecorder || okumalar.at(-1);
         if (son) son.onay = token;
@@ -378,10 +391,11 @@ window.STT_Client = (function() {
     }
 
     function stopRecording(nsPrefix, duraklama) {
-        if (duraklama != null && mediaRecorder && mediaRecorder.duraklama == null) {
-            mediaRecorder.duraklama = duraklama;
-        } else if (duraklama != null && !okumalar.length) {
-            Shiny.setInputValue(nsPrefix + "-audio_final", { token: duraklama, ok: !eksik }, { priority: "event" });
+        const son = mediaRecorder || okumalar.at(-1);
+        if (duraklama != null && son && son.duraklama == null) {
+            son.duraklama = duraklama;
+        } else if (duraklama != null) {
+            Shiny.setInputValue(nsPrefix + "-audio_final", { token: duraklama, ok: !!(stream || barsElement) && !eksik }, { priority: "event" });
         }
         isRecordingActive = false;
         currentMode = MODES.IDLE;
@@ -448,6 +462,7 @@ window.STT_Client = (function() {
     
     return {
         init: init,
+        clearRecording: clearRecording,
         finalize: finalize,
         startRecording: startRecording,
         stopRecording: stopRecording,

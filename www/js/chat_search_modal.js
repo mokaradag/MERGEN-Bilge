@@ -186,9 +186,19 @@
 
   // Önizleme parçasındaki yalnızca eşli Markdown biçim işaretlerini sadeleştirir;
   // kod/operatör ifadelerini (x**2 vb.) bozmaz.
-  function sadeMetin(str) {
+  function sadeMetin(str, terim) {
     const ham = String(str || '');
-    return window.mergenListe ? window.mergenListe.onizleme(ham) : ham;
+    const onizle = window.mergenListe?.onizleme;
+    if (!onizle) return ham;
+    const sade = onizle(ham);
+    if (!terim || sade === ham) return sade;
+    // Kaynak eşleşmelerini işaretleyip aynı dönüşümden geçir. Silinen
+    // veya birleştirme sonucu oluşan eşleşme aynı yerde işaretlenemez.
+    const iz = '\uE000';
+    const aranan = new RegExp(escapeRegExp(terim), 'gi');
+    const sayi = eslesmeSayisi(ham, terim);
+    if (ham.includes(iz) || !sayi || sayi !== eslesmeSayisi(sade, terim)) return ham;
+    return onizle(ham.replace(aranan, iz)) === sade.replace(aranan, iz) ? sade : ham;
   }
 
   function eslesmeSayisi(metin, terim) {
@@ -256,10 +266,8 @@
             html += '<span class="chat-search-snippet-timestamp">' + escapeHtml(snippet.timestamp) + '</span> ';
           }
           var ham = String(snippet.snippet || '');
-          var sade = snippet.kod_belirsiz ? ham : sadeMetin(ham);
-          var hamSayi = eslesmeSayisi(ham, term);
-          var sadeSayi = eslesmeSayisi(sade, term);
-          html += highlightTerm(sadeSayi > 0 && sadeSayi === hamSayi ? sade : ham, term);
+          var sade = snippet.kod_belirsiz ? ham : sadeMetin(ham, term);
+          html += highlightTerm(sade, term);
           html += '</div>';
         });
       }
@@ -298,12 +306,12 @@
         }
       }
       card.addEventListener('click', sohbetiAc);
-      // Klavyeyle seçim: Enter veya boşluk
+      // Tuş bırakılmadan odağı arama düğmesine döndürme.
       card.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          sohbetiAc();
-        }
+        if (!e.isComposing && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+      });
+      card.addEventListener('keyup', function(e) {
+        if (!e.isComposing && (e.key === 'Enter' || e.key === ' ')) sohbetiAc();
       });
     });
   }

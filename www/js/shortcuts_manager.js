@@ -26,7 +26,9 @@ $(document).ready(function() {
     $('.mb-topbar-tool.open .dropdown-toggle').each(function() { this.click(); this.focus(); });
     const odak = document.activeElement;
     const panel = odak?.closest('.cc-popover-open');
-    const onceki = panel ? document.querySelector('[data-cc-popover="' + CSS.escape(panel.id) + '"]') : odak;
+    const menu = odak?.closest('.oo-oda-menu-liste')?.closest('.oo-oda-menu');
+    const onceki = panel ? document.querySelector('[data-cc-popover="' + CSS.escape(panel.id) + '"]') :
+      menu?.querySelector('[data-oo-menu-ac]') || odak;
 
     const satirlar = KISAYOLLAR.map(function(k) {
       return $('<tr>')

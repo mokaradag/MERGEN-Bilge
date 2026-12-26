@@ -16,6 +16,9 @@ function aramaOnizlemeTesti() {
   vm.runInContext(`${kacisEslesme[0]}\n${sadeEslesme[0]}\n${sayiEslesme[0]}`, baglam);
 
   assert.equal(baglam.sadeMetin('Koşul: `x || y` ve `x | y`'), 'Koşul: x || y ve x | y');
+  const dosya = '[GÖRSEL:rapor.png] Diğer dosya: `rapor`.txt';
+  assert.equal(baglam.sadeMetin(dosya, 'rapor.'), dosya);
+  assert.equal(baglam.sadeMetin('**kalın**', 'kalın'), 'kalın');
   const ham = 'x2 ve x ** 2 ayrı ifadeler; x**2 üs alma işlemi.';
   const sade = baglam.sadeMetin(ham);
   assert.equal(sade.includes('x**2'), true, 'x**2 operatörü korunmalı');
@@ -186,6 +189,34 @@ function sttZamanlayiciTesti() {
   okumalar[0].onloadend();
   assert.deepEqual(sesler.map(x => x[1].token), [undefined, 'dur-3-1', 'dur-3-3']);
   assert.equal(kayitlar.filter(k => k.state === 'recording').length, 1);
+
+  // Üç bekleyen kayıt temizlenince eski okumalara yeni onay verilmez.
+  baslat();
+  for (const jeton of [1, 3, 5]) {
+    ses.stopRecording('ses', jeton);
+    bitir(kayitlar.at(-1));
+    if (jeton < 5) ses.startRecording('ses');
+  }
+  ses.clearRecording('ses', 'yeni');
+  ses.startRecording('ses');
+  ses.finalize('ses', 20);
+  const yeni = kayitlar.at(-1);
+  yeni.dataavailableOlayi({ data: new Blob(['yeni']) });
+  yeni.stopOlayi();
+  assert.equal(okumalar.length, 4, 'Ölçümsüz dolu parça okunmalı');
+  okumalar.slice(0, 3).forEach(x => x.onloadend());
+  assert.equal(sesler.length, 0);
+  okumalar[3].onloadend();
+  assert.equal(sesler[0][1].token, 20);
+
+  baslat();
+  aygitKaybi();
+  bitir(kayitlar.at(-1));
+  okumalar[0].onloadend();
+  ses.stopRecording('ses', 21);
+  assert.equal(sesler.at(-1)[1].ok, false);
+  ses.finalize('ses', 22);
+  assert.equal(sesler.at(-1)[1].ok, false);
 
   // Kayıtçı hatasından sonra eski zamanlayıcı sıradaki hata sonucunu ezemez.
   baslat();

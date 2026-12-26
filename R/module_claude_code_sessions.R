@@ -46,7 +46,7 @@ claudeCodeSessionsServer <- function(id,
 
     oturumu_temizle <- function(...) {
       refresh_guard$next_id()
-      rv$verified_network <- rv$detail_record_id <- rv$detail_network <- NULL
+      rv$verified_network <- rv$detail_session <- rv$detail_record_id <- rv$detail_network <- NULL
       rv$owner_id <- NULL
       rv$checking <- FALSE
       rv$auth_pending <- TRUE
@@ -220,7 +220,7 @@ claudeCodeSessionsServer <- function(id,
           if (identical(durum, "resumable")) {
             rv$verification_failed <- TRUE
           } else if (is.null(rv$sessions)) sayfayi_yaz(bos, TRUE)
-          showNotification("Dizinler doğrulanamadı. Geçmişi açabilir veya listeyi yenileyebilirsiniz.", type = "warning")
+          showNotification("Dizinler doğrulanamadı. Geçmişi açabilir veya listeyi yenileyebilirsiniz.", type = "warning", session = session)
         }
         invisible(FALSE)
       })
@@ -401,6 +401,26 @@ claudeCodeSessionsServer <- function(id,
     })
 
     # --- Detay modali -----------------------------------------------------------
+    # Yalnız açık kaydın üst bilgisini değerlendir. Zaman çizelgesi ve
+    # odaktaki düğme doğrulama tamamlandığında yeniden oluşturulmaz.
+    ayrinti <- reactive({
+      oturum <- req(rv$detail_session)
+      req(identical(as.character(oturum$ClaudeSessionRecordID), as.character(rv$detail_record_id)))
+      plan <- cc_session_hydration_plan(list(session = oturum), user_id = rv$owner_id,
+                                        verified_network = rv$detail_network)
+      silindi <- isTRUE(as.logical(oturum$IsDeleted))
+      list(devam = isTRUE(plan$resume$ok), proje = !is.null(plan$workdir_restore) && !silindi,
+           bekliyor = isTRUE(rv$checking) && !silindi && is.null(plan$workdir_restore))
+    })
+    output$detail_note <- renderUI({
+      durum <- ayrinti()
+      ccs_detail_note(rv$detail_session, durum$devam, durum$proje, durum$bekliyor)
+    })
+    output$detail_label <- renderUI({
+      if (ayrinti()$devam) tagList(icon("play"), span("Devam Et")) else
+        tagList(icon("history"), span("Geçmişi Yükle"))
+    })
+
     observeEvent(input$session_open, {
       user_check <- resolve_user()
       if (!isTRUE(user_check$ok)) {
@@ -422,8 +442,6 @@ claudeCodeSessionsServer <- function(id,
         return()
       }
 
-      plan <- cc_session_hydration_plan(kayit, user_id = user_check$user_id,
-        verified_network = if (identical(rv$owner_id, user_check$user_id)) rv$verified_network else character())
       silinmis <- identical(
         suppressWarnings(as.integer(kayit$session$IsDeleted %||% 0L)),
         1L
@@ -435,9 +453,8 @@ claudeCodeSessionsServer <- function(id,
         title = baslik,
         div(
           class = "ccs-detail-modal-content",
-          ccs_session_detail_content(kayit, resume_ok = isTRUE(plan$resume$ok),
-                                     project_ok = !is.null(plan$workdir_restore) && !silinmis,
-                                     checking = isTRUE(rv$checking) && !silinmis)
+          uiOutput(ns("detail_note")),
+          ccs_session_detail_content(kayit)
         ),
         size = "l",
         easyClose = TRUE,
@@ -447,16 +464,14 @@ claudeCodeSessionsServer <- function(id,
           if (!silinmis) {
             actionButton(
               ns("detail_resume"),
-              label = tagList(
-                icon(if (isTRUE(plan$resume$ok)) "play" else "history"),
-                span(if (isTRUE(plan$resume$ok)) "Devam Et" else "Geçmişi Yükle")
-              ),
+              label = uiOutput(ns("detail_label"), inline = TRUE),
               class = "btn-modern btn-primary"
             )
           }
         )
       ))
 
+      rv$detail_session <- kayit$session
       rv$detail_record_id <- input$session_open
       kanit <- if (identical(rv$owner_id, user_check$user_id)) rv$verified_network
       rv$detail_network <- if (is.data.frame(kanit)) kanit[kanit$ClaudeSessionRecordID %in% input$session_open, , drop = FALSE] else data.frame()

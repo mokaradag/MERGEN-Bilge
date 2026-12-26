@@ -241,14 +241,15 @@ cc_runtime_journal_matches <- function(root, sahip, adlar) {
 #' `metadata/` dizini ve aktif lease oluşturabiliyordu. Süren silme bu yeni
 #' girdileri de silip çalıştırmayı EKSİK bir çalışma alanıyla başlatıyordu.
 #' Sahiplik kaybedilirse yıkıcı işlem DURDURULUR ve `FALSE` döner.
-cc_runtime_unlink_stepwise <- function(dizin, derinlik = 32L, sahip = NULL) {
+cc_runtime_unlink_stepwise <- function(dizin, derinlik = 32L, sahip = NULL, yetim = NULL) {
   yol <- as.character(dizin %||% "")[1]
   windows <- .Platform$OS.type == "windows"
   if ((windows && is.null(sahip)) || is.na(yol) || !nzchar(yol) || derinlik < 1L ||
       !isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
   # Bağlantı veya belirsiz tür üzerinden alt yola inilmez. Derinlik sınırı
   # dolduğunda kalan ağacı topluca silmek de güvenli değildir.
-  tur <- fs::file_info(yol, follow = FALSE, fail = FALSE)$type
+  ilk <- fs::file_info(yol, follow = FALSE, fail = FALSE)
+  tur <- ilk$type
   if (is.na(tur) || tur != "directory" || (windows && cc_path_is_reparse_link(yol))) return(invisible(FALSE))
   # libuv dizin girdisinde tüm reparse türlerini bağlantı sayar. Tek başına
   # lstat bilinmeyen reparse türünü normal dosya olarak bildirebilir.
@@ -294,8 +295,27 @@ cc_runtime_unlink_stepwise <- function(dizin, derinlik = 32L, sahip = NULL) {
       !setequal(list.files(yol, all.files = TRUE), c(".", "..")) ||
       (windows && cc_path_is_reparse_link(yol))) return(invisible(FALSE))
   # Windows file.remove boş dizini kaldıramaz. Yalnız boşluğu doğrulanan dizin kalır.
-  if (windows) return(invisible(unlink(yol, recursive = TRUE, expand = FALSE) == 0L && !dir.exists(yol)))
-  invisible(isTRUE(file.remove(yol)))
+  silindi <- if (windows) unlink(yol, recursive = TRUE, expand = FALSE) == 0L && !dir.exists(yol) else
+    isTRUE(suppressWarnings(file.remove(yol)))
+  if (silindi || derinlik != 32L || is.null(sahip)) return(invisible(silindi))
+  # Yalnız aynı boş kök ve hâlâ elde tutulan kilit için kanıtı geri koy.
+  son <- fs::file_info(yol, follow = FALSE, fail = FALSE)
+  if (!isTRUE(son$type == "directory" && son$device_id == ilk$device_id && son$inode == ilk$inode) ||
+      cc_path_is_reparse_link(yol) || cc_path_is_reparse_link(dirname(yol)) ||
+      cc_path_is_reparse_link(dirname(dirname(yol))) ||
+      !setequal(list.files(yol, all.files = TRUE), c(".", "..")) ||
+      !cc_runtime_cleanup_lock_heartbeat()) return(invisible(FALSE))
+  metadata <- file.path(yol, "metadata")
+  if (dir.create(metadata, showWarnings = FALSE) && !cc_path_is_reparse_link(metadata)) {
+    yaz <- function(ad, veri) {
+      bag <- file(ad, open = "wx")
+      on.exit(close(bag))
+      writeLines(veri, bag, useBytes = TRUE)
+    }
+    yaz(cc_runtime_owner_file(yol), sahip)
+    if (length(yetim)) yaz(cc_runtime_request_lease(yol, sahip), yetim)
+  }
+  invisible(FALSE)
 }
 
 #' Temizlik/lease kritik bölümünü TEK kilit altında çalıştır
@@ -402,7 +422,10 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
           is.finite(yas) && yas >= esik &&
           cc_runtime_lease_reclaimable(kira, stale_sec = esik, orphan_sec = Inf) &&
           cc_runtime_journal_matches(aday, sahip, adlar) &&
-          cc_runtime_unlink_stepwise(aday, sahip = sahip)
+          {
+            kanit <- .cc_read_runtime_lease(kira)
+            length(kanit) > 0L && cc_runtime_unlink_stepwise(aday, sahip = sahip, yetim = kanit)
+          }
       }
     }), error = function(e) FALSE)
 

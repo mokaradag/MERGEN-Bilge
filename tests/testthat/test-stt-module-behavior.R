@@ -140,6 +140,8 @@ test_that("accept_btn: kırpılmış metni final_text'e aktarır ve modal-active
         .package = "shinyjs"
       )
 
+      session$returned$start_session()
+      rv$is_recording <- FALSE
       session$setInputs(transcribed_text = "  selam dünya  ")
       session$setInputs(accept_btn = 1)
 
@@ -409,8 +411,7 @@ test_that("Onayla sonrası kayıtçının gönderdiği TEK final parça beklenip
       )
 
       .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
-      rv$is_recording <- TRUE
-      rv$accept_chunks <- TRUE
+      session$returned$start_session()
 
       session$setInputs(transcribed_text = "önceki metin")
       session$setInputs(accept_btn = 1)
@@ -1352,7 +1353,7 @@ test_that("ses onayı zaman aşımında veya eski bitiş bildirimiyle metin yay�
     testthat::local_mocked_bindings(runjs = function(...) NULL, delay = .stt_gecikme_biriktir(kayit),
                                     .package = "shinyjs")
     testthat::local_mocked_bindings(showNotification = function(...) NULL, .package = "shiny")
-    rv$is_recording <- TRUE
+    session$returned$start_session()
     session$setInputs(transcribed_text = "yarım")
     session$setInputs(accept_btn = 1L)
     session$setInputs(audio_final = list(token = "eski", ok = TRUE))
@@ -1363,7 +1364,7 @@ test_that("ses onayı zaman aşımında veya eski bitiş bildirimiyle metin yay�
     expect_identical(rv$transcription_history, "yarım")
     .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
     .stt_askida_gonderim()
-    .stt_env$tracked_future_promise <- function(...) promises::promise_resolve("")
+    .stt_env$tracked_future_promise <- function(...) promises::promise_reject(simpleError("Dönüşüm başarısız"))
     rv$is_recording <- TRUE
     session$setInputs(accept_btn = 2L)
     session$setInputs(audio_chunk = list(token = rv$onay, veri = "YQ=="))
@@ -1472,7 +1473,7 @@ test_that("ara HTTP veya okuma hatasında son metin korunur ve yeniden onay gere
       testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(...) NULL,
                                       .package = "shinyjs")
       testthat::local_mocked_bindings(showNotification = function(...) NULL, .package = "shiny")
-      rv$is_recording <- rv$accept_chunks <- TRUE
+      session$returned$start_session()
       if (hata == "hizmet") {
         yanit$durum <- 500L
         session$setInputs(audio_chunk = "YQ==")
@@ -1490,4 +1491,47 @@ test_that("ara HTTP veya okuma hatasında son metin korunur ve yeniden onay gere
       expect_identical(session$returned$final_text(), "düzenlenmiş son")
     })
   }
+})
+
+test_that("dördüncü duruş ilk üç parçayı düşürmez, temizleme yalnız yeni metni gönderir", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama")
+  sayac <- .stt_gonderim_sayaci()
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    testthat::local_mocked_bindings(runjs = function(...) NULL, .package = "shinyjs")
+    session$returned$start_session()
+    for (i in 1:5) session$setInputs(toggle_record_btn = i)
+    ilk <- rv$duraklama
+    for (i in 6:7) session$setInputs(toggle_record_btn = i)
+    expect_identical(rv$duraklama, ilk)
+    for (jeton in ilk) session$setInputs(audio_chunk = list(token = jeton, veri = "YQ=="))
+    expect_identical(sayac$n, 3L)
+    session$setInputs(clear_btn = 1L)
+    session$setInputs(transcribed_text = "Yeni metin")
+    session$setInputs(accept_btn = 1L)
+    expect_identical(session$returned$final_text(), "Yeni metin")
+    session$setInputs(transcribed_text = "Geç gelen eski değer")
+    session$setInputs(accept_btn = 2L)
+    expect_identical(session$returned$final_text(), "Yeni metin")
+    session$returned$start_session()
+    session$setInputs(dismiss_btn = 1L)
+    session$setInputs(accept_btn = 3L)
+    expect_identical(session$returned$final_text(), "")
+  })
+})
+
+test_that("başarılı sessiz son parça önceki metni ek onay istemeden yayımlar", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama")
+  .stt_askida_gonderim()
+  .stt_env$tracked_future_promise <- function(...) promises::promise_resolve("")
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(...) NULL, .package = "shinyjs")
+    session$returned$start_session()
+    session$setInputs(transcribed_text = "Önceki konuşma")
+    session$setInputs(accept_btn = 1L)
+    session$setInputs(audio_chunk = list(token = rv$onay, veri = "YQ=="))
+    for (i in 1:20) later::run_now(0)
+    expect_identical(session$returned$final_text(), "Önceki konuşma")
+  })
 })

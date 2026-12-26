@@ -158,6 +158,8 @@ chatSearchInit <- function(input, session, current_user_id, load_chat_callback) 
 
         match_pos <- regexpr(search_term_search, content_search, fixed = TRUE)
 
+        start <- 1L
+        end <- min(nchar(content), 160L)
         if (match_pos > 0) {
           start <- max(1, match_pos - 80)
           end <- min(nchar(content), match_pos + attr(match_pos, "match.length") + 80)
@@ -165,7 +167,7 @@ chatSearchInit <- function(input, session, current_user_id, load_chat_callback) 
           if (start > 1) snippet <- paste0("...", snippet)
           if (end < nchar(content)) snippet <- paste0(snippet, "...")
         } else {
-          snippet <- substr(content, 1, 160)
+          snippet <- substr(content, start, end)
           if (nchar(content) > 160) snippet <- paste0(snippet, "...")
         }
 
@@ -175,7 +177,8 @@ chatSearchInit <- function(input, session, current_user_id, load_chat_callback) 
 
         list(
           snippet = snippet,
-          kod_belirsiz = match_pos > 81L && grepl("(?m)^[ \t]*(```|~~~)", content, perl = TRUE),
+          kod_belirsiz = (start > 1L || end < nchar(content)) &&
+            grepl("(?m)`|^( {4}| *\t| *~~~)", content, perl = TRUE),
           type = row$message_type,
           timestamp = ts_formatted
         )

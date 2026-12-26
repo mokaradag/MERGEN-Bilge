@@ -497,7 +497,7 @@ cc_dispatch_run_preparation <- function(ctx, attempt = 1L) {
       unlink(ctx$lease_journal, force = TRUE)
       # Son denemede de ön denetim ile devir arasında kök silinebilir.
       if (!dir.exists(existing) && !cc_runtime_handoff_eligible(existing, ctx$user_id) &&
-          dir.exists(ctx$workdir) && cc_is_active_run(ctx$rv, ctx$run_request_id)) {
+          cc_is_active_run(ctx$rv, ctx$run_request_id)) {
         ctx$rv$cli_session_id <- ctx$rv$active_runtime_source <- ctx$rv$active_runtime_workdir <- NULL
         ctx$lease_journal <- NULL
         try(showNotification("Önceki çalışma alanı silindi. Yeni CLI oturumu açılacak.",
@@ -530,7 +530,7 @@ cc_dispatch_run_preparation <- function(ctx, attempt = 1L) {
   teslim <- FALSE
   on.exit({
     if (!teslim && !is.null(ctx$lease_journal) && file.exists(ctx$lease_journal)) {
-      cc_release_runtime_lease(cc_runtime_request_lease(existing, ctx$run_request_id))
+      cc_release_rejected_handoff(existing, ctx$user_id, ctx$run_request_id)
       unlink(ctx$lease_journal, force = TRUE)
     }
   }, add = TRUE)

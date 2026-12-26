@@ -278,6 +278,7 @@ queueMicrotask(() => {
   bitir();
   assert.equal(girdi.value, '仮名');
   belirsizTeslimler();
+  gecTeslim();
   baglantiHatasi();
 });
 function belirsizTeslimler() {
@@ -319,6 +320,32 @@ function belirsizTeslimler() {
   onay(ikinci, true);
   assert.equal(girdi.value, 'Birinci rapor', 'Diğer odanın geç onayı taslağı değiştirdi');
   onay(farkliOda, true);
+}
+function gecTeslim() {
+  for (const ek of ['', ' ek']) {
+    for (const kabul of [true, false]) {
+      oda.dataset.ooOda += '1';
+      girdi.value = 'Gönderildi';
+      yaz.click();
+      const ilk = istekler.at(-1);
+      window.sureDoldu();
+      ekle(ek);
+      window.confirm = () => true;
+      yaz.click();
+      const ikinci = istekler.at(-1);
+      assert.notEqual(ilk.nonce, ikinci.nonce);
+      onay(ilk, true);
+      assert.equal(girdi.value, 'Gönderildi' + ek);
+      onay(ikinci, kabul);
+      assert.equal(girdi.value, kabul ? '' : 'Gönderildi' + ek);
+      window.confirm = () => false;
+      girdi.value = 'Gönderildi' + ek;
+      const adet = istekler.length;
+      yaz.click();
+      assert.equal(istekler.length, adet + Number(kabul), 'Geç teslim yalnız korunmuş taslak için onay gerektirir');
+      if (kabul) onay(istekler.at(-1), true);
+    }
+  }
 }
 function baglantiHatasi() {
   girdi.value = 'Son';

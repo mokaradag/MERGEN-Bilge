@@ -100,109 +100,73 @@ create_code_block_html <- function(code, language = "auto") {
 # Geçmişteki tek satırlı gösterimde ayraçlar da ters bölü+n idi.
 # Sınırları CommonMark belirler. Gerçek satırlı kodun içine dokunulmaz.
 mb_mesaj_satirlari <- function(metin) {
-  if (!grepl("\\n", metin, fixed = TRUE)) return(metin)
+  if (!grepl("\\n", metin, fixed = TRUE) || grepl("[\r\n]", metin)) return(metin)
   ayir <- r"((?<!\\)\\n)"
-  if (!grepl("`|~~~", metin)) return(gsub(ayir, "\n", metin, perl = TRUE))
-  desen <- paste0(ayir, "|\r\n?|\n")
-  satir <- stringi::stri_split_regex(metin, desen)[[1]]
-  son <- stringi::stri_extract_all_regex(metin, desen, omit_no_match = TRUE)[[1]]
-  if (!length(son)) return(metin)
-
-  belge <- commonmark::markdown_xml(paste(satir, collapse = "\n"), sourcepos = TRUE)
-  agac <- tryCatch(xml2::read_xml(belge, options = "NONET"), error = function(e) NULL)
+  if (!grepl("`|~~~|    |\t", metin)) return(gsub(ayir, "\n", metin, perl = TRUE))
+  metin <- enc2utf8(metin)
+  satir <- stringi::stri_split_regex(metin, ayir)[[1]]
+  if (length(satir) == 1L) return(metin)
+  belge <- function(x) xml2::read_xml(commonmark::markdown_xml(x, sourcepos = TRUE), options = "NONET")
+  # CommonMark sütunları UTF-8 baytlarıdır. Eski çitler tek satırda
+  # satır içi kod gibi görünebilir. Onları açılmış belgede değerlendir.
+  if (grepl("`", metin, fixed = TRUE)) {
+    agac <- tryCatch(belge(metin), error = function(e) NULL)
+    if (is.null(agac)) return(metin)
+    kod <- xml2::xml_find_all(agac, "//*[local-name()='code']")
+    konum <- stringi::stri_match_first_regex(xml2::xml_attr(kod, "sourcepos"), "^1:([0-9]+)-1:([0-9]+)$")
+    bas <- as.integer(konum[, 2])
+    bit <- as.integer(konum[, 3])
+    bayt <- charToRaw(metin)
+    cit <- which(bas > 3L)
+    cit <- cit[bayt[bas[cit] - 3L] == charToRaw("`") & bayt[bas[cit] - 2L] == charToRaw("`")]
+    ic <- setdiff(which(!is.na(bas)), cit)
+    if (length(ic)) {
+      yer <- head(cumsum(nchar(satir, type = "bytes") + 2L), -1L) - 1L
+      koru <- findInterval(yer, bas[ic]) > findInterval(yer, bit[ic] + 1L)
+      satir <- stringi::stri_split_fixed(paste0(satir, c(ifelse(koru, "\\n", "\n"), ""), collapse = ""), "\n")[[1]]
+    }
+  }
+  if (!grepl("```|~~~|    |\t", metin)) return(paste(satir, collapse = "\n"))
+  agac <- tryCatch(belge(paste(satir, collapse = "\n")), error = function(e) NULL)
   if (is.null(agac)) return(metin)
-  kod <- xml2::xml_find_all(agac, "//*[local-name()='code' or local-name()='code_block']")
+  kod <- xml2::xml_find_all(agac, "//*[local-name()='code_block']")
   konum <- stringi::stri_match_first_regex(xml2::xml_attr(kod, "sourcepos"), "^([0-9]+):[0-9]+-([0-9]+):")
   bas <- as.integer(konum[, 2])
   bit <- as.integer(konum[, 3])
-  tur <- xml2::xml_name(kod)
-  ac <- son == "\\n"
+  tut <- rep(TRUE, length(satir))
   for (i in which(bit > bas)) {
-    aralik <- bas[i]:(bit[i] - 1L)
-    if (tur[i] == "code" || !all(ac[aralik])) {
-      ac[aralik] <- FALSE
-    } else {
-      # Eski çitte tırnaklı metnin kaçışları saklanır. Kayıtta dil veya
-      # serileştirme bilgisi yoksa diğer ayraçlar eski sözleşmeyi izler.
-      govde <- paste(satir[(bas[i] + 1L):bit[i]], collapse = "\\n")
-      alinti <- r"{("(?:[^"\\]++|\\.)*+"|'(?:[^'\\]++|\\.)*+')(*SKIP)(*F)|(?<!\\)\\n}"
-      govde <- gsub(alinti, "\n", govde, perl = TRUE)
-      satir[bas[i] + 1L] <- govde
-      if (bit[i] > bas[i] + 1L) {
-        kalan <- (bas[i] + 2L):bit[i]
-        satir[kalan] <- son[kalan - 1L] <- ""
-        ac[kalan - 1L] <- FALSE
-      }
-    }
+    aralik <- bas[i]:bit[i]
+    govde <- paste(satir[aralik], collapse = "\\n")
+    # Sözcük içindeki kesme işareti alıntı başlatmaz.
+    alinti <- r"{("(?:[^"\\]++|\\.)*+"|(?<![\p{L}\p{N}])'(?:[^'\\]++|\\.)*+')(*SKIP)(*F)|(?<!\\)\\n}"
+    satir[bas[i]] <- gsub(alinti, "\n", govde, perl = TRUE)
+    tut[aralik[-1L]] <- FALSE
   }
-  son[ac] <- "\n"
-  paste0(satir, c(son, ""), collapse = "")
+  paste(satir[tut], collapse = "\n")
 }
 
-#' AI Yanıtını Tek Kod Bloğuyla Dayanıklı Biçimde Ayrıştır
-#'
-#' Açıklayıcı metinle çevrelenmiş tek bir ana kod bloğu içermesi beklenen
-#' AI yanıtları için özelleştirilmiş ayrıştırıcıdır.
-#'
-#' @param content AI yanıtından gelen ham metin içeriği.
-#' @return Nihai HTML'i (`html`) ve kod varlığı bilgisini (`has_code`) içeren bir liste.
+# Çit uzunluğu ve liste girintisi CommonMark'a aittir. Yalnız güvenli
+# çıktının kod bloklarını düzenleyiciye dönüştür, çevresindeki yapıyı koru.
+mb_kodlu_markdown <- function(content) {
+  html <- render_safe_markdown_html(content, hardbreaks = TRUE, extensions = c("strikethrough", "table"))
+  desen <- r"{<pre><code(?: class="language-[^"]*")?>[^<]*</code></pre>}"
+  yer <- gregexpr(desen, html, perl = TRUE)
+  bloklar <- regmatches(html, yer)[[1]]
+  if (!length(bloklar)) return(list(html = html, has_code = FALSE))
+  donustur <- function(blok) {
+    agac <- tryCatch(xml2::read_xml(blok, options = "NONET"), error = function(e) NULL)
+    if (is.null(agac)) return(blok)
+    kod <- xml2::xml_find_first(agac, "//code")
+    dil <- sub("^language-", "", xml2::xml_attr(kod, "class", default = "auto"))
+    if (!grepl("^[A-Za-z][A-Za-z0-9+#._-]{0,19}$", dil)) dil <- "auto"
+    as.character(create_code_block_html(sub("\n$", "", xml2::xml_text(kod)), dil))
+  }
+  regmatches(html, yer) <- list(vapply(bloklar, donustur, character(1), USE.NAMES = FALSE))
+  list(html = html, has_code = TRUE)
+}
+
 parse_ai_response_robustly <- function(content) {
-  content <- mb_mesaj_satirlari(content)
-
-  # İçeriğin altında gerçek kaynak URL'leri varsa bunları tıklanabilir hale getir
-  content <- gsub("\\[1\\]:\\s*(https?://[^\\s]+)", '[1]: <a href="\\1" target="_blank">\\1</a>', content)
-  content <- gsub("\\[2\\]:\\s*(https?://[^\\s]+)", '[2]: <a href="\\1" target="_blank">\\1</a>', content)
-  content <- gsub("\\[3\\]:\\s*(https?://[^\\s]+)", '[3]: <a href="\\1" target="_blank">\\1</a>', content)
-  content <- gsub("\\[4\\]:\\s*(https?://[^\\s]+)", '[4]: <a href="\\1" target="_blank">\\1</a>', content)
-  content <- gsub("\\[5\\]:\\s*(https?://[^\\s]+)", '[5]: <a href="\\1" target="_blank">\\1</a>', content)
-  content <- gsub("\\[6\\]:\\s*(https?://[^\\s]+)", '[6]: <a href="\\1" target="_blank">\\1</a>', content)
-
-  # YENİ: Koruma - kod çitleri yoksa yalnızca markdown döndür
-  fences <- stringr::str_locate_all(content, "```")[[1]]
-  if (is.null(fences) || NROW(fences) < 2) {
-    html_content <- render_safe_markdown_html(
-      content,
-      hardbreaks = TRUE,
-      extensions = c("strikethrough", "table")
-    )
-    return(list(html = html_content, has_code = FALSE))
-  }
-
-  first_fence <- fences[1, ]
-  last_fence  <- fences[NROW(fences), ]
-  
-  text_before <- substr(content, 1, first_fence[1] - 1)
-  full_code_block <- substr(content, first_fence[1], last_fence[2])
-  text_after <- substr(content, last_fence[2] + 1, nchar(content))
-  
-  lang_match <- stringr::str_match(full_code_block, "```(\\w*\\b)?\\n?")
-  language <- if (!is.na(lang_match[1, 2]) && nchar(lang_match[1, 2]) > 0) lang_match[1, 2] else "auto"
-  
-  # `language` etiketsiz blokta "auto" olur; bu bir DİL ADI DEĞİLDİR. "```auto"
-  # deseni eşleşmediği için açılış çiti kod içeriğinde kalıyor, kod bloğunun ilk
-  # satırında ``` görünüyor ve kopyalanan kod bozuk oluyordu.
-  cit_dili <- if (identical(language, "auto")) "" else language
-  code_content <- stringr::str_remove(full_code_block, paste0("```", cit_dili, "\\n?"))
-  code_content <- stringr::str_remove(code_content, "```$")
-  
-  html_parts <- list()
-  if (nchar(trimws(text_before)) > 0) {
-    html_parts <- append(html_parts, render_safe_markdown_html(
-      text_before,
-      hardbreaks = TRUE,
-      extensions = c("strikethrough", "table")
-    ))
-  }
-  html_parts <- append(html_parts, create_code_block_html(trimws(code_content), language))
-  if (nchar(trimws(text_after)) > 0) {
-    html_parts <- append(html_parts, render_safe_markdown_html(
-      text_after,
-      hardbreaks = TRUE,
-      extensions = c("strikethrough", "table")
-    ))
-  }
-  
-  return(list(html = paste(html_parts, collapse = ""), has_code = TRUE))
+  mb_kodlu_markdown(mb_mesaj_satirlari(content))
 }
 
 #' Mesaj İçeriğini HTML'e Dönüştür
@@ -232,7 +196,6 @@ process_message_content <- function(content, type = "user") {
 
   # Kod içindeki kaçış dizileri satır sonu değildir.
   content <- mb_mesaj_satirlari(content)
-  content <- trimws(content)
 
   # Yapay zekâ mesajının SONUNDAKİ Kaynakça işaretleyici bloğu ("[KAYNAK n] ...")
   # güvenli tıklanabilir kaynak HTML'ine yükseltilir. Blok markdown kaçışından
@@ -285,62 +248,7 @@ process_message_content <- function(content, type = "user") {
 	  return(list(html = as.character(create_code_block_html(content)), has_code = TRUE))
 	}
   
-  # Üç ters tırnaklı kod bloklarını kontrol et
-  if (!grepl("```", content, fixed = TRUE)) {
-    # Kod bloğu yoksa ham HTML'i kaçırarak markdown'a dönüştür.
-    html_content <- render_safe_markdown_html(
-      content,
-      hardbreaks = TRUE,
-      extensions = c("strikethrough", "table")
-    )
-    return(list(html = html_content, has_code = FALSE))
-  }
-  
-  # İçeriği kod bloklarına göre böl
-  # Satır ortasındaki ters tırnaklar kodun parçasıdır.
-  parts <- strsplit(content, "(?m)^ {0,3}```(?!`)", perl = TRUE)[[1]]
-  html_parts <- list()
-  has_code <- FALSE
-  
-  for (i in seq_along(parts)) {
-    if (i %% 2 == 1) {
-      # Metin bölümü (tek sayılı indeksler)
-      if (nchar(trimws(parts[i])) > 0) {
-        html_parts <- append(html_parts, render_safe_markdown_html(
-          parts[i],
-          hardbreaks = TRUE,
-          extensions = c("strikethrough", "table")
-        ))
-      }
-    } else {
-      # Kod bölümü (çift sayılı indeksler)
-      has_code <- TRUE
-      # İlk satırdan dili çıkar
-      lines <- strsplit(parts[i], "\n", fixed = TRUE)[[1]]
-      # İlk satır yalnızca DİL ETİKETİ biçimindeyse dil sayılır. Eskiden boşluk
-      # içermeyen her satır etiket kabul ediliyor ve etiketsiz kod bloğunun
-      # ilk kod satırı (ör. "foo()") sessizce siliniyordu.
-      language <- if (length(lines) > 1 &&
-                      grepl("^[A-Za-z][A-Za-z0-9+#._-]{0,19}$", trimws(lines[1]), perl = TRUE)) {
-        trimws(lines[1])
-      } else {
-        "auto"
-      }
-      
-      # Kod içeriğini al (varsa dil satırını atla)
-      code_content <- if (language != "auto" && length(lines) > 1) {
-        paste(lines[-1], collapse = "\n")
-      } else {
-        parts[i]
-      }
-      
-      if (nchar(trimws(code_content)) > 0) {
-        html_parts <- append(html_parts, create_code_block_html(trimws(code_content), language))
-      }
-    }
-  }
-  
-  return(list(html = paste(html_parts, collapse = ""), has_code = has_code))
+  mb_kodlu_markdown(content)
 }
 
 build_followup_container <- function(message_id, followups = NULL, pending = FALSE) {

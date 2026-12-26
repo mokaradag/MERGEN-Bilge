@@ -113,3 +113,6 @@ for (const id of ['gecmis', 'dosya']) {
 }
 zamanlar.forEach(fn => fn());
 assert.deepEqual(sorgular, { gecmis: 'gecmis', dosya: 'dosya' });
+const hesap = 'Hesap:\n\n    sonuc = a ** b ** c';
+assert.equal(onizleme(hesap), hesap);
+assert.equal(onizleme('`Sürüm`# 42\n## Başlık'), 'Sürüm# 42\nBaşlık');

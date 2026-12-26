@@ -597,7 +597,9 @@
       });
     }
 
-    scrollToBottom(target, dipte);
+    if (streamingMsg?.contains(document.activeElement)) {
+      document.activeElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else scrollToBottom(target, dipte);
   });
 
   // ---------------------------------------------------------------------------

@@ -32,6 +32,44 @@ CC_RUN_START_FAILED_MESSAGE <- paste(
   "Lütfen yeniden deneyin; sorun sürerse sistem yöneticinize başvurun."
 )
 
+# Reddedilen devrin sonlandırması yalnız aynı sunucu ve aynı isteğe aittir.
+# Geçici dosya kilidinde bir defa daha dene, oturum bağlamını saklama.
+cc_release_rejected_handoff <- function(root, user_id, request_id) {
+  force(user_id)
+  lease <- cc_runtime_request_lease(root, request_id)
+  birak <- function() {
+    if (!cc_runtime_handoff_eligible(root, user_id) ||
+        cc_path_is_reparse_link(dirname(cc_runtime_cleanup_lock_dir(root)))) return(FALSE)
+    cc_with_runtime_cleanup_lock(root, attempts = 1L, fallback = FALSE, {
+      owner <- cc_runtime_owner_file(root)
+      if (!cc_runtime_handoff_eligible(root, user_id) || cc_path_is_reparse_link(lease) ||
+          !isTRUE(fs::file_info(owner, follow = FALSE, fail = FALSE)$type == "file") ||
+          !identical(.cc_read_runtime_lease(owner), request_id)) return(FALSE)
+      if (!file.exists(lease)) return(TRUE)
+      if (!isTRUE(fs::file_info(lease, follow = FALSE, fail = FALSE)$type == "file")) return(FALSE)
+      satir <- .cc_read_runtime_lease(lease)
+      sunucu <- c(paste0("server=", Sys.getpid()), paste0("host=", Sys.info()[["nodename"]]),
+                  paste0("pid=", Sys.getpid()))
+      if (!all(sunucu %in% satir)) return(FALSE)
+      # Hazırlık işçisinin kaydı kalmışsa yalnız ölümü kanıtlandığında bırak.
+      ek <- setdiff(satir, sunucu)
+      if (length(ek)) {
+        pid <- sub("^worker=", "", grep("^worker=[1-9][0-9]*$", ek, value = TRUE))
+        if (length(pid) != 1L || !setequal(ek, paste0(c("worker=", "pid="), pid)) ||
+            !identical(mergen_pid_status(as.integer(pid), Sys.info()[["nodename"]], since = file.mtime(lease)), FALSE))
+          return(FALSE)
+      }
+      cc_runtime_cleanup_lock_heartbeat() && cc_release_runtime_lease(lease)
+    })
+  }
+  if (!isTRUE(try(birak(), silent = TRUE))) {
+    later::later(function() {
+      if (!isTRUE(try(birak(), silent = TRUE))) cc_log_warn("Reddedilen çalışma kirası bırakılamadı.")
+    }, delay = 2)
+  }
+  invisible(NULL)
+}
+
 #' Çalıştırma aşaması durum çubuğunu güncelle
 #'
 #' @param session Shiny oturumu
@@ -185,11 +223,12 @@ cc_dispatch_run_preparation <- function(ctx) {
   cleanup_lease_journal <- function(release = FALSE) {
     if (isTRUE(zaman_asimi_durumu$retiring)) return(invisible(NULL))
     gunlugu_koru <- FALSE
-    if (release && file.exists(istek$lease_journal)) {
+    if (release && nzchar(istek$existing_runtime_workdir %||% "")) {
+      cc_release_rejected_handoff(istek$existing_runtime_workdir, istek$user_id, istek$request_id)
+    } else if (release && file.exists(istek$lease_journal)) {
       lease <- tryCatch(readRDS(istek$lease_journal), error = function(e) "")
       cc_release_runtime_lease(lease)
-      if (nzchar(lease) && !nzchar(istek$existing_runtime_workdir %||% "") &&
-          !is.null(istek$runtime_base_dir)) {
+      if (nzchar(lease) && !is.null(istek$runtime_base_dir)) {
         root <- file.path(istek$runtime_base_dir, paste0("user_", istek$user_id),
                           .cc_runtime_workdir_token(istek$request_id))
         if (identical(lease, cc_runtime_request_lease(root, istek$request_id)) && dir.exists(root)) {

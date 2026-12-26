@@ -473,3 +473,61 @@ test_that("yaş temizliği salt okunur girdiyi kaldırır, bağlantı hedefini k
     }
   }
 })
+
+test_that("yalnız son dizin kilitliyken aynı yaş ve yetim taraması yeniden deneyebilir", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  env$mergen_pid_status <- function(...) FALSE
+  env$cc_runtime_limit <- function(...) 60
+  for (yetim in c(FALSE, TRUE)) {
+    kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "son"))
+    kok <- dirname(dirname(kira))
+    if (!yetim) env$cc_release_runtime_lease(kira)
+    env$file.remove <- function(x) if (identical(basename(x), basename(kok))) FALSE else base::file.remove(x)
+    env$unlink <- function(x, ...) if (identical(basename(x), basename(kok))) 1L else base::unlink(x, ...)
+    temizle <- function() {
+      Sys.setFileTime(c(kira, kok)[c(yetim, TRUE)], Sys.time() - 3600)
+      if (yetim) env$cc_reclaim_orphaned_runtime_dirs(7L) else env$cc_cleanup_stale_runtime_dirs(7L, 0)
+    }
+    expect_identical(temizle(), 0L)
+    expect_true(env$cc_runtime_ownership_is(kok, "son"))
+    rm("file.remove", "unlink", envir = env)
+    expect_identical(temizle(), 1L)
+    expect_false(dir.exists(kok))
+  }
+})
+
+test_that("reddedilen devirde tek gecikmeli deneme yalnız ilk sahibin kirasını bırakır", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_run_dispatch.R"), envir = env)
+  deneme <- NULL
+  testthat::local_mocked_bindings(later = function(func, delay) {
+    expect_null(deneme)
+    deneme <<- func
+  }, .package = "later")
+  env$cc_log_warn <- function(...) NULL
+  for (durum in c("aynı", "başka", "canlı", "belirsiz")) {
+    deneme <- NULL
+    kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = paste0("ornek", match(durum, c("aynı", "başka", "canlı", "belirsiz")))))
+    kok <- dirname(dirname(kira))
+    env$cc_release_runtime_lease(kira)
+    devir <- list(user_id = 7L, journal = withr::local_tempfile())
+    expect_true(nzchar(env$cc_claim_runtime_ownership(kok, "yeni", devir)))
+    kira <- env$cc_runtime_request_lease(kok, "yeni")
+    env$unlink <- function(x, ...) if (identical(x, kira)) 1L else base::unlink(x, ...)
+    env$file.rename <- function(from, to) if (identical(from, kira)) FALSE else base::file.rename(from, to)
+    env$cc_release_rejected_handoff(kok, 7L, "yeni")
+    expect_true(file.exists(kira))
+    expect_true(is.function(deneme))
+    rm("unlink", "file.rename", envir = env)
+    if (durum == "başka") writeLines("başka", env$cc_runtime_owner_file(kok))
+    if (durum == "canlı") {
+      cat("worker=123\npid=123\n", file = kira, append = TRUE)
+      env$mergen_pid_status <- function(...) TRUE
+    }
+    if (durum == "belirsiz") cat("?", file = kira, append = TRUE)
+    deneme()
+    expect_identical(file.exists(kira), durum != "aynı")
+  }
+})

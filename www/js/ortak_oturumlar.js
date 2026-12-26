@@ -267,7 +267,19 @@
        alan.selectionStart > son || alan.selectionEnd > son || ev.inputType.endsWith('Forward'))));
   });
 
+  // Kesin teslim yalnız aynı taslakta kalan önek için önemlidir.
+  function ooTeslimleriSuz(alan, metin) {
+    let onceki = null;
+    for (let kayit = alan._ooBekleyen; kayit; kayit = kayit.onceki) {
+      if (kayit.teslim && !metin.startsWith(kayit.metin.trim())) {
+        if (onceki) onceki.onceki = kayit.onceki;
+        else alan._ooBekleyen = kayit.onceki;
+      } else onceki = kayit;
+    }
+  }
+
   document.addEventListener('input', function(ev) {
+    if (ev.target._ooBekleyen) ooTeslimleriSuz(ev.target, ev.target.value.trim());
     var bekleyen = ev.target._ooBekleyen;
     if (!bekleyen) return;
     if (ev.isComposing && !bekleyen.bilesim) {
@@ -279,6 +291,7 @@
           alan._ooBekleyen = bekleyen.onceki;
           if (!bekleyen.duzenlendi && alan.value.startsWith(bekleyen.metin) &&
               alan.closest('.oo-oda-yerlesim')?.dataset.ooOda === bekleyen.oda) {
+            ooTeslimleriSuz(alan, '');
             alan.setRangeText('', 0, bekleyen.metin.length, 'preserve');
             alan.dispatchEvent(new Event('change', { bubbles: true }));
           }
@@ -301,8 +314,11 @@
       bekleyen = bekleyen.onceki;
     }
     // Geç yanıt yalnız kendi kaydını sonuçlandırır, güncel taslağa dokunamaz.
-    if (!bekleyen || sonraki) {
-      if (bekleyen && !ev.message.tekrarOnayi) sonraki.onceki = bekleyen.onceki;
+    if (!bekleyen || bekleyen.teslim || sonraki) {
+      if (bekleyen && !bekleyen.teslim && !ev.message.tekrarOnayi) {
+        if (ev.message.kabul && girdi.value.trim().startsWith(bekleyen.metin.trim())) bekleyen.teslim = true;
+        else sonraki.onceki = bekleyen.onceki;
+      }
       ev.preventDefault();
       return;
     }
@@ -323,13 +339,15 @@
         !bekleyen.duzenlendi && girdi.value === (bekleyen.sonDeger ?? bekleyen.metin)) {
       const uzunluk = bekleyen.metin.length;
       const kalan = girdi.value.slice(uzunluk);
+      ooTeslimleriSuz(girdi, '');
       ev.message.value = kalan;
       if (document.activeElement === girdi && kalan) {
+        const kalanKayit = girdi._ooBekleyen;
         const bas = Math.max(0, girdi.selectionStart - uzunluk);
         const son = Math.max(0, girdi.selectionEnd - uzunluk);
         const yon = girdi.selectionDirection;
         queueMicrotask(function() {
-          if (document.activeElement === girdi && girdi.value === kalan && girdi._ooBekleyen === bekleyen.onceki) {
+          if (document.activeElement === girdi && girdi.value === kalan && girdi._ooBekleyen === kalanKayit) {
             girdi.setSelectionRange(bas, son, yon);
           }
         });
@@ -642,7 +660,8 @@
     var tekrar = onceki;
     while (tekrar && !metin.startsWith(tekrar.metin.trim())) tekrar = tekrar.onceki;
     if (tekrar &&
-        !window.confirm('Önceki iletiniz ulaşmış olabilir. Aynı metni tekrar göndermek istiyor musunuz?')) return;
+        !window.confirm(tekrar.teslim ? 'Önceki iletiniz ulaştı. Aynı metni tekrar göndermek istiyor musunuz?' :
+          'Önceki iletiniz ulaşmış olabilir. Aynı metni tekrar göndermek istiyor musunuz?')) return;
     // Metin alanının gecikmeli Shiny değeri yerine seçili eylemle tek paket gider.
     var nonce = Math.max(Date.now(), (girdi._ooSonGonderim || 0) + 1);
     girdi._ooSonGonderim = nonce;
@@ -652,7 +671,7 @@
     if (onceki) {
       istek.onceki = {
         oda: onceki.oda, metin: onceki.metin, nonce: onceki.nonce,
-        belirsiz: true, duzenlendi: true, onceki: onceki.onceki
+        teslim: onceki.teslim, belirsiz: true, duzenlendi: true, onceki: onceki.onceki
       };
     }
     try {

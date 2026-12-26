@@ -1650,6 +1650,10 @@ test_that("son sahiplik denemesinde kaybolan alan geçerli kaynakla yeniden haz�
   rv <- shiny::reactiveValues(active_request_id = "A", is_running = TRUE,
     active_runtime_source = kaynak, active_runtime_workdir = alan, cli_session_id = "eski")
   env$cc_runtime_handoff_eligible <- function(root, ...) dir.exists(root)
+  env$dir.exists <- function(yol) {
+    if (identical(yol, kaynak)) stop("Ana süreç kaynak dizine erişti")
+    base::dir.exists(yol)
+  }
   env$cc_claim_runtime_ownership <- function(...) {
     unlink(alan, recursive = TRUE)
     ""

@@ -565,12 +565,25 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       session$returned$refresh("test")
       expect_identical(rv$sessions$ClaudeSessionRecordID, 9L)
       session$returned$refresh("test")
+      test_env$cc_db_load_session <- function(session_record_id, ...) {
+        list(session = list(ClaudeSessionRecordID = session_record_id, IsDeleted = 0L, SessionTitle = "Deneme"))
+      }
+      test_env$cc_session_hydration_plan <- function(record, verified_network, ...) {
+        uygun <- record$session$ClaudeSessionRecordID %in% verified_network$ClaudeSessionRecordID
+        list(resume = list(ok = uygun), workdir_restore = if (uygun) "//sunucu/dizin")
+      }
+      session$setInputs(session_open = "1")
+      expect_match(output$detail_note$html, "doğrulanıyor")
+      expect_match(output$detail_label$html, "Geçmişi Yükle")
       isler[[1]]$bitir(list(ids = "1", ag = data.frame(ClaudeSessionRecordID = "1")))
       for (i in 1:5) later::run_now(0)
       expect_true(rv$checking)
       isler[[2]]$durdur(simpleError("Süre aşıldı"))
       for (i in 1:5) later::run_now(0)
       expect_false(rv$checking)
+      session$flushReact()
+      expect_match(output$detail_note$html, "doğrulanamadı")
+      expect_match(output$detail_label$html, "Geçmişi Yükle")
       expect_identical(rv$sessions$Devam, 0L)
       expect_equal(nrow(rv$verified_network), 0L)
 
@@ -603,6 +616,11 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       isler[[3]]$bitir(list(ids = "1", ag = aday_oku()))
       for (i in 1:5) later::run_now(0)
       expect_identical(rv$detail_network, aday_oku())
+      session$flushReact()
+      expect_match(output$detail_note$html, "devam edilebilir")
+      expect_match(output$detail_label$html, "Devam Et")
+      session$setInputs(session_open = "2")
+      expect_match(output$detail_label$html, "Geçmişi Yükle")
       # Aday okumasından sonraki ekleme, sayfanın dışında da olsa sayaçları geçersiz kılar.
       test_env$.cc_db_session_candidates <- aday_oku
       test_env$cc_db_list_sessions <- function(with_counts, ...) {

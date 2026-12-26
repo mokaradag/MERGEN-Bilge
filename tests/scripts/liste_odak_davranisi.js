@@ -40,6 +40,17 @@
     ornek.innerHTML = '<p>=düz</p><table><tr><td> =1+1</td><td>@ad</td><td>-12,5</td><td>+1e3</td><td>-1+2</td></tr></table>';
     const hucreler = window.extractMessageTextFromNode(ornek);
     denetle(hucreler.includes("=düz\n'=1+1\t'@ad\t-12,5\t+1e3\t'-1+2"), hucreler);
+    ornek.innerHTML = '<ol><li>Hazırlık<ul><li>Önce<br>\nSonra</li></ul></li></ol>';
+    const satir = window.extractMessageTextFromNode(ornek);
+    denetle(satir.includes('   - Önce\n     Sonra'), satir);
+    ornek.innerHTML = '<table><tr><td>A&#10;&#10;&#10;B</td><td>7</td></tr>' +
+      '<tr><td>A&#10;&#10;B</td><td>8</td></tr></table>';
+    const tablo = window.extractMessageTextFromNode(ornek);
+    denetle(tablo === '"A\n\n\nB"\t7\n"A\n\nB"\t8', tablo);
+    ornek.innerHTML = '<img src="plan.png" alt="Plan"><img src="çizim.png">' +
+      '<img src="//yasak.test"><img src="javascript:yasak"><img src="session/x/dataobj/y">';
+    const resim = window.extractMessageTextFromNode(ornek);
+    denetle(resim === '![Plan](plan.png)çizim.png', resim);
     const kod = '```python\nprint("\\n")\n```';
     ornek.innerHTML = '<pre>örnek</pre>';
     ornek.dataset.copyB64 = btoa(kod);
@@ -96,6 +107,20 @@
     alan.querySelector('.cc-tool-toggle-all').focus();
     await gonder('cc-stream-end', { target: alan.id });
     denetle(document.activeElement === alan.querySelector('.cc-shell-visibility-toggle'), 'Akışta odak kayboldu.');
+    alan.replaceChildren();
+    alan.style.cssText = 'height:180px;overflow:auto';
+    await ekle('bir');
+    await ekle('iki');
+    const baslik = alan.querySelector('.cc-tool-header');
+    baslik.tabIndex = 0;
+    baslik.focus();
+    await gonder('cc-stream-end', { target: alan.id, finalContent: '<p>Yanıt</p>'.repeat(100),
+      finalToolUsesHtml: alan.querySelector('.cc-tool-section').outerHTML });
+    const sinir = alan.getBoundingClientRect();
+    const odak = document.activeElement.getBoundingClientRect();
+    denetle(document.activeElement.matches('.cc-tool-header') && odak.top >= sinir.top && odak.bottom <= sinir.bottom,
+      'Son yanıt odaklanan aracı görünümden çıkardı.');
+    alan.removeAttribute('style');
   }
 
   try {
@@ -112,6 +137,13 @@
     const indir = alan.querySelector('a');
     indir.addEventListener('click', e => e.preventDefault());
     indir.focus();
+    indir.dispatchEvent(new KeyboardEvent('keydown', { key: '/', ctrlKey: true, bubbles: true }));
+    document.querySelector('.shortcuts-close').dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true
+    }));
+    denetle(document.activeElement === alan.querySelector('button'), 'Kısayollar menüye dönmedi.');
+    alan.querySelector('button').click();
+    indir.focus();
     indir.click();
     denetle(document.activeElement === alan.querySelector('button'), 'İndirme odağı kayboldu.');
     alan.querySelector('button').click();
@@ -119,6 +151,11 @@
     denetle(!alan.querySelector('.oo-menu-acik'), 'Odak çıkınca menü kapanmadı.');
     window.openChatSearchModal();
     const sonuc = { results: [{ chat_id: '1', chat_title: 'İş' }], count: 1 };
+    for (const ornek of ['[GÖRSEL:rapor.png]', '[GÖRSEL:rapor.png] Diğer dosya: `rapor`.txt']) {
+      await gonder('chatSearchResults', { term: 'rapor.', results: [{ snippets: [{ snippet: ornek }] }] });
+      const vurgu = document.querySelector('.chat-search-highlight');
+      denetle(vurgu?.nextSibling.textContent.startsWith('png'), 'Vurgu kaynak dosyayla eşleşmedi.');
+    }
     await gonder('chatSearchResults', sonuc);
     for (const veri of [sonuc, { results: [] }]) {
       document.querySelector('.chat-search-result-card').focus();

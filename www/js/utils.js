@@ -270,9 +270,6 @@ window.extractMessageTextFromNode = function(node) {
     el.remove();
   });
 
-  clone.querySelectorAll('br').forEach(function(br) {
-    br.parentNode.replaceChild(document.createTextNode('\n'), br);
-  });
 
   clone.querySelectorAll('.code-container').forEach(function(codeContainer) {
     var codeText = '';
@@ -307,7 +304,7 @@ window.extractMessageTextFromNode = function(node) {
     var alt = (img.getAttribute('alt') || '').trim();
     var src = (img.getAttribute('src') || '').trim();
     var guvenliSrc = src && !ozelGorsel.test(src) && !/[\r\n]/.test(src) && (
-      /^https?:\/\//i.test(src) ||
+      /^https?:\/\//i.test(src) || /^[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.[a-z0-9]+$/iu.test(src) ||
       (/^(\/|\.\.?\/|[A-Za-z0-9._-]+\/)/.test(src) && !/^\/\//.test(src) && !/^[a-z][a-z0-9+.-]*:/i.test(src))
     );
     var etiket = alt.replace(/[\\[\]]/g, '\\$&');
@@ -357,6 +354,11 @@ window.extractMessageTextFromNode = function(node) {
     }
     if (liste.parentElement && liste.parentElement.closest('li')) liste.prepend('\n');
   });
+  clone.querySelectorAll('br').forEach(function(br) {
+    const sonraki = br.nextSibling;
+    if (sonraki?.nodeType === 3) sonraki.data = sonraki.data.replace(/^\r?\n/, '');
+    br.replaceWith('\n' + (br.closest('li')?._altGirinti || ''));
+  });
   clone.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6').forEach(function(el) {
     // Alt listeler kendi girintisini taşır. Yalnız aynı maddenin devam paragrafını hizala.
     if (el.tagName === 'P' && el.previousElementSibling && el.parentElement._altGirinti) {
@@ -379,7 +381,8 @@ window.extractMessageTextFromNode = function(node) {
         }
         return /[\t\r\n"]/.test(metin) ? '"' + metin.replace(/"/g, '""') + '"' : metin;
        }).join('\t');
-    }).join('\n') + '\n';
+    }).join('\n');
+    table.after('\n');
   });
   Array.from(clone.querySelectorAll('blockquote')).reverse().forEach(function(alinti) {
     alinti.replaceWith(document.createTextNode('\n' + alinti.textContent.trimEnd().replace(/^/gm, '> ') + '\n'));
@@ -387,8 +390,8 @@ window.extractMessageTextFromNode = function(node) {
   // Yalnız düzyazının paragraf aralarını daralt, kodun girintisine dokunma.
   var parcalar = [''];
   function oku(dugum) {
-    if (dugum.nodeName === 'PRE') {
-      parcalar.push(dugum.textContent, '\n');
+    if (dugum.nodeName === 'PRE' || dugum.nodeName === 'TABLE') {
+      parcalar.push(dugum.textContent, dugum.nodeName === 'PRE' ? '\n' : '');
     } else if (dugum.nodeType === 3) {
       parcalar[parcalar.length - 1] += dugum.data;
     } else {

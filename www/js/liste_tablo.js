@@ -67,7 +67,7 @@
   // Kesme sunucuda, HTML kaçışından önce yapılır. Boş hücreli tablolarda ham düzen korunur.
   function onizleme(metin) {
     const ham = String(metin ?? '');
-    if (/^\s*(?:`{3,}|~~~)/m.test(ham)) return ham;
+    if (/^(?: {4}| *\t| *`{3,}| *~~~)/m.test(ham)) return ham;
     if (ham.includes('\n') && ham.includes('|')) {
       const tablo = tabloOnizlemesi(ham);
       if (tablo != null) return tablo;
@@ -110,7 +110,7 @@
         else durum.metin += parca;
       } else {
         durum.metin += durum.acik ? parca : parca.replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
-          .replace(/^#{1,6}[ \t]+/gm, '').replace(/(^|[\s(])\*\*([^*\n]+)\*\*(?=$|[\s.,!?:;)'’])/g, '$1$2');
+          .replace(/(^|\n)#{1,6}[ \t]+/g, (tum, satir, konum) => satir || (i && !konum ? tum : '')).replace(/(^|[\s(])\*\*([^*\n]+)\*\*(?=$|[\s.,!?:;)'’])/g, '$1$2');
       }
       return durum;
     }, { acik: '', metin: '' });
@@ -141,6 +141,20 @@
 
   if (!window.jQuery) return;
   const $ = window.jQuery;
+
+  // Yalnız değiştirilen çıktıdaki aynı söyleşi ve aynı eyleme dön.
+  $(function() {
+    $('[id$="-saved_chats_list"]').on('shiny:value', function() {
+      const odak = document.activeElement;
+      if (!this.contains(odak) || !odak.matches('.mb-liste-ac, .mb-ikon-btn-sil')) return;
+      const id = odak.closest('[data-chat-id]').dataset.chatId;
+      const eylem = odak.matches('.mb-liste-ac') ? '.mb-liste-ac' : '.mb-ikon-btn-sil';
+      requestAnimationFrame(() => {
+        if (odak.isConnected || document.activeElement !== document.body) return;
+        this.querySelector('[data-chat-id="' + CSS.escape(id) + '"] ' + eylem)?.focus();
+      });
+    });
+  });
 
   function tabloApiBul(id) {
     const kutu = document.getElementById(id);

@@ -54,6 +54,14 @@ mb_sayfalama_ui <- function(ns) {
 }
 
 mb_sayfalama_guncelle <- function(sayfa, toplam) {
+  if (!isTRUE(toplam > 1L)) {
+    ns <- shiny::getDefaultReactiveDomain()$ns
+    shinyjs::runjs(sprintf(
+      "var nav = document.getElementById('%s');
+       if (nav?.contains(document.activeElement)) nav.closest('.mb-liste-sayfa')?.querySelector('.mb-liste-arama input')?.focus();",
+      ns("sayfalama")
+    ))
+  }
   shinyjs::toggle("sayfalama", condition = isTRUE(toplam > 1L))
   geri <- isTRUE(sayfa > 1L)
   ileri <- isTRUE(sayfa < toplam)

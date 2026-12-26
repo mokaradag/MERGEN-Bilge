@@ -75,6 +75,7 @@ sttServer <- function(id, parent_session, settings) {
     # Gecikmeli initSTT yalnızca kendi açılışına aittir; kilit ya da yeni açılış
     # jetonu ilerletir, bayat geri çağrı başka sahibin modalında mikrofonu açmaz.
     stt_acilis_jetonu <- 0L
+    temizleme_jetonu <- NULL
     mikrofon_bekliyor <- FALSE
     # Kilitten sonra yeni açılışa kadar kuyrukta bekleyen onay yayınlanmaz;
     # modal yalnızca STT açtıysa kapatılır (başka diyaloglara dokunulmaz).
@@ -255,6 +256,7 @@ sttServer <- function(id, parent_session, settings) {
         return(invisible(FALSE))
       }
       stt_acilis_jetonu <<- stt_acilis_jetonu + 1L
+      temizleme_jetonu <<- NULL
       acilis_jetonu <- stt_acilis_jetonu
       onceki_ret <<- reddedilen
       tekrar_jetonu <<- NULL
@@ -367,6 +369,10 @@ sttServer <- function(id, parent_session, settings) {
       tekrar_jetonu <<- NULL
       rv$transcribe_gen <- isolate(rv$transcribe_gen) + 1L
       reset_stt_queue()
+      if (!mikrofon_bekliyor) {
+        temizleme_jetonu <<- paste0("temiz-", rv$transcribe_gen)
+        shinyjs::runjs(sprintf("window.STT_Client.clearRecording('%s', '%s');", id, temizleme_jetonu))
+      }
       push_transcription("")
     })
 
@@ -384,7 +390,7 @@ sttServer <- function(id, parent_session, settings) {
 
     duraklat <- function(jeton = NULL) {
       # İstemcide aynı anda en fazla üç kayıt okunabilir. Her jeton tek kullanımlıktır.
-      rv$duraklama <- utils::tail(c(rv$duraklama, jeton), 3L)
+      rv$duraklama <- c(rv$duraklama, jeton)
       rv$is_recording <- FALSE
       rv$accept_chunks <- FALSE
       updateActionButton(session, "toggle_record_btn", label = "Devam et", icon = icon("microphone"))
@@ -425,6 +431,11 @@ sttServer <- function(id, parent_session, settings) {
         }
         # Kilitlenen açılış "Devam et" ile canlanmaz; yeni açılış start_session() ister.
         if (isTRUE(stt_kilitli)) return(invisible(NULL))
+        # Okuma yeri açılmadan kayıtçı da yeni duraklama jetonu da oluşturma.
+        if (length(rv$duraklama) >= 3L) {
+          showNotification("Ses işleniyor. Biraz sonra devam edin.", type = "message")
+          return(invisible(NULL))
+        }
         # Duraklatma sırasında kullanıcı metin alanını elle düzenlemiş olabilir;
         # devam etmeden önce sunucu geçmişini görünen metinle eşitle. Duraklama
         # sırasında asenkron parça eklenmediği için metin alanı güvenilirdir.
@@ -469,7 +480,10 @@ sttServer <- function(id, parent_session, settings) {
       paket <- input$audio_chunk
       # Önceki kodlama sürerken durdurulan kayıt kendi tek kullanımlık jetonuyla gelir.
       durdu <- duraklama_paketi(paket)
-      son <- is.list(paket) && !durdu
+      olagan <- if (is.null(temizleme_jetonu)) !is.list(paket) else
+        is.list(paket) && identical(paket$token, temizleme_jetonu)
+      if (!is.list(paket) && !olagan) return(NULL)
+      son <- !olagan && !durdu
       if (son) {
         if (!isTRUE(rv$accept_after_pending) || is.null(rv$onay) || !identical(paket$token, rv$onay)) return(NULL)
       } else if (!durdu && !isTRUE(rv$accept_chunks) && !isTRUE(rv$expect_final_chunk)) return(NULL)
@@ -639,7 +653,7 @@ sttServer <- function(id, parent_session, settings) {
           flush_completed_stt_chunks()
 
           rv$pending_stt_chunks <- max(0L, isolate(rv$pending_stt_chunks) - 1L)
-          finish_accept(hata = son && !nzchar(trimws(clean_text)))
+          finish_accept()
         }
         invisible(NULL)
       }) %...!% (function(e) {
@@ -673,7 +687,7 @@ sttServer <- function(id, parent_session, settings) {
     })
 
     observeEvent(input$accept_btn, {
-      if (isTRUE(rv$accept_after_pending)) return()
+      if (!stt_modal_acik || isTRUE(rv$accept_after_pending)) return()
       # Önceki sahibin kuyruktaki onayı kilitten sonra yeni kimlikle yayınlanmaz.
       if (!stt_yetkili() || isTRUE(stt_kilitli)) {
         stt_kilitle()
