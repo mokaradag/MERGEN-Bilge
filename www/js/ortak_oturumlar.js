@@ -284,6 +284,11 @@
       return;
     }
     window.clearTimeout(bekleyen.sure);
+    if (ev.message.tekrarOnayi) {
+      bekleyen.belirsiz = true;
+      ev.preventDefault();
+      return;
+    }
     delete girdi._ooBekleyen;
     var oda = girdi.closest('.oo-oda-yerlesim');
     if (ev.message.kabul && oda?.dataset.ooOda === bekleyen.oda &&

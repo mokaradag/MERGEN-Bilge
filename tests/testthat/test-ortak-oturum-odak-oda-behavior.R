@@ -277,3 +277,29 @@ test_that("yeniden bağlanan odada eski gönderimler işlenmez, yeni eylemler bi
     expect_identical(kayit$kabul, c("Yeni ileti", "Yeni soru"))
   })
 })
+
+test_that("soru kaydedildikten sonraki kilit ve kuyruk hataları kesin redden ayrılır", {
+  oda <- new.env(parent = environment())
+  source(file.path(resolve_repo_root_for_tests(), "R", "module_ortak_oturum_yz.R"),
+         encoding = "UTF-8", local = oda)
+  ifadeler <- as.list(body(oda$ortakOturumYzBind))
+  gonderim <- Filter(function(x) is.call(x) && identical(x[[1]], quote(`<-`)) &&
+    identical(x[[2]], quote(motor$soru_gonder)), ifadeler)
+  expect_length(gonderim, 1L)
+  motor <- new.env()
+  ctx <- list(oturum_bilgisi = function() NULL, bildir = function(...) NULL, yenile = function() NULL)
+  oo_arac_soru_meta_hazirla <- iyimser_uretim <- soran_adi <- function(...) NULL
+  ortak_yz_yeni_istek_id <- function(...) "istek"
+  ortak_db_mesaj_ekle <- function(...) NULL
+  eval(gonderim[[1]])
+  sor <- function() motor$soru_gonder(1L, 7L, "Görev")
+  expect_identical(sor(), FALSE)
+  ortak_db_mesaj_ekle <- function(...) 42L
+  ortak_db_uretim_kilidi_al <- function(...) stop("Kilit alınamadı")
+  expect_identical(sor(), NA)
+  ortak_db_uretim_kilidi_al <- function(...) FALSE
+  ortak_db_kuyruk_ekle <- function(...) NULL
+  expect_identical(sor(), NA)
+  ortak_db_kuyruk_ekle <- function(...) 5L
+  expect_identical(sor(), TRUE)
+})

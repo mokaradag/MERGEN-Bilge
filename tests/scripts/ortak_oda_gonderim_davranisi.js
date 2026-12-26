@@ -47,9 +47,9 @@ const girdi = {
 require('../../www/js/ortak_oturumlar.js');
 
 const enter = ek => olay('keydown', girdi, { key: 'Enter', ...ek });
-function onay(istek, kabul) {
+function onay(istek, kabul, tekrarOnayi = false) {
   const ev = olay('shiny:updateinput.ortakOturum', girdi, {
-    message: { ooGonderim: istek.nonce, kabul }
+    message: { ooGonderim: istek.nonce, kabul, tekrarOnayi }
   });
   if (!ev.defaultPrevented) girdi.value = ev.message.value;
 }
@@ -193,6 +193,20 @@ girdi.value = 'AB';
 olay('input', girdi);
 onay(istekler.at(-1), true);
 assert.equal(girdi.value, 'B');
+// Kayıttan sonra üretim başlatılamazsa taslak korunur, tekrar açık onay ister.
+girdi.value = 'Kaydedilen soru';
+yz.click();
+const kayitSayisi = istekler.length;
+onay(istekler.at(-1), false, true);
+assert.equal(girdi.value, 'Kaydedilen soru');
+yz.click();
+assert.equal(istekler.length, kayitSayisi);
+assert.equal(soruldu, 5);
+window.confirm = () => true;
+yz.click();
+assert.equal(istekler.length, kayitSayisi + 1);
+onay(istekler.at(-1), true);
+assert.equal(girdi.value, '');
 girdi.value = 'Son';
 Shiny.setInputValue = () => { throw Error('bağlantı'); };
 yaz.click();

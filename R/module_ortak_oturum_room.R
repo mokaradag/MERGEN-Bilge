@@ -464,7 +464,9 @@ ortakOturumRoomServer <- function(id,
 
     # Onay yalnızca gönderilen taslağı temizler. Yeni metin ve oda korunur.
     gonderimi_bildir <- function(eylem, kabul) {
-      session$sendInputMessage("oda_mesaj_metni", list(ooGonderim = eylem$nonce, kabul = kabul))
+      onay <- list(ooGonderim = eylem$nonce, kabul = isTRUE(kabul))
+      if (identical(kabul, NA)) onay$tekrarOnayi <- TRUE
+      session$sendInputMessage("oda_mesaj_metni", onay)
     }
 
     # Shiny yeniden bağlanırken eski iki eylemi ilk girdi paketiyle taşıyabilir.
@@ -566,7 +568,7 @@ ortakOturumRoomServer <- function(id,
       metin <- oo_gonderim_metni(eylem, oturum_id)
       req(metin)
       kabul <- motor$soru_gonder(oturum_id, current_user_id(), metin)
-      gonderimi_bildir(eylem, isTRUE(kabul))
+      gonderimi_bildir(eylem, kabul)
     }, ignoreInit = TRUE)
 
     # --- Katılımcı çağırma paneli (ayrı bağlayıcı dosyada) ---------------------
