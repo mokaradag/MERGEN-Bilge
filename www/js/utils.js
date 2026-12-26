@@ -253,7 +253,7 @@ window.extractMessageTextFromNode = function(node) {
 
   // Yalnız görünür kod içeren, kaynak/bağlantı ve gizli bölüm taşımayan
   // tamamlanmış mesajın özgün metnini kullan.
-  const blok = node.querySelector?.('pre');
+  const blok = node.hasAttribute?.('data-copy-b64') && node.querySelector('pre');
   if (blok && node.dataset?.streaming !== 'true' &&
       !node.querySelector('a, img, [hidden], .reasoning-block, .reasoning-panel-wrapper, .rp-live')) {
     const ham = window.decodeCopyBase64(node.getAttribute?.('data-copy-b64'));

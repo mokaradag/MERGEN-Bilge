@@ -746,11 +746,14 @@ test_that("eskiyen doküman destek dizinleri yaşa göre temizlenir", {
 test_that("aktif runtime klasörü yaş temizliğinden korunur", {
   env <- .cc_prepare_env()
 
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_run_prepare_task.R"), envir = env)
   kullanici_kok <- env$cc_runtime_user_dir(9912L)
   aktif <- file.path(kullanici_kok, "run_aktif")
   eski <- file.path(kullanici_kok, "run_eski")
-  dir.create(aktif, recursive = TRUE, showWarnings = FALSE)
-  dir.create(eski, recursive = TRUE, showWarnings = FALSE)
+  for (alan in c(aktif, eski)) {
+    dir.create(file.path(alan, "metadata"), recursive = TRUE, showWarnings = FALSE)
+    writeLines(sub("^run_", "", basename(alan)), env$cc_runtime_owner_file(alan))
+  }
   on.exit(unlink(kullanici_kok, recursive = TRUE, force = TRUE), add = TRUE)
 
   Sys.setFileTime(aktif, Sys.time() - 7200)

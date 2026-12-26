@@ -296,3 +296,22 @@ test_that("doğrudan projenin belge desteği tüketici bırakana kadar korunur",
   env$cc_release_runtime_lease(sonuc$runtime_lease)
   expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 1L)
 })
+
+test_that("yaş temizliği yabancı dizini ve doğrulanamayan kirayı korur", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "alan"))
+  kok <- env$cc_runtime_user_dir(7L)
+  for (ad in c("belgeler", "run_eksik", "run_okunamiyor")) {
+    alt <- file.path(kok, ad)
+    dir.create(alt, recursive = TRUE)
+    writeLines("sakla", file.path(alt, "koru.txt"))
+    if (ad != "run_eksik") dir.create(file.path(alt, "metadata"))
+    if (ad == "run_okunamiyor") writeLines("okunamiyor", env$cc_runtime_owner_file(alt))
+  }
+  env$list.files <- function(path, ...) {
+    if (basename(path) == "metadata") return(character())
+    base::list.files(path, ...)
+  }
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_length(list.files(kok, pattern = "koru.txt", recursive = TRUE), 3L)
+})

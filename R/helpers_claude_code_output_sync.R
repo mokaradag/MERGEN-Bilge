@@ -436,34 +436,21 @@ cc_cleanup_stale_runtime_dirs <- function(user_id = NULL,
   simdi <- Sys.time()
   silinen <- 0L
 
-  kilit_klasoru <- if (exists("CC_RUNTIME_LOCK_DIR_NAME", inherits = TRUE)) {
-    CC_RUNTIME_LOCK_DIR_NAME
-  } else {
-    ".cc-locks"
-  }
-
   for (aday in adaylar) {
-    # Kilit klasörü bir runtime çalışma alanı DEĞİLDİR; temizlik adayı sayılırsa
-    # canlı bir kilidi silebilirdi.
-    if (basename(aday) %in% c(kilit_klasoru, "document_support")) next
+    if (!cc_runtime_handoff_eligible(aday, user_id) ||
+        cc_path_is_reparse_link(dirname(cc_runtime_cleanup_lock_dir(aday))) ||
+        .cc_scan_key(.cc_scan_norm(aday)) %in% koru) next
 
-    aday_norm <- .cc_scan_norm(aday)
-    if (.cc_scan_key(aday_norm) %in% koru) next
-
-    # Reddedilen ilk hazırlığın günlüğü yalnız kendi sahibi için geçerlidir.
-    # Günlük okunmaz; silme yardımcısı kilit altında sahipliği ve kiraları doğrular.
-    if (startsWith(basename(aday), "run_") && cc_runtime_handoff_eligible(aday, user_id)) {
-      id <- tryCatch(suppressWarnings(readLines(cc_runtime_owner_file(aday), n = 1L, warn = FALSE)),
-                     error = function(e) character())
-      if (length(id) == 1L && nzchar(id)) {
-        gunluk <- paste0(cc_runtime_request_lease(aday, id), ".rds")
-        if (file.exists(gunluk)) {
-          # Hedefli silme yarım kalırsa genel temizlik günlüğü silemez.
-          if (!dir.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
-              isTRUE(cc_discard_unadopted_runtime(aday, id))) silinen <- silinen + 1L
-          next
-        }
-      }
+    # Eksik veya okunamayan sahiplik kaydına dayanarak dizin silinmez.
+    id <- tryCatch(suppressWarnings(readLines(cc_runtime_owner_file(aday), n = 1L, warn = FALSE)),
+                   error = function(e) character())
+    if (length(id) != 1L || is.na(id) || !nzchar(id)) next
+    gunluk <- paste0(cc_runtime_request_lease(aday, id), ".rds")
+    if (file.exists(gunluk)) {
+      # Hedefli silme yarım kalırsa genel temizlik günlüğü silemez.
+      if (!dir.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
+          isTRUE(cc_discard_unadopted_runtime(aday, id))) silinen <- silinen + 1L
+      next
     }
 
     # LEASE DENETİMİ ile SİLME AYNI kilit altında yapılır: iki adım ayrıyken
@@ -471,20 +458,16 @@ cc_cleanup_stale_runtime_dirs <- function(user_id = NULL,
     # siliniyordu (TOCTOU). Lease EDİNİMİ de aynı kilidi kullanır. Kilit
     # alınamazsa aday ATLANIR; yıkıcı işlem hiç denenmez.
     ok <- cc_with_runtime_cleanup_lock(aday, fallback = FALSE, {
-      leases <- tryCatch(
-        list.files(
-          file.path(aday, "metadata"), pattern = "^active-run-.*\\.lease$", recursive = FALSE,
-          full.names = TRUE, include.dirs = FALSE
-        ),
-        error = function(e) character(0)
-      )
+      girdiler <- if (cc_runtime_handoff_eligible(aday, user_id) && cc_runtime_ownership_is(aday, id))
+        tryCatch(list.files(file.path(aday, "metadata"), all.files = TRUE),
+                 error = function(e) character()) else character()
 
       # LEASE DOSYASININ VARLIĞI başlı başına bir sahiplik iddiasıdır. Rutin
       # temizlik bir lease'i mtime'a, heartbeat'e ya da PID'e bakarak GERİ
       # ALMAZ: `Sys.setFileTime()` sessizce başarısız olduğunda aktif çalışma
       # alanı siliniyordu. Yetim geri kazanımı AYRI ve açık bir işlemdir
       # (`cc_reclaim_orphaned_runtime_dirs`).
-      if (length(leases)) {
+      if (!"." %in% girdiler || any(grepl("^active-run-.*[.]lease([.]rds)?$", girdiler))) {
         FALSE
       } else {
         # Aday dizinin mtime'ı retention denetiminde kullanılır.
