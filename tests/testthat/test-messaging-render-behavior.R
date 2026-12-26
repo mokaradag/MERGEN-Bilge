@@ -134,3 +134,16 @@ test_that("uzun yanıtta kaynak ve takip sorusu eylem düğmelerinden önce gezi
   expect_identical(xml2::xml_attr(odaklar[2], "class"), "followup-option")
   expect_identical(xml2::xml_attr(odaklar[3], "id"), "like_ornek")
 })
+
+test_that("eski satır ayraçları düzyazıyı açar ve kod kaçışlarını korur", {
+  girdi <- 'Önce\\n`x\\ny`\\n```python\\nprint("\\n")\\n```\\nSonra'
+  beklenen <- 'Önce\n`x\\ny`\n```python\nprint("\\n")\n```\nSonra'
+  expect_identical(.msg_env$mb_mesaj_satirlari(girdi), beklenen)
+  expect_identical(.msg_env$mb_mesaj_satirlari(beklenen), beklenen)
+  for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+    sonuc <- isle(girdi)
+    expect_true(sonuc$has_code)
+    expect_match(sonuc$html, 'data-lang="python"', fixed = TRUE)
+    expect_match(sonuc$html, '\\n', fixed = TRUE)
+  }
+})

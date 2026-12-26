@@ -440,7 +440,7 @@ cc_claim_runtime_ownership <- function(runtime_workdir, request_id, handoff = NU
 
   tmp <- paste0(owner, ".", Sys.getpid(), ".tmp")
   ok <- cc_with_runtime_cleanup_lock(runtime_workdir, fallback = FALSE, attempts = 1L, {
-    if (cc_runtime_has_foreign_lease(runtime_workdir, request_id)) FALSE else
+    if (cc_runtime_has_foreign_lease(runtime_workdir, request_id, devral = TRUE)) FALSE else
       tryCatch({
         writeLines(request_id, tmp, useBytes = TRUE)
         if (file.exists(owner) && !isTRUE(unlink(owner, force = TRUE) == 0L)) stop("owner unlink")

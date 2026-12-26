@@ -499,9 +499,7 @@ cc_session_hydration_plan <- function(record,
     title = NULL
   )
 
-  if (is.null(record) || is.null(record$session)) {
-    return(bos_plan)
-  }
+  if (is.null(record$session)) return(bos_plan)
 
   oturum <- record$session
   runs <- record$runs
@@ -528,7 +526,8 @@ cc_session_hydration_plan <- function(record,
   }
   workdir_restore <- if (proje_var) workdir_aday else NULL
   resume_ok <- !isTRUE(as.logical(oturum$IsDeleted)) && nzchar(trimws(cli_id)) && proje_var &&
-    (!nzchar(runtime_dir) || ((dogrulandi || isTRUE(.cc_persist_try(dir_exists_fn(runtime_dir), FALSE))) &&
+    (!nzchar(runtime_dir) || ((if (dogrulandi) isTRUE(verified_network$devam[i]) else
+      isTRUE(.cc_persist_try(dir_exists_fn(runtime_dir), FALSE))) &&
       cc_session_runtime_ready(runtime_dir, user_id)))
 
   resume <- list(
@@ -682,10 +681,11 @@ cc_session_eligible_ids <- function(aday, uid, kok) {
     cc_session_runtime_ready(yol, uid)
   }, logical(1))
   aday$kaynak <- kaynak
-  sec <- kaynak %in% mevcut & (is.na(rt) | !nzchar(rt) | rt %in% alanlar[uygun])
+  aday$devam <- is.na(rt) | !nzchar(rt) | rt %in% alanlar[uygun]
   cli <- aday$ClaudeCliSessionID
   gecmis <- if (is.null(cli)) TRUE else is.na(cli) | !nzchar(trimws(cli))
-  list(ids = aday$ClaudeSessionRecordID[sec & !gecmis], ag = aday[sec | (kaynak %in% mevcut & gecmis), , drop = FALSE])
+  list(ids = aday$ClaudeSessionRecordID[kaynak %in% mevcut & aday$devam & !gecmis],
+       ag = aday[kaynak %in% mevcut, , drop = FALSE])
 }
 
 # Kalıcı ToolUsesJson metnini güvenli HTML'e çevirir; hata olursa boş döner.

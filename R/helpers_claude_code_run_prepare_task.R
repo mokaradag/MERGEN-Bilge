@@ -178,7 +178,7 @@ cc_claim_runtime_ownership <- function(runtime_workdir, request_id, handoff = NU
   } else dir.create(dirname(yol), recursive = TRUE, showWarnings = FALSE)
 
   ok <- cc_with_runtime_cleanup_lock(runtime_workdir, fallback = FALSE, attempts = 1L, {
-    if (cc_runtime_has_foreign_lease(runtime_workdir, request_id)) FALSE else
+    if (cc_runtime_has_foreign_lease(runtime_workdir, request_id, devral = TRUE)) FALSE else
       tryCatch({
         writeLines(as.character(request_id %||% "")[1], yol, useBytes = TRUE)
         if (is.null(handoff)) TRUE else {

@@ -334,11 +334,8 @@ window.extractMessageTextFromNode = function(node) {
   });
   // Tarayıcının liste sayaçları ve iç içe girintiler textContent içinde yer almaz.
   clone.querySelectorAll('ol, ul').forEach(function(liste) {
-    var derinlik = 0;
-    for (var ata = liste.parentElement; ata && ata !== clone; ata = ata.parentElement) {
-      if (ata.tagName === 'OL' || ata.tagName === 'UL') derinlik++;
-    }
-    var girinti = '  '.repeat(derinlik);
+    // Dış liste önce işlenir. Alt madde üst işaretin içerik sütununda başlar.
+    var girinti = liste.parentElement?.closest('li')?._altGirinti || '';
     var satirlar = Array.from(liste.children).filter(function(el) { return el.tagName === 'LI'; });
     satirlar.forEach(function(satir) {
       while (satir.firstChild?.nodeType === 3 && !satir.firstChild.data.trim()) satir.firstChild.remove();
@@ -347,11 +344,14 @@ window.extractMessageTextFromNode = function(node) {
       var sira = liste.reversed && !liste.hasAttribute('start') ? satirlar.length : liste.start;
       satirlar.forEach(function(satir) {
         if (satir.hasAttribute('value')) sira = satir.value;
-        satir.prepend(girinti + sira + '. ');
+        var isaret = girinti + sira + '. ';
+        satir._altGirinti = ' '.repeat(isaret.length);
+        satir.prepend(isaret);
         sira += liste.reversed ? -1 : 1;
       });
     } else {
       satirlar.forEach(function(satir) {
+        satir._altGirinti = girinti + '  ';
         satir.prepend(girinti + '- ');
       });
     }
@@ -366,7 +366,13 @@ window.extractMessageTextFromNode = function(node) {
   });
   clone.querySelectorAll('table').forEach(function(table) {
     table.textContent = Array.from(table.rows, function(row) {
-      return Array.from(row.cells, function(cell) { const metin = cell.textContent.trim();
+      return Array.from(row.cells, function(cell) {
+        let metin = cell.textContent.trim();
+        // Yalnız tablo metninde formül başlangıcını etkisizleştir. İşaretli sayılar korunur.
+        if (/^[\s\u0000-\u001f\u200b]*[=+@-]/.test(metin) &&
+            !/^[+-](?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/.test(metin)) {
+          metin = "'" + metin;
+        }
         return /[\t\r\n"]/.test(metin) ? '"' + metin.replace(/"/g, '""') + '"' : metin;
        }).join('\t');
     }).join('\n') + '\n';

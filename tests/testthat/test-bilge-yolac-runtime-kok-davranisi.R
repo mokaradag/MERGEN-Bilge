@@ -315,3 +315,68 @@ test_that("yaş temizliği yabancı dizini ve doğrulanamayan kirayı korur", {
   expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
   expect_length(list.files(kok, pattern = "koru.txt", recursive = TRUE), 3L)
 })
+
+test_that("yarım kalan yaş ve yetim temizliği kanıtı korur ve ikinci denemede tamamlanır", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  env$mergen_pid_status <- function(...) FALSE
+  env$cc_runtime_limit <- function(...) 60
+  for (yetim in c(FALSE, TRUE)) {
+    kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "alan"))
+    kok <- dirname(dirname(kira))
+    if (!yetim) env$cc_release_runtime_lease(kira)
+    dir.create(file.path(kok, "output"))
+    engel <- file.path(kok, "output", "açık.txt")
+    writeLines("koru", engel)
+    Sys.setFileTime(c(kira, kok)[c(yetim, TRUE)], Sys.time() - 3600)
+    env$unlink <- function(x, ...) if (basename(x) == "açık.txt") 1L else base::unlink(x, ...)
+    temizle <- function() if (yetim) env$cc_reclaim_orphaned_runtime_dirs(7L) else
+      env$cc_cleanup_stale_runtime_dirs(7L, 0)
+    expect_identical(temizle(), 0L)
+    expect_true(file.exists(engel))
+    expect_true(env$cc_runtime_ownership_is(kok, "alan"))
+    expect_identical(file.exists(kira), yetim)
+    rm("unlink", envir = env)
+    if (yetim && .Platform$OS.type == "windows") {
+      expect_identical(temizle(), 0L)
+      expect_true(file.exists(engel))
+    } else {
+      expect_identical(temizle(), 1L)
+      expect_false(dir.exists(kok))
+    }
+  }
+})
+
+test_that("devir yalnız ölü sahibin kirasını kaldırır ve yaş temizliğini açar", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "eski"))
+  kok <- dirname(dirname(kira))
+  Sys.setFileTime(kira, Sys.time() - 100000)
+  env$mergen_pid_status <- function(...) NA
+  expect_identical(env$cc_claim_runtime_ownership(kok, "yeni"), "")
+  expect_true(file.exists(kira))
+  env$mergen_pid_status <- function(...) FALSE
+  expect_true(nzchar(env$cc_claim_runtime_ownership(kok, "yeni")))
+  expect_false(file.exists(kira))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 1L)
+})
+
+test_that("bir adayın kira hatası diğer adayın temizliğini engellemez", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  env$cc_runtime_limit <- function(...) 1
+  env$mergen_pid_status <- function(...) FALSE
+  for (id in c("a", "b")) {
+    kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = id))
+    Sys.setFileTime(c(kira, dirname(dirname(kira))), Sys.time() - 3600)
+  }
+  oku <- env$.cc_read_runtime_lease
+  env$.cc_read_runtime_lease <- function(lease) {
+    if (basename(lease) == "active-run-a.lease") stop("Kira okunamadı")
+    oku(lease)
+  }
+  sayi <- env$cc_reclaim_orphaned_runtime_dirs(7L)
+  expect_identical(sayi, if (.Platform$OS.type == "windows") 0L else 1L)
+  expect_true(dir.exists(file.path(env$cc_runtime_user_dir(7L), "run_a")))
+})

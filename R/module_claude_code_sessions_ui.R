@@ -484,7 +484,7 @@ ccs_run_generated_files_ui <- function(files) {
 }
 
 # Oturum detayı modal içeriği (saf fonksiyon).
-ccs_session_detail_content <- function(record, resume_ok = FALSE, project_ok = FALSE) {
+ccs_session_detail_content <- function(record, resume_ok = FALSE, project_ok = FALSE, checking = FALSE) {
   oturum <- record$session
   runs <- record$runs
 
@@ -499,7 +499,10 @@ ccs_session_detail_content <- function(record, resume_ok = FALSE, project_ok = F
   }
 
   tagList(
-    if (isTRUE(resume_ok)) {
+    if (isTRUE(checking)) {
+      div(class = "ccs-detail-note", icon("circle-info"),
+          tags$span("Geçmiş yüklenebilir. Devam için yükleme anındaki dizin doğrulaması kullanılır."))
+    } else if (isTRUE(resume_ok)) {
       div(
         class = "ccs-detail-note ccs-note-ok",
         icon("circle-check"),

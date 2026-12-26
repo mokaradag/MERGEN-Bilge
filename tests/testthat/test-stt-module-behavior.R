@@ -364,6 +364,12 @@ test_that("Durdur sonrası kayıtçının gönderdiği TEK final parça kapıdan
       # Olası bir SONRAKİ (beklenmeyen) parça artık normal şekilde reddedilmeli.
       session$setInputs(audio_chunk = "c2Vjb25k") # base64 "second"
       expect_identical(dispatch_count, 1L)
+      # Önceki kodlama düz paketi tüketse bile yalnız bu duraklamanın son kaydı alınır.
+      duraklama <- list(token = rv$duraklama, veri = "Yg==")
+      session$setInputs(audio_chunk = duraklama)
+      session$setInputs(audio_chunk = duraklama)
+      expect_identical(dispatch_count, 2L)
+      expect_null(rv$duraklama)
     }
   )
 })
@@ -1363,5 +1369,49 @@ test_that("ses onayı zaman aşımında veya eski bitiş bildirimiyle metin yay�
     expect_false(rv$accept_after_pending)
     expect_identical(session$returned$final_text(), "")
     expect_identical(rv$transcription_history, "yarım")
+  })
+})
+
+test_that("erken onay mikrofon açmaz ve ara parça hatası son sesi düşürmez", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama")
+  isler <- list()
+  onceki <- .stt_env$tracked_future_promise
+  withr::defer(.stt_env$tracked_future_promise <- onceki)
+  .stt_env$tracked_future_promise <- function(...) promises::promise(function(resolve, reject) {
+    isler[[length(isler) + 1L]] <<- list(coz = resolve, reddet = reject)
+  })
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    kayit <- new.env()
+    root <- .subset2(session, "parent")
+    root$sendCustomMessage <- function(type, message) if (type == "initSTT") kayit$acildi <- TRUE
+    testthat::local_mocked_bindings(runjs = function(...) NULL, delay = .stt_gecikme_biriktir(kayit),
+                                    .package = "shinyjs")
+    testthat::local_mocked_bindings(showModal = function(...) NULL, showNotification = function(...) NULL,
+                                    .package = "shiny")
+    session$returned$start_session()
+    session$setInputs(accept_btn = 1L)
+    session$setInputs(audio_final = list(token = rv$onay, ok = FALSE))
+    kayit$fns[[1]]()
+    expect_null(kayit$acildi)
+    session$returned$start_session()
+    session$setInputs(audio_chunk = "YQ==")
+    session$setInputs(audio_chunk = "Yg==")
+    session$setInputs(transcribed_text = "ilk")
+    session$setInputs(accept_btn = 2L)
+    jeton <- rv$onay
+    isler[[1]]$reddet(simpleError("Ara parça hatası"))
+    for (i in 1:10) later::run_now(0)
+    expect_identical(rv$onay, jeton)
+    son <- list(token = jeton, veri = "Yw==")
+    session$setInputs(audio_chunk = son)
+    session$setInputs(audio_chunk = son)
+    expect_length(isler, 3L)
+    isler[[3]]$coz("son")
+    isler[[2]]$coz("ara")
+    for (i in 1:20) later::run_now(0)
+    expect_identical(rv$transcription_history, "ilk ara son")
+    expect_false(rv$accept_after_pending)
+    expect_identical(session$returned$final_text(), "")
   })
 })

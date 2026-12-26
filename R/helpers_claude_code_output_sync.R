@@ -442,8 +442,10 @@ cc_cleanup_stale_runtime_dirs <- function(user_id = NULL,
         .cc_scan_key(.cc_scan_norm(aday)) %in% koru) next
 
     # Eksik veya okunamayan sahiplik kaydına dayanarak dizin silinmez.
-    id <- tryCatch(suppressWarnings(readLines(cc_runtime_owner_file(aday), n = 1L, warn = FALSE)),
-                   error = function(e) character())
+    id <- tryCatch({
+      owner <- cc_runtime_owner_file(aday)
+      if (isTRUE(fs::file_info(owner, follow = FALSE)$type == "file")) .cc_read_runtime_lease(owner)
+    }, error = function(e) NULL)
     if (length(id) != 1L || is.na(id) || !nzchar(id)) next
     gunluk <- paste0(cc_runtime_request_lease(aday, id), ".rds")
     if (file.exists(gunluk)) {
@@ -479,12 +481,7 @@ cc_cleanup_stale_runtime_dirs <- function(user_id = NULL,
           if (!is.finite(yas) || yas < max_age_sec) {
             FALSE
           } else {
-            # `unlink()` HATA FIRLATMAZ; başarısızlıkta 1 döner. Koşulsuz
-            # `TRUE`, diskte duran dizini "silindi" sayıp sayacı şişiriyordu.
-            isTRUE(tryCatch({
-              durum <- unlink(aday, recursive = TRUE, force = TRUE, expand = FALSE)
-              identical(as.integer(durum)[1], 0L) && !dir.exists(aday)
-            }, error = function(e) FALSE))
+            isTRUE(tryCatch(cc_runtime_unlink_stepwise(aday, sahip = id), error = function(e) FALSE))
           }
         }
       }

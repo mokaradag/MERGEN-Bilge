@@ -169,3 +169,22 @@ test_that("filtre değişince ayrıntı yalnız doğrulanan kaydın aynı sürü
   kayit$IsDeleted <- 1L
   expect_false(dene(kayit))
 })
+
+test_that("eski alan kullanılamasa da doğrulanan proje yeni konuşmaya açılır", {
+  env <- new.env(parent = globalenv())
+  env$`%||%` <- function(a, b) if (is.null(a)) b else a
+  for (ad in c("runtime_prepare", "session_persistence")) {
+    sys.source(file.path(.repo_koku(), "R", paste0("helpers_claude_code_", ad, ".R")), envir = env)
+  }
+  dizin <- withr::local_tempdir()
+  aday <- data.frame(ClaudeSessionRecordID = "42", ClaudeCliSessionID = "eski",
+                     SourceWorkdir = dizin, Workdir = "", RuntimeWorkdir = file.path(dizin, "yok"))
+  kanit <- env$cc_session_eligible_ids(aday, 7L, dizin)
+  expect_length(kanit$ids, 0L)
+  env$cc_session_runtime_ready <- function(...) TRUE
+  plan <- env$cc_session_hydration_plan(list(session = as.list(aday)), user_id = 7L,
+    verified_network = kanit$ag, dir_exists_fn = function(...) stop("Yeni sorgu yapılmamalı"))
+  expect_identical(plan$workdir_restore, dizin)
+  expect_false(plan$resume$ok)
+  expect_null(plan$resume$cli_session_id)
+})

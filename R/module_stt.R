@@ -75,6 +75,7 @@ sttServer <- function(id, parent_session, settings) {
     # Gecikmeli initSTT yalnızca kendi açılışına aittir; kilit ya da yeni açılış
     # jetonu ilerletir, bayat geri çağrı başka sahibin modalında mikrofonu açmaz.
     stt_acilis_jetonu <- 0L
+    mikrofon_bekliyor <- FALSE
     # Kilitten sonra yeni açılışa kadar kuyrukta bekleyen onay yayınlanmaz;
     # modal yalnızca STT açtıysa kapatılır (başka diyaloglara dokunulmaz).
     stt_kilitli <- FALSE
@@ -146,6 +147,7 @@ sttServer <- function(id, parent_session, settings) {
       rv$completed_stt_chunks <- list()
       rv$accept_after_pending <- FALSE
       rv$onay <- NULL
+      rv$duraklama <- NULL
       rv$expect_final_chunk <- FALSE
       rv$last_pushed_value <- ""
       rv$last_push_time <- NULL
@@ -205,7 +207,11 @@ sttServer <- function(id, parent_session, settings) {
 
     finish_accept <- function(hata = FALSE) shiny::withReactiveDomain(session, {
       if (!isTRUE(isolate(rv$accept_after_pending))) return(invisible(NULL))
-      if (hata) {
+      # Önceki parçanın hatası son parçanın jetonunu tüketemez.
+      if (hata) rv$accept_failed <- TRUE
+      if (!is.null(isolate(rv$onay)) || isolate(rv$pending_stt_chunks) > 0L) return(invisible(NULL))
+      rv$duraklama <- NULL
+      if (isTRUE(isolate(rv$accept_failed))) {
         rv$accept_after_pending <- rv$expect_final_chunk <- FALSE
         rv$onay <- NULL
         shinyjs::enable("accept_btn")
@@ -213,7 +219,6 @@ sttServer <- function(id, parent_session, settings) {
         showNotification("Ses tamamlanamadı. Göndermeden önce metni kontrol edin.", type = "error")
         return(invisible(NULL))
       }
-      if (!is.null(isolate(rv$onay)) || isolate(rv$pending_stt_chunks) > 0L) return(invisible(NULL))
       # Onay akışında otoriter metin sunucu geçmişidir. Accept anında elle
       # düzenlenmiş metin bu geçmişe yazılır; beklenen STT callback'leri de aynı
       # geçmişe append eder. Böylece textarea round-trip'i gecikse bile beklenen
@@ -233,6 +238,14 @@ sttServer <- function(id, parent_session, settings) {
         final_text(text_to_send)
       }
     })
+
+    mikrofonu_baslat <- function() {
+      if (!mikrofon_bekliyor || !stt_modal_acik || !isTRUE(isolate(rv$is_recording)) || !stt_yetkili()) return()
+      mikrofon_bekliyor <<- FALSE
+      session$sendCustomMessage("initSTT", list(
+        barsId = ns("stt_bars"), timerId = ns("stt_timer"), nsPrefix = id
+      ))
+    }
 
     start_session <- function(reddedilen = NULL) {
       if (!stt_yetkili()) {
@@ -339,14 +352,9 @@ sttServer <- function(id, parent_session, settings) {
       set_stt_modal_active_js(TRUE)
 
       # JS Client'ı başlat (yalnızca bu açılış hâlâ geçerli ve kimlik yetkiliyse)
+      mikrofon_bekliyor <<- TRUE
       shinyjs::delay(500, {
-        if (identical(acilis_jetonu, stt_acilis_jetonu) && stt_yetkili()) {
-          session$sendCustomMessage("initSTT", list(
-            barsId = ns("stt_bars"),
-            timerId = ns("stt_timer"),
-            nsPrefix = id
-          ))
-        }
+        if (identical(acilis_jetonu, stt_acilis_jetonu)) mikrofonu_baslat()
       })
     }
 
@@ -373,12 +381,14 @@ sttServer <- function(id, parent_session, settings) {
       push_transcription(onceki_ret$metin)
     })
 
-    duraklat <- function() {
+    duraklat <- function(jeton = NULL) {
+      rv$duraklama <- jeton
       rv$is_recording <- FALSE
       rv$accept_chunks <- FALSE
       updateActionButton(session, "toggle_record_btn", label = "Devam et", icon = icon("microphone"))
       shinyjs::runjs(sprintf("$('#%s').removeClass('recording').addClass('paused');", ns("toggle_record_btn")))
-      shinyjs::runjs(sprintf("window.STT_Client.stopRecording('%s');", id))
+      shinyjs::runjs(sprintf("window.STT_Client.stopRecording('%s', %s);", id,
+                             jsonlite::toJSON(jeton, auto_unbox = TRUE, null = "null")))
       shinyjs::runjs(sprintf("$('#%s').text('Duraklatıldı').removeClass('recording').addClass('paused');", ns("stt_status")))
       shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').addClass('paused-mode');"))
     }
@@ -403,7 +413,7 @@ sttServer <- function(id, parent_session, settings) {
         # Temizle/İptal/Yeni Oturum akışlarında yapılır (kullanıcı bilerek
         # vazgeçtiği için).
 
-        duraklat()
+        duraklat(paste("dur", stt_acilis_jetonu, as.integer(input$toggle_record_btn)[1], sep = "-"))
       } else {
         # --- BAŞLATMA İŞLEMİ (Devam et) ---
         if (!stt_yetkili()) {
@@ -422,6 +432,7 @@ sttServer <- function(id, parent_session, settings) {
         rv$last_pushed_value <- edited_text
         rv$last_push_time <- Sys.time()
 
+        rv$duraklama <- NULL
         rv$is_recording <- TRUE
         rv$accept_chunks <- TRUE # Kilidi aç
 
@@ -429,7 +440,8 @@ sttServer <- function(id, parent_session, settings) {
         shinyjs::runjs(sprintf("$('#%s').removeClass('paused').addClass('recording');", ns("toggle_record_btn")))
         shinyjs::runjs(sprintf("$('#%s').text('Dinleniyor').removeClass('paused').addClass('recording');", ns("stt_status")))
         shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').removeClass('paused-mode');"))
-        shinyjs::runjs(sprintf("window.STT_Client.startRecording('%s');", id))
+        if (mikrofon_bekliyor) mikrofonu_baslat() else
+          shinyjs::runjs(sprintf("window.STT_Client.startRecording('%s');", id))
       }
     })
 
@@ -444,10 +456,12 @@ sttServer <- function(id, parent_session, settings) {
 
       # Onaydan önce yola çıkmış tek düz paket, jetonlu son paketi tüketemez.
       paket <- input$audio_chunk
-      son <- is.list(paket)
+      # Önceki kodlama sürerken durdurulan kayıt kendi tek kullanımlık jetonuyla gelir.
+      durdu <- is.list(paket) && !is.null(rv$duraklama) && identical(paket$token, rv$duraklama)
+      son <- is.list(paket) && !durdu
       if (son) {
         if (!isTRUE(rv$accept_after_pending) || is.null(rv$onay) || !identical(paket$token, rv$onay)) return(NULL)
-      } else if (!isTRUE(rv$accept_chunks) && !isTRUE(rv$expect_final_chunk)) return(NULL)
+      } else if (!durdu && !isTRUE(rv$accept_chunks) && !isTRUE(rv$expect_final_chunk)) return(NULL)
 
       api_url <- Sys.getenv("LOCAL_STT_ENDPOINT")
       api_model <- Sys.getenv("LOCAL_STT_MODEL")
@@ -457,6 +471,7 @@ sttServer <- function(id, parent_session, settings) {
       }
       if (!is.character(api_key) || length(api_key) != 1L ||
           is.na(api_key) || !nzchar(trimws(api_key))) {
+        if (son) rv$onay <- NULL
         finish_accept(hata = TRUE)
         rv$expect_final_chunk <- FALSE
         if (isTRUE(rv$is_recording) && !isTRUE(rv$accept_after_pending)) duraklat()
@@ -467,7 +482,7 @@ sttServer <- function(id, parent_session, settings) {
 
       # Çeviri, gönderim anındaki üretim jetonu ile ilişkilendirilir; böylece
       # yeni oturum/temizle sonrası dönen bayat sonuçlar geçmişe eklenmez.
-      chunk_b64 <- if (son) paket$veri else paket
+      chunk_b64 <- if (is.list(paket)) paket$veri else paket
 
       # SKALER ZORUNLU: istemci Shiny girdisi üzerinden DİZİ gönderebilir.
       # Boyut denetimi yalnızca ilk öğeyi ölçüyor, worker'a ise TÜM vektör
@@ -518,6 +533,7 @@ sttServer <- function(id, parent_session, settings) {
       # ardından gönderdiği GEÇERLİ final parça reddediliyor ve konuşmanın son
       # bölümü kayboluyordu.
       rv$expect_final_chunk <- FALSE
+      if (son || durdu) rv$duraklama <- NULL
       if (son) rv$onay <- NULL
 
       dispatch_gen <- isolate(rv$transcribe_gen)
@@ -647,6 +663,8 @@ sttServer <- function(id, parent_session, settings) {
         stt_kilitle()
         return(invisible(NULL))
       }
+      mikrofon_bekliyor <<- FALSE
+      rv$accept_failed <- FALSE
       kabul_jetonu <- paste(stt_acilis_jetonu, as.integer(input$accept_btn)[1], sep = "-")
       accepted_text <- as.character(isolate(input$transcribed_text) %||% "")[1]
       if (is.na(accepted_text)) accepted_text <- ""
@@ -655,7 +673,7 @@ sttServer <- function(id, parent_session, settings) {
       rv$last_push_time <- Sys.time()
       rv$accept_chunks <- FALSE
       rv$accept_after_pending <- TRUE
-      rv$expect_final_chunk <- isTRUE(rv$is_recording) || isTRUE(rv$expect_final_chunk)
+      rv$expect_final_chunk <- isTRUE(rv$is_recording) || isTRUE(rv$expect_final_chunk) || !is.null(rv$duraklama)
       rv$is_recording <- FALSE
       updateActionButton(session, "accept_btn", label = "Metin hazırlanıyor...", icon = icon("spinner"))
       shinyjs::disable("accept_btn")
@@ -667,6 +685,7 @@ sttServer <- function(id, parent_session, settings) {
           if (identical(kabul_jetonu, isolate(rv$onay)) &&
               isTRUE(isolate(rv$accept_after_pending))) {
             shinyjs::runjs(sprintf("window.STT_Client.stopAndCleanup('%s');", id))
+            rv$onay <- NULL
             finish_accept(hata = TRUE)
           }
         })
@@ -680,6 +699,7 @@ sttServer <- function(id, parent_session, settings) {
       # İptal bekleyen gecikmeli initSTT'yi de geçersiz kılar.
       stt_acilis_jetonu <<- stt_acilis_jetonu + 1L
       stt_modal_acik <<- FALSE
+      rv$accept_chunks <- rv$is_recording <- FALSE
       set_stt_modal_active_js(FALSE)
       rv$transcribe_gen <- isolate(rv$transcribe_gen) + 1L
       reset_stt_queue()

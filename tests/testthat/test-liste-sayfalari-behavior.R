@@ -89,6 +89,8 @@ testthat::test_that("dosya listesi dosya adını kaçırır ve en yeni dosyayı 
     )
   }, session$flushReact())
   tablo <- yakalanan$tablo$x
+  expect_identical(tail(names(tablo$data), 2L), c("Model_Baglam", "Islemler"))
+  expect_identical(tablo$options$columnDefs[[5]]$className, "dosya-sec")
   testthat::expect_identical(tablo$data$Yuklenme_Tarihi, c("2026-05-02 03:04", "2026-01-02 03:04"))
   # Ad, boyut ve tarih kaçırılır; yalnız uygulamanın ürettiği üç sütun ham HTML'dir.
   testthat::expect_identical(

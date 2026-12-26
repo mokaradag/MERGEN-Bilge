@@ -67,3 +67,38 @@ assert.equal(onizleme('(**İş**):\n## Özet'), '(İş):\nÖzet');
 assert.equal(onizleme('... if __name__ == "__main__":'), '... if __name__ == "__main__":');
 assert.equal(onizleme('...iller:\n\n| İl | Nüfus |\n|---|---|\n| Ankara | 5,8 milyon |...'), '...iller:\n\nİl · Nüfus · Ankara · 5,8 milyon...');
 assert.equal(onizleme('...önce\n| A | B |\n|---|---|\n| 1 | 2 |\n\nAçıklama'), '...önce\nA · B · 1 · 2\n\nAçıklama');
+
+assert.equal(onizleme('PowerShell: \\`$env:PATH\\`'), 'PowerShell: `$env:PATH`');
+assert.equal(onizleme('**Önemli**\n| A | B |\n|---|---|\n| 1 | |\n## Son'),
+  'Önemli\n| A | B |\n|---|---|\n| 1 | |\nSon');
+assert.equal(onizleme('**Özet**\n| A | B |\n|---|---|\n| 1 | 2 |\n[GÖRSEL:a] Son'),
+  'Özet\nA · B · 1 · 2\nGörsel: Son');
+
+// Bir listenin gecikmesi diğer sekmenin süzgecini iptal etmez.
+const zamanlar = new Set();
+const sorgular = {};
+const olay = {};
+const belge = {
+  addEventListener(ad, fn) { olay[ad] = fn; },
+  getElementById(id) { return { querySelector: () => ({ id }) }; }
+};
+function sec(tablo) {
+  return { on() {}, DataTable: () => ({
+    search(deger) {
+      if (deger === undefined) return '';
+      sorgular[tablo.id] = deger;
+      return this;
+    }, draw() {}
+  }) };
+}
+sec.fn = { dataTable: { isDataTable: () => true } };
+vm.runInNewContext(fs.readFileSync('www/js/liste_tablo.js', 'utf8'), {
+  window: { jQuery: sec }, document: belge, clearTimeout: fn => zamanlar.delete(fn),
+  setTimeout(fn) { zamanlar.add(fn); return fn; }
+});
+for (const id of ['gecmis', 'dosya']) {
+  const alan = { dataset: { listeArama: id }, value: id, closest: () => alan };
+  olay.input({ target: alan });
+}
+zamanlar.forEach(fn => fn());
+assert.deepEqual(sorgular, { gecmis: 'gecmis', dosya: 'dosya' });

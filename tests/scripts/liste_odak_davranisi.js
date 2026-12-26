@@ -28,6 +28,12 @@
     for (const beklenen of ['1. İlk', '2. İkinci', '- [x] Hazır', 'oku()\n> Açıklama',
       '(docs/kurulum.md)', '(?sayfa=2)', '"12\t34"\t56']) denetle(sonucMetni.includes(beklenen), sonucMetni);
     denetle(!sonucMetni.includes('javascript:'), 'Güvensiz adres kopyalandı.');
+    ornek.innerHTML = '<ol start="9"><li>Üst<ul><li>Alt</li></ul></li><li>Son<ol><li>İç</li></ol></li></ol>';
+    const adimlar = window.extractMessageTextFromNode(ornek);
+    denetle(adimlar.includes('9. Üst\n   - Alt') && adimlar.includes('10. Son\n    1. İç'), adimlar);
+    ornek.innerHTML = '<p>=düz</p><table><tr><td> =1+1</td><td>@ad</td><td>-12,5</td><td>+1e3</td><td>-1+2</td></tr></table>';
+    const hucreler = window.extractMessageTextFromNode(ornek);
+    denetle(hucreler.includes("=düz\n'=1+1\t'@ad\t-12,5\t+1e3\t'-1+2"), hucreler);
     const kod = '```python\nprint("\\n")\n```';
     ornek.innerHTML = '<pre>örnek</pre>';
     ornek.dataset.copyB64 = btoa(kod);

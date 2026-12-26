@@ -270,6 +270,21 @@
   document.addEventListener('input', function(ev) {
     var bekleyen = ev.target._ooBekleyen;
     if (!bekleyen) return;
+    if (ev.isComposing && !bekleyen.bilesim) {
+      const alan = ev.target;
+      bekleyen.bilesim = true;
+      alan.addEventListener('compositionend', function() {
+        bekleyen.bilesim = false;
+        if (bekleyen.onaylandi && alan._ooBekleyen === bekleyen) {
+          delete alan._ooBekleyen;
+          if (!bekleyen.duzenlendi && alan.value.startsWith(bekleyen.metin) &&
+              alan.closest('.oo-oda-yerlesim')?.dataset.ooOda === bekleyen.oda) {
+            alan.setRangeText('', 0, bekleyen.metin.length, 'preserve');
+            alan.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+      }, { once: true });
+    }
     if (!bekleyen.ekleme || !ev.target.value.startsWith(bekleyen.metin)) bekleyen.duzenlendi = true;
     bekleyen.sonDeger = ev.target.value;
     bekleyen.ekleme = false;
@@ -285,8 +300,14 @@
       return;
     }
     window.clearTimeout(bekleyen.sure);
-    if (ev.message.tekrarOnayi || (!ev.message.kabul && bekleyen.tekrar)) {
+    if (ev.message.tekrarOnayi || (!ev.message.kabul && bekleyen.onceki)) {
       bekleyen.belirsiz = true;
+      if (!ev.message.tekrarOnayi) girdi._ooBekleyen = bekleyen.onceki;
+      ev.preventDefault();
+      return;
+    }
+    if (ev.message.kabul && bekleyen.bilesim) {
+      bekleyen.onaylandi = true;
       ev.preventDefault();
       return;
     }
@@ -294,7 +315,19 @@
     var oda = girdi.closest('.oo-oda-yerlesim');
     if (ev.message.kabul && oda?.dataset.ooOda === bekleyen.oda &&
         !bekleyen.duzenlendi && girdi.value === (bekleyen.sonDeger ?? bekleyen.metin)) {
-      ev.message.value = girdi.value.slice(bekleyen.metin.length);
+      const uzunluk = bekleyen.metin.length;
+      const kalan = girdi.value.slice(uzunluk);
+      ev.message.value = kalan;
+      if (document.activeElement === girdi && kalan) {
+        const bas = Math.max(0, girdi.selectionStart - uzunluk);
+        const son = Math.max(0, girdi.selectionEnd - uzunluk);
+        const yon = girdi.selectionDirection;
+        queueMicrotask(function() {
+          if (document.activeElement === girdi && girdi.value === kalan && !girdi._ooBekleyen) {
+            girdi.setSelectionRange(bas, son, yon);
+          }
+        });
+      }
     } else {
       ev.preventDefault();
     }
@@ -506,7 +539,7 @@
 
   // Sonucu bilinmeyen iletinin geç onayı hâlâ kullanılabilir.
   function ooOnayBelirsiz(girdi, bekleyen) {
-    if (!bekleyen || girdi._ooBekleyen !== bekleyen || bekleyen.belirsiz) return;
+    if (!bekleyen || girdi._ooBekleyen !== bekleyen || bekleyen.belirsiz || bekleyen.onaylandi) return;
     window.clearTimeout(bekleyen.sure);
     bekleyen.belirsiz = true;
     if (girdi.isConnected && girdi.closest('.oo-oda-yerlesim')?.dataset.ooOda === bekleyen.oda) {
@@ -598,7 +631,9 @@
       window.showToast?.('Bağlantı yok. İletiniz gönderilmedi.', 'warning');
       return;
     }
-    var tekrar = onceki && girdi.value.trim().startsWith(onceki.metin.trim());
+    var belirsiz = onceki?.oda === oda.dataset.ooOda && (onceki.onceki || onceki);
+    var metin = girdi.value.trim();
+    var tekrar = belirsiz && (metin.startsWith(belirsiz.metin.trim()) || metin.startsWith(onceki.metin.trim()));
     if (tekrar &&
         !window.confirm('Önceki iletiniz ulaşmış olabilir. Aynı metni tekrar göndermek istiyor musunuz?')) return;
     // Metin alanının gecikmeli Shiny değeri yerine seçili eylemle tek paket gider.
@@ -606,9 +641,10 @@
     girdi._ooSonGonderim = nonce;
     var istek = { oda: oda.dataset.ooOda, metin: girdi.value, nonce: nonce };
     girdi._ooBekleyen = istek;
+    // Önceki kanıt yalnız istemcide kalır. Taşıma hatası da onu silmemeli.
+    if (belirsiz) istek.onceki = belirsiz;
     try {
-      ooSetInput(buton.id, { ...istek });
-      istek.tekrar = !!tekrar;
+      ooSetInput(buton.id, { oda: istek.oda, metin: istek.metin, nonce: nonce });
       istek.sure = window.setTimeout(function () { ooOnayBelirsiz(girdi, istek); }, 30000);
     } catch (hata) {
       ooOnayBelirsiz(girdi, istek);

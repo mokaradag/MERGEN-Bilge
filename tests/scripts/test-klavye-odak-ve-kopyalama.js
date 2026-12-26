@@ -84,6 +84,68 @@ function sttZamanlayiciTesti() {
   kayitlar[2].stopOlayi();
   assert.equal(sesler.length, 2);
   assert.equal(kuyruk.size, 0, 'pencere kapandıktan sonra yeni kayıt başlamamalı');
+  // Yavaş okuma sırasında yeni kayıt sürer. Erken biten son parça sırasını bekler.
+  vm.runInContext(kaynak.replace('let stream = null;', 'let stream = { getTracks: () => [] };'), ctx);
+  const ses = ctx.window.STT_Client;
+  ses.startRecording('ses');
+  const ara = kayitlar.at(-1);
+  ara.maxRMS = 1;
+  for (const [fn, ms] of kuyruk) if (ms === 3000) { kuyruk.delete(fn); fn(); }
+  ara.dataavailableOlayi({ data: new Blob(['a']) });
+  ara.stopOlayi();
+  for (const [fn, ms] of kuyruk) if (ms === 50) { kuyruk.delete(fn); fn(); }
+  const bitis = kayitlar.at(-1);
+  assert.notEqual(bitis, ara);
+  assert.equal(bitis.state, 'recording');
+  bitis.maxRMS = 1;
+  ses.finalize('ses', 11);
+  bitis.dataavailableOlayi({ data: new Blob(['b']) });
+  bitis.stopOlayi();
+  okumalar[1].result = 'data:audio/webm;base64,Yg==';
+  okumalar[1].onloadend();
+  assert.equal(sesler.length, 2);
+  okumalar[0].onloadend();
+  assert.equal(sesler[2][1], 'YQ==');
+  assert.equal(sesler[3][1].token, 11);
+  assert.equal(sesler[3][1].veri, 'Yg==');
+  assert.equal(kuyruk.size, 0);
+  // İzin beklerken duraklatıp sürdürme ve gönderimden sonra gelen izin.
+  let izin, kapatilan = 0;
+  const dugme = { disabled: false };
+  const durum = { classList: { remove() {} } };
+  const modal = { querySelector: s => s === '.stt-status' ? durum : dugme };
+  const akis = { getAudioTracks: () => [], getTracks: () => [{ stop() { kapatilan++; } }] };
+  delete ctx.window.jQuery;
+  ctx.document.getElementById = () => ({ closest: () => modal, querySelectorAll: () => [] });
+  ctx.navigator = { mediaDevices: { getUserMedia: () => ({
+    then(fn) { izin = fn; return { catch() {} }; }
+  }) } };
+  ctx.window.AudioContext = class {
+    createAnalyser() { return { frequencyBinCount: 128, getByteFrequencyData() {} }; }
+    createMediaStreamSource() { return { connect() {} }; }
+    close() {}
+  };
+  ctx.setInterval = ctx.clearInterval = ctx.requestAnimationFrame = ctx.cancelAnimationFrame = () => {};
+  ses.init({ barsId: 'ses', nsPrefix: 'ses' });
+  ses.stopRecording('ses');
+  ses.startRecording('ses');
+  izin(akis);
+  assert.equal(dugme.disabled, false);
+  assert.equal(kayitlar.at(-1).state, 'recording');
+  const duran = kayitlar.at(-1);
+  duran.maxRMS = 1;
+  ses.stopRecording('ses', 'dur-2-1');
+  duran.dataavailableOlayi({ data: new Blob(['b']) });
+  duran.stopOlayi();
+  okumalar.at(-1).onloadend();
+  assert.equal(sesler.at(-1)[1].token, 'dur-2-1');
+  ses.stopAndCleanup('ses');
+  const adet = kayitlar.length;
+  ses.init({ barsId: 'ses', nsPrefix: 'ses' });
+  ses.finalize('ses', 12);
+  izin(akis);
+  assert.equal(kayitlar.length, adet);
+  assert.equal(kapatilan, 2);
   assert.match(kaynak, /let restartTimer = null;/, 'restartTimer durumu tanımlı olmalı');
   assert.match(kaynak, /if \(!isRecordingActive \|\| beklemeJetonu !== lifecycleToken/, 'yeniden başlatma aktiflik/jeton kontrolü yapmalı');
   assert.match(kaynak, /function stopRecording[\s\S]*?clearTimeout\(restartTimer\)/, 'stopRecording restartTimer iptal etmeli');

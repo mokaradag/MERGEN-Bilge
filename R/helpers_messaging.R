@@ -97,6 +97,39 @@ create_code_block_html <- function(code, language = "auto") {
   ))
 }
 
+# Eski iletilerde yalnız düzyazı ve çitin yapısal satır sonları açılır.
+mb_mesaj_satirlari <- function(metin) {
+  if (!grepl("\\n", metin, fixed = TRUE)) return(metin)
+  if (!grepl("[`]|~~~", metin)) return(gsub("\\n", "\n", metin, fixed = TRUE))
+  konum <- gregexpr("`+|~{3,}|\\\\n", metin, perl = TRUE)
+  parca <- regmatches(metin, konum)[[1]]
+  acik <- ""
+  eski <- FALSE
+  for (i in seq_along(parca)) {
+    simge <- parca[i]
+    if (simge != "\\n") {
+      if (acik == "") {
+        acik <- simge
+        bas <- konum[[1]][i] + nchar(simge)
+        eski <- FALSE
+      } else if (simge == acik) acik <- ""
+    } else if (acik == "") {
+      parca[i] <- "\n"
+    } else if (nchar(acik) >= 3L) {
+      yer <- konum[[1]][i]
+      if (!eski && yer - bas <= 20L &&
+          grepl("^[A-Za-z0-9+#._-]*$", substr(metin, bas, yer - 1L))) {
+        eski <- TRUE
+        parca[i] <- "\n"
+      } else if (eski && substr(metin, yer + 2L, yer + 1L + nchar(acik)) == acik) {
+        parca[i] <- "\n"
+      }
+    }
+  }
+  regmatches(metin, konum) <- list(parca)
+  metin
+}
+
 #' AI Yanıtını Tek Kod Bloğuyla Dayanıklı Biçimde Ayrıştır
 #'
 #' Açıklayıcı metinle çevrelenmiş tek bir ana kod bloğu içermesi beklenen
@@ -105,7 +138,7 @@ create_code_block_html <- function(code, language = "auto") {
 #' @param content AI yanıtından gelen ham metin içeriği.
 #' @return Nihai HTML'i (`html`) ve kod varlığı bilgisini (`has_code`) içeren bir liste.
 parse_ai_response_robustly <- function(content) {
-  content <- gsub("\\\\n", "\n", content)
+  content <- mb_mesaj_satirlari(content)
 
   # İçeriğin altında gerçek kaynak URL'leri varsa bunları tıklanabilir hale getir
   content <- gsub("\\[1\\]:\\s*(https?://[^\\s]+)", '[1]: <a href="\\1" target="_blank">\\1</a>', content)
@@ -189,7 +222,7 @@ process_message_content <- function(content, type = "user") {
   # --------------------------
 
   # Kod içindeki kaçış dizileri satır sonu değildir.
-  if (!grepl("[`]|~~~", content)) content <- gsub("\\\\n", "\n", content)
+  content <- mb_mesaj_satirlari(content)
   content <- trimws(content)
 
   # Yapay zekâ mesajının SONUNDAKİ Kaynakça işaretleyici bloğu ("[KAYNAK n] ...")

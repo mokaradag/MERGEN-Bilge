@@ -32,7 +32,7 @@ fm_register_file_manager_table_runtime <- function(session,
                               shiny::isolate(module_values$file_contents))
 
     DT::datatable(
-      dat,
+      dat[c("Dosya_Adi", "Boyut", "Tur", "Yuklenme_Tarihi", "Model_Baglam", "Islemler")],
       # Yalnız uygulamanın ürettiği HTML sütunları ham çizilir; dosya adı kaçırılır.
       escape = c(1, 2, 4),
       class = "mb-tablo-liste",
@@ -43,8 +43,8 @@ fm_register_file_manager_table_runtime <- function(session,
         "Boyut",
         "Tür",
         "Yükleme Tarihi",
-        "İşlemler",
-        "Model Bağlamı"
+        "Model Bağlamı",
+        "İşlemler"
       ),
       options = list(
         pageLength = 10,
@@ -67,8 +67,8 @@ fm_register_file_manager_table_runtime <- function(session,
           list(className = "dosya-tur", targets = 2),
           list(className = "dosya-tarih", targets = 3,
                render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.tarih(d) : d; }")),
-          list(className = "dosya-islem", targets = 4),
-          list(className = "dosya-sec", targets = 5)
+          list(className = "dosya-sec", targets = 4),
+          list(className = "dosya-islem", targets = 5)
         ),
         # DT sayfalama/sıralamada satırları değiştirir; eski Shiny çıktıları
         # kaldırılır, yeni satırların oturuma bağlı indirme adresi üretilir.

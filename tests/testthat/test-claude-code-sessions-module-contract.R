@@ -571,6 +571,40 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       expect_false(rv$checking)
       expect_identical(rv$sessions$Devam, 0L)
       expect_equal(nrow(rv$verified_network), 0L)
+
+      # İlk okuma boşken son işlemde yeni kayıt görülürse yalnız bir kez yenile.
+      aday_oku <- test_env$.cc_db_session_candidates
+      okuma <- 0L
+      test_env$.cc_db_session_candidates <- function(...) {
+        okuma <<- okuma + 1L
+        if (okuma == 1L) aday_oku()[0, ] else aday_oku()
+      }
+      test_env$cc_db_list_sessions <- function(with_counts, ...) {
+        if (with_counts) return(oku(baglanti, TRUE))
+        data.frame(ClaudeSessionRecordID = "1", Devam = 0L, ModelUsed = "m1")
+      }
+      session$returned$refresh("test")
+      expect_equal(okuma, 3L)
+      rv$detail_record_id <- "1"
+      rv$detail_network <- data.frame()
+      isler[[3]]$bitir(list(ids = "1", ag = aday_oku()))
+      for (i in 1:5) later::run_now(0)
+      expect_identical(rv$detail_network, aday_oku())
+      session$setInputs(filter_status = "resumable")
+      session$returned$refresh("test")
+      expect_true(rv$checking)
+      isler[[length(isler)]]$durdur(simpleError("Süre aşıldı"))
+      for (i in 1:5) later::run_now(0)
+      session$flushReact()
+      expect_match(output$sessions_list$html, "doğrulanamadı")
+      expect_null(rv$sessions)
+      session$returned$refresh("test")
+      test_env$cc_db_list_sessions <- function(...) data.frame(Eslesme = integer())
+      isler[[length(isler)]]$bitir(list(ids = character(), ag = data.frame()))
+      for (i in 1:5) later::run_now(0)
+      session$flushReact()
+      expect_match(output$sessions_list$html, "oturum bulunamadı")
+      expect_equal(nrow(rv$sessions), 0L)
       test_env$kimlik <- list(ok = FALSE)
       session$returned$refresh("test")
       session$flushReact()

@@ -91,7 +91,9 @@ historyUI <- function(id) {
           tags$option(value = "0:asc", "Söyleşi adı (A–Z)"),
           tags$option(value = "0:desc", "Söyleşi adı (Z–A)"),
           tags$option(value = "2:asc", "Soru (A–Z)"),
-          tags$option(value = "3:asc", "Yanıt (A–Z)")
+          tags$option(value = "2:desc", "Soru (Z–A)"),
+          tags$option(value = "3:asc", "Yanıt (A–Z)"),
+          tags$option(value = "3:desc", "Yanıt (Z–A)")
         ),
         history_accessible_date_range_input(ns),
         actionButton(ns("today_filter"), "Bugün", class = "mb-sessiz-btn"),

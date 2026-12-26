@@ -15,7 +15,7 @@
   const EN_KISA_SAYFA = 10;
   const TARIH = /^(\d{2})\.(\d{2})\.(\d{4})(?: - (\d{2}:\d{2}))?/;
   const ISO_TARIH = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/;
-  let aramaZamanlayici = null;
+  const aramaZamanlayici = new WeakMap();
 
   function tarihOku(metin) {
     const yazi = String(metin ?? '');
@@ -76,13 +76,25 @@
         let son = ayrac + 1;
         while (son < satir.length && satir[son].trim().startsWith('|')) son++;
         const tablo = satir.slice(ayrac - 1, son).join(' ').trim();
-        const kesik = tablo.endsWith('|...');
-        satir.splice(ayrac - 1, son - ayrac + 1, kesik ? onizleme(tablo.slice(0, -3)) + '...' : onizleme(tablo));
+        const ozet = tablo.endsWith('|...') ? onizleme(tablo.slice(0, -3)) + '...' : onizleme(tablo);
+        // Ham tabloya dönüşte satırları ve boş hücrelerin konumunu koru.
+        for (let i = 0; i < satir.length; i++) {
+          if ((i < ayrac - 1 || i >= son) && /[`*#\[]/.test(satir[i])) satir[i] = onizleme(satir[i]);
+        }
+        if (!ozet.startsWith('|')) satir.splice(ayrac - 1, son - ayrac + 1, ozet);
         return satir.join('\n');
       }
     }
-    const sade = ham.split(/((?<!`)`+(?!`))/).reduce((durum, parca, i) => {
+    const sade = ham.split(/((?<!\\)\\+`|(?<!`)`+(?!`))/).reduce((durum, parca, i) => {
       if (i % 2) {
+        if (parca.startsWith('\\')) {
+          if (durum.acik || parca.length % 2 === 0) {
+            durum.metin += durum.acik ? parca : parca.slice(1);
+            return durum;
+          }
+          durum.metin += parca.slice(0, -1);
+          parca = '`';
+        }
         if (!durum.acik) durum.acik = parca;
         else if (durum.acik === parca) durum.acik = '';
         else durum.metin += parca;
@@ -142,8 +154,8 @@
   document.addEventListener('input', function(olay) {
     const alan = olay.target.closest?.('input[data-liste-arama]');
     if (!alan) return;
-    clearTimeout(aramaZamanlayici);
-    aramaZamanlayici = setTimeout(() => aramayiUygula(alan), ARAMA_GECIKMESI);
+    clearTimeout(aramaZamanlayici.get(alan));
+    aramaZamanlayici.set(alan, setTimeout(() => aramayiUygula(alan), ARAMA_GECIKMESI));
   });
 
   document.addEventListener('change', function(olay) {
@@ -158,7 +170,8 @@
     tablo.querySelectorAll('tr').forEach(el => el.setAttribute('role', 'row'));
     tablo.querySelectorAll('th').forEach(el => {
       el.setAttribute('role', 'columnheader');
-      if (el.matches('.sorting_disabled, .dt-orderable-none')) el.removeAttribute('tabindex');
+      // Kırpılmış başlıkların tüm sıralama yönleri görünür seçicide sunulur.
+      el.removeAttribute('tabindex');
     });
     tablo.querySelectorAll('td').forEach(el => el.setAttribute('role', 'cell'));
   }

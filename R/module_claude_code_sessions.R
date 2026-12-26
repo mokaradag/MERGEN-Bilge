@@ -124,7 +124,7 @@ claudeCodeSessionsServer <- function(id,
           with_db_transaction(function(conn) {
             # İşçi beklerken bağlantı tutma. Son kısa işlemde doğrulanan
             # alanları karşılaştırıp liste okunana dek değişmelerini önle.
-            if (!gecici && nrow(aday) &&
+            if (!gecici &&
                 !identical(aday, .cc_db_session_candidates(conn, uid, arama, model, sabitle = TRUE))) {
               return(FALSE)
             }
@@ -140,7 +140,7 @@ claudeCodeSessionsServer <- function(id,
         liste <- tryCatch(oku(!gecici), error = function(e) NULL)
         if (identical(liste, FALSE)) {
           if (!identical(trigger, "retry")) return(refresh_sessions("retry"))
-          return(sayfayi_yaz(bos, TRUE))
+          return(hata(NULL))
         }
         sayilar <- NULL
         if (gecici) {
@@ -148,7 +148,7 @@ claudeCodeSessionsServer <- function(id,
         } else if (is.null(liste) || !ncol(liste)) {
           # Sayımlı sorgu başarısızsa ayrı bağlantıda yalnız listeyi kurtar.
           liste <- tryCatch(oku(FALSE), error = function(e) NULL)
-          if (identical(liste, FALSE) || is.null(liste) || !ncol(liste)) return(sayfayi_yaz(bos, TRUE))
+          if (identical(liste, FALSE) || is.null(liste) || !ncol(liste)) return(hata(NULL))
         } else {
           sayi <- function(ad) if (nrow(liste)) as.integer(liste[[ad]][1]) else 0L
           sayilar <- list(all = sayi("Tumu"), resumable = sayi("DevamEdilebilir"),
@@ -158,6 +158,11 @@ claudeCodeSessionsServer <- function(id,
         if (!guncel()) return(invisible(FALSE))
         rv$checking <- FALSE
         rv$verified_network <- uygun$ag
+        # Açık ayrıntının kanıtını yalnız bu yenilemede incelenen kayıt için değiştir.
+        if (!gecici && !is.null(rv$detail_record_id) &&
+            rv$detail_record_id %in% denetim$ClaudeSessionRecordID) {
+          rv$detail_network <- uygun$ag[uygun$ag$ClaudeSessionRecordID %in% rv$detail_record_id, , drop = FALSE]
+        }
         rv$sessions <- liste
         rv$counts <- sayilar
 
@@ -197,11 +202,14 @@ claudeCodeSessionsServer <- function(id,
       hata <- function(e) isolate({
         if (guncel()) {
           rv$checking <- FALSE
-          if (is.null(rv$sessions)) sayfayi_yaz(bos, TRUE)
+          if (identical(durum, "resumable")) {
+            rv$verification_failed <- TRUE
+          } else if (is.null(rv$sessions)) sayfayi_yaz(bos, TRUE)
           showNotification("Dizinler doğrulanamadı. Geçmişi açabilir veya listeyi yenileyebilirsiniz.", type = "warning")
         }
         invisible(FALSE)
       })
+      rv$verification_failed <- FALSE
       rv$sessions <- rv$counts <- NULL
       rv$verified_network <- bos$ag
       if (is.null(aday)) return(hata(NULL))
@@ -219,6 +227,8 @@ claudeCodeSessionsServer <- function(id,
         }
       }
       if (!nrow(denetim)) return(sayfayi_yaz(bos))
+      if (!is.null(rv$detail_record_id) && rv$detail_record_id %in% denetim$ClaudeSessionRecordID)
+        rv$detail_network <- bos$ag
       yerel <- tryCatch(cc_session_eligible_ids(denetim, uid, kok = NULL), error = function(e) NULL)
       if (!is.null(yerel)) return(sayfayi_yaz(yerel))
       # DB bağlantısı işçi boyunca tutulmaz. İşçi ana sürecin güven kökünü alır.
@@ -319,6 +329,9 @@ claudeCodeSessionsServer <- function(id,
         return(ccs_sessions_empty_state("unavailable"))
       }
 
+      if (identical(input$filter_status, "resumable") && isTRUE(rv$verification_failed)) {
+        return(div(role = "alert", "Devam edilebilir oturumlar doğrulanamadı. Lütfen yenileyin."))
+      }
       df <- rv$sessions
       if (is.null(df)) {
         if (!rv$checking && isTRUE(rv$tables_available)) return(div(role = "alert", "Oturumlar okunamadı. Lütfen yenileyin."))
@@ -330,6 +343,9 @@ claudeCodeSessionsServer <- function(id,
       }
 
       if (!is.data.frame(df) || nrow(df) == 0L) {
+        if (identical(input$filter_status, "resumable")) {
+          return(div(role = "status", "Devam edilebilir oturum bulunamadı."))
+        }
         return(ccs_sessions_empty_state("empty"))
       }
 
@@ -405,7 +421,8 @@ claudeCodeSessionsServer <- function(id,
         div(
           class = "ccs-detail-modal-content",
           ccs_session_detail_content(kayit, resume_ok = isTRUE(plan$resume$ok),
-                                     project_ok = !is.null(plan$workdir_restore) && !silinmis)
+                                     project_ok = !is.null(plan$workdir_restore) && !silinmis,
+                                     checking = isTRUE(rv$checking) && !silinmis)
         ),
         size = "l",
         easyClose = TRUE,
@@ -417,7 +434,7 @@ claudeCodeSessionsServer <- function(id,
               ns("detail_resume"),
               label = tagList(
                 icon(if (isTRUE(plan$resume$ok)) "play" else "history"),
-                span(if (isTRUE(plan$resume$ok)) "Devam Et" else "Geçmişi Yükle")
+                span(if (isTRUE(plan$resume$ok)) "Devam Et" else if (isTRUE(rv$checking)) "Yükle" else "Geçmişi Yükle")
               ),
               class = "btn-modern btn-primary"
             )
@@ -426,7 +443,7 @@ claudeCodeSessionsServer <- function(id,
       ))
 
       rv$detail_record_id <- input$session_open
-      kanit <- rv$verified_network
+      kanit <- if (identical(rv$owner_id, user_check$user_id)) rv$verified_network
       rv$detail_network <- if (is.data.frame(kanit)) kanit[kanit$ClaudeSessionRecordID %in% input$session_open, , drop = FALSE] else data.frame()
     })
 
