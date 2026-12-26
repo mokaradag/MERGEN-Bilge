@@ -121,7 +121,7 @@ claudeCodeSessionsServer <- function(id,
       sayfayi_yaz <- function(uygun, gecici = FALSE) {
         if (!guncel()) return(invisible(FALSE))
         oku <- function(sayac) {
-          with_db_transaction(function(conn) {
+          listeyi_oku <- function(conn) {
             # İşçi beklerken bağlantı tutma. Son kısa işlemde doğrulanan
             # alanları karşılaştırıp liste okunana dek değişmelerini önle.
             if (!gecici &&
@@ -135,7 +135,9 @@ claudeCodeSessionsServer <- function(id,
               model = model, sort = sirala, conn = conn, eligible_session_ids = uygun$ids,
               with_counts = sayac
             )
-          })
+          }
+          # Geçmiş tek salt okunur sorgudur. Devam kanıtı yalnız işlemden yayımlanır.
+          if (gecici) listeyi_oku(NULL) else with_db_transaction(listeyi_oku)
         }
         liste <- tryCatch(oku(!gecici), error = function(e) NULL)
         if (identical(liste, FALSE)) {

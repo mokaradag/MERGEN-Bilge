@@ -572,6 +572,17 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       expect_identical(rv$sessions$Devam, 0L)
       expect_equal(nrow(rv$verified_network), 0L)
 
+      # Geçmişin salt okunur yedeği başarısız işlemden devam yetkisi çıkarmaz.
+      islem <- test_env$with_db_transaction
+      test_env$with_db_transaction <- function(fn) {
+        fn(baglanti)
+        stop("Okuma işlemi tamamlanamadı")
+      }
+      session$returned$refresh("test")
+      expect_identical(rv$sessions$ClaudeSessionRecordID, 9L)
+      expect_identical(rv$sessions$Devam, 0L)
+      expect_equal(nrow(rv$verified_network), 0L)
+      test_env$with_db_transaction <- islem
       # İlk okuma boşken son işlemde yeni kayıt görülürse yalnız bir kez yenile.
       aday_oku <- test_env$.cc_db_session_candidates
       okuma <- 0L

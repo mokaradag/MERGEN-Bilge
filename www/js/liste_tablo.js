@@ -68,22 +68,9 @@
   function onizleme(metin) {
     const ham = String(metin ?? '');
     if (/^\s*(?:`{3,}|~~~)/m.test(ham)) return ham;
-    // Satır sınırını tablo ayracından önce koru. Başlık ve düzyazı ayrı kalır.
     if (ham.includes('\n') && ham.includes('|')) {
-      const satir = ham.split(/\r?\n/);
-      const ayrac = satir.findIndex(x => /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(x));
-      if (ayrac > 0 && satir[ayrac - 1].trim().startsWith('|')) {
-        let son = ayrac + 1;
-        while (son < satir.length && satir[son].trim().startsWith('|')) son++;
-        const tablo = satir.slice(ayrac - 1, son).join(' ').trim();
-        const ozet = tablo.endsWith('|...') ? onizleme(tablo.slice(0, -3)) + '...' : onizleme(tablo);
-        // Ham tabloya dönüşte satırları ve boş hücrelerin konumunu koru.
-        for (let i = 0; i < satir.length; i++) {
-          if ((i < ayrac - 1 || i >= son) && /[`*#\[]/.test(satir[i])) satir[i] = onizleme(satir[i]);
-        }
-        if (!ozet.startsWith('|')) satir.splice(ayrac - 1, son - ayrac + 1, ozet);
-        return satir.join('\n');
-      }
+      const tablo = tabloOnizlemesi(ham);
+      if (tablo != null) return tablo;
     }
     const sade = ham.split(/((?<!\\)\\+`|(?<!`)`+(?!`))/).reduce((durum, parca, i) => {
       if (i % 2) {
@@ -124,6 +111,25 @@
       }
     }
     return [...baslikHucre, ...temizVeri].join(' · ');
+  }
+
+  // Tablo satırlarını korurken çevresindeki düzyazıyı da biçimlendir.
+  function tabloOnizlemesi(ham) {
+    const satir = ham.split(/\r?\n/);
+    const ayrac = satir.findIndex(x => /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(x));
+    if (ayrac > 0 && satir[ayrac - 1].trim().startsWith('|')) {
+      let son = ayrac + 1;
+      while (son < satir.length && satir[son].trim().startsWith('|')) son++;
+      const tablo = satir.slice(ayrac - 1, son).join(' ').trim();
+      const ozet = tablo.endsWith('|...') ? onizleme(tablo.slice(0, -3)) + '...' : onizleme(tablo);
+      // Ham tabloya dönüşte satırları ve boş hücrelerin konumunu koru.
+      for (let i = 0; i < satir.length; i++) {
+        if ((i < ayrac - 1 || i >= son) && /[`*#\[]/.test(satir[i])) satir[i] = onizleme(satir[i]);
+      }
+      if (!ozet.startsWith('|')) satir.splice(ayrac - 1, son - ayrac + 1, ozet);
+      return satir.join('\n');
+    }
+    return null;
   }
 
   window.mergenListe = { tarih, siraAnahtari, boyut, onizleme, grupAdi };

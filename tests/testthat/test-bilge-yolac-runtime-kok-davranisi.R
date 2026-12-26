@@ -380,3 +380,25 @@ test_that("bir adayın kira hatası diğer adayın temizliğini engellemez", {
   expect_identical(sayi, if (.Platform$OS.type == "windows") 0L else 1L)
   expect_true(dir.exists(file.path(env$cc_runtime_user_dir(7L), "run_a")))
 })
+
+test_that("ayrılamayan alan yalnız doğrudan ve belgesiz projeyi engellemez", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  istek <- env$cc_build_run_prepare_request("incele", withr::local_tempdir(), 7L, "yerel")
+  env$cc_reserve_fresh_runtime <- function(...) stop("Alan ayrılamadı")
+  env$resolve_claude_runtime_source_dir <- function(path) path
+  env$is_problematic_windows_workdir <- function(...) FALSE
+  env$cc_scan_source_workdir <- function(...) list(file_count = 0L, dir_count = 0L, total_bytes = 0, elapsed_ms = 0)
+  env$cc_evaluate_workdir_preflight <- function(...) list(blocked = FALSE, limited = FALSE)
+  env$cc_log_info <- function(...) NULL
+  env$cc_snapshot_run_output_area <- function(...) character()
+  env$prepare_claude_code_document_context <- function(...) list(text_sidecars_ready = FALSE)
+  sonuc <- env$cc_prepare_run_workspace(istek)
+  expect_identical(sonuc$runtime_workdir, istek$workdir)
+  expect_identical(sonuc$runtime_lease, "")
+  env$prepare_claude_code_document_context <- function(support_base_dir, ...) force(support_base_dir)
+  expect_error(env$cc_prepare_run_workspace(istek), "Alan ayrılamadı")
+  env$is_problematic_windows_workdir <- function(...) TRUE
+  expect_error(env$cc_prepare_run_workspace(istek), "Alan ayrılamadı")
+  expect_false(dir.exists(env$cc_runtime_user_dir(7L)))
+})

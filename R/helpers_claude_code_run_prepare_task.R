@@ -366,7 +366,13 @@ cc_prepare_run_workspace <- function(request) {
   if (nzchar(request$existing_runtime_workdir %||% "") && !nzchar(runtime_lease)) {
     stop("Önceki çalışma alanı artık kullanılamıyor.", call. = FALSE)
   }
-  if (yeni) runtime_lease <- cc_reserve_fresh_runtime(request)
+  # Yalnız doğrudan ve desteksiz proje kiraya ihtiyaç duymaz. Ayna ve
+  # belge dizini bağımsız değişkenleri ilk kullanıldığında hata yeniden yükselir.
+  ayirma_hatasi <- NULL
+  if (yeni) {
+    ayrilan <- tryCatch(cc_reserve_fresh_runtime(request), error = identity)
+    if (inherits(ayrilan, "error")) ayirma_hatasi <- ayrilan else runtime_lease <- ayrilan
+  }
   lease_handed_off <- FALSE
   on.exit({
     if (!isTRUE(lease_handed_off) && nzchar(runtime_lease)) {
@@ -406,7 +412,7 @@ cc_prepare_run_workspace <- function(request) {
   runtime <- prepare_claude_runtime_workdir(
     workdir = request$workdir,
     user_id = request$user_id,
-    runtime_token = request$request_id,
+    runtime_token = if (is.null(ayirma_hatasi)) request$request_id else stop(ayirma_hatasi),
     existing_runtime_workdir = if (nzchar(request$existing_runtime_workdir %||% "")) {
       request$existing_runtime_workdir
     } else {
@@ -418,6 +424,8 @@ cc_prepare_run_workspace <- function(request) {
     ownership_guard = function() sahiplik_dogrula("girdi_kopyalama")
   )
 
+  if (!is.null(ayirma_hatasi) && (isTRUE(runtime$mirrored) || is.null(runtime$preflight) ||
+      !identical(runtime$source_workdir, runtime$runtime_workdir))) stop(ayirma_hatasi)
   runtime_ms <- gecen_ms(runtime_baslangic)
 
   sahiplik_dogrula("girdi_kopyalama")
@@ -443,11 +451,13 @@ cc_prepare_run_workspace <- function(request) {
       request_id = request$request_id,
       explicit_files = request$explicit_files,
       # Doğrudan projede de belgeler CLI bitene kadar aynı kira altında kalır.
-      support_base_dir = if (is.list(layout)) layout$document_support else if (nzchar(runtime_lease))
+      support_base_dir = if (!is.null(ayirma_hatasi)) stop(ayirma_hatasi) else
+        if (is.list(layout)) layout$document_support else if (nzchar(runtime_lease))
         file.path(dirname(dirname(runtime_lease)), "document_support") else NULL,
       limits = limits
     ),
     error = function(e) {
+      if (!is.null(ayirma_hatasi)) stop(e)
       list(
         prompt = request$prompt,
         document_task_detected = FALSE,
@@ -511,7 +521,7 @@ cc_prepare_run_workspace <- function(request) {
     runtime_lease <- ""
   }
 
-  tryCatch(
+  if (is.null(ayirma_hatasi)) tryCatch(
     cc_cleanup_stale_runtime_dirs(
       user_id = request$user_id,
       keep_paths = c(runtime_workdir, if (is.list(layout)) layout$root else NULL)
@@ -522,7 +532,7 @@ cc_prepare_run_workspace <- function(request) {
   # AYRI KURTARMA ADIMI: rutin temizlik lease taşıyan çalışma alanını asla
   # silmez; çöken bir süreçten kalan lease'i yalnızca bu işlem, tüm tutucuların
   # bıraktığını doğruladıktan sonra geri kazanır.
-  tryCatch(
+  if (is.null(ayirma_hatasi)) tryCatch(
     cc_reclaim_orphaned_runtime_dirs(
       user_id = request$user_id,
       keep_paths = c(runtime_workdir, if (is.list(layout)) layout$root else NULL)
@@ -530,7 +540,7 @@ cc_prepare_run_workspace <- function(request) {
     error = function(e) NULL
   )
 
-  tryCatch(
+  if (is.null(ayirma_hatasi)) tryCatch(
     cc_cleanup_stale_document_support_dirs(
       user_id = request$user_id,
       keep_paths = c(dokuman_baglami$support_dir %||% "")

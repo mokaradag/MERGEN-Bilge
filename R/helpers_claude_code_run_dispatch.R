@@ -170,6 +170,18 @@ cc_dispatch_run_preparation <- function(ctx) {
   )
 
   istek$lease_journal <- ctx$lease_journal %||% tempfile("runtime_lease_", fileext = ".rds")
+  # Geçici dosya taşınamazsa doğrulanmış yolu aynı biçimde kaydet.
+  # Var olan bir kayıt veya bağlantı hiçbir zaman yazma için açılmaz.
+  gunlugu_yerlestir <- function(lease) {
+    hedef <- paste0(lease, ".rds")
+    if (file.exists(hedef) || cc_path_is_reparse_link(hedef)) return(FALSE)
+    if (suppressWarnings(file.rename(istek$lease_journal, hedef))) return(TRUE)
+    tryCatch({
+      bag <- file(hedef, open = "wxb")
+      tryCatch(saveRDS(lease, bag), finally = close(bag))
+      TRUE
+    }, warning = function(w) FALSE, error = function(e) FALSE)
+  }
   cleanup_lease_journal <- function(release = FALSE) {
     if (isTRUE(zaman_asimi_durumu$retiring)) return(invisible(NULL))
     gunlugu_koru <- FALSE
@@ -183,9 +195,7 @@ cc_dispatch_run_preparation <- function(ctx) {
         if (identical(lease, cc_runtime_request_lease(root, istek$request_id)) && dir.exists(root)) {
           # Kuyruk reddedilse bile sonraki hazırlık aynı günlüğü bulur.
           if (cc_runtime_handoff_eligible(root, istek$user_id) && cc_runtime_ownership_is(root, istek$request_id)) {
-            hedef <- paste0(lease, ".rds")
-            if (!suppressWarnings(file.rename(istek$lease_journal, hedef)) &&
-                !suppressWarnings(file.copy(istek$lease_journal, hedef))) {
+            if (!gunlugu_yerlestir(lease)) {
               gunlugu_koru <- TRUE
               cc_log_warn("Temizlik günlüğü taşınamadı, ilk kayıt korundu.")
             }

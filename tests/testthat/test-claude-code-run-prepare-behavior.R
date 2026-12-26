@@ -1312,7 +1312,8 @@ test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni a
   source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_output_sync.R"),
          encoding = "UTF-8", local = env)
   env$file.rename <- function(...) FALSE
-  for (durum in c("iptal", "gec", "engel", "ret", "dolu", "zaman")) {
+  env$file.copy <- function(...) FALSE
+  for (durum in c("iptal", "gec", "engel", "ret", "dolu", "zaman", "kilit")) {
     rv <- new.env()
     rv$is_running <- TRUE
     rv$active_request_id <- durum
@@ -1321,6 +1322,7 @@ test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni a
       if (is.null(globals$istek)) {
         expect_true(cancel_check())
         if (durum == "dolu") stop("Kuyruk dolu")
+        if (durum == "kilit") return(promises::promise_resolve(FALSE))
         if (durum == "zaman") return(promises::promise_reject(simpleError("Kuyruk süresi doldu")))
         environment(task_fn) <- list2env(globals, parent = env)
         return(promises::promise_resolve(task_fn()))
@@ -1336,8 +1338,10 @@ test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni a
     expect_true(env$cc_dispatch_run_preparation(ctx))
     expect_true(dir.exists(kok))
     for (i in 1:30) later::run_now(0)
-    if (durum %in% c("dolu", "zaman")) {
+    if (durum %in% c("dolu", "zaman", "kilit")) {
       expect_true(dir.exists(kok))
+      kira <- env$cc_runtime_request_lease(kok, durum)
+      expect_identical(readRDS(paste0(kira, ".rds")), kira)
       expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, max_age_sec = 86400), 1L)
     }
     expect_false(dir.exists(kok), info = durum)
