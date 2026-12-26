@@ -212,6 +212,8 @@ admin_hc_sade <- function(hc) {
   o$plotOptions$series$maxPointWidth <- o$plotOptions$series$maxPointWidth %||% 36
   # Veri yoksa boş kart yerine ortada sessiz bir not görünür
   if (!any(vapply(o$series, function(s) NROW(s$data) > 0L, logical(1)))) {
+    # Highcharts boş veri modülü aynı noktaya ikinci bir etiket yazmasın.
+    o$lang$noData <- ""
     o$subtitle <- list(text = "Henüz veri yok", verticalAlign = "middle", floating = TRUE,
                        style = list(color = admin_grafik_renk$eksen, fontSize = "13px"))
   } else {

@@ -201,6 +201,7 @@ testthat::test_that("admin_hc_sade verisiz grafikte boş kart yerine ortada sess
 
   o <- env$admin_hc_sade(highcharter::highchart())$x$hc_opts
   testthat::expect_identical(o$subtitle$text, "Henüz veri yok")
+  testthat::expect_identical(o$lang$noData, "")
   testthat::expect_identical(o$subtitle$verticalAlign, "middle")
   testthat::expect_identical(o$subtitle$style$color, "var(--chart-axis)")
 })

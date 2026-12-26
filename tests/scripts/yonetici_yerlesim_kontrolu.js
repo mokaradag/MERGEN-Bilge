@@ -15,6 +15,10 @@
   const grafikler = sayfa.querySelectorAll('.highcharts-root');
   for (const grafik of grafikler) {
     dogrula(parseFloat(getComputedStyle(grafik).fontSize) >= 15, 'Grafik yazısı küçük');
+    if (grafik.querySelector('.highcharts-subtitle')?.textContent === 'Henüz veri yok') {
+      dogrula(!grafik.querySelector('.highcharts-no-data')?.textContent.trim(),
+        'Boş grafik açıklaması ikinci bir metinle örtüşüyor');
+    }
     const etiket = grafik.querySelector('.highcharts-legend-item text');
     if (etiket) dogrula(parseFloat(getComputedStyle(etiket).fontSize) >= 12, 'Lejant küçük');
     dogrula(grafik.querySelector('.highcharts-title')?.textContent !== 'Chart title',
