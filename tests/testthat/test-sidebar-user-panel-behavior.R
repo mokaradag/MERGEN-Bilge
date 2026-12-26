@@ -83,7 +83,7 @@ test_that("tanımsız ya da geçersiz avatar şablonu dış istek üretmez (boş
   }
 })
 
-test_that("sohbet balonu avatar adresi yoksa boş src üretmez, simgeyi doğrudan çizer", {
+test_that("sohbet balonu avatar adresi yoksa boş src üretmez, baş harfleri çizer", {
   testthat::skip_if_not_installed("shiny")
   suppressMessages(library(shiny))
   kok <- resolve_repo_root_for_tests()
@@ -98,8 +98,12 @@ test_that("sohbet balonu avatar adresi yoksa boş src üretmez, simgeyi doğruda
   withr::local_envvar(c(MERGEN_USER_AVATAR_URL_TEMPLATE = ""))
   html <- as.character(env$render_message_bubble_ui(mesaj, settings = ayar))
   expect_false(grepl("<img", html, fixed = TRUE))
-  expect_true(grepl("fa-user", html, fixed = TRUE))
+  expect_true(grepl("<span class=\"user-avatar-initials\">A</span>", html, fixed = TRUE))
   withr::local_envvar(c(MERGEN_USER_AVATAR_URL_TEMPLATE = "https://foto.kurum.local/{user_id}.jpg"))
   html <- as.character(env$render_message_bubble_ui(mesaj, settings = ayar))
   expect_true(grepl("<img src=\"https://foto.kurum.local/42.jpg\"", html, fixed = TRUE))
+  # Görsel yüklenemezse yalnız kendini kaldırır; innerHTML ile içerik yazılmaz.
+  expect_true(grepl("onerror=\"this.remove();\"", html, fixed = TRUE))
+  expect_false(grepl("innerHTML", html, fixed = TRUE))
+  expect_true(grepl("user-avatar-initials", html, fixed = TRUE))
 })

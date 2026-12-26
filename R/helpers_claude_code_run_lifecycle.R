@@ -635,11 +635,11 @@ cc_handle_document_summary_run <- function(session,
 
   if (inherits(gonderim, "condition")) {
     cc_release_runtime_lease(runtime_lease)
-    gonderim_hata_metni <- conditionMessage(gonderim)
+    gonderim_hata_metni <- "Belge özeti başlatılamadı. Lütfen yeniden deneyin."
     log_error(paste(
       CLAUDE_CODE_LOG_PREFIX,
       "Doküman özeti görevi gönderilemedi:",
-      gsub("[{}]", "", gonderim_hata_metni)
+      gsub("[{}]", "", conditionMessage(gonderim))
     ))
 
     if (cc_is_active_run(rv, run_request_id)) {
@@ -701,6 +701,7 @@ cc_handle_document_summary_run <- function(session,
         sure = NULL
       ), silent = TRUE)
     }
+    return(invisible(FALSE))
   }
 
   invisible(TRUE)

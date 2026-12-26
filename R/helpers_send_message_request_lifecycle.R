@@ -219,18 +219,6 @@ mergen_clear_welcome_for_send_message <- function(session, values) {
   shinyjs::runjs("
     $('#welcome_fullscreen_container').addClass('hidden').empty();
     $('#chat_content_container').show();
-    if(window.WelcomeVideoPlayer && window.WelcomeVideoPlayer.destroy) {
-      window.WelcomeVideoPlayer.destroy();
-    }
-    if(window.WelcomeNeuralNetwork && window.WelcomeNeuralNetwork.destroy) {
-      window.WelcomeNeuralNetwork.destroy();
-    }
-    if(window.WelcomeGreeting && window.WelcomeGreeting.destroy) {
-      window.WelcomeGreeting.destroy();
-    }
-    if(window.WelcomePersonalGreeting && window.WelcomePersonalGreeting.destroy) {
-      window.WelcomePersonalGreeting.destroy();
-    }
   ")
   removeUI(selector = "#welcome_fullscreen_container > *", multiple = TRUE, immediate = TRUE)
 

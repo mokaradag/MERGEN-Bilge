@@ -174,7 +174,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 	  tryCatch({
 		if (isTRUE(session$userData$welcome_screen_attached) && is.function(session$userData$refresh_recent_chats)) {
 		  session$userData$refresh_recent_chats(chats)
-		} else if (isTRUE(session$userData$deep_space_dismissed)) {
+		} else if (isTRUE(session$userData$startup_screen_dismissed)) {
 		  render_welcome_screen(chats, replace_existing = FALSE)
 		}
 	  }, error = function(e) log_warn("[STARTUP] Son konuşmalar çizilemedi."))
@@ -516,7 +516,7 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 			  }
 			  # Görünür "Son Konuşmalar" dilimi yalnızca karşılama açıkken
 			  # hesaplanır; gizli karşılama için tüm liste sıralanmaz.
-			  karsilama_gorunur <- isTRUE(values$show_welcome) && (isTRUE(session$userData$welcome_screen_attached) || isTRUE(session$userData$deep_space_dismissed))
+			  karsilama_gorunur <- isTRUE(values$show_welcome) && (isTRUE(session$userData$welcome_screen_attached) || isTRUE(session$userData$startup_screen_dismissed))
 			  onceki_gorunur <- if (karsilama_gorunur) try(mergen_welcome_recent_items(values$saved_chats), silent = TRUE)
 			  values$saved_chats <- chats
 			  session$userData$saved_chats_full_loaded <- TRUE
@@ -655,7 +655,8 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 		load_initial_saved_chats()
 	  }, ignoreInit = TRUE, once = TRUE)
 	} else {
-	  load_initial_saved_chats()
+	  # Yeniden bağlanmada şerit ilk girdi paketinde hazır olabilir.
+	  shiny::isolate(load_initial_saved_chats())
 	}
 
 	# Oturum başka kullanıcıya geçince ya da kimlik düşünce kayıtlı söyleşiler
@@ -675,6 +676,10 @@ startupObserversInit <- function(input, session, values, render_welcome_screen,
 	  kimlik_sinyali <- mergen_session_identity_signal(session)
 	  observeEvent(kimlik_sinyali(), {
 		uid <- resolve_current_user_id()
+		# İlk oturumda son söyleşi yoksa da kimlik hazır olunca adı göster.
+		if (isTRUE(uid > 0L) && is.function(session$userData$refresh_recent_chats)) {
+		  session$userData$refresh_recent_chats()
+		}
 		if (isTRUE(startup_state$kimlik_bekleniyor) && !is.na(uid) && uid > 0) {
 		  startup_state$kimlik_bekleniyor <- FALSE
 		  sahip_yenileme(shiny::isolate(sahip_yenileme()) + 1L)

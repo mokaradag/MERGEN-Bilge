@@ -30,10 +30,14 @@ cc_run_prepare_worker_globals <- function(refresh = FALSE,
   wanted <- c(
     "cc_prepare_run_workspace",
     "cc_prepare_run_prompt_note",
+    "CC_RUNTIME_OWNER_BASE_OPTION",
     "cc_runtime_owner_file",
-    "cc_claim_runtime_ownership",
+    "cc_claim_runtime_ownership", "cc_runtime_handoff_eligible",
     "cc_runtime_ownership_is",
     "cc_acquire_reused_runtime_lease",
+    "cc_discard_unadopted_runtime",
+    "cc_runtime_request_lease",
+    "cc_reserve_fresh_runtime",
     "cc_runtime_has_foreign_lease",
     ".cc_runtime_workdir_reusable",
     "prepare_claude_runtime_workdir",
@@ -42,7 +46,7 @@ cc_run_prepare_worker_globals <- function(refresh = FALSE,
     "cc_cleanup_stale_runtime_dirs",
     "cc_reclaim_orphaned_runtime_dirs",
     "cc_with_runtime_cleanup_lock",
-    "cc_runtime_cleanup_lock_dir",
+    "cc_runtime_cleanup_lock_dir", "cc_runtime_cleanup_lock_heartbeat", ".CC_RUNTIME_LOCK_STATE",
     "CC_RUNTIME_LOCK_DIR_NAME",
     ".cc_codex_acquire_dir_lock",
     ".cc_codex_reap_dir_lock",
@@ -91,10 +95,12 @@ cc_build_run_prepare_request <- function(prompt,
   list(
     prompt = as.character(prompt %||% "")[1],
     workdir = as.character(workdir %||% "")[1],
-    user_id = suppressWarnings(as.integer(user_id %||% 0L)),
+    user_id = mergen_canonical_user_id(user_id),
     request_id = as.character(request_id %||% "")[1],
     existing_runtime_workdir = as.character(existing_runtime_workdir %||% "")[1],
     explicit_files = as.character(explicit_files %||% character(0)),
+    # Runtime kökü ana süreçte çözülür; işçinin geçici dizini kalıcı değildir.
+    runtime_base_dir = as.character(cc_runtime_base_dir())[1],
     limits = limits %||% tryCatch(
       get("claude_code_runtime_limits", inherits = TRUE),
       error = function(e) list()
@@ -164,17 +170,22 @@ cc_runtime_owner_file <- function(runtime_workdir) {
 #' @param runtime_workdir Yeniden kullanılacak runtime kökü
 #' @param request_id Aktif çalıştırma kimliği
 #' @return Sahiplik dosyası yolu veya ""
-cc_claim_runtime_ownership <- function(runtime_workdir, request_id) {
+cc_claim_runtime_ownership <- function(runtime_workdir, request_id, handoff = NULL) {
   yol <- cc_runtime_owner_file(runtime_workdir)
   if (!nzchar(yol)) return("")
-
-  dir.create(dirname(yol), recursive = TRUE, showWarnings = FALSE)
+  if (!is.null(handoff)) {
+    if (!cc_runtime_handoff_eligible(runtime_workdir, handoff$user_id)) return("")
+  } else dir.create(dirname(yol), recursive = TRUE, showWarnings = FALSE)
 
   ok <- cc_with_runtime_cleanup_lock(runtime_workdir, fallback = FALSE, attempts = 1L, {
     if (cc_runtime_has_foreign_lease(runtime_workdir, request_id)) FALSE else
       tryCatch({
         writeLines(as.character(request_id %||% "")[1], yol, useBytes = TRUE)
-        TRUE
+        if (is.null(handoff)) TRUE else {
+          lease <- cc_runtime_request_lease(runtime_workdir, request_id)
+          saveRDS(lease, handoff$journal)
+          isTRUE(cc_bind_runtime_lease(lease))
+        }
       }, error = function(e) FALSE)
   })
 
@@ -212,6 +223,91 @@ cc_runtime_ownership_is <- function(runtime_workdir, request_id) {
 # lease oluşturma hatasından AYRI raporlanır.
 CC_LEASE_LOCK_ATTEMPTS <- 200L
 
+cc_runtime_request_lease <- function(root, request_id) {
+  file.path(root, "metadata", paste0("active-run-", gsub("[^A-Za-z0-9_.-]", "_", request_id), ".lease"))
+}
+
+# Yalnız bu isteğin oluşturduğu, başka bir isteğe geçmemiş alan silinebilir.
+# İşçi kökü kendi tempdir() değerinden değil, ana sürecin isteğinden alır.
+cc_discard_unadopted_runtime <- function(root, request_id) {
+  if (!dir.exists(root) || !identical(basename(root), .cc_runtime_workdir_token(request_id)) ||
+      cc_path_is_reparse_link(dirname(root)) || cc_path_is_reparse_link(dirname(dirname(root)))) return(FALSE)
+  cc_with_runtime_cleanup_lock(root, fallback = FALSE, {
+    metadata <- file.path(root, "metadata")
+    if (cc_path_is_reparse_link(root) || cc_path_is_reparse_link(metadata) ||
+        cc_path_is_reparse_link(cc_runtime_owner_file(root)) || !cc_runtime_ownership_is(root, request_id)) return(FALSE)
+    files <- list.files(metadata, all.files = TRUE)
+    if (!"." %in% files || any(grepl("^active-run-.*[.]lease$", files))) return(FALSE)
+    # Veri silinmeden sahiplik ve yeniden deneme günlüğü kaybolmamalı.
+    adlar <- list.files(root, all.files = TRUE, no.. = TRUE)
+    if (!"metadata" %in% adlar) return(FALSE)
+    icerik <- file.path(root, setdiff(adlar, "metadata"))
+    for (yol in icerik) {
+      if (!cc_runtime_cleanup_lock_heartbeat()) return(FALSE)
+      if (unlink(yol, recursive = TRUE, force = TRUE, expand = FALSE) != 0L) {
+        # Ana süreç günlüğü taşıyamadıysa işçi aynı işareti kilit altında bırakır.
+        kira <- cc_runtime_request_lease(root, request_id)
+        gunluk <- paste0(kira, ".rds")
+        if (!file.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
+            cc_runtime_cleanup_lock_heartbeat() && cc_runtime_ownership_is(root, request_id)) {
+          try(saveRDS(kira, gunluk), silent = TRUE)
+        }
+        return(FALSE)
+      }
+    }
+    if (!cc_runtime_cleanup_lock_heartbeat() || !cc_runtime_ownership_is(root, request_id)) return(FALSE)
+    kira <- cc_runtime_request_lease(root, request_id)
+    gunluk <- paste0(kira, ".rds")
+    durum <- unlink(root, recursive = TRUE, force = TRUE, expand = FALSE)
+    if (identical(as.integer(durum)[1], 0L) && !isTRUE(dir.exists(root))) return(TRUE)
+    # Kök dizin açık tanıtıcı/izin nedeniyle kaldıysa özyinelemeli unlink
+    # metadata/runtime-owner ve yeniden deneme günlüğünü önce silmiş olabilir.
+    # Kilit bırakılmadan sahiplik ve günlük güvenli biçimde geri konur.
+    if (isTRUE(dir.exists(root)) && !cc_path_is_reparse_link(root) &&
+        cc_runtime_cleanup_lock_heartbeat()) {
+      if (!dir.exists(metadata)) try(dir.create(metadata, showWarnings = FALSE), silent = TRUE)
+      if (dir.exists(metadata) && !cc_path_is_reparse_link(metadata)) {
+        sahip_yol <- cc_runtime_owner_file(root)
+        if (!file.exists(sahip_yol) && !cc_path_is_reparse_link(sahip_yol)) {
+          try(writeLines(as.character(request_id %||% "")[1], sahip_yol, useBytes = TRUE), silent = TRUE)
+        }
+        if (!file.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
+            cc_runtime_ownership_is(root, request_id)) {
+          try(saveRDS(kira, gunluk), silent = TRUE)
+        }
+      }
+    }
+    FALSE
+  })
+}
+
+cc_reserve_fresh_runtime <- function(request) {
+  root <- file.path(cc_runtime_user_dir(request$user_id), .cc_runtime_workdir_token(request$request_id))
+  if (cc_path_is_reparse_link(cc_runtime_base_dir()) || cc_path_is_reparse_link(dirname(root)) ||
+      cc_path_is_reparse_link(dirname(cc_runtime_cleanup_lock_dir(root)))) {
+    stop("Çalışma alanı kökü doğrulanamadı.", call. = FALSE)
+  }
+  lease <- cc_runtime_request_lease(root, request$request_id)
+  ok <- cc_with_runtime_cleanup_lock(root, attempts = CC_LEASE_LOCK_ATTEMPTS, fallback = FALSE, {
+    if (cc_path_is_reparse_link(dirname(root)) ||
+        !dir.create(root, recursive = TRUE, showWarnings = FALSE)) {
+      stop("Yeni çalışma alanı ayrılamadı.", call. = FALSE)
+    }
+    tryCatch({
+      dir.create(dirname(lease), showWarnings = FALSE)
+      writeLines(request$request_id, cc_runtime_owner_file(root), useBytes = TRUE)
+      if (!is.null(request$lease_journal)) saveRDS(lease, request$lease_journal)
+      if (!isTRUE(cc_bind_runtime_lease(lease, preparing = TRUE))) stop("Çalışma kirası alınamadı.")
+      TRUE
+    }, error = function(e) {
+      unlink(root, recursive = TRUE, force = TRUE, expand = FALSE)
+      stop(e)
+    })
+  })
+  if (!isTRUE(ok)) stop("Runtime temizlik kilidi alınamadı.", call. = FALSE)
+  lease
+}
+
 cc_acquire_reused_runtime_lease <- function(existing_runtime_workdir,
                                             user_id,
                                             request_id, lease_journal = NULL) {
@@ -220,10 +316,7 @@ cc_acquire_reused_runtime_lease <- function(existing_runtime_workdir,
   }
 
   metadata_dir <- file.path(existing_runtime_workdir, "metadata")
-  lease <- file.path(
-    metadata_dir,
-    paste0("active-run-", gsub("[^A-Za-z0-9_.-]", "_", request_id), ".lease")
-  )
+  lease <- cc_runtime_request_lease(existing_runtime_workdir, request_id)
 
   # Lease EDİNİMİ temizlikle AYNI kilit altında yapılır: aksi hâlde temizlik
   # "lease yok" görüp aday dizini silerken biz lease'i oluşturuyor ve AKTİF
@@ -235,8 +328,8 @@ cc_acquire_reused_runtime_lease <- function(existing_runtime_workdir,
         !cc_runtime_ownership_is(existing_runtime_workdir, request_id))
       stop("Runtime hâlâ başka bir çalıştırmaya ait; lease devralınamaz.", call. = FALSE)
     dir.create(metadata_dir, recursive = TRUE, showWarnings = FALSE)
-    if (!is.null(lease_journal)) saveRDS(lease, lease_journal)
-    isTRUE(cc_bind_runtime_lease(lease))
+    if (!is.null(lease_journal) && !file.exists(lease_journal)) saveRDS(lease, lease_journal)
+    isTRUE(cc_bind_runtime_lease(lease, preparing = TRUE))
   })
 
   if (length(olustu) != 1L || is.na(olustu)) {
@@ -257,16 +350,28 @@ cc_acquire_reused_runtime_lease <- function(existing_runtime_workdir,
 #' @return Düz veri hazırlık sonucu
 cc_prepare_run_workspace <- function(request) {
   baslangic <- Sys.time()
+  # Çalışma alanı ana sürecin kökünde kurulur; işçi çıkınca silinmez.
+  runtime_kok <- as.character(request$runtime_base_dir %||% "")[1]
+  if (!is.na(runtime_kok) && nzchar(runtime_kok)) {
+    eski_kok <- options(stats::setNames(list(runtime_kok), CC_RUNTIME_OWNER_BASE_OPTION))
+    on.exit(options(eski_kok), add = TRUE)
+  }
   runtime_lease <- cc_acquire_reused_runtime_lease(
     existing_runtime_workdir = request$existing_runtime_workdir %||% "",
     user_id = request$user_id,
     request_id = request$request_id,
     lease_journal = request$lease_journal
   )
+  yeni <- !nzchar(request$existing_runtime_workdir %||% "") && nzchar(request$workdir %||% "")
+  if (nzchar(request$existing_runtime_workdir %||% "") && !nzchar(runtime_lease)) {
+    stop("Önceki çalışma alanı artık kullanılamıyor.", call. = FALSE)
+  }
+  if (yeni) runtime_lease <- cc_reserve_fresh_runtime(request)
   lease_handed_off <- FALSE
   on.exit({
     if (!isTRUE(lease_handed_off) && nzchar(runtime_lease)) {
       unlink(runtime_lease, force = TRUE)
+      if (yeni) cc_discard_unadopted_runtime(dirname(dirname(runtime_lease)), request$request_id)
     }
   }, add = TRUE)
 
@@ -337,7 +442,9 @@ cc_prepare_run_workspace <- function(request) {
       user_id = request$user_id,
       request_id = request$request_id,
       explicit_files = request$explicit_files,
-      support_base_dir = if (is.list(layout)) layout$document_support else NULL,
+      # Doğrudan projede de belgeler CLI bitene kadar aynı kira altında kalır.
+      support_base_dir = if (is.list(layout)) layout$document_support else if (nzchar(runtime_lease))
+        file.path(dirname(dirname(runtime_lease)), "document_support") else NULL,
       limits = limits
     ),
     error = function(e) {
@@ -393,45 +500,17 @@ cc_prepare_run_workspace <- function(request) {
 
   snapshot_scan <- attr(snapshot, "scan", exact = TRUE)
 
-  # A per-runtime lease is visible to every Shiny session/worker. Stale
-  # cleanup must never remove a runtime while another session owns it.
-  if (!isTRUE(mirrored) || !isTRUE(runtime$reused)) {
-    if (nzchar(runtime_lease)) unlink(runtime_lease, force = TRUE)
+  if (mirrored && (!nzchar(runtime_lease) ||
+      !identical(.cc_scan_key(.cc_scan_norm(dirname(dirname(runtime_lease)))),
+                 .cc_scan_key(.cc_scan_norm(runtime_workdir))))) {
+    stop("Hazırlanan çalışma alanı kirayla eşleşmiyor.", call. = FALSE)
+  }
+  if (!mirrored && nzchar(runtime_lease) && !isTRUE(dokuman_baglami$text_sidecars_ready)) {
+    unlink(runtime_lease, force = TRUE)
+    if (yeni) cc_discard_unadopted_runtime(dirname(dirname(runtime_lease)), request$request_id)
     runtime_lease <- ""
   }
-  if (isTRUE(mirrored) && !nzchar(runtime_lease) &&
-      is.list(layout) && nzchar(layout$metadata %||% "")) {
-    aday_lease <- file.path(
-      layout$metadata,
-      paste0("active-run-", gsub("[^A-Za-z0-9_.-]", "_", request$request_id), ".lease")
-    )
-    # Lease edinimi temizlikle AYNI kilit altında serileştirilir.
-    lease_olustu <- cc_with_runtime_cleanup_lock(layout$root %||% runtime_workdir,
-                                                 fallback = NA,
-                                                 attempts = CC_LEASE_LOCK_ATTEMPTS, {
-      if (cc_runtime_has_foreign_lease(layout$root %||% runtime_workdir, request$request_id))
-        stop("Runtime hâlâ başka bir çalıştırmaya ait; lease devralınamaz.", call. = FALSE)
-      dir.create(layout$metadata, recursive = TRUE, showWarnings = FALSE)
-      if (!is.null(request$lease_journal)) saveRDS(aday_lease, request$lease_journal)
-      isTRUE(cc_bind_runtime_lease(aday_lease))
-    })
-    # Lease OLUŞMAZSA hazırlık DURUR. Eskiden `runtime_lease` boş bırakılıp
-    # `ok = TRUE` dönülüyordu; `cc_dispatch_run_preparation()` yalnızca
-    # `prep$blocked` denetlediği için çalıştırma LEASE'SİZ başlıyor ve saklama
-    # süresini aşınca bayat temizlik bu AKTİF runtime'ı silebiliyordu (ne lease
-    # ne de sahiplik guard'ı vardı).
-    if (length(lease_olustu) != 1L || is.na(lease_olustu)) {
-      stop("Runtime temizlik kilidi alınamadı; aktif çalışma lease'i oluşturulamadı.",
-           call. = FALSE)
-    }
-    if (!isTRUE(lease_olustu)) {
-      stop("Aktif çalışma lease'i oluşturulamadı; hazırlık durduruldu.", call. = FALSE)
-    }
-    runtime_lease <- aday_lease
-  }
 
-  # Eskimiş runtime/doküman destek klasörlerini yaşa göre temizle; aktif
-  # çalışmanın klasörleri korunur.
   tryCatch(
     cc_cleanup_stale_runtime_dirs(
       user_id = request$user_id,

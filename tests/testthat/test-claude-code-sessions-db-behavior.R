@@ -534,8 +534,67 @@ test_that("tablolar yokken tüm fonksiyonlar güvenli boş/NULL/FALSE döner", {
       expect_false(cc_db_soft_delete_session(user_id = 1L, session_record_id = 1L, conn = conn))
       expect_false(cc_db_restore_session(user_id = 1L, session_record_id = 1L, conn = conn))
       expect_false(cc_db_hard_delete_session(user_id = 1L, session_record_id = 1L, conn = conn))
+      expect_null(cc_db_count_sessions(user_id = 1L, conn = conn))
     })
   }, create_schema = FALSE)
+})
+
+test_that("durum sekmesi sayıları liste süzgeçleriyle aynı anlamı taşır ve kullanıcı-izoledir", {
+  .ccs_with_test_db(function(conn) {
+    a1 <- cc_db_create_session(user_id = 1L, title = "Satış özeti",
+                               workdir = "C:/satis", model = "model-x", conn = conn)
+    a2 <- cc_db_create_session(user_id = 1L, title = "Rapor hatası",
+                               workdir = "C:/rapor", model = "model-y", conn = conn)
+    a3 <- cc_db_create_session(user_id = 1L, title = "Eski çalışma",
+                               workdir = "C:/eski", model = "model-x", conn = conn)
+    cc_db_create_session(user_id = 2L, title = "Başkasının oturumu",
+                         workdir = "C:/gizli", conn = conn)
+
+    cc_db_update_session_resume_state(a1, cli_session_id = "cli-1", status = "completed",
+                                      user_id = 1L, conn = conn)
+    cc_db_update_session_resume_state(a2, status = "failed", user_id = 1L, conn = conn)
+    cc_db_update_session_resume_state(a3, cli_session_id = "cli-3", status = "failed",
+                                      user_id = 1L, conn = conn)
+    expect_true(cc_db_soft_delete_session(user_id = 1L, session_record_id = a3, conn = conn))
+
+    sayilar <- cc_db_count_sessions(user_id = 1L, conn = conn)
+    # Tümü arşivi de kapsar; arşivlenen oturum devam/başarısız sayısına girmez.
+    expect_identical(sayilar, list(all = 3L, resumable = 1L, failed = 1L, archived = 1L))
+
+    # Sayılar, aynı süzgeçli liste sorgularının satır sayısıyla örtüşür.
+    expect_identical(
+      nrow(cc_db_list_sessions(user_id = 1L, include_deleted = TRUE, conn = conn)),
+      sayilar$all
+    )
+    expect_identical(
+      nrow(cc_db_list_sessions(user_id = 1L, status = "resumable", conn = conn)),
+      sayilar$resumable
+    )
+    expect_identical(
+      nrow(cc_db_list_sessions(user_id = 1L, status = "failed", conn = conn)),
+      sayilar$failed
+    )
+    expect_identical(
+      nrow(cc_db_list_sessions(user_id = 1L, only_deleted = TRUE, conn = conn)),
+      sayilar$archived
+    )
+
+    # Arama ve model süzgeci sayılara da uygulanır (Türkçe metin dahil).
+    expect_identical(cc_db_count_sessions(user_id = 1L, query = "özeti", conn = conn)$all, 1L)
+    model_x <- cc_db_count_sessions(user_id = 1L, model = "model-x", conn = conn)
+    expect_identical(model_x$all, 2L)
+    expect_identical(model_x$archived, 1L)
+
+    # Başka kullanıcının oturumları sayılmaz; geçersiz kullanıcı NULL döner.
+    expect_identical(cc_db_count_sessions(user_id = 2L, conn = conn)$all, 1L)
+    expect_null(cc_db_count_sessions(user_id = 0L, conn = conn))
+
+    # Hiç oturumu olmayan kullanıcıda SUM boş kümede sıfıra çevrilir.
+    expect_identical(
+      cc_db_count_sessions(user_id = 9L, conn = conn),
+      list(all = 0L, resumable = 0L, failed = 0L, archived = 0L)
+    )
+  })
 })
 
 test_that("liste sorgusu üretici güvenlik filtrelerini ve sıralamayı içerir", {
@@ -563,4 +622,75 @@ test_that("liste sorgusu üretici güvenlik filtrelerini ve sıralamayı içerir
   expect_true(grepl("OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY", plan_tsql$sql, fixed = TRUE))
   expect_false(grepl("s.IsDeleted = 0", plan_tsql$sql, fixed = TRUE))
   expect_true(grepl("ClaudeCliSessionID IS NOT NULL", plan_tsql$sql, fixed = TRUE))
+})
+
+testthat::test_that("eksik filtreler liste ve sayaç için koşul oluşturmaz", {
+  for (x in list(NULL, NA_character_, character())) {
+    testthat::expect_identical(.cc_db_sessions_search_where(x, x), list(where = character(), params = list()))
+  }
+  testthat::expect_length(.cc_db_sessions_search_where("İzmir", NA_character_)$params, 3L)
+})
+
+test_that("tek sorguda sekme sayısı, boş sekme ve kararlı sayfa aynı uygunluk kümesini kullanır", {
+  .ccs_with_test_db(function(conn) {
+    n <- 3000L
+    kayit <- data.frame(UserID = rep(7L, n), ClaudeCliSessionID = paste0("oturum", seq_len(n)),
+                        SessionTitle = "İş", ModelUsed = "m", Status = "completed",
+                        CreatedAt = "2026-01-01 09:00:00")
+    DBI::dbAppendTable(conn, "MB_ClaudeCode_Sessions", kayit)
+    expect_equal(nrow(.cc_db_session_candidates(conn, 7L, "İş", "m")), n)
+    expect_equal(nrow(.cc_db_session_candidates(conn, 8L, "İş", "m")), 0L)
+    expect_error(.cc_db_session_candidates(NULL, c(7, 8), NULL, NULL), "Geçersiz")
+    for (adet in c(2099L, 2100L, 2101L, n)) {
+      sayfa <- cc_db_list_sessions(7L, status = "resumable", limit = 3L, conn = conn,
+        query = "İş", model = "m", with_counts = TRUE, eligible_session_ids = seq_len(adet))
+      expect_equal(sayfa$ClaudeSessionRecordID, adet - 0:2)
+      expect_equal(sayfa$DevamEdilebilir, rep(adet, 3))
+      expect_true(all(sayfa$Eslesme == 1L))
+    }
+    bos <- cc_db_list_sessions(7L, status = "failed", limit = 1L, conn = conn,
+                                with_counts = TRUE, eligible_session_ids = integer())
+    expect_equal(bos$Eslesme, 0L)
+    expect_equal(bos$Tumu, n)
+    expect_equal(bos$DevamEdilebilir, 0L)
+    for (uid in list(NULL, NA, TRUE, "7.1", 7.1, c(7, 8), list(7))) {
+      expect_null(cc_db_count_sessions(uid, conn = conn))
+      expect_identical(nrow(cc_db_list_sessions(uid, conn = conn)), 0L)
+    }
+  })
+})
+
+test_that("tamamlanan ve durdurulan sekmeleri arşivi dışarıda tutarak sayfadan önce süzer", {
+  .ccs_with_test_db(function(conn) {
+    veri <- data.frame(UserID = 7L, ClaudeCliSessionID = paste0("k", 1:6),
+      Status = c("completed", "stopped", "completed", "failed", "stopped", "completed"),
+      IsDeleted = c(0L, 0L, 0L, 0L, 1L, 1L), CreatedAt = "2026-12-26 10:00:00")
+    DBI::dbAppendTable(conn, "MB_ClaudeCode_Sessions", veri)
+    for (durum in c("completed", "stopped", "failed", "archived", "resumable")) {
+      sonuc <- cc_db_list_sessions(7L, status = durum, limit = 1L, with_counts = TRUE,
+                                   eligible_session_ids = c(1L, 5L), conn = conn)
+      beklenen <- switch(durum, completed = 3L, stopped = 2L, failed = 4L, archived = 6L, resumable = 1L)
+      expect_equal(sonuc$ClaudeSessionRecordID, beklenen)
+      expect_equal(sonuc$Eslesme, 1L)
+      expect_equal(sonuc$Tumu, 6L)
+      expect_equal(sonuc$Arsiv, 2L)
+      expect_equal(sonuc$DevamEdilebilir, 1L)
+    }
+  })
+})
+
+test_that("sayaçsız kurtarma boş CLI ve arşivi reddeder, büyük kimlik işçiye metin gider", {
+  .ccs_with_test_db(function(conn) {
+    DBI::dbAppendTable(conn, "MB_ClaudeCode_Sessions",
+      data.frame(UserID = 7L, ClaudeCliSessionID = c(NA, "", "   ", "var", "var"),
+        IsDeleted = c(0L, 0L, 0L, 1L, 0L), CreatedAt = "2026-01-01"))
+    DBI::dbExecute(conn, "UPDATE MB_ClaudeCode_Sessions SET ClaudeSessionRecordID = 9007199254740993 WHERE ClaudeSessionRecordID = 5")
+    aday <- .cc_db_session_candidates(conn, 7L, NULL, NULL, TRUE)
+    expect_identical(aday$ClaudeSessionRecordID, "9007199254740993")
+    for (say in c(FALSE, TRUE)) {
+      sonuc <- cc_db_list_sessions(7L, include_deleted = TRUE, conn = conn,
+        with_counts = say, eligible_session_ids = c(as.character(1:4), aday$ClaudeSessionRecordID))
+      expect_equal(sonuc$Devam, c(1, 0, 0, 0, 0))
+    }
+  })
 })

@@ -292,22 +292,11 @@ quickActionsInit <- function(input, session, values, settings_data,
     # 6. LLM çağrısı yapmadan hazır yönlendirme mesajı göster
     show_quick_action_intro(action_id)
 
-    # 7. Sunucu otoriter olarak sohbet arka plan ailesini ayarla.
-    #    İstemci tarafındaki click listener erken görsel ipucu olarak
-    #    kalır; ancak gerçek aktivasyon yetkisi bu mesaja aittir. Bu
-    #    sayede DOM redraw veya stale tıklama durumlarında bile araç
-    #    arka plan animasyonu doğru ailede başlar.
+    # 7. Araç ailesi (panelsiz araçların model kilidi için)
     family <- tool_cfg$family
     if (is.null(family) || !nzchar(as.character(family)[1])) {
       family <- ""
     }
-    tryCatch(
-      session$sendCustomMessage("setToolBackgroundFamily", list(
-        action_id = action_id %||% "",
-        family = as.character(family)[1]
-      )),
-      error = function(e) invisible(NULL)
-    )
 
     # 8. Süreç / Uygulama Uzmanı gibi sohbet paneli OLMAYAN araçlarda model seçim
     #    kilidi sunucudan bildirilir. Panelli araçlar (Görsel, Özetleme, Analiz,
@@ -453,15 +442,6 @@ quickActionsInit <- function(input, session, values, settings_data,
       # temizlenmez. Süreç modundan sonra özetlemeye geçildiğinde bayat kilit
       # kalmasın diye sunucu kilidi açıkça serbest bırakılır.
       session$sendCustomMessage("setToolModelLock", list(active = FALSE))
-
-      # Sunucu otoriter arka plan aile sinyali (handle_tool_action ile aynı sözleşme)
-      tryCatch(
-        session$sendCustomMessage("setToolBackgroundFamily", list(
-          action_id = "summarization",
-          family = "summarization"
-        )),
-        error = function(e) invisible(NULL)
-      )
 
       cat("[QUICK_TEMPLATE] Özetleme modu aktif edildi\n")
 

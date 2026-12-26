@@ -43,7 +43,7 @@ test_that("oda yazma ve yapay zekâ sorma eylemleri ayrı ve açıklamalıdır",
   # yapay zekâ üretim motoru (motor$soru_gonder / YapayZekaSorusu) geçmez.
   odaya_yaz_blok <- regmatches(
     oda_sunucu,
-    regexpr("observeEvent\\(input\\$odaya_yaz[\\s\\S]*?\\n    \\}\\)", oda_sunucu, perl = TRUE)
+    regexpr("observeEvent\\(input\\$odaya_yaz[\\s\\S]*?\\n    \\}, ignoreInit = TRUE\\)", oda_sunucu, perl = TRUE)
   )
   expect_length(odaya_yaz_blok, 1L)
   expect_false(grepl("motor$soru_gonder", odaya_yaz_blok, fixed = TRUE, useBytes = TRUE))
@@ -57,7 +57,8 @@ test_that("davet paneli ve belge eylemleri sözleşmeli metinleri taşır", {
   davetler <- .oo_ui_oku(file.path(repo_root, "R", "module_ortak_oturum_invites.R"))
   belge_paneli <- .oo_ui_oku(file.path(repo_root, "R", "module_ortak_oturum_belge_paneli.R"))
 
-  expect_true(grepl(enc2utf8("Katılımcı Çağır"), oda_ui, fixed = TRUE, useBytes = TRUE))
+  # Odak oda başlığında katılımcı çağırma eylemi tek "Davet et" düğmesidir.
+  expect_true(grepl(enc2utf8("Davet et"), oda_ui, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl(enc2utf8("Mergen İçinden Çağır"), oda_ui, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl(enc2utf8("E-posta Taslağı Hazırla"), oda_ui, fixed = TRUE, useBytes = TRUE))
   # Belge kartı üreticisi (Kendi Dosyalarıma Kaydet + bağlam seçimi + kaldırma)
@@ -76,7 +77,7 @@ test_that("davet paneli ve belge eylemleri sözleşmeli metinleri taşır", {
   expect_true(grepl("oo_davet_hiz_siniri_asildi_mi", davetler, fixed = TRUE, useBytes = TRUE))
 
   # E-posta otomatik gönderilmez; taslak modalı vardır.
-  expect_true(grepl(enc2utf8("E-posta Taslağını Aç"), davetler, fixed = TRUE, useBytes = TRUE))
+  expect_true(grepl(enc2utf8("E-posta taslağını aç"), davetler, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl("ortak_davet_eposta_taslak_href", davetler, fixed = TRUE, useBytes = TRUE))
 })
 
@@ -100,8 +101,8 @@ test_that("saf HTML üreticileri kullanıcı metnini escape eder (XSS sınırı)
   if (!exists("%||%", mode = "function", inherits = TRUE)) {
     `%||%` <<- function(a, b) if (is.null(a)) b else a
   }
-  source(file.path(repo_root, "R", "module_ortak_oturum_room_ui.R"),
-         encoding = "UTF-8", local = globalenv())
+  local_kuresel_kaynak(c("helpers_ortak_oturum_permissions.R", "helpers_ortak_oturum_sunum.R",
+                         "module_ortak_oturum_room_ui.R"))
 
   satir <- data.frame(
     MesajTuru = "OdaMesajı",

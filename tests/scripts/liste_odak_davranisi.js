@@ -1,0 +1,98 @@
+// Uygulama açıldıktan sonra izole tarayıcı oturumunda çalıştırılır.
+(async function () {
+  const denetle = (kosul, mesaj) => { if (!kosul) throw new Error(mesaj); };
+  const gonder = (ad, veri) => Shiny.shinyapp.dispatchMessage(JSON.stringify({ custom: { [ad]: veri } }));
+  const alan = document.createElement('div');
+  alan.id = 'ornek-akis';
+  document.body.append(alan);
+  try {
+    alan.innerHTML = '<ol start="4"><li><p>İlk</p><ol><li>İç</li></ol></li>' +
+      '<li value="8">Sekiz</li><li>Dokuz</li></ol><pre>  x = -1</pre>';
+    const metin = window.extractMessageTextFromNode(alan);
+    denetle(/4\. İlk\s+1\. İç\s+8\. Sekiz\s+9\. Dokuz\n  x = -1/.test(metin), metin);
+    denetle(alan.querySelector('li').textContent === 'İlkİç', 'Kopyalama kaynağı değiştirdi.');
+    // Görsel adreslerinin indirme başlatmaması için etkin olmayan belge kullan.
+    const ornek = document.implementation.createHTMLDocument('').body;
+    ornek.innerHTML = '<ol start="0"><li>Sıfır</li><li value="5">Beş</li></ol>' +
+      '<blockquote><p>Önceki metin</p></blockquote><p>Yanıt</p>' +
+      '<img src="session/deneme/dataobj/ozel" alt="Özel">' +
+      '<img src="https://example.org/a(b).png" alt="Rapor ] Q4">';
+    const pano = window.extractMessageTextFromNode(ornek);
+    denetle(pano.startsWith('0. Sıfır\n5. Beş') && pano.includes('> Önceki metin\nYanıt'), pano);
+    denetle(!pano.includes('dataobj') && pano.includes('Özel') && pano.includes('![Rapor \\] Q4](https://example.org/a%28b%29.png)'), pano);
+    ornek.innerHTML = '<ol><li>\n<p>İlk</p></li><li>\n<p>İkinci</p></li></ol><ul><li>[x] Hazır</li></ul>' +
+      '<blockquote><pre>oku()</pre><p>Açıklama</p></blockquote><a href="docs/kurulum.md">Belge</a>' +
+      '<a href="?sayfa=2">Devam</a><a href="javascript:yanlis">Yasak</a>' +
+      '<table><tr><td>12&#9;34</td><td>56</td></tr></table>';
+    const sonucMetni = window.extractMessageTextFromNode(ornek);
+    for (const beklenen of ['1. İlk', '2. İkinci', '- [x] Hazır', 'oku()\n> Açıklama',
+      '(docs/kurulum.md)', '(?sayfa=2)', '"12\t34"\t56']) denetle(sonucMetni.includes(beklenen), sonucMetni);
+    denetle(!sonucMetni.includes('javascript:'), 'Güvensiz adres kopyalandı.');
+    const kod = '```python\nprint("\\n")\n```';
+    ornek.innerHTML = '<pre>örnek</pre>';
+    ornek.dataset.copyB64 = btoa(kod);
+    denetle(!window.extractMessageTextFromNode(ornek).includes('print'), 'Görünmeyen kaynak kopyalandı.');
+    ornek.querySelector('pre').textContent = 'print("\\n")';
+    denetle(window.extractMessageTextFromNode(ornek) === kod, 'Özgün kod bozuldu.');
+    const arac = id => {
+      const blok = document.createElement('div');
+      blok.className = 'cc-tool-block';
+      blok.dataset.toolId = id;
+      const baslik = document.createElement('div');
+      baslik.className = 'cc-tool-header';
+      baslik.setAttribute('role', 'button');
+      const sonuc = document.createElement('div');
+      sonuc.className = 'cc-tool-result';
+      sonuc.textContent = 'önce';
+      blok.append(baslik, sonuc);
+      return blok;
+    };
+    const eski = document.createElement('div');
+    eski.className = 'cc-message';
+    eski.append(arac('ortak'));
+    alan.replaceChildren(eski);
+    const ekle = id => gonder('cc-stream-chunk', { target: alan.id, chunkType: 'tool_use', html: arac(id).outerHTML });
+    await ekle('ortak');
+    const tumu = alan.querySelector('.cc-tool-toggle-all');
+    tumu.click();
+    await ekle('ikinci');
+    await gonder('cc-stream-chunk', { target: alan.id, chunkType: 'tool_result', toolId: 'ortak', html: 'sonra' });
+    const sonuclar = alan.querySelectorAll('.cc-tool-result');
+    denetle(sonuclar[0].textContent === 'önce' && sonuclar[1].textContent === 'sonra', 'Sonuç başka mesaja yazıldı.');
+    denetle(tumu.getAttribute('aria-expanded') === 'false' && tumu.title.endsWith('göster') &&
+      sonuclar[2].classList.contains('cc-tool-result-hidden'), 'Yeni sonuç toplu görünümü bozdu.');
+    alan.replaceChildren();
+    await gonder('cc-stream-chunk', { target: alan.id, chunkType: 'tool_use', toolName: 'Read', toolId: 'tek' });
+    alan.querySelector('.cc-tool-toggle-all').focus();
+    await gonder('cc-stream-end', { target: alan.id });
+    denetle(document.activeElement === alan.querySelector('.cc-shell-visibility-toggle'), 'Akışta odak kayboldu.');
+    alan.innerHTML = '<details class="ccs-row-more" open><summary>Menü</summary><button>Sil</button></details>';
+    const sil = alan.querySelector('button');
+    sil.focus();
+    sil.click();
+    denetle(document.activeElement === alan.querySelector('summary') && !alan.firstChild.open, 'Menü odağı kayboldu.');
+    alan.innerHTML = '<div class="oo-oda-menu"><button data-oo-menu-ac>Aç</button>' +
+      '<div class="oo-oda-menu-liste"><a href="#" download>Tutanak</a></div></div>';
+    alan.querySelector('button').click();
+    const indir = alan.querySelector('a');
+    indir.addEventListener('click', e => e.preventDefault());
+    indir.focus();
+    indir.click();
+    denetle(document.activeElement === alan.querySelector('button'), 'İndirme odağı kayboldu.');
+    alan.querySelector('button').click();
+    alan.appendChild(document.createElement('button')).focus();
+    denetle(!alan.querySelector('.oo-menu-acik'), 'Odak çıkınca menü kapanmadı.');
+    window.openChatSearchModal();
+    const sonuc = { results: [{ chat_id: '1', chat_title: 'İş' }], count: 1 };
+    await gonder('chatSearchResults', sonuc);
+    for (const veri of [sonuc, { results: [] }]) {
+      document.querySelector('.chat-search-result-card').focus();
+      await gonder('chatSearchResults', veri);
+      denetle(document.activeElement.matches('.chat-search-input'), 'Odak arama penceresinden çıktı.');
+    }
+    return 'Pano, akış, oturum menüleri ve arama odağı doğrulandı.';
+  } finally {
+    window.closeChatSearchModal();
+    alan.remove();
+  }
+})

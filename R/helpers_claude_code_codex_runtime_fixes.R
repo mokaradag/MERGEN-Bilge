@@ -414,11 +414,13 @@ prepare_claude_runtime_workdir <- function(workdir,
 }
 
 # Ownership marker updates are serialized, atomically promoted, and fail closed.
-cc_claim_runtime_ownership <- function(runtime_workdir, request_id) {
+cc_claim_runtime_ownership <- function(runtime_workdir, request_id, handoff = NULL) {
   owner <- cc_runtime_owner_file(runtime_workdir)
   request_id <- as.character(request_id %||% "")[1]
   if (!nzchar(owner) || !nzchar(request_id)) return("")
-  dir.create(dirname(owner), recursive = TRUE, showWarnings = FALSE)
+  if (!is.null(handoff)) {
+    if (!cc_runtime_handoff_eligible(runtime_workdir, handoff$user_id)) return("")
+  } else dir.create(dirname(owner), recursive = TRUE, showWarnings = FALSE)
   lock_dir <- paste0(owner, ".lock")
   # Bu çağrı ana Shiny olay döngüsünde yapılır ve her bekleme TÜM oturumları
   # geciktirir. Sahiplik talebi EN İYİ ÇABA'dır (başarısızlıkta "" döner ve
@@ -426,7 +428,7 @@ cc_claim_runtime_ownership <- function(runtime_workdir, request_id) {
   # ~250 ms'e (5 x 0.05 sn) indirilmiştir. Tam eşzamansız devralma, çalıştırma
   # yaşam döngüsünün senkron sözleşmesini değiştirmeyi gerektirir; bu PR
   # kapsamında bilinçli olarak yapılmadı.
-  kilit_jetonu <- .cc_codex_acquire_dir_lock(lock_dir, attempts = 5L)
+  kilit_jetonu <- .cc_codex_acquire_dir_lock(lock_dir, attempts = if (is.null(handoff)) 5L else 1L)
   if (!nzchar(kilit_jetonu)) return("")
   # Kilit YALNIZCA okunabilir marker bizim jetonumuzu taşıyorsa bırakılır;
   # okunamayan marker sahiplik kanıtı değildir.
@@ -443,7 +445,13 @@ cc_claim_runtime_ownership <- function(runtime_workdir, request_id) {
         writeLines(request_id, tmp, useBytes = TRUE)
         if (file.exists(owner) && !isTRUE(unlink(owner, force = TRUE) == 0L)) stop("owner unlink")
         if (!isTRUE(file.rename(tmp, owner))) stop("owner promote")
-        identical(readLines(owner, warn = FALSE, n = 1L), request_id)
+        if (!identical(readLines(owner, warn = FALSE, n = 1L), request_id)) stop("Sahiplik doğrulanamadı.")
+        if (!is.null(handoff)) {
+          lease <- cc_runtime_request_lease(runtime_workdir, request_id)
+          saveRDS(lease, handoff$journal)
+          if (!isTRUE(cc_bind_runtime_lease(lease))) stop("Çalışma kirası alınamadı.")
+        }
+        TRUE
       }, error = function(e) FALSE)
   })
   unlink(tmp, force = TRUE)
@@ -469,8 +477,34 @@ cc_dispatch_run_preparation <- function(ctx, attempt = 1L) {
       identical(as.character(ctx$rv$active_runtime_source), as.character(ctx$workdir))) {
     existing <- as.character(ctx$rv$active_runtime_workdir)[1]
   }
+  ctx$user_id <- mergen_canonical_user_id(ctx$user_id)
+  if (ctx$user_id <= 0L) {
+    cc_fail_run_preparation(ctx, "Çalışma alanı için kullanıcı doğrulanamadı.")
+    return(invisible(FALSE))
+  }
+  if (nzchar(existing %||% "") && !cc_runtime_handoff_eligible(existing, ctx$user_id)) {
+    # Aşağıdaki hazırlığa yalnızca önceden doğrulanmış kaynak proje girer.
+    ctx$rv$cli_session_id <- ctx$rv$active_runtime_source <- ctx$rv$active_runtime_workdir <- NULL
+    existing <- NULL
+    try(showNotification("Önceki çalışma alanı kullanılamıyor. Yeni CLI oturumu açılacak.",
+                         type = "warning", session = ctx$session), silent = TRUE)
+  }
   if (!is.null(existing) && nzchar(existing)) {
-    claim <- cc_claim_runtime_ownership(existing, ctx$run_request_id)
+    ctx$lease_journal <- tempfile("runtime_lease_", fileext = ".rds")
+    claim <- cc_claim_runtime_ownership(existing, ctx$run_request_id,
+      handoff = list(user_id = ctx$user_id, journal = ctx$lease_journal))
+    if (!nzchar(claim)) {
+      unlink(ctx$lease_journal, force = TRUE)
+      # Son denemede de ön denetim ile devir arasında kök silinebilir.
+      if (!dir.exists(existing) && !cc_runtime_handoff_eligible(existing, ctx$user_id) &&
+          dir.exists(ctx$workdir) && cc_is_active_run(ctx$rv, ctx$run_request_id)) {
+        ctx$rv$cli_session_id <- ctx$rv$active_runtime_source <- ctx$rv$active_runtime_workdir <- NULL
+        ctx$lease_journal <- NULL
+        try(showNotification("Önceki çalışma alanı silindi. Yeni CLI oturumu açılacak.",
+                             type = "warning", session = ctx$session), silent = TRUE)
+        return(.cc_codex_original_cc_dispatch_run_preparation(ctx))
+      }
+    }
     if (!nzchar(claim) && attempt < 40L && exists("cc_is_active_run", mode = "function") &&
         cc_is_active_run(ctx$rv, ctx$run_request_id)) {
       # Kısa temizlik kilidi çekişmesi olay döngüsünü bekletmeden yeniden denenir.
@@ -492,7 +526,16 @@ cc_dispatch_run_preparation <- function(ctx, attempt = 1L) {
       return(invisible(FALSE))
     }
   }
-  .cc_codex_original_cc_dispatch_run_preparation(ctx)
+  # İşçi kuyruğuna ulaşmadan reddedilen isteğin kirası ana süreçte kalmasın.
+  teslim <- FALSE
+  on.exit({
+    if (!teslim && !is.null(ctx$lease_journal) && file.exists(ctx$lease_journal)) {
+      cc_release_runtime_lease(cc_runtime_request_lease(existing, ctx$run_request_id))
+      unlink(ctx$lease_journal, force = TRUE)
+    }
+  }, add = TRUE)
+  teslim <- isTRUE(.cc_codex_original_cc_dispatch_run_preparation(ctx))
+  invisible(teslim)
 }
 
 cc_scan_runtime_excluded_dirs <- function() c("input", "metadata", "document_support")

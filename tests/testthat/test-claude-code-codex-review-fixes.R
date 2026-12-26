@@ -327,6 +327,7 @@ test_that("dispatch refuses reused runtime when ownership cannot be claimed", {
     called <<- TRUE
     TRUE
   }
+  env$cc_runtime_handoff_eligible <- function(...) TRUE
   env$cc_claim_runtime_ownership <- function(...) ""
   env$cc_fail_run_preparation <- function(...) {
     failed <<- TRUE
@@ -337,7 +338,7 @@ test_that("dispatch refuses reused runtime when ownership cannot be claimed", {
   rv$active_runtime_workdir <- "runtime"
 
   result <- env$cc_dispatch_run_preparation(list(
-    rv = rv, workdir = "source", run_request_id = "request-a"
+    rv = rv, workdir = "source", user_id = 7L, run_request_id = "request-a"
   ))
   expect_false(isTRUE(result))
   expect_true(failed)
@@ -1320,7 +1321,8 @@ test_that("tarayıcı kapanışında bekleyen hazırlık yeniden denemesi ayrıl
     callbacks[[length(callbacks) + 1L]] <<- func
     function() NULL
   }, .package = "later")
-  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", run_request_id = "A")))
+  env$cc_runtime_handoff_eligible <- function(...) TRUE
+  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", user_id = 7L, run_request_id = "A")))
   expect_length(callbacks, 1L)
   closed <- TRUE
   shiny::isolate(cc_detach_run_state(cc_run_state_reference(rv), session))
@@ -1354,7 +1356,8 @@ test_that("açık oturumda hazırlık yeniden denemesi reaktif bağlam dışınd
     callbacks[[length(callbacks) + 1L]] <<- func
     function() NULL
   }, .package = "later")
-  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", run_request_id = "A")))
+  env$cc_runtime_handoff_eligible <- function(...) TRUE
+  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", user_id = 7L, run_request_id = "A")))
   while (length(callbacks)) {
     fn <- callbacks[[1L]]
     callbacks <- callbacks[-1L]
@@ -1377,7 +1380,8 @@ test_that("hazırlık kilidi bekleyen eski istek yeniden denenmez", {
     expect_identical(delay, 0.25)
     callback <<- func
   }, .package = "later")
-  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", run_request_id = "A")))
+  env$cc_runtime_handoff_eligible <- function(...) TRUE
+  shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", user_id = 7L, run_request_id = "A")))
   rv$active_request_id <- "B"
   expect_no_error(callback())
   expect_identical(claims, 1L)
@@ -1519,7 +1523,8 @@ test_that("hazırlık yeniden denemesi senkron hatayı sonlandırır ve yeni ist
       callbacks[[length(callbacks) + 1L]] <<- func
       function() NULL
     }, .package = "later")
-    shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", run_request_id = "A")))
+    env$cc_runtime_handoff_eligible <- function(...) TRUE
+    shiny::isolate(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "source", user_id = 7L, run_request_id = "A")))
     expect_no_error(callbacks[[1L]]())
     expect_identical(failed, if (successor) character() else "istek oluşturulamadı")
     expect_identical(shiny::isolate(rv$is_running), successor)
@@ -1546,4 +1551,115 @@ test_that("satır sonlu uzun POSIX hedefi bayt sınırından eksiksiz kurtarıl�
     expect_false(dir.exists(txn$lock))
     expect_false(file.exists(txn$staging))
   }
+})
+
+test_that("takip isteğinin kirası sahiplikle birlikte alınır ve işçi aynı kirayı devralır", {
+  env <- .cc_codex_review_env()
+  hazirlik <- new.env(parent = env)
+  for (dosya in c("bounded_scan", "runtime_prepare", "output_sync", "runtime_workdir", "run_prepare_task")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", dosya, ".R")),
+           encoding = "UTF-8", local = hazirlik)
+  }
+  for (ad in c("cc_runtime_owner_file", "cc_runtime_request_lease", "cc_runtime_user_dir",
+               "cc_runtime_base_dir", "cc_path_is_reparse_link")) {
+    env[[ad]] <- hazirlik[[ad]]
+  }
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  kok <- file.path(env$cc_runtime_user_dir(7L), "run_ilk")
+  dir.create(file.path(kok, "metadata"), recursive = TRUE)
+  devir <- list(user_id = 7L, journal = withr::local_tempfile())
+  expect_identical(env$cc_claim_runtime_ownership(kok, "yanlis", list(user_id = 8L)), "")
+  expect_true(nzchar(env$cc_claim_runtime_ownership(kok, "takip", devir)))
+  kira <- readRDS(devir$journal)
+  expect_true(file.exists(kira))
+  expect_identical(hazirlik$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_identical(env$cc_claim_runtime_ownership(kok, "diger"), "")
+  expect_identical(hazirlik$cc_acquire_reused_runtime_lease(kok, 7L, "takip", devir$journal), kira)
+  env$cc_release_runtime_lease(kira)
+  expect_true(dir.exists(kok))
+})
+
+test_that("geçersiz devir beklemeden yeni çalışmaya geçer ve yabancı kökü korur", {
+  env <- .cc_codex_review_env()
+  kok <- withr::local_tempdir()
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(kok, "claude_code_runtime"))
+  env$cc_runtime_owner_file <- function(x) file.path(x, "metadata", "runtime-owner")
+  env$.cc_codex_original_cc_dispatch_run_preparation <- function(ctx) {
+    expect_null(ctx$rv$cli_session_id)
+    expect_null(ctx$rv$active_runtime_workdir)
+    expect_identical(ctx$rv$conversation_context, "geçmiş")
+    TRUE
+  }
+  kaynak <- withr::local_tempdir()
+  yabanci <- file.path(withr::local_tempdir(), "claude_code_runtime", "user_7", "run_a")
+  dir.create(file.path(yabanci, "metadata"), recursive = TRUE)
+  for (yol in c(yabanci, file.path(env$cc_runtime_user_dir(7), "run_yok"),
+                file.path(yabanci, "document_support"))) {
+    rv <- new.env()
+    rv$conversation_context <- "geçmiş"
+    rv$active_runtime_source <- kaynak
+    rv$active_runtime_workdir <- yol
+    rv$cli_session_id <- "eski"
+    expect_true(env$cc_dispatch_run_preparation(list(rv = rv, workdir = kaynak,
+      user_id = 7L, run_request_id = "yeni")))
+  }
+  expect_true(dir.exists(yabanci))
+  expect_false(file.exists(env$cc_runtime_owner_file(yabanci)))
+})
+
+test_that("hazırlık işçisinin canlı kirası yaş nedeniyle toplanmaz", {
+  env <- .cc_codex_review_env()
+  kira <- withr::local_tempfile()
+  env$mergen_pid_status <- function(...) TRUE
+  expect_true(env$cc_bind_runtime_lease(kira, preparing = TRUE))
+  Sys.setFileTime(kira, Sys.time() - 30)
+  expect_false(env$cc_runtime_lease_reclaimable(kira, orphan_sec = 1))
+})
+
+test_that("geçersiz kimlik devir ve yeniden denemeden önce reddedilir", {
+  env <- .cc_codex_review_env()
+  env$cc_fail_run_preparation <- function(...) NULL
+  env$cc_claim_runtime_ownership <- function(...) stop("devir denenmemeli")
+  for (kimlik in list(NULL, TRUE, NA_integer_, 0L, "7.5", c(7, 8), list(7))) {
+    rv <- new.env()
+    rv$active_runtime_source <- "kaynak"
+    rv$active_runtime_workdir <- "alan"
+    expect_false(env$cc_dispatch_run_preparation(list(rv = rv, workdir = "kaynak",
+      user_id = kimlik, run_request_id = "yeni")))
+  }
+})
+
+test_that("işçi, boşta sunucu ve özet işini tutan sunucu ayrılır", {
+  env <- .cc_codex_review_env()
+  kira <- withr::local_tempfile()
+  env$mergen_pid_status <- function(...) TRUE
+  expect_true(env$cc_bind_runtime_lease(kira, preparing = TRUE))
+  expect_false(any(startsWith(readLines(kira), "server=")))
+  expect_true(env$cc_bind_runtime_lease(kira, summary = TRUE))
+  Sys.setFileTime(kira, Sys.time() - 30)
+  expect_false(env$cc_runtime_lease_reclaimable(kira, orphan_sec = 1))
+  expect_true(env$cc_bind_runtime_lease(kira))
+  Sys.setFileTime(kira, Sys.time() - 30)
+  expect_true(env$cc_runtime_lease_reclaimable(kira, orphan_sec = 1))
+})
+
+test_that("son sahiplik denemesinde kaybolan alan geçerli kaynakla yeniden hazırlanır", {
+  env <- .cc_codex_review_env()
+  kaynak <- withr::local_tempdir()
+  alan <- withr::local_tempdir()
+  rv <- shiny::reactiveValues(active_request_id = "A", is_running = TRUE,
+    active_runtime_source = kaynak, active_runtime_workdir = alan, cli_session_id = "eski")
+  env$cc_runtime_handoff_eligible <- function(root, ...) dir.exists(root)
+  env$cc_claim_runtime_ownership <- function(...) {
+    unlink(alan, recursive = TRUE)
+    ""
+  }
+  env$.cc_codex_original_cc_dispatch_run_preparation <- function(ctx) {
+    expect_null(ctx$rv$active_runtime_workdir)
+    expect_null(ctx$rv$cli_session_id)
+    expect_identical(ctx$workdir, kaynak)
+    TRUE
+  }
+  ctx <- list(rv = rv, workdir = kaynak, user_id = 7L, run_request_id = "A")
+  expect_true(shiny::isolate(env$cc_dispatch_run_preparation(ctx, attempt = 40L)))
 })

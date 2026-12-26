@@ -105,7 +105,7 @@ test_that("ux-smoke-probes.js Oturumlar filtre değişmezlerini gerçek tarayıc
       "async function runBilgeYolacSessionsSurfaceSmoke(app, helpers)",
       "runBilgeYolacSessionsSurfaceSmoke: runBilgeYolacSessionsSurfaceSmoke",
 
-      # Gerçek modül namespace'i ve iki filtre select'i okunur.
+      # Gerçek modül namespace'i, durum sekmeleri ve model select'i okunur.
       "claude_code_sessions_module",
       "filter_status",
       "filter_model",
@@ -115,15 +115,19 @@ test_that("ux-smoke-probes.js Oturumlar filtre değişmezlerini gerçek tarayıc
       "Bilge Yolaç Oturumlar sekme linki tıklanabilir",
       "Oturumlar sekmesi aktivasyon sonrası görünür",
 
-      # Yerel select tespiti (selectize placeholder regresyonunun panzehri).
+      # Durum yerel radyo grubu; Model yerel select (selectize placeholder
+      # regresyonunun panzehri).
+      "ccsFindStatusGroup",
+      "Oturumlar Durum sekmeleri yerel radyo grubudur",
       "ccsIsNativeSelect",
       "selectized",
       ".selectize-control",
-      "Oturumlar Durum filtresi yerel <select> öğesidir (selectize değil)",
       "Oturumlar Model filtresi yerel <select> öğesidir (selectize değil)",
 
-      # Gerçek change olayı gönderilir (yalnızca .value atamak Shiny'yi tetiklemez):
-      # sunucu debounce'lı filtre observer'ı gerçek etkileşim yolunda çalışır.
+      # Gerçek etkileşim: sekmeye gerçek tıklama, select'e gerçek change olayı
+      # (yalnızca .value atamak Shiny'yi tetiklemez); sunucu filtre observer'ı
+      # gerçek etkileşim yolunda çalışır.
+      "ccsClickStatusTab",
       "ccsSetSelectValue",
       'new win.Event("change", { bubbles: true })',
       "ccsWaitForSelectOptionsToSettle",
@@ -131,13 +135,13 @@ test_that("ux-smoke-probes.js Oturumlar filtre değişmezlerini gerçek tarayıc
       "Oturumlar Model filtresi mevcut gerçek model seçimini kabul eder",
       "Oturumlar Model filtresinde gerçek model seçeneği yok; model seçimi adımı atlandı",
 
-      # Durum filtresi tüm seçenekleri ve Türkçe etiketleri.
-      "Oturumlar Durum filtresi tüm durum seçeneklerini içerir",
-      "Oturumlar Durum filtresi Türkçe etiketleri içerir",
+      # Durum sekmeleri tüm seçenekleri ve Türkçe etiketleri.
+      "Oturumlar Durum sekmeleri tüm durum seçeneklerini içerir",
+      "Oturumlar Durum sekmeleri Türkçe etiketleri içerir",
 
       # "Tümü" kalıcılığı: hem Durum hem Model filtresinde seçim sonrası korunur.
-      "Oturumlar Durum filtresinde seçim sonrası 'Tümü' seçeneği kaybolmaz",
-      "Oturumlar Durum filtresinde seçim sonrası 'Tümü' yeniden seçilebilir",
+      "Oturumlar Durum sekmelerinde seçim sonrası 'Tümü' seçeneği kaybolmaz",
+      "Oturumlar Durum sekmelerinde seçim sonrası 'Tümü' yeniden seçilebilir",
       "Oturumlar Model filtresi 'Tümü' seçeneğini içerir",
       "Oturumlar Model filtresinde model seçimi sonrası 'Tümü' seçeneği kaybolmaz",
       "Oturumlar Model filtresinde model seçimi sonrası 'Tümü' yeniden seçilebilir"
@@ -146,26 +150,26 @@ test_that("ux-smoke-probes.js Oturumlar filtre değişmezlerini gerçek tarayıc
   )
 })
 
-test_that("ux-smoke-probes.js aktif <-> arşiv kart eylem yüzeyini ve modalı korur", {
+test_that("ux-smoke-probes.js aktif <-> arşiv satır eylem yüzeyini ve modalı korur", {
   probes_js <- .ccs_smoke_read_text("tests", "smoke", "ux-smoke-probes.js")
 
   .ccs_smoke_expect_all(
     probes_js,
     c(
-      # Kart eylem sınıfları (gerçek UI ile aynı).
+      # Satır eylem sınıfları (gerçek UI ile aynı).
       "ccs-open-btn",
       "ccs-resume-btn",
       "ccs-archive-btn",
       "ccs-restore-btn",
       "ccs-delete-btn",
 
-      # Aktif kart eylemleri gösterir, arşiv-özel eylemleri göstermez.
-      "Aktif oturum kartı Aç / Devam Et / Arşivle eylemlerini gösterir",
-      "Aktif oturum kartı arşiv-özel (Geri Yükle / Kalıcı Sil) eylemleri göstermez",
+      # Aktif satır eylemleri gösterir, arşiv-özel eylemleri göstermez.
+      "Aktif oturum satırı Aç / Devam Et / Arşivle eylemlerini gösterir",
+      "Aktif oturum satırı arşiv-özel (Geri Yükle / Kalıcı Sil) eylemleri göstermez",
 
-      # Arşiv kartı eylemleri gösterir, aktif-özel eylemleri göstermez.
-      "Arşivlenmiş oturum kartı Aç / Geri Yükle / Kalıcı Sil eylemlerini gösterir",
-      "Arşivlenmiş oturum kartı aktif-özel (Devam Et / Arşivle) eylemleri göstermez",
+      # Arşiv satırı eylemleri gösterir, aktif-özel eylemleri göstermez.
+      "Arşivlenmiş oturum satırı Aç / Geri Yükle / Kalıcı Sil eylemlerini gösterir",
+      "Arşivlenmiş oturum satırı aktif-özel (Devam Et / Arşivle) eylemleri göstermez",
 
       # Detay modalı kaydırma / max-height sözleşmesi.
       "modal-body",
@@ -206,7 +210,7 @@ test_that("Oturumlar detay modalı CSS'i içerik alanı kaydırma/max-height sö
 test_that("sentetik Oturumlar fixture'ı gerçek modül UI yüzeyiyle hizalıdır", {
   ui_metin <- .ccs_smoke_read_text("R", "module_claude_code_sessions_ui.R")
 
-  # Probe'un sentetik fixture'ı gerçek kart eylem sınıflarını ve durum
+  # Probe'un sentetik fixture'ı gerçek satır eylem sınıflarını ve durum
   # seçeneklerini yeniden kullanır; bu değerler gerçek UI'da gerçekten
   # üretilmelidir (fixture <-> gerçek UI drift koruması).
   .ccs_smoke_expect_all(
@@ -237,8 +241,8 @@ test_that("sentetik Oturumlar fixture'ı gerçek modül UI yüzeyiyle hizalıdı
     info = "Detay modalı sarmalayıcı sınıfı sunucu modülünde bulunmalıdır."
   )
 
-  # Durum ve Model filtresi yerel <select> (selectize = FALSE) kullanır: probe'un
-  # native-select doğrulaması gerçek UI sözleşmesine dayanır.
+  # Model ve Sıralama yerel <select> (selectize = FALSE), Durum yerel radyo
+  # grubudur: probe'un doğrulaması gerçek UI sözleşmesine dayanır.
   expect_gte(
     lengths(regmatches(
       ui_metin,

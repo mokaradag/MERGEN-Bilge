@@ -1,6 +1,6 @@
 # ==============================================================================
 # Dosya Yolu: R/helpers_ai_expert_greeting_topic.R
-# Açıklama: Keşfet karşılama önekinin "son konu" bilgisi. Sorgu ana olay
+# Açıklama: Bütünleşik mod karşılama önekinin "son konu" bilgisi. Sorgu ana olay
 #           döngüsünde değil, dar ve açık bağımlılıklı işçide çalışır; sonuç
 #           oturumda kullanıcı kimliğiyle önbelleklenir.
 #           Çağıran: R/server_speech_assets_runtime.R (prewarm_welcome).

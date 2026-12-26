@@ -2,9 +2,8 @@
  * Başlık: MERGEN Bilge Marka Tek Doğru Kaynak Stilleri
  * Dosya: www/css/brand_title.css
  * Açıklama: "MERGEN Bilge" marka adının tek tutarlı görsel kaynağı.
- *           Uygulamada bu yazıyı kullanan üç ana yer (navbar, açılış
- *           yükleme/progress ekranı, deep-space animasyon sağ alt köşesi)
- *           bu dosyadaki ortak token ve sınıfları paylaşır.
+ *           Bu yazıyı kullanan iki yer (üst çubuk ve açılış yükleme
+ *           ekranı) bu dosyadaki ortak token ve sınıfları paylaşır.
  *
  *           Tipografi:
  *             - "MERGEN": kalın (700), geniş harf aralığı, kurumsal mavi
@@ -16,17 +15,14 @@
 
 :root {
   /* Marka tipografisi tokenları
-   * Ana Söyleşi modern welcome başlığı (.modern-welcome-title-group h1)
-   * tek doğru görsel kaynaktır:
-   *   font-family: Inter / Roboto / Segoe UI / system-ui
+   * Üst çubuk marka adı (.brand-text) tek doğru görsel kaynaktır:
+   *   font-family: --font-display (Segoe UI Variable / Segoe UI / system-ui)
    *   font-weight: 700
    *   letter-spacing: -0.015em (sıkı, harf aralıkları yakın)
    *   text-transform: yok (HTML küçük/büyük harf kullanımı korunur)
-   * Diğer üç yer (navbar, alo-wordmark, deep-space-title) bu stile hizalanır;
-   * yalnız "Bilge" vurgu rengi/gradyanı yerden yere değişebilir. */
-  --mergen-brand-font-stack: "Inter", "Roboto", var(--font-primary, "Segoe UI"),
-                             -apple-system, BlinkMacSystemFont, system-ui,
-                             sans-serif;
+   * Açılış yükleme ekranı (alo-wordmark) bu stile hizalanır; yalnız
+   * "Bilge" vurgu rengi yerden yere değişebilir. */
+  --mergen-brand-font-stack: var(--font-display);
   --mergen-brand-primary-weight: 700;
   --mergen-brand-secondary-weight: 700;
   --mergen-brand-primary-letter-spacing: -0.015em;
@@ -38,7 +34,7 @@
   --mergen-brand-shadow-strong: 0 2px 4px rgba(0, 0, 0, 0.5);
   --mergen-brand-shadow-soft: 0 1px 0 rgba(0, 0, 0, 0.15);
 
-  /* "Bilge" vurgu gradyanı: modern-welcome-title-accent ile aynı */
+  /* "Bilge" vurgu gradyanı (açılış ve giriş ekranları) */
   --mergen-brand-accent-gradient:
     linear-gradient(90deg, #00f2ff 0%, #0066ff 100%);
 }
@@ -114,121 +110,11 @@ html[data-theme="light"] {
   font-weight: var(--mergen-brand-secondary-weight);
   letter-spacing: var(--mergen-brand-secondary-letter-spacing);
   text-transform: none;
-  /* Açılış ekranında "Bilge" cyan -> mavi gradyan; loading sahnesinin
-   * mavi/teal/orange paletiyle uyumlu yumuşak vurgu. */
-  background: var(--mergen-brand-accent-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
 
-/* 3) Deep-space animasyon marka yazısı (.deep-space-title)
- * HTML zaten "MERGEN" ve "Bilge" spanlarını taşır (deep_space_intro). */
-.deep-space-branding .deep-space-title {
-  font-family: var(--mergen-brand-font-stack) !important;
-  font-weight: var(--mergen-brand-primary-weight) !important;
-  letter-spacing: var(--mergen-brand-primary-letter-spacing) !important;
-  text-transform: none !important;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  /* Mevcut renk/gölge varsayılan olarak koyu arka plan için kalır; light
-   * temada aşağıdaki override devreye girer. */
-}
-
-/* Deep-space "MERGEN" ve "Bilge" alt span'ları varsa (.deep-space-title-primary
- * / .deep-space-title-accent veya span > span yapısı), modern welcome ile aynı
- * gradyan vurgu uygulanır. Span sırasına bağlı (kardeş seçici) ya da
- * isimlendirilmiş alt sınıflar üzerinden çalışır. */
-.deep-space-branding .deep-space-title span:nth-of-type(2) {
-  font-weight: var(--mergen-brand-secondary-weight) !important;
-  letter-spacing: var(--mergen-brand-secondary-letter-spacing) !important;
-  background: var(--mergen-brand-accent-gradient) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  color: transparent !important;
-}
-
-/* Mevcut R yapısı: <h1 class="deep-space-title">MERGEN</h1>
- *                  <h2 class="deep-space-subtitle">BİLGE</h2>
- * h2 "BİLGE" de marka tipografisine hizalanır; cyan -> mavi gradyan vurgu
- * "Bilge" görünümü için uygulanır. Font boyutu modern welcome ile uyumlu
- * olarak h1'e yaklaşır (alt yazı değil, marka adının ikinci parçası gibi). */
-.deep-space-branding .deep-space-subtitle {
-  font-family: var(--mergen-brand-font-stack) !important;
-  font-weight: var(--mergen-brand-secondary-weight) !important;
-  letter-spacing: var(--mergen-brand-secondary-letter-spacing) !important;
-  text-transform: none !important;
-  font-size: clamp(1.4rem, 3.4vw, 2.4rem) !important;
-  margin-top: 6px !important;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  background: var(--mergen-brand-accent-gradient) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  color: transparent !important;
-  text-shadow: none !important;
-}
-
-/* ============================================================
- * Deep-space içeriği KOYU tema deneyimini her iki temada korur.
- * Kullanıcı isteği: derin uzay arka planı zaten koyu olduğu için
- * "MERGEN Bilge" başlığı, "Bir daha gösterme" metni, sürüm rozeti ve
- * tüm Keşfet/deep-space modal kutuları light temada da DARK görünmeli.
- * Bu nedenle html[data-theme="light"] override'ları KALDIRILDI; aşağıdaki
- * !important kuralları light temanın global override'larını sabit dark
- * davranışla geri alır.
- * ============================================================ */
-html[data-theme="light"] .deep-space-branding .deep-space-title {
-  color: #ffffff !important;
-  text-shadow: 0 0 30px rgba(137, 207, 240, 0.6) !important;
-}
-
-html[data-theme="light"] .deep-space-branding .deep-space-subtitle {
-  /* Gradyan vurgu zaten yukarıdaki ana kuralda tanımlandı.
-   * Light temada da aynı vurguyu koru. */
-  background: var(--mergen-brand-accent-gradient) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  color: transparent !important;
-  text-shadow: none !important;
-}
-
-html[data-theme="light"] .deep-space-skip-checkbox label {
-  color: rgba(255, 255, 255, 0.85) !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55) !important;
-}
-
-html[data-theme="light"] .deep-space-skip-checkbox label:hover {
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .deep-space-skip-checkbox input[type="checkbox"] {
-  background: rgba(255, 255, 255, 0.12) !important;
-  border-color: rgba(255, 255, 255, 0.4) !important;
-}
-
-html[data-theme="light"] .deep-space-skip-checkbox input[type="checkbox"]:checked {
-  background: rgba(0, 242, 255, 0.7) !important;
-  border-color: #00f2ff !important;
-}
-
-html[data-theme="light"] .deep-space-skip-checkbox input[type="checkbox"]:checked::after {
-  border-color: #ffffff !important;
-}
-
-/* Deep-space sürüm rozet ve alt metin — koyu uzay arka planında beyaz */
-html[data-theme="light"] .deep-space-version-badge {
-  color: rgba(255, 255, 255, 0.92) !important;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6) !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.25) !important;
+  /* Renk app_loading.css'te: üst çubuktaki gibi düz turuncu "Bilge". */
 }
 
 /* Çok küçük ekranlarda küçülme — kontrast korunur */
 @media (max-width: 480px) {
   .brand-text { font-size: 18px; }
-  .deep-space-branding .deep-space-title { font-size: clamp(1.4rem, 6vw, 2.4rem); }
 }

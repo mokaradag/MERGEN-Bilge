@@ -1,47 +1,34 @@
-# R/module_saved_chats.R (Updated with regex escaping, increased pagination, First/Last buttons)
+# R/module_saved_chats.R
+# Kayıtlı Söyleşiler: başlıkta arama, gün/ay grupları, sayfalama ve silme.
 
 savedChatsUI <- function(id) {
   ns <- NS(id)
-  
-tagList(
+
+  mb_liste_sayfasi(
+    "Kayıtlı Söyleşiler",
     div(
-      class = "content-container",
-      div(
-        class = "files-header",
-        h3("Kayıtlı Söyleşiler", class = "page-title"),
-        div(
-          class = "chat-actions",
-          actionButton(ns("refresh_saved_chats"), label = tagList(icon("sync-alt"), "Yenile"), class = "btn-modern btn-refresh"),
-          actionButton(ns("clear_all_chats"), label = tagList(icon("trash-alt"), "Tümünü Temizle"), class = "btn-modern btn-danger")
-        )
+      class = "mb-liste-araclar",
+      mb_liste_arama(textInput(
+        ns("search_chats"),
+        label = tags$span(class = "sr-only", "Başlıklarda ara"),
+        placeholder = "Başlıklarda ara"
+      )),
+      tags$button(
+        type = "button",
+        class = "btn mb-sessiz-btn",
+        title = "Tüm söyleşi içeriklerinde tam metin araması yapar",
+        onclick = "if(window.openChatSearchModal) window.openChatSearchModal();",
+        "İçerikte ara"
       ),
       div(
-        class = "scrollable-content",
-        div(
-          class = "saved-chats-controls",
-          textInput(ns("search_chats"), label = NULL, placeholder = "Başlıklarda ara...", width = "300px"),
-          tags$button(
-            type = "button",
-            class = "btn-modern btn-secondary",
-            style = "margin-left: 8px; white-space: nowrap;",
-            title = "Tüm söyleşi içeriklerinde tam metin araması yapar",
-            onclick = "if(window.openChatSearchModal) window.openChatSearchModal();",
-            tags$i(class = "fas fa-search", style = "margin-right: 6px;"),
-            "İçerikte Ara"
-          )
-        ),
-        div(
-          class = "pagination-controls",
-          style = "text-align: center; margin: 6px 0 14px; padding: 10px 0;",
-          actionButton(ns("first_page"), "\U00AB İlk", class = "btn-modern btn-secondary"),
-          actionButton(ns("prev_page"), "\U2039 Önceki", class = "btn-modern btn-secondary"),
-          span(textOutput(ns("page_info"), inline = TRUE), style = "margin: 0 20px;"),
-          actionButton(ns("next_page"), "Sonraki \U203A", class = "btn-modern btn-secondary"),
-          actionButton(ns("last_page"), "Son \U00BB", class = "btn-modern btn-secondary")
-        ),
-        uiOutput(ns("saved_chats_list"))
+        class = "mb-liste-araclar-son",
+        mb_ikon_dugmesi(ns("refresh_saved_chats"), "arrows-rotate", "Yenile"),
+        actionButton(ns("clear_all_chats"), "Tümünü temizle",
+                     class = "mb-sessiz-btn mb-sessiz-btn-tehlike")
       )
-    )
+    ),
+    mb_sayfalama_ui(ns),
+    uiOutput(ns("saved_chats_list"))
   )
 }
 
@@ -50,7 +37,6 @@ savedChatsServer <- function(id, saved_chats) {
     
     ns <- session$ns
     
-    # FIX #13: Increased chats per page from 12 to 30
     chats_per_page <- 30
     current_page <- reactiveVal(1)
     
@@ -78,7 +64,6 @@ savedChatsServer <- function(id, saved_chats) {
         title_lower = character(),
         timestamp = as.POSIXct(character()),
         message_count = integer(),
-        display_date = character(),
         month_key = character(),
         month_label = character(),
         stringsAsFactors = FALSE
@@ -199,7 +184,6 @@ savedChatsServer <- function(id, saved_chats) {
         title_lower = tolower(titles),
         timestamp = timestamps,
         message_count = message_counts,
-        display_date = format(timestamps, "%d.%m.%Y"),
         month_key = month_keys,
         month_label = month_labels,
         stringsAsFactors = FALSE
@@ -275,7 +259,6 @@ savedChatsServer <- function(id, saved_chats) {
       }
     })
     
-    # FIX #13: Add First/Last page navigation
     observeEvent(input$first_page, {
       current_page(1)
     })
@@ -299,113 +282,77 @@ savedChatsServer <- function(id, saved_chats) {
     })
     
     output$page_info <- renderText({
-      if (total_pages() == 0) {
-        ""
-      } else {
-        sprintf("Sayfa %d / %d", current_page(), total_pages())
-      }
+      if (total_pages() == 0) "" else sprintf("Sayfa %d / %d", current_page(), total_pages())
     })
     outputOptions(output, "page_info", suspendWhenHidden = FALSE)
-	
-	# Render the list of saved chat cards
+    observe(mb_sayfalama_guncelle(current_page(), total_pages()))
+
+    # Bugünün söyleşileri ayrı grupta, geri kalanı ay grubunda gösterilir.
+    istanbul_gun <- mb_istanbul_gun_reaktif(session, simdi_fn = Sys.time)
+    grup_anahtari <- function(meta, bugun) {
+      gun_str <- format(meta$timestamp, "%Y-%m-%d", tz = TARGET_TZ)
+      ay <- ifelse(is.na(meta$month_key) | !nzchar(meta$month_key), "diger", meta$month_key)
+      ifelse(!is.na(gun_str) & gun_str == bugun, "bugun", ay)
+    }
+
+    soylesi_satiri <- function(satir, tarih) {
+      baslik <- satir$title
+      tags$li(
+        class = "mb-liste-satir saved-chat-card",
+        `data-chat-id` = satir$chat_id,
+        tags$button(
+          type = "button", class = "mb-liste-ac", title = baslik,
+          onclick = mb_girdi_olayi(ns("load_chat_id"), satir$chat_id),
+          baslik
+        ),
+        span(class = "mb-liste-bilgi", paste(satir$message_count, "mesaj")),
+        span(class = "mb-liste-bilgi", tarih),
+        tags$button(
+          type = "button", class = "mb-ikon-btn mb-ikon-btn-sil",
+          title = "Söyleşiyi sil", `aria-label` = paste("Söyleşiyi sil:", baslik),
+          onclick = mb_girdi_olayi(ns("delete_chat_request"), satir$chat_id),
+          icon("trash-can")
+        )
+      )
+    }
+
     output$saved_chats_list <- renderUI({
       chats_meta <- paginated_chats()
       filtered_meta <- filtered_saved_chats()
-      
-      # Handle empty states (preserve original behavior)
+
       if (nrow(chats_meta) == 0) {
-        if (!is.null(input$search_chats) && nchar(input$search_chats) > 0) {
-          return(
-            div(
-              class = "empty-state",
-              tags$i(class = "fas fa-search fa-3x"),
-              h4("Sonuç Bulunamadı"),
-              p("Aramanızla eşleşen kayıtlı söyleşi bulunamadı.")
-            )
-          )
-        } else if (nrow(filtered_meta) == 0) {
-          return(
-            div(
-              class = "empty-state",
-              tags$i(class = "fas fa-comments fa-3x"),
-              h4("Henüz kayıtlı söyleşi yok"),
-              p("Yeni bir söyleşi başlattığınızda mevcut söyleşiniz otomatik olarak kaydedilir.")
-            )
-          )
-        } else {
-          return(div()) # Empty page, but chats exist
+        if (nzchar(input$search_chats %||% "")) {
+          return(mb_bos_durum("magnifying-glass", "Sonuç bulunamadı",
+                              "Başlığında bu ifade geçen kayıtlı söyleşi yok. İçerikte ara ile mesaj metinlerine de bakabilirsiniz."))
         }
+        return(mb_bos_durum("comments", "Henüz kayıtlı söyleşi yok",
+                            "Yeni bir söyleşi başlattığınızda mevcut söyleşiniz otomatik olarak kaydedilir."))
       }
-            
-      month_order <- unique(chats_meta$month_key)
-	  
-      tagList(
-        lapply(month_order, function(month_key) {
-          month_rows <- chats_meta[chats_meta$month_key == month_key, , drop = FALSE]
-          if (nrow(month_rows) == 0) return(NULL)
 
-          month_total <- nrow(filtered_meta[filtered_meta$month_key == month_key, , drop = FALSE])
+      gruplar <- grup_anahtari(chats_meta, istanbul_gun())
+      tum_gruplar <- grup_anahtari(filtered_meta, istanbul_gun())
+      tarihler <- mb_kisa_tarih(chats_meta$timestamp, simdi = Sys.time())
 
-          month_rows <- month_rows[order(month_rows$timestamp, decreasing = TRUE), , drop = FALSE]
-          month_rows <- month_rows[seq_len(min(nrow(month_rows), 25)), , drop = FALSE]
-          
-          div(
-            class = "month-group saved-chats-month-group",
-            style = "margin: 0 15px 20px 0; background: rgba(18, 18, 18, 0.6); padding: 15px; border-radius: 12px; border: 1px solid rgba(255, 138, 0, 0.2); backdrop-filter: blur(10px);",
-            h4(
-              month_rows$month_label[1],
-              # Aylık söyleşi sayısı rozeti - light tema CSS bu sınıfı
-              # turuncu/güçlü kontrast ile gösterir (theme_light_pages.css).
-              tags$span(
-                class = "saved-chats-month-count month-count-badge",
-                style = "margin-left: 8px; font-size: 16px; font-weight: 500; color: rgba(255, 138, 0, 0.85);",
-                sprintf("(%d söyleşi)", month_total)
-              ),
-              style = "color: #ff8a00; margin-bottom: 20px; font-size: 20px; font-weight: 600; text-decoration: underline; text-decoration-color: rgba(255, 138, 0, 0.3); text-underline-offset: 5px;"
-            ),
-            div(
-              class = "saved-chats-grid-custom",
-              style = "display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 15px; width: 100%; overflow-x: hidden;",
-              lapply(seq_len(nrow(month_rows)), function(idx) {
-                chat_row <- month_rows[idx, ]
-                chat_id <- chat_row$chat_id
-                div(
-                  class = "saved-chat-card saved-chat-card-small animate-fadeIn",
-                  style = "min-width: 0; overflow: hidden;",
-                  `data-chat-id` = chat_id,
-                  onclick = sprintf(
-                    "Shiny.setInputValue('%s', '%s', {priority: 'event'});",
-                    ns("load_chat_id"), chat_id
-                  ),
-                  div(
-                    class = "chat-card-header",
-                    h5(chat_row$title, class = "chat-title chat-title-small", style = "white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"),
-                    div(
-                      class = "chat-actions",
-                      actionButton(
-                        inputId = ns(paste0("delete_", chat_id)),
-                        label = "",
-                        icon = icon("trash"),
-                        class = "btn-icon-only btn-icon-small",
-                        onclick = sprintf(
-                          "event.stopPropagation(); Shiny.setInputValue('%s', '%s', {priority: 'event'})",
-                          ns("delete_chat_request"), chat_id
-                        )
-                      )
-                    )
-                  ),
-                  div(
-                    class = "chat-card-meta chat-card-meta-small",
-                    span(class = "message-count", paste(chat_row$message_count, "mesaj")),
-                    span(class = "chat-date", chat_row$display_date)
-                  )
-                )
-              })
-            )
+      tagList(lapply(unique(gruplar), function(grup) {
+        sira <- which(gruplar == grup)
+        if (length(sira) == 0L) return(NULL)
+        baslik <- if (identical(grup, "bugun")) {
+          "Bugün"
+        } else if (identical(grup, "diger")) {
+          "Diğer"
+        } else {
+          etiket <- chats_meta$month_label[sira[1]]
+          if (is.na(etiket) || !nzchar(etiket)) "Diğer" else etiket
+        }
+        tagList(
+          mb_liste_grup_basligi(baslik, sum(tum_gruplar == grup, na.rm = TRUE)),
+          tags$ul(
+            class = "mb-liste",
+            lapply(sira, function(i) soylesi_satiri(chats_meta[i, ], tarihler[i]))
           )
-        })
-      )
-	})
+        )
+      }))
+    })
 
     outputOptions(output, "saved_chats_list", suspendWhenHidden = FALSE)
     
@@ -418,14 +365,16 @@ savedChatsServer <- function(id, saved_chats) {
       match_idx <- match(chat_id, meta$chat_id)
       chat_title <- if (!is.na(match_idx)) meta$title[match_idx] else "Bu söyleşi"
       
+      # Sade onay: soru başlığı, tek satır sonuç; önce İptal, sonra kırmızı Sil.
       showModal(modalDialog(
-        title = "Söyleşiyi Sil",
-        paste0("'", chat_title, "' başlıklı söyleşiyi silmek istediğinizden emin misiniz?"),
+        title = "Söyleşi silinsin mi?",
+        tags$p(class = "modal-lead", paste0("'", chat_title, "' kalıcı olarak silinir.")),
         footer = tagList(
-          actionButton(ns("confirm_delete_chat"), "Evet, Sil", class = "btn-modern btn-danger",
-                      `data-chat-id` = chat_id),
-          tags$button("İptal", class = "btn-modern btn-success", `data-dismiss` = "modal")
+          modalButton("İptal"),
+          actionButton(ns("confirm_delete_chat"), "Sil", class = "btn-danger",
+                      `data-chat-id` = chat_id)
         ),
+        size = "s",
         easyClose = TRUE
       ))
     })
@@ -443,12 +392,13 @@ savedChatsServer <- function(id, saved_chats) {
     observeEvent(input$clear_all_chats, {
       if (nrow(filtered_saved_chats()) > 0) {
         showModal(modalDialog(
-          title = "Tüm Söyleşileri Temizle",
-          "Tüm kayıtlı söyleşileri silmek istediğinizden emin misiniz? Bu işlem geri alınamaz!",
+          title = "Tüm söyleşiler silinsin mi?",
+          tags$p(class = "modal-lead", "Kayıtlı tüm söyleşileriniz kalıcı olarak silinir. Bu işlem geri alınamaz."),
           footer = tagList(
-            actionButton(ns("confirm_clear_all_chats"), "Evet, Tümünü Sil", class = "btn-modern btn-danger"),
-            tags$button("İptal", class = "btn-modern btn-success", `data-dismiss` = "modal")
+            modalButton("İptal"),
+            actionButton(ns("confirm_clear_all_chats"), "Tümünü sil", class = "btn-danger")
           ),
+          size = "s",
           easyClose = TRUE
         ))
       } else {
@@ -470,7 +420,6 @@ savedChatsServer <- function(id, saved_chats) {
         return()
       }
       refresh_trigger(refresh_trigger() + 1)
-      shinyjs::runjs(sprintf("$('#%s').fadeOut(200).fadeIn(200);", ns("saved_chats_list")))
       showToast(session, "Söyleşiler yenilendi.", "info")
     })
     

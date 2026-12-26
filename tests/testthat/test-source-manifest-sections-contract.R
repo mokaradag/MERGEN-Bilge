@@ -321,11 +321,15 @@
   # (25 fonksiyon cırcırı); module_chat_history.R'den önce yüklenir.
   module_chat = list(first = "R/module_chat_history_background.R", last = "R/module_feedback.R", n = 10L),
   module_files_media = list(first = "R/module_file_manager_ui.R", last = "R/module_summarization.R", n = 8L),
-  module_settings_api_key = list(first = "R/module_settings_kisisel.R", last = "R/module_api_key.R", n = 7L),
+  # 7L -> 8L bilinçli güncelleme: Ayarlar bölüm listesi iskeleti
+  # (R/module_settings_bolum_ui.R) Yapılandırma UI fonksiyon bütçesini korumak
+  # için ayrıldı; iki ayar sayfasından önce yüklenir.
+  module_settings_api_key = list(first = "R/module_settings_bolum_ui.R", last = "R/module_api_key.R", n = 8L),
   # 6L -> 7L bilinçli güncelleme: STT ses parçası çevirisi SAF worker-güvenli
   # yardımcısı (R/helpers_stt_transcription.R) module_stt.R'den ÖNCE eklendi;
   # ağır av dönüştürme + HTTP POST arka plana (tracked_future_promise) taşındı.
-  module_ai_audio = list(first = "R/module_ai_processing.R", last = "R/module_character_video.R", n = 7L),
+  # 7L -> 6L: persona videoları kaldırıldı (R/module_character_video.R silindi).
+  module_ai_audio = list(first = "R/module_ai_processing.R", last = "R/module_stt.R", n = 6L),
   # Bilinçli güncelleme: başlangıç şeridi (startup lane) için saf çözümleme
   # yardımcıları (R/helpers_startup_lane.R; appLoadingUI ortam varsayılanını
   # gömer) ve şerit sunucu gözlemcileri (R/module_startup_lane.R;
@@ -334,7 +338,12 @@
   # varlık defteri (R/helpers_user_presence.R) performans modülünden ÖNCE.
   # n = 15L -> 16L: çok-süreçli varlık paylaşımı (R/helpers_user_presence_shared.R)
   # varlık defterinden SONRA, performans modülünden ÖNCE.
-  module_identity_startup = list(first = "R/module_sso.R", last = "R/module_quick_actions.R", n = 16L),
+  # 16L -> 17L: R/helpers_brand_motif.R (kurumsal yedigen kesitleri ve marka
+  # işareti) kenar çubuğu kullanıcı panelinden hemen önce yüklenir.
+  # 17L -> 18L: R/helpers_shell_chrome.R (üst çubuk simge menüleri, kurum logosu
+  # ve kenar çubuğu sabitleme düğmesi) ui.R satır bütçesi için ayrıldı.
+  # 17L -> 18L: R/helpers_liste_sayfasi_ui.R (liste sayfalarının ortak iskeleti).
+  module_identity_startup = list(first = "R/module_sso.R", last = "R/module_quick_actions.R", n = 18L),
   # 5 -> 7 bilinçli güncelleme: Bilge Yolaç Oturumları sayfası
   # (R/module_claude_code_sessions_ui.R + R/module_claude_code_sessions.R)
   # stream_poll'dan sonra, ana server modülünden önce eklendi.
@@ -776,7 +785,17 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # R/module_chat_history_cache_policy.R 25 fonksiyon cırcırı nedeniyle
   # helpers_startup_chat_preview.R ve module_chat_history_background.R'den ayrıldı.
   # 528L -> 529L: R/helpers_db_chat_revisions.R, veritabanı yazma bütçesini korur.
-  expect_equal(length(runtime), 521L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  # 521L -> 522L: R/helpers_brand_motif.R (statik kurumsal marka geometrisi).
+  # 522L -> 523L: R/helpers_shell_chrome.R (kabuk denetim düğmeleri; ui.R bütçesi).
+  # 523L -> 522L: R/module_tool_background_settings.R kaldırıldı (akan kod
+  # arka planı ve ayarı tamamen silindi).
+  # 522L -> 523L: R/module_settings_bolum_ui.R (Ayarlar bölüm listesi
+  # iskeleti; Yapılandırma UI fonksiyon bütçesi korunur).
+  # 523L -> 522L: R/module_character_video.R kaldırıldı (persona videoları
+  # tamamen silindi).
+  # 522L -> 523L: R/helpers_liste_sayfasi_ui.R (dört liste sayfasının ortak
+  # iskelet, sayfalama ve boş durum yardımcıları).
+  expect_equal(length(runtime), 523L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

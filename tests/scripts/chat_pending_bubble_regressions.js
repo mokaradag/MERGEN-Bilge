@@ -88,7 +88,7 @@ const welcome = body.appendChild(el('div', { id: 'welcome_fullscreen_container',
 welcome.appendChild(el('div', { class: 'welcome-card' }));
 const input = body.appendChild(el('textarea', { id: 'user_input', class: 'chat-input' }));
 const btn = body.appendChild(el('button', { id: 'send_stop_btn', title: 'Gönder', 'aria-label': 'Mesajı gönder' }));
-btn.appendChild(el('i', { class: 'fa-solid fa-paper-plane' }));
+btn.appendChild(el('i', { class: 'fa-solid fa-arrow-up' }));
 body.appendChild(el('div', { id: 'file_prompt_indicator_ui' }));
 
 const captureClick = [];
@@ -111,6 +111,7 @@ const seciliYapistir = (bas, son, metin) => {
   userType(eski.slice(0, bas) + metin + eski.slice(son), bas + metin.length);
 };
 const document = {
+  documentElement: { classList: { contains: () => false } },
   body, readyState: 'complete',
   getElementById: id => all(body, '#' + id)[0] || null,
   querySelector: s => all(body, s)[0] || null,
@@ -146,7 +147,7 @@ function $(target) {
   return w;
 }
 function trigger(evt, sel, target, extra = {}) {
-  const e = Object.assign({ key: '', shiftKey: false, target, preventDefault() { this.prevented = true; } }, extra);
+  const e = Object.assign({ key: '', shiftKey: false, target, isDefaultPrevented() { return !!this.prevented; }, preventDefault() { this.prevented = true; } }, extra);
   (handlers[evt + '|' + sel] || []).forEach(fn => fn.call(target, e));
   return e;
 }
@@ -261,7 +262,12 @@ const gorunurBekleyen = () => pending().filter(n => n.style.display !== 'none');
 const visibleUserBubbles = () => all(chat, '.user-message').filter(n => {
   let p = n; while (p && p !== chat) { if (p.style && p.style.display === 'none') return false; p = p.parentNode; } return true;
 });
-const enter = text => { input.value = text; trigger('keyup', '#user_input, .chat-input, textarea[name="user_input"]', input, { key: 'Enter' }); };
+const tusaBas = key => {
+  for (const olay of ['keydown', 'keyup']) {
+    trigger(olay, '#user_input, .chat-input, textarea[name="user_input"]', input, { key });
+  }
+};
+const enter = text => { input.value = text; tusaBas('Enter'); };
 const sendClick = text => { input.value = text; trigger('click', '#send_stop_btn', btn); };
 const lastId = () => sent[sent.length - 1].value.client_id;
 const result = (id, durum, mesajId) => shinyHandlers.mergenIstemSonucu(Object.assign({ client_id: id, durum }, mesajId ? { mesaj_id: mesajId } : {}));
@@ -334,7 +340,7 @@ assert.equal(visibleUserBubbles().length, 1);
 assert.ok(isInside(visibleUserBubbles()[0], asil), 'kabulden sonra istem asıl balonda görünür kalmalı');
 assert.equal(liveText(), 'İstem gönderildi.', 'kabulde canlı bölge "gönderiliyor" durumunda kalmamalı');
 assert.ok(!btn.classList.contains('mergen-istem-bekliyor'));
-assert.equal(btn.querySelector('i').className, 'fa-solid fa-paper-plane');
+assert.equal(btn.querySelector('i').className, 'fa-solid fa-arrow-up');
 assert.equal(btn.getAttribute('aria-label'), 'Mesajı gönder', 'erişilebilir ad geri gelmeli');
 assert.equal(btn.getAttribute('title'), 'Gönder');
 assert.equal(btn.getAttribute('aria-disabled'), null);
@@ -346,7 +352,7 @@ assert.equal(pending().length, 1);
 result(lastId(), 'ret');
 assert.equal(pending().length, 0);
 assert.equal(input.value, 'reddedilecek istem');
-assert.equal(btn.querySelector('i').className, 'fa-solid fa-paper-plane');
+assert.equal(btn.querySelector('i').className, 'fa-solid fa-arrow-up');
 assert.match(liveText(), /gönderilemedi/);
 
 // 5) Bekleme sırasında yazılan taslak varken ret: iki metin de korunur.
@@ -836,7 +842,7 @@ sendClick('escape istemi');
 const idEscape = lastId();
 tumZamanlayicilariCalistir();
 assert.equal(input.value, 'escape istemi');
-trigger('keyup', '#user_input, .chat-input, textarea[name="user_input"]', input, { key: 'Escape' });
+tusaBas('Escape');
 assert.equal(input.value, '');
 userType('escape istemi');
 result(idEscape, 'kabul', '1064');

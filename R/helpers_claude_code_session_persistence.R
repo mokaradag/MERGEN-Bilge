@@ -302,6 +302,7 @@ cc_persist_detach_session <- function(rv) {
   rv$claude_session_owner_id <- NULL
   rv$claude_session_title <- NULL
   rv$claude_session_loaded <- FALSE
+  rv$claude_session_workdir <- NULL
   invisible(TRUE)
 }
 
@@ -485,8 +486,9 @@ cc_session_hydration_plan <- function(record,
                                       format_output_fn = NULL,
                                       tool_uses_html_fn = NULL,
                                       downloads_html_fn = NULL,
-                                      dir_exists_fn = dir.exists,
-                                      file_exists_fn = file.exists) {
+                                      dir_exists_fn = cc_session_local_exists,
+                                      file_exists_fn = file.exists,
+                                      user_id = NULL, verified_network = character()) {
   bos_plan <- list(
     messages = list(),
     conversation_context = list(),
@@ -512,15 +514,22 @@ cc_session_hydration_plan <- function(record,
   uyarilar <- character(0)
 
   # --- Devam (resume) güvenlik kontrolü -------------------------------------
-  # Claude CLI --resume metadatası, CLI'nin çalıştığı (runtime) klasöre
-  # bağlıdır. Klasör silinmiş/erişilemezse resume denemek "No conversation
-  # found with session ID" hatası üretir; bu durumda geçmiş görünür kalır
-  # ama CLI oturumu taze başlar.
-  etkin_calisma_dizini <- if (nzchar(runtime_dir)) runtime_dir else workdir
-
-  resume_ok <- nzchar(cli_id) &&
-    nzchar(etkin_calisma_dizini) &&
-    isTRUE(.cc_persist_try(dir_exists_fn(etkin_calisma_dizini), fallback = FALSE))
+  workdir_aday <- if (nzchar(source_dir)) source_dir else workdir
+  # Liste doğrulaması yalnız aynı kaydın aynı CLI ve dizinleri için geçerli.
+  dogrulandi <- is.data.frame(verified_network)
+  if (dogrulandi) {
+    i <- match(.cc_persist_chr(oturum$ClaudeSessionRecordID), verified_network$ClaudeSessionRecordID)
+    proje_var <- !is.na(i) && identical(verified_network$kaynak[i], workdir_aday) &&
+      identical(.cc_persist_chr(verified_network$ClaudeCliSessionID[i]), cli_id) &&
+      identical(.cc_persist_chr(verified_network$RuntimeWorkdir[i]), runtime_dir)
+  } else {
+    proje_var <- nzchar(workdir_aday) && (workdir_aday %in% verified_network ||
+      isTRUE(.cc_persist_try(dir_exists_fn(workdir_aday), fallback = FALSE)))
+  }
+  workdir_restore <- if (proje_var) workdir_aday else NULL
+  resume_ok <- !isTRUE(as.logical(oturum$IsDeleted)) && nzchar(trimws(cli_id)) && proje_var &&
+    (!nzchar(runtime_dir) || ((dogrulandi || isTRUE(.cc_persist_try(dir_exists_fn(runtime_dir), FALSE))) &&
+      cc_session_runtime_ready(runtime_dir, user_id)))
 
   resume <- list(
     ok = isTRUE(resume_ok),
@@ -536,30 +545,10 @@ cc_session_hydration_plan <- function(record,
     }
   )
 
-  if (nzchar(cli_id) && !isTRUE(resume_ok)) {
-    uyarilar <- c(
-      uyarilar,
-      paste(
-        "Oturumun çalışma dizini artık erişilebilir değil;",
-        "geçmiş görüntülenecek ancak takip soruları yeni bir CLI oturumu başlatacak."
-      )
-    )
-  }
-
-  # --- Workdir geri yükleme --------------------------------------------------
-  workdir_aday <- if (nzchar(source_dir)) source_dir else workdir
-  workdir_restore <- NULL
-
-  if (nzchar(workdir_aday)) {
-    if (isTRUE(.cc_persist_try(dir_exists_fn(workdir_aday), fallback = FALSE))) {
-      workdir_restore <- workdir_aday
-    } else {
-      uyarilar <- c(
-        uyarilar,
-        paste0("Proje dizini bulunamadı: ", workdir_aday,
-               " - mevcut dizin korunuyor.")
-      )
-    }
+  if (!proje_var) {
+    uyarilar <- "Proje dizini bulunamadı. Yalnızca geçmiş görüntülenebilir. Klasörü geri getirip oturumu yeniden açın veya yeni oturum başlatın."
+  } else if (nzchar(cli_id) && !resume_ok) {
+    uyarilar <- "Önceki çalışma alanı kullanılamıyor. Geçmiş korunur, takip soruları yeni bir CLI oturumu başlatacak."
   }
 
   # --- Mesaj yeniden oynatma planı -------------------------------------------
@@ -601,7 +590,8 @@ cc_session_hydration_plan <- function(record,
         indirme_html <- .cc_hydrate_downloads_html(
           runs$GeneratedDownloadsJson[i],
           downloads_html_fn = downloads_html_fn,
-          file_exists_fn = file_exists_fn
+          file_exists_fn = file_exists_fn,
+          user_id = user_id
         )
       }
 
@@ -642,6 +632,62 @@ cc_session_hydration_plan <- function(record,
   )
 }
 
+# Ağ paylaşımının varlığı yalnız işçide denetlenir. Doğrulanmamış bir
+# kaynak ana döngüde yeni bir dosya sistemi çağrısına yol açmaz.
+cc_session_network_path <- function(path) {
+  yol <- chartr("\\", "/", path)
+  startsWith(yol, "//") | (.Platform$OS.type == "windows" & startsWith(yol, "/"))
+}
+
+cc_session_local_exists <- function(path) {
+  .Platform$OS.type != "windows" && !cc_session_network_path(path) && dir.exists(path)
+}
+
+cc_session_row_resumable <- function(row, user_id = NULL, dir_exists_fn = cc_session_local_exists) {
+  if (is.null(row) || isTRUE(as.logical(row$IsDeleted)) ||
+      !nzchar(trimws(.cc_persist_chr(row$ClaudeCliSessionID)))) return(FALSE)
+  kaynak <- .cc_persist_chr(row$SourceWorkdir)
+  if (!nzchar(kaynak)) kaynak <- .cc_persist_chr(row$Workdir)
+  if (!nzchar(kaynak) || !isTRUE(.cc_persist_try(dir_exists_fn(kaynak), FALSE))) return(FALSE)
+  rt <- .cc_persist_chr(row$RuntimeWorkdir)
+  !nzchar(rt) || (!is.null(user_id) && isTRUE(.cc_persist_try(dir_exists_fn(rt) &&
+    cc_session_runtime_ready(rt, user_id), FALSE)))
+}
+
+cc_session_runtime_ready <- function(yol, uid) {
+  if (is.null(uid) || cc_session_network_path(yol)) return(FALSE)
+  if (.Platform$OS.type == "windows") yol <- chartr("\\", "/", yol)
+  yol <- sub("/+$", "", yol)
+  isTRUE(try(cc_runtime_handoff_eligible(yol, uid) &&
+    !cc_runtime_has_foreign_lease(yol, ""), silent = TRUE))
+}
+
+# Aynı proje ve çalışma alanı bir yenilemede yalnız bir kez doğrulanır.
+cc_session_eligible_ids <- function(aday, uid, kok) {
+  kaynak <- aday$SourceWorkdir
+  bos <- is.na(kaynak) | kaynak == ""
+  kaynak[bos] <- aday$Workdir[bos]
+  projeler <- unique(kaynak[!is.na(kaynak) & nzchar(kaynak)])
+  rt <- aday$RuntimeWorkdir
+  alanlar <- unique(rt[!is.na(rt) & nzchar(rt)])
+  if (is.null(kok)) {
+    # Windows sürücü harfleri ağ paylaşımı olabilir.
+    if (.Platform$OS.type == "windows" || length(alanlar) || length(projeler) > 2L || any(cc_session_network_path(projeler))) return(NULL)
+  } else {
+    eski <- options(stats::setNames(list(kok), CC_RUNTIME_OWNER_BASE_OPTION))
+    on.exit(options(eski), add = TRUE)
+  }
+  mevcut <- projeler[dir.exists(projeler)]
+  uygun <- vapply(alanlar, function(yol) {
+    cc_session_runtime_ready(yol, uid)
+  }, logical(1))
+  aday$kaynak <- kaynak
+  sec <- kaynak %in% mevcut & (is.na(rt) | !nzchar(rt) | rt %in% alanlar[uygun])
+  cli <- aday$ClaudeCliSessionID
+  gecmis <- if (is.null(cli)) TRUE else is.na(cli) | !nzchar(trimws(cli))
+  list(ids = aday$ClaudeSessionRecordID[sec & !gecmis], ag = aday[sec | (kaynak %in% mevcut & gecmis), , drop = FALSE])
+}
+
 # Kalıcı ToolUsesJson metnini güvenli HTML'e çevirir; hata olursa boş döner.
 .cc_hydrate_tool_uses_html <- function(tool_uses_json, tool_uses_html_fn = NULL) {
   json_metin <- .cc_persist_chr(tool_uses_json)
@@ -670,11 +716,48 @@ cc_session_hydration_plan <- function(record,
   .cc_persist_try(fmt(arac_listesi), fallback = "")
 }
 
+# Geri yüklenen indirme dosyasının kullanıcıya ait indirme kökünde olduğunu doğrular.
+.cc_download_path_owned_by_user <- function(yol, user_id) {
+  if (is.null(user_id) || !nzchar(yol)) return(FALSE)
+  uid <- as.character(user_id)[1]
+  if (is.na(uid) || !nzchar(uid)) return(FALSE)
+
+  kok_ana <- if (exists("get_claude_code_download_root", mode = "function", inherits = TRUE)) {
+    .cc_persist_try(get_claude_code_download_root(), fallback = "")
+  } else {
+    as.character(getOption("mergen.claude_code_download_root",
+                           file.path(getwd(), "bilge_yolac_downloads")) %||% "")[1]
+  }
+  if (!nzchar(kok_ana)) return(FALSE)
+  kullanici_kok <- file.path(kok_ana, paste0("user_", uid))
+
+  yol_norm <- gsub("\\\\", "/", normalizePath(yol, winslash = "/", mustWork = FALSE), fixed = TRUE)
+  kok_norm <- sub("/+$", "", gsub("\\\\", "/", normalizePath(kullanici_kok, winslash = "/", mustWork = FALSE), fixed = TRUE))
+  if (grepl("(^|/)\\.\\.(/|$)", yol_norm)) return(FALSE)
+
+  esles <- if (.Platform$OS.type == "windows") {
+    startsWith(tolower(yol_norm), paste0(tolower(kok_norm), "/"))
+  } else {
+    startsWith(yol_norm, paste0(kok_norm, "/"))
+  }
+  if (!isTRUE(esles)) return(FALSE)
+
+  if (exists("cc_path_is_reparse_link", mode = "function", inherits = TRUE)) {
+    if (isTRUE(.cc_persist_try(cc_path_is_reparse_link(yol), fallback = TRUE)) ||
+        isTRUE(.cc_persist_try(cc_path_is_reparse_link(dirname(yol)), fallback = TRUE))) {
+      return(FALSE)
+    }
+  }
+  TRUE
+}
+
 # Kalıcı GeneratedDownloadsJson metnini indirme kartlarına çevirir; yalnızca
-# fiziksel olarak hala var olan dosyalar için kart üretir.
+# kullanıcıya ait indirme kökünde ve fiziksel olarak hala var olan dosyalar için
+# kart üretir.
 .cc_hydrate_downloads_html <- function(downloads_json,
                                        downloads_html_fn = NULL,
-                                       file_exists_fn = file.exists) {
+                                       file_exists_fn = file.exists,
+                                       user_id = NULL) {
   json_metin <- .cc_persist_chr(downloads_json)
   if (!nzchar(json_metin) || identical(json_metin, "[]")) {
     return("")
@@ -691,8 +774,9 @@ cc_session_hydration_plan <- function(record,
   mevcutlar <- list()
   for (dosya in indirmeler) {
     yol <- .cc_persist_chr(dosya$download_path)
-    if (nzchar(yol) &&
-        isTRUE(.cc_persist_try(file_exists_fn(yol), fallback = FALSE))) {
+    if (!nzchar(yol)) next
+    if (!.cc_download_path_owned_by_user(yol, user_id)) next
+    if (isTRUE(.cc_persist_try(file_exists_fn(yol), fallback = FALSE))) {
       mevcutlar[[length(mevcutlar) + 1L]] <- dosya
     }
   }

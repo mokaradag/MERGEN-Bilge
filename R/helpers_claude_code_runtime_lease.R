@@ -22,8 +22,23 @@ cc_release_runtime_lease <- function(runtime_lease = NULL) {
     return(invisible(FALSE))
   }
 
-  silindi <- try(unlink(lease, force = TRUE), silent = TRUE)
-  if (inherits(silindi, "try-error")) return(invisible(FALSE))
+  for (deneme in 1:3) {
+    silindi <- try(unlink(lease, force = TRUE), silent = TRUE)
+    if (!inherits(silindi, "try-error") && !isTRUE(file.exists(lease))) {
+      return(invisible(TRUE))
+    }
+  }
+
+  # Bırakma çağrısı yalnız çalıştırma/özet bittiğinde gelir. Geçici paylaşım
+  # hatası nedeniyle dosya silinemediyse, canlı sunucu PID'sine bağlı `worker=`
+  # işareti emekliye ayrılır ki kira kalıcı kilide dönüşmesin.
+  if (isTRUE(file.exists(lease))) {
+    satirlar <- .cc_read_runtime_lease(lease)
+    if (!is.null(satirlar) && any(grepl("^worker=", satirlar))) {
+      .cc_write_runtime_lease(lease, satirlar[!grepl("^worker=", satirlar)])
+    }
+    try(unlink(lease, force = TRUE), silent = TRUE)
+  }
 
   invisible(!isTRUE(file.exists(lease)))
 }
@@ -54,15 +69,18 @@ cc_release_runtime_lease <- function(runtime_lease = NULL) {
 }
 
 # Bilinmeyen PID yazılmaz: `pid=NA` kirayı hiçbir zaman ölü kanıtlanamaz yapardı.
-cc_bind_runtime_lease <- function(lease, process = NULL) {
+cc_bind_runtime_lease <- function(lease, process = NULL, preparing = FALSE, summary = FALSE) {
   if (!nzchar(lease %||% "")) return(invisible(FALSE))
   previous <- if (file.exists(lease)) .cc_read_runtime_lease(lease) else character()
   if (is.null(previous)) return(invisible(FALSE))
   pids <- c(Sys.getpid(), if (!is.null(process)) tryCatch(process$get_pid(), error = function(e) NA_integer_))
   pids <- suppressWarnings(as.integer(pids))
   pids <- pids[!is.na(pids) & pids > 0L]
-  invisible(.cc_write_runtime_lease(lease, unique(c(previous[!grepl("^pid=NA$", previous)],
-    paste0("host=", Sys.info()[["nodename"]]), paste0("server=", Sys.getpid()), paste0("pid=", pids)))))
+  invisible(.cc_write_runtime_lease(lease, unique(c(previous[!grepl("^(pid=NA$|worker=)", previous)],
+    # Özet kuyruğundan yayıma kadar sunucu işin etkin tutucusudur.
+    if (preparing || summary) paste0("worker=", Sys.getpid()),
+    if (!preparing) paste0("server=", Sys.getpid()),
+    paste0("host=", Sys.info()[["nodename"]]), paste0("pid=", pids)))))
 }
 
 # Kira geri kazanılabilir mi? Ortak sahip kuralı:
@@ -92,6 +110,10 @@ cc_runtime_lease_reclaimable <- function(lease, stale_sec = 60,
   sunucu <- suppressWarnings(as.integer(sub("^server=", "", lines[startsWith(lines, "server=")])))
   if (!length(sunucu))
     sunucu <- c(Sys.getpid(), tryCatch(ps::ps_ppid(ps::ps_handle()), error = function(e) NA_integer_))
+  # Hazırlık veya özet işini tutan canlı süreç boşta sunucu sayılamaz.
+  worker <- suppressWarnings(as.integer(sub("^worker=", "", lines[startsWith(lines, "worker=")])))
+  worker <- worker[!is.na(worker)]
+  if (any(pids %in% worker & durum %in% 1L)) return(FALSE)
   if (any(durum %in% 1L & !pids %in% sunucu)) return(FALSE)
   if (any(durum %in% 1L) || anyNA(durum)) return(yetim)
   is.finite(age) && age > stale_sec
@@ -180,34 +202,26 @@ cc_runtime_cleanup_lock_heartbeat <- function() {
 #' `metadata/` dizini ve aktif lease oluşturabiliyordu. Süren silme bu yeni
 #' girdileri de silip çalıştırmayı EKSİK bir çalışma alanıyla başlatıyordu.
 #' Sahiplik kaybedilirse yıkıcı işlem DURDURULUR ve `FALSE` döner.
-cc_runtime_unlink_stepwise <- function(dizin, derinlik = 3L) {
+cc_runtime_unlink_stepwise <- function(dizin, derinlik = 32L) {
   yol <- as.character(dizin %||% "")[1]
-  if (is.na(yol) || !nzchar(yol)) return(invisible(FALSE))
-  if (!isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
-  if (!dir.exists(yol)) return(invisible(!isTRUE(file.exists(yol))))
-
-  cocuklar <- tryCatch(
-    list.files(yol, full.names = TRUE, all.files = TRUE, no.. = TRUE,
-               include.dirs = TRUE),
-    error = function(e) character(0)
-  )
-
+  if (.Platform$OS.type == "windows" || is.na(yol) || !nzchar(yol) || derinlik < 1L ||
+      !isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
+  # Bağlantı veya belirsiz tür üzerinden alt yola inilmez. Derinlik sınırı
+  # dolduğunda kalan ağacı topluca silmek de güvenli değildir.
+  tur <- fs::file_info(yol, follow = FALSE, fail = FALSE)$type
+  if (is.na(tur) || tur != "directory") return(invisible(FALSE))
+  cocuklar <- list.files(yol, full.names = TRUE, all.files = TRUE, no.. = TRUE)
   for (cocuk in cocuklar) {
     if (!isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
-    # Derin alt ağaçlar bütçe kadar parçalanır; bütçe bitince tek `unlink`
-    # çağrısıyla silinir (o alt ağaç artık küçüktür).
-    if (derinlik > 1L && dir.exists(cocuk)) {
-      if (!isTRUE(cc_runtime_unlink_stepwise(cocuk, derinlik - 1L))) {
-        return(invisible(FALSE))
-      }
-      next
-    }
-    try(unlink(cocuk, recursive = TRUE, force = TRUE), silent = TRUE)
+    tur <- fs::file_info(cocuk, follow = FALSE, fail = FALSE)$type
+    if (is.na(tur)) return(invisible(FALSE))
+    if (tur == "directory") {
+      if (!isTRUE(cc_runtime_unlink_stepwise(cocuk, derinlik - 1L))) return(invisible(FALSE))
+    } else if (tur != "file" || unlink(cocuk, expand = FALSE) != 0L) return(invisible(FALSE))
   }
-
-  if (!isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
-  try(unlink(yol, recursive = TRUE, force = TRUE), silent = TRUE)
-  invisible(!isTRUE(dir.exists(yol)))
+  if (!isTRUE(cc_runtime_cleanup_lock_heartbeat()) ||
+      length(list.files(yol, all.files = TRUE, no.. = TRUE))) return(invisible(FALSE))
+  invisible(isTRUE(file.remove(yol)))
 }
 
 #' Temizlik/lease kritik bölümünü TEK kilit altında çalıştır
@@ -221,11 +235,11 @@ cc_with_runtime_cleanup_lock <- function(runtime_dir, expr, fallback = NULL,
   lock_dir <- cc_runtime_cleanup_lock_dir(runtime_dir)
   if (!nzchar(lock_dir)) return(fallback)
 
-  # Kilit primitifleri yüklenmemişse (izole test/worker bağlamı) davranış
-  # bugünküyle aynı kalır: ifade kilitsiz çalışır.
+  # Ana süreç ve işçiler aynı kökü paylaşır. Kilitsiz devir veya silme yapılamaz.
   if (!exists(".cc_codex_acquire_dir_lock", mode = "function", inherits = TRUE) ||
+      !exists(".cc_codex_touch_dir_lock", mode = "function", inherits = TRUE) ||
       !exists(".cc_codex_reap_dir_lock", mode = "function", inherits = TRUE)) {
-    return(force(expr))
+    return(fallback)
   }
 
   dir.create(dirname(lock_dir), recursive = TRUE, showWarnings = FALSE)
@@ -236,9 +250,6 @@ cc_with_runtime_cleanup_lock <- function(runtime_dir, expr, fallback = NULL,
   # önceki kayıt geri yüklenir).
   onceki_heartbeat <- .CC_RUNTIME_LOCK_STATE$heartbeat
   .CC_RUNTIME_LOCK_STATE$heartbeat <- function() {
-    if (!exists(".cc_codex_touch_dir_lock", mode = "function", inherits = TRUE)) {
-      return(TRUE)
-    }
     isTRUE(.cc_codex_touch_dir_lock(lock_dir, jeton))
   }
   on.exit({
@@ -262,6 +273,8 @@ cc_with_runtime_cleanup_lock <- function(runtime_dir, expr, fallback = NULL,
 #' @return Geri kazanılan çalışma alanı sayısı
 cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
                                              keep_paths = character(0)) {
+  # Windows bağlantı türlerinin tamamı taşınabilir lstat ile ayırt edilemez.
+  if (.Platform$OS.type == "windows") return(invisible(0L))
   kullanici_dizin <- cc_runtime_user_dir(user_id)
   if (!dir.exists(kullanici_dizin)) return(invisible(0L))
 
@@ -294,7 +307,7 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
   geri_kazanilan <- 0L
 
   for (aday in adaylar) {
-    if (identical(basename(aday), kilit_klasoru)) next
+    if (identical(basename(aday), kilit_klasoru) || !cc_runtime_handoff_eligible(aday, user_id)) next
     if (.cc_scan_key(.cc_scan_norm(aday)) %in% koru) next
 
     ok <- cc_with_runtime_cleanup_lock(aday, fallback = FALSE, {
@@ -306,7 +319,10 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
         error = function(e) character(0)
       )
 
-      if (!length(leases)) {
+      sahip <- suppressWarnings(tryCatch(readLines(cc_runtime_owner_file(aday), n = 1L, warn = FALSE), error = function(e) character()))
+      if (!length(leases) || length(sahip) != 1L || !nzchar(sahip) ||
+          !cc_runtime_request_lease(aday, sahip) %in% leases ||
+          any(fs::file_info(leases, follow = FALSE)$type != "file")) {
         FALSE
       } else {
         lease_mtime <- tryCatch(file.info(leases)$mtime, error = function(e) rep(NA, length(leases)))
@@ -328,7 +344,7 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
         } else {
           try(log_warn(paste(
             CLAUDE_CODE_LOG_PREFIX,
-            "Yetim runtime çalışma alanı geri kazanıldı:", basename(aday)
+            "Yetim runtime çalışma alanı temizliği başlıyor:", basename(aday)
           )), silent = TRUE)
           # ADIM ADIM SİLME: tek `unlink(recursive = TRUE)` çağrısı büyük/yavaş
           # bir çalışma alanında kilidi bayatlatabiliyor ve kilidi devralan yeni
@@ -346,4 +362,12 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
   }
 
   invisible(geri_kazanilan)
+}
+
+# Ortak yedek doküman destek dizininde eşzamanlı temizlik yarışını önlemek için
+# istek ömrüne bağlı kira dosyası oluşturur; serbest bırakma yolunu döndürür.
+cc_bind_doc_support_extract_lease <- function(destek_dizini, support_base_dir = NULL) {
+  if (nzchar(as.character(support_base_dir %||% "")[1])) return(NULL)
+  kira <- file.path(destek_dizini, ".active-extract.lease")
+  if (isTRUE(cc_bind_runtime_lease(kira, preparing = TRUE))) kira else NULL
 }

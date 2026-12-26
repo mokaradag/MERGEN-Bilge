@@ -1,0 +1,69 @@
+// Gerçek liste_tablo.js: Türkçe tarih, boyut, grup adı ve önizleme sözleşmesi.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+process.chdir(`${__dirname}/../..`);
+
+const SIMDI = new Date('2026-12-22T15:00:00+03:00');
+class SabitTarih extends Date {
+  constructor(...arg) {
+    super(...(arg.length ? arg : [SIMDI.getTime()]));
+  }
+}
+
+const baglam = vm.createContext({ Date: SabitTarih });
+baglam.window = baglam;
+vm.runInContext(fs.readFileSync('www/js/liste_tablo.js', 'utf8'), baglam);
+const { tarih, siraAnahtari, boyut, onizleme, grupAdi } = baglam.mergenListe;
+
+assert.equal(tarih('22.12.2026 - 09:05'), '09:05');
+assert.equal(tarih('03.08.2026 - 10:00'), '3 Ağu 10:00');
+assert.equal(tarih('2025-12-22 09:05'), '22.12.2025 09:05');
+assert.equal(tarih('bilinmiyor'), 'bilinmiyor');
+assert.equal(tarih('15.13.2026 - 10:00'), '15.13.2026 - 10:00');
+assert.equal(tarih('2026-00-15 10:00'), '2026-00-15 10:00');
+assert.equal(grupAdi('22.12.2026 - 09:05'), 'Bugün');
+assert.equal(grupAdi('03.08.2026 - 10:00'), 'Ağustos 2026');
+assert.equal(grupAdi('15.99.2026 - 10:00'), 'Diğer');
+assert.equal(grupAdi(''), 'Diğer');
+assert.equal(siraAnahtari('22.12.2026 - 09:05'), '2026-12-22 09:05');
+assert.equal(siraAnahtari('2025-01-02 08:04'), '2025-01-02 08:04');
+assert.equal(siraAnahtari('15.13.2026 - 10:00'), '');
+assert.equal(boyut('0.17 KB'), '0,17 KB');
+assert.equal(boyut('2048 KB'), '2 MB');
+assert.equal(boyut('-'), '-');
+
+assert.equal(onizleme('## Özet **kalın** `kod`'), 'Özet kalın kod');
+assert.equal(onizleme('| A | B | |---|---| | 1 | 2 |'), 'A · B · 1 · 2');
+assert.equal(onizleme('[GÖRSEL:a.jpg] Çiçek'), 'Görsel: Çiçek');
+// Sunucunun kaçırdığı işaretleme kaçırılmış kalır.
+assert.equal(onizleme('&lt;img src=x&gt;'), '&lt;img src=x&gt;');
+assert.equal(onizleme('ç'.repeat(100)), 'ç'.repeat(100));
+assert.equal(onizleme('3 * 7 | -5 : +1 &amp; ç'), '3 * 7 | -5 : +1 &amp; ç');
+assert.equal(onizleme('| Değer | |---| | -12 | -0,5 |'), 'Değer · -12 · -0,5');
+// Boş hücreli tablolarda sütun sırası kaybolmaz, ham önizleme korunur.
+for (const bosTablo of [
+  '| A | B | C | | --- | --- | --- | | 12 | 34 |  |',
+  '| A | B | C | | --- | --- | --- | |  | 12 | 34 |',
+  '| A | B | C | | --- | --- | --- | | 12 |  | 34 |'
+]) {
+  assert.equal(onizleme(bosTablo), bosTablo);
+}
+for (const ifade of ['a || b', '2**3 + 4**5', '|---|', '| x | |---| | a\\|b |']) {
+  assert.equal(onizleme(ifade), ifade);
+}
+SIMDI.setTime(Date.parse('2026-12-22T21:15:00Z'));
+assert.equal(grupAdi('23.12.2026 - 00:15'), 'Bugün');
+assert.equal(grupAdi('22.12.2026 - 23:55'), 'Aralık 2026');
+console.log('liste_tablo_regressions: OK');
+assert.equal(boyut('0,17 KB'), '0,17 KB');
+assert.equal(onizleme('| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |'), 'A · B · 1 · 2 · 3 · 4');
+assert.equal(onizleme('Python: `a ** b ** c`'), 'Python: a ** b ** c');
+assert.equal(onizleme('Kod: `**x** | y || z`'), 'Kod: **x** | y || z');
+
+assert.equal(onizleme('``df$`Ad Soyad` ``'), 'df$`Ad Soyad` ');
+assert.equal(onizleme('``kapanmayan `kod'), '``kapanmayan `kod');
+assert.equal(onizleme('(**İş**):\n## Özet'), '(İş):\nÖzet');
+assert.equal(onizleme('... if __name__ == "__main__":'), '... if __name__ == "__main__":');
+assert.equal(onizleme('...iller:\n\n| İl | Nüfus |\n|---|---|\n| Ankara | 5,8 milyon |...'), '...iller:\n\nİl · Nüfus · Ankara · 5,8 milyon...');
+assert.equal(onizleme('...önce\n| A | B |\n|---|---|\n| 1 | 2 |\n\nAçıklama'), '...önce\nA · B · 1 · 2\n\nAçıklama');

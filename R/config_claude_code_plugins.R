@@ -16,18 +16,16 @@ claude_code_plugins_config <- list(
 
 # ------------------------------------------------------------------------------
 # PLUGIN DURUM ETİKETLERİ (Türkçe)
-# UI'da gösterilecek durum metinleri ve renkleri.
+# UI'da gösterilecek durum metinleri ve ikonları; renk tema belirtecinden gelir.
 # ------------------------------------------------------------------------------
 
 claude_code_plugin_status <- list(
   aktif = list(
     metin = "Aktif",
-    renk  = "#81C784",
     ikon  = "check-circle"
   ),
   pasif = list(
     metin = "Pasif",
-    renk  = "#FFB74D",
     ikon  = "toggle-off"
   )
 )

@@ -711,8 +711,14 @@ test_that("adım adım silme sahiplik kaybında DURUR", {
 
   # Sahiplik SÜRÜYOR: tüm ağaç silinir.
   env$.CC_RUNTIME_LOCK_STATE$heartbeat <- function() TRUE
-  expect_true(env$cc_runtime_unlink_stepwise(kok))
-  expect_false(dir.exists(kok))
+  if (.Platform$OS.type == "windows") {
+    # Bağlantı türü kanıtlanamadığı için Windows'ta sahiplik tek başına yetmez.
+    expect_false(env$cc_runtime_unlink_stepwise(kok))
+    expect_true(file.exists(file.path(kok, "alt", "a.txt")))
+  } else {
+    expect_true(env$cc_runtime_unlink_stepwise(kok))
+    expect_false(dir.exists(kok))
+  }
 })
 
 test_that("bağlantı testi kökü kullanıcı çalışma alanlarının ÜSTÜ değildir", {

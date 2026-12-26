@@ -1,121 +1,355 @@
 /* www/css/components.css */
 
-/* Buton Stilleri */
+/* Düğme ailesi (Rota): nötr varsayılan, vurgu dolgulu birincil, tonlu
+ * yıkıcı. Bootstrap/shinyWidgets düğme stillerinden sonra da kararlı kalsın
+ * diye renk bildirimleri !important taşır. Hareket (kalkma) efekti yoktur. */
 .btn-modern {
-  border: none !important;
-  border-radius: 10px !important;
-  padding: 10px 20px !important;
-  font-weight: 500 !important;
-  transition: all var(--transition-fast) !important;
-  cursor: pointer !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 8px !important;
+  justify-content: center;
+  gap: 6px !important;
+  min-height: 32px;
+  padding: 6px 13px !important;
+  border-radius: var(--radius-md) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  font-size: 13px;
+  font-weight: 550 !important;
+  line-height: 1.25;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  cursor: pointer !important;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease !important;
 }
 
+.btn-modern:hover,
+.btn-modern:focus {
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
+}
+
+.btn-modern:focus-visible,
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-success:focus-visible,
+.btn-info:focus-visible,
+.btn-danger:focus-visible,
+.btn-warning:focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 2px;
+}
+
+.btn-modern:disabled,
+.btn-modern[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed !important;
+}
+
+/* Birincil: kontrast güvenli vurgu dolgusu */
 .btn-primary {
-  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)) !important;
-  color: white !important;
+  background: var(--color-accent-fill) !important;
+  border-color: var(--color-accent-fill) !important;
+  color: var(--color-accent-fg) !important;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12) !important;
 }
 
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 107, 53, 0.3) !important;
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+  background: var(--color-accent-fill) !important;
+  border-color: var(--color-accent-fill) !important;
+  color: var(--color-accent-fg) !important;
+  box-shadow: inset 0 0 0 1px var(--color-accent-fg) !important;
 }
 
-.btn-secondary {
-  background: linear-gradient(135deg, rgba(71, 85, 105, 0.25), rgba(51, 65, 85, 0.15)) !important;
-  color: #94a3b8 !important;
-  border: none !important;
-}
-
-.btn-secondary:hover {
-  background: linear-gradient(135deg, rgba(71, 85, 105, 0.35), rgba(51, 65, 85, 0.25)) !important;
-  border: none !important;
-  box-shadow: 0 4px 12px rgba(71, 85, 105, 0.3) !important;
-  transform: translateY(-1px) !important;
-}
-
-.btn-success {
-  background: linear-gradient(135deg, #10b981, #059669) !important;
-  color: white !important;
-}
-
-.btn-success:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.3) !important;
-}
-
-.btn-danger {
-  background: linear-gradient(135deg, #ff416c, #ff4b2b) !important;
-  color: white !important;
-}
-
-.btn-danger:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 65, 108, 0.3) !important;
-}
-
+/* İkincil eylemler nötrdür; anlam rengi yalnız simgede kalır. */
+.btn-secondary,
+.btn-success,
 .btn-info {
-  background: linear-gradient(135deg, #3b82f6, #6366f1) !important;
-  color: white !important;
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  color: var(--color-text) !important;
+  box-shadow: none !important;
 }
 
-.btn-info:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.3) !important;
+.btn-secondary:hover,
+.btn-success:hover,
+.btn-info:hover,
+.btn-secondary:focus,
+.btn-success:focus,
+.btn-info:focus {
+  background: var(--color-hover) !important;
+  border-color: var(--color-border-strong) !important;
+  color: var(--color-text) !important;
+}
+
+.btn-info > .fa,
+.btn-info > .fas,
+.btn-info > .far {
+  color: var(--color-selection-ink);
+}
+
+.btn-success > .fa,
+.btn-success > .fas,
+.btn-success > .far {
+  color: var(--color-success-ink);
+}
+
+/* Yıkıcı eylem: tonlu zemin, üzerine gelince dolgu */
+.btn-danger {
+  background: color-mix(in oklab, var(--color-danger) 12%, var(--color-surface)) !important;
+  border: 1px solid color-mix(in oklab, var(--color-danger) 55%, var(--color-border)) !important;
+  color: var(--color-danger-ink) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.btn-danger:hover,
+.btn-danger:focus {
+  background: var(--color-danger) !important;
+  border-color: var(--color-danger) !important;
+  color: #ffffff !important;
 }
 
 .btn-warning {
-  background: linear-gradient(135deg, #f59e0b, #d97706) !important;
-  color: white !important;
-  border: none !important;
+  background: color-mix(in oklab, var(--color-warning) 14%, var(--color-surface)) !important;
+  border: 1px solid color-mix(in oklab, var(--color-warning) 55%, var(--color-border)) !important;
+  color: var(--color-warning-ink) !important;
+  box-shadow: none !important;
 }
 
-.btn-warning:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.3) !important;
-}
-
-.btn-rate {
-  background: linear-gradient(135deg, #6366f1, #4338ca) !important;
-  color: #f8fafc !important;
-  border: none !important;
-}
-
-.btn-rate:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35) !important;
+.btn-warning:hover,
+.btn-warning:focus {
+  background: color-mix(in oklab, var(--color-warning) 24%, var(--color-surface)) !important;
+  color: var(--color-warning-ink) !important;
 }
 
 .btn-large {
-  padding: 12px 32px !important;
-  font-size: 16px !important;
+  min-height: 40px;
+  padding: 9px 22px !important;
+  font-size: 14.5px !important;
 }
 
-/* Modal Pencere Stilleri */
+/* Yer tutucular: tarayıcı ve Bootstrap varsayılanı (#999) açık zeminde
+   okunmaz; iki temada sessiz metin belirteci kullanılır. */
+input::placeholder,
+textarea::placeholder,
+.form-control::placeholder {
+  color: var(--color-text-dim);
+  opacity: 1;
+}
+
+/* Modal pencereler (iki tema, "Sade pencere"): tek yüzey kart, yumuşak
+   lacivert perde. Başlık ve tek satır açıklama, küçük yuvarlak kapat; ayraç
+   çizgisi yok. Alt satırda sessiz "İptal" ve hap biçimli ana eylem. */
 .modal-content {
-  background-color: var(--background-medium) !important;
-  color: var(--text-secondary) !important;
-  border: 1px solid var(--border-color) !important;
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-soft) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 16px;
+  box-shadow: var(--shadow-elevated);
 }
 
 .modal-header {
-  background-color: var(--background-light) !important;
-  border-bottom: 1px solid var(--border-color) !important;
+  position: relative;
+  background: transparent !important;
+  color: var(--color-text);
+  border-bottom: 0 !important;
+  padding: 22px 24px 4px;
+}
+
+/* Kapat düğmesi olan başlık, düğmenin altına taşmaz. */
+.modal-header:has(> .close) {
+  padding-right: 60px;
+}
+
+.modal-header .modal-title,
+.modal-header h4 {
+  color: var(--color-text);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  line-height: 1.35;
+}
+
+.modal-header .modal-title i {
+  color: var(--color-selection-ink);
+}
+
+/* Kapat: küçük yuvarlak sessiz simge düğmesi */
+.modal-header .close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  float: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: 50%;
+  color: var(--color-text-dim) !important;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  opacity: 1;
+  text-shadow: none;
+}
+
+.modal-header .close:hover,
+.modal-header .close:focus-visible {
+  background: var(--color-hover);
+  color: var(--color-text) !important;
 }
 
 .modal-body {
-  background-color: var(--background-medium) !important;
+  background-color: var(--color-surface) !important;
+  padding: 10px 24px 4px;
+  line-height: 1.6;
+}
+
+/* Başlığın altındaki kısa açıklama */
+.modal-body > .modal-lead {
+  overflow-wrap: anywhere;
+  margin: 0 0 16px;
+  color: var(--color-muted) !important;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* Onay pencerelerinde açıklama tek içeriktir; alt boşluk eklenmez. */
+.modal-body > .modal-lead:last-child {
+  margin-bottom: 0;
+}
+
+.modal-body .control-label {
+  margin-bottom: 6px;
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.modal-body textarea.form-control {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
 }
 
 .modal-footer {
-  background-color: var(--background-light) !important;
-  border-top: 1px solid var(--border-color) !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 14px;
+  background-color: var(--color-surface) !important;
+  border-top: 0 !important;
+  border-radius: 0 0 15px 15px;
+  padding: 22px 24px 24px;
+}
+
+/* Bootstrap'in clearfix sözde öğeleri esnek satırda boş öğe olup kenarlara
+   fazladan boşluk ekler; esnek düzende gerekmez. */
+.modal-footer::before,
+.modal-footer::after {
+  content: none;
+}
+
+.modal-footer .btn + .btn {
+  margin-left: 0;
+}
+
+/* Alt satır düğmeleri hap biçimlidir; renk düğme ailesinden gelir. */
+.modal-footer .btn,
+.modal-footer .btn-modern {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  font-size: 14px;
+  font-weight: 650 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* Kapat/Vazgeç/İptal (pencereyi kapatan düğme) ve ikincil eylemler iki temada
+   sessiz metin düğmesidir. */
+.modal-footer [data-dismiss="modal"],
+.modal-footer .btn-secondary {
+  padding: 0 12px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--color-text-soft) !important;
+  font-weight: 600 !important;
+}
+
+.modal-footer [data-dismiss="modal"]:hover,
+.modal-footer [data-dismiss="modal"]:focus,
+.modal-footer .btn-secondary:hover,
+.modal-footer .btn-secondary:focus {
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
+}
+
+.modal-footer [data-dismiss="modal"]:focus-visible,
+.modal-footer .btn-secondary:focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 2px;
+}
+
+/* Onay pencerelerinde yıkıcı eylem dolu kırmızı haptır; beyaz yazı iki
+   temada da okunur kalsın diye dolgu koyulaştırılır. */
+.modal-footer .btn-danger {
+  background: color-mix(in oklab, var(--color-danger) 80%, black) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+.modal-footer .btn-danger:hover,
+.modal-footer .btn-danger:focus {
+  background: color-mix(in oklab, var(--color-danger) 68%, black) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+/* Yan eylem (ör. yeniden dene) solda, ana eylemlerden ayrı durur. */
+.modal-footer > .modal-footer-aside {
+  margin-right: auto;
+}
+
+/* Pencere üst çubuğun altında, görüş alanının üst üçte birinde açılır;
+   orta boy pencere onay ve kısa formlar için daralır. */
+@media (width >= 768px) {
+  .modal-dialog {
+    width: 520px;
+    margin-top: max(72px, 10vh);
+  }
+
+  .modal-sm {
+    width: 420px;
+  }
+
+  .modal-lg {
+    width: min(900px, calc(100vw - 48px));
+  }
+}
+
+/* Perde: yumuşak lacivert ton ve hafif bulanıklık (API anahtarı penceresiyle aynı) */
+.modal-backdrop {
+  background-color: oklch(18% 0.03 262 / 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.modal-backdrop.in {
+  opacity: 1;
 }
 
 .close {
-  color: var(--text-secondary) !important;
+  color: var(--color-text-soft) !important;
 }
 
 /* Bildirim (Toast) Stilleri */
@@ -123,24 +357,31 @@
   position: fixed;
   top: 80px;
   right: 20px;
-  z-index: 9999;
+  /* Bootstrap penceresi (1050) açıkken de hata okunabilmeli. */
+  z-index: 1060;
+  max-width: calc(100vw - 40px);
   pointer-events: none; /* Bildirimler alttaki düğmelere tıklamayı engellemez. */
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
+/* Bildirim: yüzey kart, solda durum tonunda ince şerit */
 .toast {
-  background: var(--background-light);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 16px 20px;
-  min-width: 300px;
-  max-width: 400px;
-  box-shadow: var(--shadow-xl);
+  --toast-tone: var(--color-info);
+  --toast-ink: var(--color-info-ink);
+
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--toast-tone);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px 12px 16px;
+  min-width: min(300px, 100%);
+  max-width: min(400px, 100%);
+  box-shadow: var(--shadow-elevated);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   animation: slideInRight 0.3s ease;
 }
 
@@ -149,145 +390,160 @@
 }
 
 .toast-icon {
-  font-size: 20px;
+  font-size: 17px;
   flex-shrink: 0;
+  color: var(--toast-ink);
 }
 
-.toast-success .toast-icon {
-  color: var(--success-color);
+.toast-success {
+  --toast-tone: var(--color-success);
+  --toast-ink: var(--color-success-ink);
 }
 
-.toast-error .toast-icon {
-  color: var(--danger-color);
+.toast-error {
+  --toast-tone: var(--color-danger);
+  --toast-ink: var(--color-danger-ink);
 }
 
-.toast-warning .toast-icon {
-  color: var(--warning-color);
-}
-
-.toast-info .toast-icon {
-  color: var(--info-color);
+.toast-warning {
+  --toast-tone: var(--color-warning);
+  --toast-ink: var(--color-warning-ink);
 }
 
 .toast-message {
   flex: 1;
-  font-size: 14px;
-  color: var(--text-secondary);
+  font-size: 13.5px;
+  color: var(--color-text);
 }
 
 .toast-close {
   pointer-events: auto;
   background: transparent;
   border: none;
-  color: var(--text-muted);
+  color: var(--color-text-dim);
   cursor: pointer;
   padding: 4px;
-  transition: color var(--transition-fast);
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .toast-close:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
+  background: var(--color-hover);
 }
 
 /* Kaydırma Çubuğu (Scrollbar) */
 ::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--background-dark);
-  border-radius: 6px;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  background: var(--color-border-strong);
   border-radius: 6px;
-  border: 2px solid var(--background-dark);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--primary-color);
-  box-shadow: 0 0 4px rgba(255, 107, 53, 0.5);
+  background: var(--color-text-dim);
+  background-clip: padding-box;
 }
 
-/* Form Elemanları (Genel) */
+/* Form elemanları (iki tema, Rota denetim dili): yüzey zemin, belirgin
+   kenarlık, kurumsal mavi odak halkası. */
 .form-control,
 select.form-control {
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-  border-radius: 6px !important;
-  padding: 8px 12px !important;
+  background-color: var(--color-surface) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  color: var(--color-text) !important;
+  border-radius: var(--radius-md) !important;
+  padding: 7px 11px !important;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.form-control:hover,
+select.form-control:hover {
+  border-color: color-mix(in oklab, var(--color-selection-line) 45%, var(--color-border-strong)) !important;
 }
 
 .form-control:focus,
 select.form-control:focus {
-  background-color: var(--background-dark) !important;
-  border-color: var(--primary-color) !important;
-  box-shadow: 0 0 0 2px rgba(255, 107, 53, 0.2) !important;
-  color: var(--text-primary) !important;
+  background-color: var(--color-surface) !important;
+  border-color: var(--color-selection-line) !important;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-selection-line) 22%, transparent) !important;
+  color: var(--color-text) !important;
 }
 
 .form-control option,
 select.form-control option {
-  background-color: var(--background-dark) !important;
-  color: var(--text-secondary) !important;
+  background-color: var(--color-surface) !important;
+  color: var(--color-text) !important;
 }
 
 textarea.form-control {
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
   min-height: 38px !important;
 }
 
-textarea.form-control:focus {
-  background-color: var(--background-dark) !important;
-  border-color: var(--primary-color) !important;
-  box-shadow: 0 0 0 2px rgba(255, 107, 53, 0.2) !important;
-}
-
-/* Selectize Dropdown (Koyu Tema) */
+/* Selectize açılır menüleri */
 .selectize-input,
 .selectize-dropdown {
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
+  background-color: var(--color-surface) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  color: var(--color-text) !important;
+  border-radius: var(--radius-md) !important;
+}
+
+.selectize-input.focus {
+  border-color: var(--color-selection-line) !important;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-selection-line) 22%, transparent) !important;
+}
+
+.selectize-dropdown {
+  box-shadow: var(--shadow-elevated) !important;
 }
 
 .selectize-dropdown-content {
-  background-color: var(--background-dark) !important;
+  background-color: var(--color-surface) !important;
 }
 
 .selectize-dropdown .option {
-  background-color: var(--background-dark) !important;
-  color: var(--text-secondary) !important;
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-soft) !important;
 }
 
 .selectize-dropdown .option:hover,
 .selectize-dropdown .active {
-  background-color: var(--background-medium) !important;
-  color: var(--text-primary) !important;
+  background-color: color-mix(in oklab, var(--color-selection-line) 12%, var(--color-surface)) !important;
+  color: var(--color-text) !important;
 }
 
-/* Onay Kutusu (Checkbox) Stilleri */
+/* Onay kutusu: seçili durum kurumsal mavi dolgu */
 input[type="checkbox"] {
   appearance: none;
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--border-color);
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--color-border-strong);
   border-radius: 4px;
   margin-right: 8px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
   position: relative;
   vertical-align: middle;
+  background-color: var(--color-surface);
+}
+
+input[type="checkbox"]:hover {
+  border-color: var(--color-selection-line);
 }
 
 input[type="checkbox"]:checked {
-  background: var(--primary-color);
-  border-color: var(--primary-color);
+  background: var(--color-selection-fill);
+  border-color: var(--color-selection-fill);
 }
 
 input[type="checkbox"]:checked::after {
@@ -296,13 +552,144 @@ input[type="checkbox"]:checked::after {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: white;
-  font-size: 14px;
+  color: var(--color-selection-fg);
+  font-size: 13px;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 /* Mobil için buton metin gizleme */
-@media (max-width: 576px) {
+@media (width <= 576px) {
   .btn-text {
     display: none;
+  }
+}
+
+/* Segment seçici (sayfa sekmeleri ve durum süzgeçleri). Seçili parça hafif
+ * kabarık bir yüzeydir; alt çizgi ya da renkli dolgu kullanılmaz. Yerel
+ * Shiny radyo grubunun üzerine kurulur: klavye ve ekran okuyucu yerel kalır. */
+.mb-segmented {
+  --mb-seg-track: var(--color-surface);
+  --mb-seg-on: var(--color-surface-3);
+
+  min-width: 0;
+}
+
+html[data-theme="light"] .mb-segmented {
+  --mb-seg-track: var(--color-surface-3);
+  --mb-seg-on: var(--color-surface);
+}
+
+.mb-segmented .form-group {
+  margin: 0;
+}
+
+.mb-segmented .control-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.mb-segmented .shiny-options-group {
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--mb-seg-track);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.mb-segmented .radio-inline {
+  position: relative;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  font-weight: 400;
+}
+
+.mb-segmented .radio-inline + .radio-inline {
+  margin-left: 0;
+}
+
+.mb-segmented input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.mb-segmented input[type="radio"] + span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-muted);
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.mb-segmented .radio-inline:hover input:not(:checked) + span {
+  color: var(--color-text);
+}
+
+.mb-segmented input[type="radio"]:checked + span {
+  background: var(--mb-seg-on);
+  color: var(--color-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 0 0 1px var(--color-border);
+}
+
+.mb-segmented input[type="radio"]:focus-visible + span {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+@media (forced-colors: active) {
+  .mb-segmented input[type="radio"]:checked + span {
+    text-decoration: underline double;
+  }
+}
+
+.mb-segmented-count {
+  font-weight: 400;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-segmented-count:empty {
+  display: none;
+}
+
+/* Dar ekranda dört sekme taşmadan tek satıra sığar. */
+@media (width <= 640px) {
+  .mb-segmented .shiny-options-group {
+    display: flex;
+  }
+
+  .mb-segmented input[type="radio"] + span {
+    gap: 4px;
+    padding: 0 8px;
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-segmented input[type="radio"] + span {
+    transition: none;
   }
 }

@@ -1,72 +1,70 @@
 /* www/css/chat_input.css - Sohbet Giriş Alanı Stilleri */
 
-/* Giriş Alanı */
+/* Giriş Alanı: okuma sütunuyla aynı genişlikte ortalanmış cam düzenleyici */
 .input-container {
   position: fixed;
   bottom: 0;
-  left: 250px;
+  left: var(--shell-sidebar-w);
   right: 0;
-  padding: 20px 20px 5px 20px; /* Sadece alt padding 5px oldu */
+  padding: 8px 24px;
   z-index: 1001;
-  transition: left 0.3s ease-in-out;
+  transition: left 0.32s var(--shell-ease);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
-/* Yan çubuk daraltıldığında */
-.sidebar-collapse .input-container {
-  left: 50px;
-}
-
-.input-area {
+.input-area,
+.input-container > .char-counter-wrapper,
+#file_prompt_indicator_ui {
   width: 100%;
-  max-width: 100%;
-  margin: 0;
+  max-width: var(--mb-reading-col, 860px);
+  margin: 0 auto;
 }
 
-/* Giriş Kapsayıcısı */
+/* Giriş kapsayıcısı: üst satır metin alanı, alt satır araçlar */
 .input-wrapper {
-  background: var(--background-light);
-  border-radius: 24px;
-  border: 2px solid var(--border-color);
-  padding: 12px 20px;
-  display: flex;
-  /* Dikey ortalama: textarea ve butonlar wrapper'ın dikey eksenine
-   * göre ortalanır; tek satır metin görsel olarak ortada durur. */
-  align-items: center;
-  gap: 12px;
-  transition: all var(--transition-fast);
   position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   width: 100%;
+  padding: 10px 10px 8px 16px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in oklab, var(--color-border-strong) 80%, transparent);
+  background: color-mix(in oklab, var(--color-surface-2) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 14px 36px -18px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .input-wrapper:focus-within {
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 4px rgba(255, 107, 53, 0.1);
+  border-color: var(--color-selection-line);
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--color-selection-line) 22%, transparent),
+    0 14px 36px -18px rgb(0 0 0 / 0.7);
 }
 
 .input-wrapper.sending {
   opacity: 0.7;
-  background-color: #2c2c2c;
   pointer-events: none;
 }
-
-
 
 /* Bırakma Bölgesi */
 .drop-zone {
   position: absolute;
   inset: 0;
-  background: rgba(255, 107, 53, 0.95);
-  border-radius: 24px;
+  background: color-mix(in oklab, var(--color-selection-fill) 94%, transparent);
+  border-radius: 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--color-selection-fg);
   z-index: 10;
-  transition: all var(--transition-fast);
+  transition: opacity 0.15s ease;
 }
 
 .drop-zone.hidden {
@@ -75,32 +73,33 @@
 }
 
 .drop-zone p {
-  margin-top: 12px;
-  font-size: 16px;
-  font-weight: 500;
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
-/* Sohbet Girişi */
+/* Söyleşi girişi: tüm satırı kaplar */
 .chat-input {
+  flex: 1 1 100%;
+  min-width: 0;
   background: transparent !important;
   border: none !important;
-  color: var(--text-primary) !important;
-  font-size: 16px !important;
+  color: var(--color-text) !important;
+  font-size: 15px !important;
   line-height: 1.5 !important;
   resize: none !important;
   outline: none !important;
-  flex-grow: 1;
   min-height: 24px;
   max-height: 120px;
+  padding: 4px 0 6px !important;
   /* Varsayılan olarak kaydırma çubuğu gizli — Windows VM ve bazı
    * tarayıcılarda tek satır içerikte bile kaydırma çubuğu boşluğu
    * görünebiliyordu. utils.js içindeki adjustTextareaHeight() içerik
    * 120px sınırını aştığında 'auto' olarak değiştirir. */
   overflow-y: hidden;
-  font-family: var(--font-primary) !important;
-  /* İnce, az dikkat dağıtıcı kaydırma çubuğu (gerektiğinde) */
+  font-family: var(--font-sans) !important;
   scrollbar-width: thin;
-  scrollbar-color: var(--border-color) transparent;
+  scrollbar-color: var(--color-border-strong) transparent;
 }
 
 .chat-input::-webkit-scrollbar {
@@ -112,38 +111,47 @@
 }
 
 .chat-input::-webkit-scrollbar-thumb {
-  background: var(--border-color);
+  background: var(--color-border-strong);
   border-radius: 3px;
 }
 
-.chat-input::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
-}
-
 .chat-input::placeholder {
-  color: var(--text-muted) !important;
+  color: var(--color-text-dim) !important;
 }
 
-/* Giriş İşlemleri */
+/* Araç satırı: mod kontrolleri solda; model, dosya, ses ve gönder sağda.
+ * Model kataloğu sağa hizalı açıldığı için seçici sağ grupta kalır. */
 .input-actions {
+  flex: 1 1 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  gap: 6px;
+  min-width: 0;
+}
+
+.input-actions > .model-selector-wrapper {
+  margin-left: auto;
+}
+
+#file_btn_container,
+.input-actions > .action-btn {
+  flex: 0 0 auto;
 }
 
 .action-btn {
   background: transparent !important;
-  border: none !important;
-  color: var(--text-muted) !important;
-  width: 36px !important;
-  height: 36px !important;
-  border-radius: 50% !important;
+  border: 1px solid transparent !important;
+  color: var(--color-text-dim) !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 8px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   cursor: pointer !important;
-  transition: all var(--transition-fast) !important;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
+  box-shadow: none !important;
 }
 
 .action-btn label {
@@ -153,22 +161,34 @@
   width: 100%;
   height: 100%;
   margin: 0;
+  cursor: pointer;
+}
+
+/* Araç simgeleri (dosya, ses) model seçiciyle aynı boyuttadır. */
+.input-actions .action-btn i {
+  font-size: 15px;
+  line-height: 1;
 }
 
 .action-btn:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
-  color: var(--text-primary) !important;
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
+}
+
+.action-btn:focus-visible {
+  outline: 2px solid var(--color-selection-line) !important;
+  outline-offset: 1px;
 }
 
 .send-button {
-  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)) !important;
-  color: white !important;
-  width: 36px !important;
-  height: 36px !important;
-  border-radius: 50% !important;
+  background: var(--color-selection-fill) !important;
+  color: var(--color-selection-fg) !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
   border: none !important;
-  box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3) !important;
-  transition: all var(--transition-fast) !important;
+  box-shadow: none !important;
+  transition: background-color 0.15s ease, transform 0.1s ease !important;
   outline: none !important;
   display: flex !important;
   align-items: center !important;
@@ -176,19 +196,17 @@
 }
 
 .send-button:hover {
-  transform: scale(1.1);
-  box-shadow: 0 6px 16px rgba(255, 107, 53, 0.4) !important;
+  background: color-mix(in oklab, var(--color-selection-fill) 86%, black) !important;
   border: none !important;
 }
 
-.send-button:focus {
-  border: none !important;
-  outline: none !important;
-  box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3) !important;
+.send-button:focus-visible {
+  outline: 2px solid var(--color-selection-line) !important;
+  outline-offset: 2px !important;
 }
 
 .send-button:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 .send-button:disabled {
@@ -196,8 +214,11 @@
   cursor: not-allowed;
 }
 
-.stop-mode {
-  background: #dc3545 !important;
+/* Durdur kipi gönder düğmesinin rengini korur; durum simgeden okunur. */
+.stop-mode,
+.send-button.stop-mode {
+  background: var(--color-selection-fill) !important;
+  color: var(--color-selection-fg) !important;
 }
 
 /* Yüzen İşlem Butonları */
@@ -216,19 +237,17 @@
   width: 48px !important;
   height: 48px !important;
   border-radius: 50% !important;
-  background: var(--background-light) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-  box-shadow: var(--shadow-lg) !important;
-  transition: all var(--transition-fast) !important;
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text-soft) !important;
+  box-shadow: var(--shadow-elevated) !important;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
   pointer-events: auto;
 }
 
 .fab-button:hover {
-  background: var(--primary-color) !important;
-  color: white !important;
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-xl) !important;
+  background: var(--color-selection-fill) !important;
+  color: var(--color-selection-fg) !important;
 }
 
 /* Alta kaydırma butonu artık nav konteynerinin bir parçası */
@@ -250,20 +269,34 @@
 
 
 
-/* --- Karakter Sayacı --- */
+/* --- Düzenleyici notu ve karakter sayacı: tek, ortalı, sakin satır --- */
 .char-counter-wrapper {
-  text-align: right;
-  font-size: 12px;
-  color: var(--text-muted);
-  padding-right: 20px;
-  margin-top: 4px;
-  height: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--color-text-dim);
+  font-variant-numeric: tabular-nums;
+  margin-top: 0;
+  min-height: 15px;
+  height: auto;
   transition: color 0.2s ease;
+}
+
+.char-counter-wrapper .composer-note::after {
+  content: "·";
+  margin-left: 6px;
 }
 
 /* 1. Sayacı dönüştürülebilir bir element yap */
 #char_counter {
   display: inline-block;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* 2. Animasyon kuralı (bu sürüm olduğundan emin ol) */
@@ -283,12 +316,12 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background-color: var(--background-light);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  font-size: 13px;
-  padding: 5px 5px 5px 12px;
-  border-radius: 16px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-soft);
+  font-size: 12.5px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 8px;
   animation: slideUp 0.3s ease;
   flex-shrink: 0;
 }
@@ -296,7 +329,7 @@
 .file-indicator-title {
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--color-text-dim);
   margin-bottom: 5px;
   padding-left: 5px;
 }
@@ -317,11 +350,11 @@
   background: transparent;
 }
 .file-indicator-scroll-container::-webkit-scrollbar-thumb {
-  background: var(--border-color);
+  background: var(--color-border-strong);
   border-radius: 10px;
 }
 .file-indicator-scroll-container::-webkit-scrollbar-thumb:hover {
-  background: var(--primary-color);
+  background: var(--color-selection-line);
 }
 
 .file-indicator-name {
@@ -329,8 +362,8 @@
 }
 
 .file-indicator-close {
-  background: var(--background-dark) !important;
-  color: var(--text-muted) !important;
+  background: var(--color-surface-3) !important;
+  color: var(--color-text-soft) !important;
   border: none !important;
   border-radius: 50% !important;
   width: 22px !important;
@@ -343,7 +376,7 @@
 }
 
 .file-indicator-close:hover {
-  background: var(--danger-color) !important;
+  background: var(--color-danger) !important;
   color: white !important;
 }
 
@@ -363,7 +396,10 @@
     width: 40px !important;
     height: 40px !important;
   }
+}
 
+/* Kenar çubuğu AdminLTE ile aynı 767px eşiğinde gizlenir; 768px'te görünürdür. */
+@media (width <= 767px) {
   .input-container {
     left: 0 !important;
   }
@@ -371,12 +407,11 @@
 
 @media (max-width: 576px) {
   .input-container {
-    padding: 12px;
+    padding: 8px 10px;
   }
 
   .input-wrapper {
-    padding-inline: 12px;
-    gap: 8px;
+    padding: 8px 8px 6px 12px;
   }
 
   .chat-input {

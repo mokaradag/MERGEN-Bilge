@@ -2,7 +2,7 @@
 # Dosya Yolu: R/module_claude_code_sessions.R
 # Açıklama: Bilge Yolaç Oturumları sayfasının sunucu modülü. Kalıcı oturum
 #           listesini (MB_ClaudeCode_Sessions) kullanıcı-izole olarak yükler,
-#           özet metrikleri/filtreleri yönetir, detay modali gösterir ve
+#           durum sekmesi sayılarını/filtreleri yönetir, detay modali gösterir ve
 #           "Devam Et" akışında çalışma alanı modülüne hidrasyon delege eder.
 #
 # Sözleşmeler:
@@ -21,12 +21,15 @@ claudeCodeSessionsServer <- function(id,
     ns <- session$ns
 
     rv <- reactiveValues(
+      owner_id = NULL,
       sessions = NULL,          # Son başarılı liste sonucu (data.frame)
       tables_available = NULL,  # NULL: henüz bakılmadı, TRUE/FALSE: sonuç
+      checking = FALSE,
       auth_pending = FALSE,     # Kimlik hazır değilken açıklayıcı durum
       limit = 24L,              # Sayfalama: kart sayısı sınırı
       pending_archive_id = NULL,# Onay bekleyen arşivleme kaydı
       pending_delete_id = NULL, # Onay bekleyen kalıcı silme kaydı
+      counts = NULL,            # Durum sekmesi sayıları (NULL: gösterilmez)
       known_models = character(0) # Model filtresi için birikimli kararlı liste
     )
 
@@ -41,16 +44,48 @@ claudeCodeSessionsServer <- function(id,
       )
     }
 
+    oturumu_temizle <- function(...) {
+      refresh_guard$next_id()
+      rv$verified_network <- rv$detail_record_id <- rv$detail_network <- NULL
+      rv$owner_id <- NULL
+      rv$checking <- FALSE
+      rv$auth_pending <- TRUE
+      rv$sessions <- NULL
+      rv$counts <- NULL
+      rv$known_models <- character()
+      rv$limit <- 24L
+      rv$pending_archive_id <- NULL
+      rv$pending_delete_id <- NULL
+      updateSelectInput(session, "filter_model", choices = c("Tüm modeller" = ""), selected = "")
+    }
+    session$onSessionEnded(mergen_session_on_owner_change(session, oturumu_temizle))
+
+    # Kimlik geçici olarak düşüp tekrar hazır olduğunda veya kullanıcı değiştiğinde
+    # görünür Oturumlar sekmesini otomatik yenile (gizli sekmede DB sorgusu atma).
+    if (exists("mergen_session_identity_signal", mode = "function", inherits = TRUE)) {
+      kimlik_sinyali <- mergen_session_identity_signal(session)
+      observeEvent(kimlik_sinyali(), {
+        gorunur <- is.null(parent_session) ||
+          identical(isolate(parent_session$input$tabs), "claude_code_sessions")
+        if (!isTRUE(gorunur)) return()
+        if (isTRUE(resolve_user()$ok)) {
+          refresh_sessions("identity")
+        }
+      }, ignoreInit = TRUE)
+    }
+
     # --- Liste yenileme (stale sonuç korumalı) --------------------------------
     refresh_sessions <- function(trigger = "manual") {
-      refresh_id <- refresh_guard$next_id()
-
       user_check <- resolve_user()
       if (!isTRUE(user_check$ok)) {
-        if (!refresh_guard$is_latest(refresh_id)) return(invisible(FALSE))
-        rv$auth_pending <- TRUE
+        oturumu_temizle()
         return(invisible(FALSE))
       }
+      if (!is.null(rv$owner_id) && !identical(rv$owner_id, user_check$user_id)) {
+        oturumu_temizle()
+      }
+      refresh_id <- refresh_guard$next_id()
+      rv$owner_id <- user_check$user_id
       rv$auth_pending <- FALSE
 
       mevcut <- isTRUE(tryCatch(
@@ -60,68 +95,150 @@ claudeCodeSessionsServer <- function(id,
 
       if (!refresh_guard$is_latest(refresh_id)) return(invisible(FALSE))
 
+      rv$checking <- FALSE
       rv$tables_available <- mevcut
       if (!mevcut) {
         rv$sessions <- data.frame()
+        rv$counts <- NULL
         return(invisible(FALSE))
       }
 
-	  durum <- as.character(input$filter_status %||% "")[1]
-	  tum_gorunumu <- !nzchar(durum)
-	  arsiv_gorunumu <- identical(durum, "archived")
-
-	  liste <- cc_db_list_sessions(
-	    user_id = user_check$user_id,
-	    limit = rv$limit,
-	    # "Tümü" gerçekten tüm durumları kapsamalı: aktif + arşivlenmiş.
-	    # "Arşivlenmiş" de arşiv satırlarını okuyabilmek için include_deleted ister.
-	    include_deleted = tum_gorunumu || arsiv_gorunumu,
-	    # Arşiv süzgeci SQL tarafında uygulanır; LIMIT sonrası R tarafı süzgeci
-	    # arşivlenmiş oturumların hiç görünmemesine yol açıyordu.
-	    only_deleted = arsiv_gorunumu,
-	    query = input$filter_query,
-	    status = if (tum_gorunumu || arsiv_gorunumu) NULL else durum,
-	    model = input$filter_model,
-	    sort = input$filter_sort %||% "last_activity"
-	  )
-
-      if (arsiv_gorunumu && is.data.frame(liste) && nrow(liste) > 0L &&
-          "IsDeleted" %in% names(liste)) {
-        silinmis <- suppressWarnings(as.integer(liste$IsDeleted)) == 1L
-        silinmis[is.na(silinmis)] <- FALSE
-        liste <- liste[silinmis, , drop = FALSE]
+      durum <- as.character(input$filter_status %||% "")[1]
+      tum_gorunumu <- !nzchar(durum)
+      arsiv_gorunumu <- identical(durum, "archived")
+      uid <- user_check$user_id
+      arama <- input$filter_query
+      model <- input$filter_model
+      sirala <- input$filter_sort %||% "last_activity"
+      sinir <- rv$limit
+      guncel <- function() {
+        if (session$isClosed() || !refresh_guard$is_latest(refresh_id) ||
+            !identical(isolate(input$filter_query), arama)) return(FALSE)
+        kimlik <- isolate(resolve_user())
+        isTRUE(kimlik$ok) && identical(kimlik$user_id, uid)
       }
 
-      if (!refresh_guard$is_latest(refresh_id)) return(invisible(FALSE))
+      sayfayi_yaz <- function(uygun, gecici = FALSE) {
+        if (!guncel()) return(invisible(FALSE))
+        oku <- function(sayac) {
+          with_db_transaction(function(conn) {
+            # İşçi beklerken bağlantı tutma. Son kısa işlemde doğrulanan
+            # alanları karşılaştırıp liste okunana dek değişmelerini önle.
+            if (!gecici && nrow(aday) &&
+                !identical(aday, .cc_db_session_candidates(conn, uid, arama, model, sabitle = TRUE))) {
+              return(FALSE)
+            }
+            cc_db_list_sessions(
+              user_id = uid, limit = sinir, query = arama,
+              status = if (tum_gorunumu || (!sayac && arsiv_gorunumu)) NULL else durum,
+              include_deleted = tum_gorunumu || arsiv_gorunumu, only_deleted = arsiv_gorunumu,
+              model = model, sort = sirala, conn = conn, eligible_session_ids = uygun$ids,
+              with_counts = sayac
+            )
+          })
+        }
+        liste <- tryCatch(oku(!gecici), error = function(e) NULL)
+        if (identical(liste, FALSE)) {
+          if (!identical(trigger, "retry")) return(refresh_sessions("retry"))
+          return(sayfayi_yaz(bos, TRUE))
+        }
+        sayilar <- NULL
+        if (gecici) {
+          if (is.null(liste) || !ncol(liste)) liste <- NULL
+        } else if (is.null(liste) || !ncol(liste)) {
+          # Sayımlı sorgu başarısızsa ayrı bağlantıda yalnız listeyi kurtar.
+          liste <- tryCatch(oku(FALSE), error = function(e) NULL)
+          if (identical(liste, FALSE) || is.null(liste) || !ncol(liste)) return(sayfayi_yaz(bos, TRUE))
+        } else {
+          sayi <- function(ad) if (nrow(liste)) as.integer(liste[[ad]][1]) else 0L
+          sayilar <- list(all = sayi("Tumu"), resumable = sayi("DevamEdilebilir"),
+                          failed = sayi("Basarisiz"), archived = sayi("Arsiv"))
+          liste <- liste[liste$Eslesme == 1L, , drop = FALSE]
+        }
+        if (!guncel()) return(invisible(FALSE))
+        rv$checking <- FALSE
+        rv$verified_network <- uygun$ag
+        rv$sessions <- liste
+        rv$counts <- sayilar
 
-      rv$sessions <- liste
+        # Model filtresi seçenekleri BİRİKİMLİ tutulur: liste bir modele göre
+        # filtrelendiğinde sonuç kümesi daralsa bile daha önce görülen modeller
+        # açılır listede kalır ve "Tüm modeller" her zaman erişilebilir olur. Böylece
+        # kullanıcı filtresiz duruma veya başka bir modele dönmek için sayfayı
+        # yenilemek/tekrar giriş yapmak zorunda kalmaz.
+        if (is.data.frame(liste) && nrow(liste) > 0L) {
+          modeller <- unique(stats::na.omit(c(
+            as.character(liste$RuntimeModel),
+            as.character(liste$ModelUsed)
+          )))
+          modeller <- modeller[nzchar(modeller)]
 
-      # Model filtresi seçenekleri BİRİKİMLİ tutulur: liste bir modele göre
-      # filtrelendiğinde sonuç kümesi daralsa bile daha önce görülen modeller
-      # açılır listede kalır ve "Tümü" her zaman erişilebilir olur. Böylece
-      # kullanıcı filtresiz duruma veya başka bir modele dönmek için sayfayı
-      # yenilemek/tekrar giriş yapmak zorunda kalmaz.
-      if (is.data.frame(liste) && nrow(liste) > 0L) {
-        modeller <- unique(stats::na.omit(c(
-          as.character(liste$RuntimeModel),
-          as.character(liste$ModelUsed)
-        )))
-        modeller <- modeller[nzchar(modeller)]
+          birlesik <- sort(unique(c(rv$known_models, modeller)))
 
-        birlesik <- sort(unique(c(rv$known_models, modeller)))
+          if (!identical(birlesik, rv$known_models)) {
+            rv$known_models <- birlesik
+            secili <- isolate(input$filter_model %||% "")
+            updateSelectInput(
+              session,
+              "filter_model",
+              choices = c("Tüm modeller" = "", birlesik),
+              selected = secili
+            )
+          }
+        }
 
-        if (!identical(birlesik, rv$known_models)) {
-          rv$known_models <- birlesik
-          secili <- isolate(input$filter_model %||% "")
-          updateSelectInput(
-            session,
-            "filter_model",
-            choices = c("Tümü" = "", birlesik),
-            selected = secili
-          )
+        invisible(TRUE)
+      }
+
+      aday <- tryCatch(with_db_transaction(function(conn) {
+        .cc_db_session_candidates(conn, uid, arama, model)
+      }), error = function(e) NULL)
+      bos <- list(ids = character(), ag = data.frame())
+      hata <- function(e) isolate({
+        if (guncel()) {
+          rv$checking <- FALSE
+          if (is.null(rv$sessions)) sayfayi_yaz(bos, TRUE)
+          showNotification("Dizinler doğrulanamadı. Geçmişi açabilir veya listeyi yenileyebilirsiniz.", type = "warning")
+        }
+        invisible(FALSE)
+      })
+      rv$sessions <- rv$counts <- NULL
+      rv$verified_network <- bos$ag
+      if (is.null(aday)) return(hata(NULL))
+      # CLI kimliği olmayan projeleri tüm geçmişte arama. Yalnız görünür
+      # sayfanın kaynak dizinlerini doğrula, bunlara devam yetkisi verme.
+      denetim <- aday
+      if (!arsiv_gorunumu && !identical(durum, "resumable") && "ClaudeCliSessionID" %in% names(aday)) {
+        sayfayi_yaz(bos, TRUE)
+        sayfa <- rv$sessions
+        if (is.data.frame(sayfa) && all(names(aday) %in% names(sayfa))) {
+          ek <- sayfa[which(sayfa$IsDeleted == 0 &
+            (is.na(sayfa$ClaudeCliSessionID) | !nzchar(trimws(sayfa$ClaudeCliSessionID)))), names(aday), drop = FALSE]
+          ek$ClaudeSessionRecordID <- as.character(ek$ClaudeSessionRecordID)
+          denetim <- rbind(aday, ek)
         }
       }
-
+      if (!nrow(denetim)) return(sayfayi_yaz(bos))
+      yerel <- tryCatch(cc_session_eligible_ids(denetim, uid, kok = NULL), error = function(e) NULL)
+      if (!is.null(yerel)) return(sayfayi_yaz(yerel))
+      # DB bağlantısı işçi boyunca tutulmaz. İşçi ana sürecin güven kökünü alır.
+      if (arsiv_gorunumu) sayfayi_yaz(bos, TRUE)
+      rv$checking <- TRUE
+      sure <- min(15, cc_runtime_limit("prepare_timeout_sec", 180))
+      tryCatch({
+        tracked_future_promise(
+          task_fn = function() cc_session_eligible_ids(denetim, uid, kok),
+          task_type = "claude_code_dir_listing", dependency_mode = "explicit",
+          session_token = session$token, cancel_check = guncel,
+          execution_timeout = sure, queue_timeout = sure,
+          globals = c(list(denetim = denetim, uid = uid, kok = cc_runtime_base_dir(),
+                           cc_session_network_path = cc_session_network_path,
+                           cc_session_runtime_ready = cc_session_runtime_ready,
+                           cc_session_eligible_ids = cc_session_eligible_ids),
+                      cc_run_prepare_worker_globals()),
+          packages = c("tools", "utils", "fs", "ps")
+        ) |> promises::then(function(x) isolate(sayfayi_yaz(x))) |> promises::catch(hata)
+      }, error = hata)
       invisible(TRUE)
     }
 
@@ -155,18 +272,17 @@ claudeCodeSessionsServer <- function(id,
       }
     })
 
-    # --- Filtre değişimlerinde yenile (arama debounce'lı) ---------------------
-    filtre_reaktif <- reactive({
-      list(
-        query = input$filter_query,
-        status = input$filter_status,
-        model = input$filter_model,
-        sort = input$filter_sort
-      )
-    })
-    filtre_debounced <- debounce(filtre_reaktif, 400)
+    # --- Filtre değişimlerinde yenile ------------------------------------------
+    # Yalnız serbest metin araması debounce'lıdır; sekme ve seçim değişimleri
+    # gecikmesiz yenilenir (sekme tıklaması anında yanıt verir).
+    arama_debounced <- debounce(reactive(input$filter_query), 400)
 
-    observeEvent(filtre_debounced(), {
+    observeEvent(list(
+      arama_debounced(),
+      input$filter_status,
+      input$filter_model,
+      input$filter_sort
+    ), {
       refresh_sessions("filter")
     }, ignoreInit = TRUE)
 
@@ -176,34 +292,24 @@ claudeCodeSessionsServer <- function(id,
       refresh_sessions("load_more")
     })
 
-    # --- Özet metrikler ---------------------------------------------------------
-    output$summary_metrics <- renderUI({
-      df <- rv$sessions
-      if (!is.data.frame(df) || nrow(df) == 0L) return(NULL)
+    # --- Durum sekmesi sayıları -------------------------------------------------
+    # Sayı yoksa (tablo yok / hata) boş metin döner; sekmede sayı gösterilmez.
+    sayi_ciktisi <- function(anahtar) {
+      renderText({
+        sayi <- rv$counts[[anahtar]]
+        if (is.null(sayi) || is.na(sayi)) "" else as.character(sayi)
+      })
+    }
+    output$count_all <- sayi_ciktisi("all")
+    output$count_resumable <- sayi_ciktisi("resumable")
+    output$count_failed <- sayi_ciktisi("failed")
+    output$count_archived <- sayi_ciktisi("archived")
+    # Boş sayı CSS ile gizlenir; gizli çıktı askıya alınırsa hiç dolmaz.
+    for (sayi_id in c("count_all", "count_resumable", "count_failed", "count_archived")) {
+      outputOptions(output, sayi_id, suspendWhenHidden = FALSE)
+    }
 
-      cli <- as.character(df$ClaudeCliSessionID %||% "")
-      devam <- sum(!is.na(cli) & nzchar(cli))
-      basarisiz <- sum(suppressWarnings(as.integer(df$FailedRunCount)) > 0L, na.rm = TRUE)
-      dosyali <- sum(suppressWarnings(as.integer(df$RunsWithFiles)), na.rm = TRUE)
-
-      son <- suppressWarnings(max(
-        as.POSIXct(
-          c(as.character(df$LastRunAt), as.character(df$CreatedAt)),
-          tz = "Europe/Istanbul"
-        ),
-        na.rm = TRUE
-      ))
-
-      tagList(
-        ccs_metric_card("layer-group", nrow(df), "Toplam Oturum", "primary"),
-        ccs_metric_card("rotate-right", devam, "Devam Edilebilir", "success"),
-        ccs_metric_card("triangle-exclamation", basarisiz, "Hatalı Oturum", "danger"),
-        ccs_metric_card("file-arrow-down", dosyali, "Dosyalı Çalıştırma", "info"),
-        ccs_metric_card("clock", ccs_time_label(son), "Son Etkinlik", "muted")
-      )
-    })
-
-    # --- Oturum kartları --------------------------------------------------------
+    # --- Oturum listesi ---------------------------------------------------------
     output$sessions_list <- renderUI({
       if (isTRUE(rv$auth_pending)) {
         return(ccs_sessions_empty_state("auth"))
@@ -215,6 +321,7 @@ claudeCodeSessionsServer <- function(id,
 
       df <- rv$sessions
       if (is.null(df)) {
+        if (!rv$checking && isTRUE(rv$tables_available)) return(div(role = "alert", "Oturumlar okunamadı. Lütfen yenileyin."))
         return(div(
           class = "ccs-loading-state",
           icon("spinner", class = "fa-spin"),
@@ -226,13 +333,28 @@ claudeCodeSessionsServer <- function(id,
         return(ccs_sessions_empty_state("empty"))
       }
 
+      # Sütun başlıkları görseldir (aria-hidden); her satır kendi metnini taşır.
       div(
-        class = "ccs-sessions-grid",
-        role = "list",
-        `aria-label` = "Bilge Yolaç oturum listesi",
-        lapply(seq_len(nrow(df)), function(i) {
-          ccs_session_card(as.list(df[i, , drop = FALSE]), ns = ns)
-        })
+        class = "ccs-session-table",
+        div(
+          class = "ccs-list-head",
+          `aria-hidden` = "true",
+          tags$span("Oturum"),
+          tags$span("Durum"),
+          tags$span("Çalıştırma"),
+          tags$span("Son etkinlik"),
+          tags$span()
+        ),
+        div(
+          class = "ccs-session-list",
+          role = "list",
+          `aria-label` = "Bilge Yolaç oturum listesi",
+          lapply(seq_len(nrow(df)), function(i) {
+            satir <- as.list(df[i, , drop = FALSE])
+            devam_ok <- isTRUE(satir$Devam == 1L)
+            ccs_session_row(satir, ns = ns, resumable = devam_ok)
+          })
+        )
       )
     })
 
@@ -242,7 +364,7 @@ claudeCodeSessionsServer <- function(id,
 
       actionButton(
         ns("load_more"),
-        label = tagList(icon("angles-down"), span("Daha Fazla Yükle")),
+        label = span("Daha fazla göster"),
         class = "btn-modern ccs-load-more-btn"
       )
     })
@@ -269,7 +391,8 @@ claudeCodeSessionsServer <- function(id,
         return()
       }
 
-      plan <- cc_session_hydration_plan(kayit)
+      plan <- cc_session_hydration_plan(kayit, user_id = user_check$user_id,
+        verified_network = if (identical(rv$owner_id, user_check$user_id)) rv$verified_network else character())
       silinmis <- identical(
         suppressWarnings(as.integer(kayit$session$IsDeleted %||% 0L)),
         1L
@@ -278,38 +401,45 @@ claudeCodeSessionsServer <- function(id,
       baslik <- as.character(kayit$session$SessionTitle %||% "Bilge Yolaç Oturumu")[1]
 
       showModal(modalDialog(
-        title = tagList(icon("clock-rotate-left"), baslik),
+        title = baslik,
         div(
           class = "ccs-detail-modal-content",
-          ccs_session_detail_content(kayit, resume_ok = isTRUE(plan$resume$ok))
+          ccs_session_detail_content(kayit, resume_ok = isTRUE(plan$resume$ok),
+                                     project_ok = !is.null(plan$workdir_restore) && !silinmis)
         ),
         size = "l",
         easyClose = TRUE,
+        # Sessiz Kapat solda, birincil eylem sağda (ortak pencere düzeni).
         footer = tagList(
+          modalButton("Kapat"),
           if (!silinmis) {
             actionButton(
               ns("detail_resume"),
-              label = tagList(icon("play"), span("Devam Et")),
+              label = tagList(
+                icon(if (isTRUE(plan$resume$ok)) "play" else "history"),
+                span(if (isTRUE(plan$resume$ok)) "Devam Et" else "Geçmişi Yükle")
+              ),
               class = "btn-modern btn-primary"
             )
-          },
-          modalButton("Kapat")
+          }
         )
       ))
 
-      rv$detail_record_id <- suppressWarnings(as.integer(input$session_open))
+      rv$detail_record_id <- input$session_open
+      kanit <- rv$verified_network
+      rv$detail_network <- if (is.data.frame(kanit)) kanit[kanit$ClaudeSessionRecordID %in% input$session_open, , drop = FALSE] else data.frame()
     })
 
     observeEvent(input$detail_resume, {
       removeModal()
       kayit_id <- rv$detail_record_id
       if (!is.null(kayit_id)) {
-        .ccs_resume_session(kayit_id)
+        .ccs_resume_session(kayit_id, rv$detail_network)
       }
     })
 
     # --- Devam Et (çalışma alanına hidrasyon) ----------------------------------
-    .ccs_resume_session <- function(record_id) {
+    .ccs_resume_session <- function(record_id, dogrulama = rv$verified_network) {
       if (is.null(workbench) || !is.function(workbench$load_persisted_session)) {
         showNotification(
           "Çalışma alanı modülü hazır değil; oturum yüklenemedi.",
@@ -318,7 +448,9 @@ claudeCodeSessionsServer <- function(id,
         return(invisible(FALSE))
       }
 
-      basarili <- isTRUE(workbench$load_persisted_session(record_id))
+      kimlik <- resolve_user()
+      if (!isTRUE(kimlik$ok) || !identical(rv$owner_id, kimlik$user_id)) return(invisible(FALSE))
+      basarili <- isTRUE(workbench$load_persisted_session(record_id, verified_network = dogrulama))
 
       if (basarili && !is.null(parent_session)) {
         shinydashboard::updateTabItems(parent_session, "tabs", "claude_code")
@@ -335,21 +467,18 @@ claudeCodeSessionsServer <- function(id,
     observeEvent(input$session_archive, {
       rv$pending_archive_id <- suppressWarnings(as.integer(input$session_archive))
 
+      # Sade onay: arşiv geri alınabilir olduğu için birincil (kırmızı değil) eylem.
       showModal(modalDialog(
-        title = tagList(icon("box-archive"), "Oturumu Arşivle"),
-        p(paste(
-          "Bu oturum arşivlenecek. Kalıcı geçmiş silinmez; oturum",
-          "'Arşivlenmiş' filtresi altında görünmeye devam eder."
+        title = "Oturum arşivlensin mi?",
+        tags$p(class = "modal-lead", paste(
+          "Kalıcı geçmiş silinmez; oturum 'Arşiv' sekmesinde görünmeye",
+          "devam eder."
         )),
         size = "s",
         easyClose = TRUE,
         footer = tagList(
-          actionButton(
-            ns("archive_confirm"),
-            label = tagList(icon("box-archive"), span("Arşivle")),
-            class = "btn-modern btn-danger"
-          ),
-          modalButton("Vazgeç")
+          modalButton("İptal"),
+          actionButton(ns("archive_confirm"), "Arşivle", class = "btn-modern btn-primary")
         )
       ))
     })
@@ -417,20 +546,16 @@ claudeCodeSessionsServer <- function(id,
       rv$pending_delete_id <- suppressWarnings(as.integer(input$session_delete))
 
       showModal(modalDialog(
-        title = tagList(icon("triangle-exclamation"), "Oturumu Kalıcı Sil"),
-        p(paste(
-          "Bu oturum ve tüm çalıştırma geçmişi KALICI olarak silinecek.",
-          "Bu işlem geri alınamaz."
+        title = "Oturum kalıcı olarak silinsin mi?",
+        tags$p(class = "modal-lead", paste(
+          "Oturum ve tüm çalıştırma geçmişi silinir. Bu işlem geri",
+          "alınamaz."
         )),
         size = "s",
         easyClose = TRUE,
         footer = tagList(
-          actionButton(
-            ns("delete_confirm"),
-            label = tagList(icon("trash"), span("Kalıcı Sil")),
-            class = "btn-modern btn-danger"
-          ),
-          modalButton("Vazgeç")
+          modalButton("İptal"),
+          actionButton(ns("delete_confirm"), "Kalıcı olarak sil", class = "btn-danger")
         )
       ))
     })

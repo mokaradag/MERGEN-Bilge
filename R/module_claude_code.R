@@ -143,6 +143,19 @@ claudeCodeServer <- function(id, current_user_id, settings_data = NULL,
 
       effective_user_id <- user_check$user_id
 
+      # Geçmiş yüklenirken önceki projenin girdisi hâlâ tarayıcıda olabilir.
+      if (isTRUE(rv$claude_session_loaded) &&
+          (is.null(rv$claude_session_workdir) ||
+           !identical(rv$claude_session_workdir, calisma_dizini) ||
+           !identical(rv$claude_session_owner_id, effective_user_id))) {
+        cc_abort_run_before_streaming(rv, run_request_id)
+        cc_send_run_blocked_message(
+          session = session, ns = ns,
+          message = "Kayıtlı proje geri yüklenemedi. Proje klasörünü seçin veya yeni oturum açın."
+        )
+        return()
+      }
+
       api_key_plan <- cc_resolve_runtime_api_key(session)
       if (!isTRUE(api_key_plan$ok)) {
         cc_abort_run_before_streaming(rv, run_request_id)
@@ -213,31 +226,30 @@ claudeCodeServer <- function(id, current_user_id, settings_data = NULL,
           target = ns("output_area"),
           type = "user",
           content = htmltools::htmlEscape(kullanici_prompt),
+          workdir = input$workdir %||% "",
           timestamp = format(Sys.time(), "%H:%M:%S"),
           senderName = ad,
           welcomeId = ns("welcome_screen")
         )
       )
 
-      # Düşünme animasyonunu başlat
+      # Düşünme göstergesini başlat
       session$sendCustomMessage(
         type = "cc-thinking-start",
         message = list(
           overlayId = ns("thinking_overlay"),
           textId = ns("thinking_text"),
-          canvasId = ns("pixel_canvas"),
           statusId = ns("status_text"),
           durationId = ns("duration_text"),
-          message = dusunme_mesaji,
-          characterId = karakter_id,
-          accentColor = karakter_renk
+          message = dusunme_mesaji
         )
       )
 
-      # Prompt giriş alanını temizle
+      # Prompt giriş alanını yalnız sunucunun kabul ettiği komut hâlâ kutudaysa temizle
       shinyjs::runjs(sprintf(
-        "var el = document.getElementById('%s'); if(el) el.value = '';",
-        ns("prompt_input")
+        "var el = document.getElementById('%s'); var kabul = %s; if(el && el.value === el._ccGonderilen && el.value === kabul){ el.value = ''; delete el._ccGonderilen; }",
+        ns("prompt_input"),
+        as.character(jsonlite::toJSON(prompt_from_js, auto_unbox = TRUE))
       ))
       shinyjs::disable("run_command")
       shinyjs::runjs(sprintf(

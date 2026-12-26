@@ -1,7 +1,7 @@
 # ==============================================================================
 # R/module_image_generation_ui.R
-# Görsel oluşturma UI/HTML render katmanı: ayarlar paneli, sohbet içi kontroller
-# ve oluşturulan/kaydedilmiş görsel kartı HTML üreticileri. Çalışma zamanı IO/
+# Görsel oluşturma UI/HTML render katmanı: sohbet içi kontroller ve
+# oluşturulan/kaydedilmiş görsel kartı HTML üreticileri. Çalışma zamanı IO/
 # üretim/çeviri yardımcıları R/module_image_generation.R içinde kalır; bu dosya
 # yalnızca saf UI/HTML üretir (render_* yardımcıları get_image_web_url ve
 # mergen_generated_image_card_html'i çağrı anında çözer).
@@ -10,63 +10,6 @@
 # ------------------------------------------------------------------------------
 # UI YARDIMCI FONKSİYONLARI
 # ------------------------------------------------------------------------------
-
-#' Görsel ayarları UI bileşeni (Ayarlar sayfası için)
-#' @param ns Namespace fonksiyonu
-#' @return Shiny UI tagList
-imageSettingsUI <- function(ns) {
- div(
-   class = "settings-card image-settings-card",
-   id = ns("image_settings_card"),
-   h3("Görsel Oluşturma Ayarları", class = "settings-title"),
-   p("Görsel oluşturma ayarlarını yapılandırın.",
-     class = "setting-description"),
-   
-   fluidRow(
-     column(
-       width = 6,
-       div(
-         class = "setting-item",
-         h4("Görsel Boyutu", class = "setting-subtitle"),
-         selectInput(
-           inputId = ns("image_size"),
-           label = NULL,
-           choices = IMAGE_SIZE_OPTIONS,
-           selected = "1024x1024",
-           width = "100%"
-         )
-       )
-     ),
-     column(
-       width = 6,
-       div(
-         class = "setting-item",
-         h4("Görsel Kalitesi", class = "setting-subtitle"),
-         div(
-           class = "quality-switch-container",
-           tags$label(
-             class = "quality-switch",
-             tags$input(
-               type = "checkbox",
-               id = ns("image_quality_hd"),
-               class = "quality-switch-input"
-             ),
-             tags$span(class = "quality-switch-slider"),
-             tags$span(class = "quality-label-sd", "SD"),
-             tags$span(class = "quality-label-hd", "HD")
-           )
-         )
-       )
-     )
-   ),
-   
-   # Durum göstergesi
-   div(
-     class = "image-config-status",
-     uiOutput(ns("image_config_status"))
-   )
- )
-}
 
 #' Sohbet içi görsel kontrolleri UI
 #' @param ns Namespace fonksiyonu (veya NULL ana UI için)

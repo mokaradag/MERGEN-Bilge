@@ -14,6 +14,11 @@
 #     için Türkçe etiket taşır.
 # ==============================================================================
 
+oo_gorunen_metin <- function(x, yedek = "") {
+  deger <- as.character(x)[1]
+  if (is.na(deger) || !nzchar(trimws(deger))) yedek else deger
+}
+
 # DB'de saklanan teknik rol adının kullanıcıya görünen Türkçe etiketi.
 # Teknik anahtarlar değişmez; yalnızca görünüm ayrışır.
 ortak_rol_gorunen_ad <- function(rol) {
@@ -316,4 +321,40 @@ ortak_sunum_canli_onizleme_metni <- function(kismi_yanit, canli, aktif_istek_id)
   }
 
   kismi
+}
+
+# Başlıktaki sayaç ve avatarlar aynı kişileri gösterir. Davetler çekmecede kalır.
+oo_katilanlar <- function(kisiler) {
+  if (!is.data.frame(kisiler)) return(data.frame())
+  if (!"KatilimDurumu" %in% names(kisiler)) return(kisiler)
+  kisiler[kisiler$KatilimDurumu %in% "Katıldı", , drop = FALSE]
+}
+
+# Oda kimliği yalnızca eşleşme denetimidir. Hedefi ve yetkiyi sunucu belirler.
+oo_gonderim_metni <- function(eylem, oturum_id) {
+  if (!is.list(eylem) || !identical(eylem$oda, as.character(oturum_id)) ||
+      !is.character(eylem$metin) || length(eylem$metin) != 1L || is.na(eylem$metin) ||
+      !is.numeric(eylem$nonce) || length(eylem$nonce) != 1L || !is.finite(eylem$nonce)) {
+    return(NULL)
+  }
+  metin <- trimws(eylem$metin)
+  if (nzchar(metin)) metin else NULL
+}
+
+# Oda gece yarısı açık kalsa da damga değişmez. Kayıtlar Türkiye saatindedir.
+oo_mesaj_zaman_etiketi <- function(zaman) {
+  if (inherits(zaman, "POSIXt")) {
+    if (length(zaman) == 0L || is.na(zaman[1])) return("")
+    zaman <- format(zaman[1], "%Y-%m-%d %H:%M")
+  } else {
+    zaman <- trimws(sub("T", " ", as.character(zaman %||% "")[1], fixed = TRUE))
+  }
+  if (is.na(zaman) || !grepl("^\\d{4}-\\d{2}-\\d{2}(?: \\d{2}:\\d{2})?", zaman)) {
+    return(if (is.na(zaman)) "" else zaman)
+  }
+  if (grepl("^\\d{4}-\\d{2}-\\d{2}$", zaman)) zaman <- paste(zaman, "00:00")
+  if (!grepl("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}", zaman)) return(zaman)
+  gun <- substr(zaman, 1L, 10L)
+  saat <- substr(zaman, 12L, 16L)
+  paste(paste(rev(strsplit(gun, "-", fixed = TRUE)[[1]]), collapse = "."), saat)
 }

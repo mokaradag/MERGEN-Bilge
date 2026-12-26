@@ -162,7 +162,10 @@ function load(context, file) {
     for (const hostile of HOSTILE) {
       const msg = '## Yanıt\n- madde ' + hostile + '\n**kalın** `satır ' + hostile + '`\n```html\n' + hostile + '\n```';
       env.context.destekChatbotMesajEkle('ns-', msg, 'bot');
-      const bubble = container.children[container.children.length - 1].children[1];
+      // İleti yalnızca balondan oluşur; robot avatarı eklenmez.
+      const ileti = container.children[container.children.length - 1];
+      assert.equal(ileti.children.length, 1);
+      const bubble = ileti.children[0];
       assertInert(bubble.innerHTML, BOT_TAGS, COPY, 'destek bot');
       assert.match(bubble.innerHTML, /<strong>kalın<\/strong>/);
       assert.match(bubble.innerHTML, /<h3 class="destek-chat-heading">Yanıt<\/h3>/);
@@ -176,6 +179,11 @@ function load(context, file) {
     // Metindeki yer tutucu taklidi ikinci bir kod bloğu üretmez.
     const taklit = env.context.destekChatbotFormatMessage('```js\nx\n```\n\u0000DESTEK_KOD_0\u0000');
     assert.equal((taklit.match(/destek-code-block/g) || []).length, 1);
+    // Kod bloğunun çevresinde boş satır (<br>) bırakılmaz; metin satırları korunur.
+    const aralikli = env.context.destekChatbotFormatMessage('Örnek:\n\n```r\na <- 1\n```\n\nSon satır.\nİkinci');
+    assert.doesNotMatch(aralikli, /<br>\s*<div class="destek-code-block">/);
+    assert.doesNotMatch(aralikli, /<\/pre><\/div>\s*<br>/);
+    assert.match(aralikli, /Son satır\.<br>İkinci/);
   }
 })();
 

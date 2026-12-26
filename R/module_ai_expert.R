@@ -7,38 +7,34 @@
 
 #' AI Uzman Altyazı UI Bileşeni
 #'
-#' Sayfa altında sabit konumlu altyazı şeridi oluşturur.
-#' Bu şerit, AI konuşması sırasında metin görüntüler.
+#' Konuşma sırasında görünen altyazı kartı: avatar, "Uzman · Ad" etiketi ve
+#' ses çubukları, altyazı metni ve durdurma düğmesi.
 #'
 #' @param id Modül ad alanı kimliği
-#' @return Altyazı şeridi UI tanımı
+#' @return Altyazı kartı UI tanımı
 aiExpertSubtitleUI <- function(id) {
   ns <- NS(id)
 
-  # Sabit konumlu altyazı şeridi (tüm sayfalarda görünür)
   tags$div(
     id = ns("subtitle_strip"),
     class = "ai-expert-subtitle-strip ai-expert-hidden",
 
-    # Sol: Karakter avatarı
+    # Sol: Karakter avatarı (görsel yüklenemezse çerçevede baş harf görünür)
     tags$div(
       class = "ai-expert-avatar-wrapper",
-		tags$img(
-		  id = ns("subtitle_avatar"),
-		  class = "ai-expert-subtitle-avatar",
-		  # Boş src tarayıcıda mevcut sayfa URL'sine istek atar ve gizli konsol hatası üretir.
-		  src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
-		)
+      tags$img(
+        id = ns("subtitle_avatar"), class = "ai-expert-subtitle-avatar", alt = "",
+        # Boş src tarayıcıda mevcut sayfa URL'sine istek atar ve gizli konsol hatası üretir.
+        src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
+      )
     ),
 
-    # Orta: Altyazı metin alanı
+    # Orta: "Uzman · Ad" etiketi, ses çubukları ve altyazı metni
     tags$div(
       class = "ai-expert-subtitle-text-wrapper",
-      tags$span(
-        id = ns("subtitle_text"),
-        class = "ai-expert-subtitle-text",
-        ""
-      )
+      tags$div(class = "ai-expert-subtitle-etiket", "Uzman ", tags$span(class = "ai-expert-subtitle-ad"),
+               tags$span(class = "tts-cubuklar", `aria-hidden` = "true", rep(list(tags$i()), 5))),
+      tags$span(id = ns("subtitle_text"), class = "ai-expert-subtitle-text", "")
     ),
 
     # Sağ: Durdurma butonu
@@ -295,7 +291,7 @@ aiExpertServer <- function(id, settings_data, tts_processor, tts_visualizer) {
 	  char_info <- get_character_record(char_id)
 
 	  avatar_src <- if (!is.null(char_info)) char_info$avatar else "characters/avatar/emre/avatar.png"
-	  accent_color <- if (!is.null(char_info)) char_info$accent else "#7C4DFF"
+	  character_name <- if (!is.null(char_info)) char_info$full_name %||% char_info$display_name %||% "" else ""
 
 	  # Yazı tipi boyutunu ayarlardan al
 	  font_size <- isolate(settings_data$font_size) %||% "medium"
@@ -311,7 +307,7 @@ aiExpertServer <- function(id, settings_data, tts_processor, tts_visualizer) {
 	      text          = items[[1]]$text,
 	      totalChunks   = length(items),
 	      avatarSrc     = avatar_src,
-	      accentColor   = accent_color,
+	      characterName = character_name,
 	      nsPrefix      = ns(""),
 	      audioSrc      = items[[1]]$audio_src,
 	      audioDuration = (items[[1]]$duration_ms %||% 0) / 1000,
@@ -398,7 +394,7 @@ aiExpertServer <- function(id, settings_data, tts_processor, tts_visualizer) {
             text          = first_chunk_text,
             totalChunks   = length(all_chunks),
             avatarSrc     = avatar_src,
-            accentColor   = accent_color,
+            characterName = character_name,
             nsPrefix      = ns(""),
             audioSrc      = audio_src,
             audioDuration = audio_duration,
@@ -421,7 +417,7 @@ aiExpertServer <- function(id, settings_data, tts_processor, tts_visualizer) {
           session$sendCustomMessage("aiExpertStartSubtitle", list(
             text        = text,
             avatarSrc   = avatar_src,
-            accentColor = accent_color,
+            characterName = character_name,
             nsPrefix    = ns(""),
             fontSize    = font_size,
             speechToken = decision$token
@@ -562,7 +558,7 @@ aiExpertServer <- function(id, settings_data, tts_processor, tts_visualizer) {
 		session$sendCustomMessage("aiExpertStartSubtitle", list(
 		  text        = text,
 		  avatarSrc   = avatar_src,
-		  accentColor = accent_color,
+		  characterName = character_name,
 		  nsPrefix    = ns(""),
 		  fontSize    = font_size,
 		  speechToken = decision$token

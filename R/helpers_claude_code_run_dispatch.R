@@ -26,6 +26,12 @@ claude_code_run_stages <- list(
   zaman_asimi = list(metin = "Zaman Aşımı", ikon = "clock", renk = "#FFB74D")
 )
 
+# Süreç başlatılamadığında kullanıcıya gösterilen sade ileti; ayrıntı logdadır.
+CC_RUN_START_FAILED_MESSAGE <- paste(
+  "Bilge Yolaç çalıştırması başlatılamadı. Ayrıntılar sistem günlüğüne kaydedildi.",
+  "Lütfen yeniden deneyin; sorun sürerse sistem yöneticinize başvurun."
+)
+
 #' Çalıştırma aşaması durum çubuğunu güncelle
 #'
 #' @param session Shiny oturumu
@@ -154,13 +160,6 @@ cc_dispatch_run_preparation <- function(ctx) {
   # Sahiplik ANA süreçte, worker gönderilmeden önce devralınır. Böylece aynı
   # runtime üzerinde çalışan eski/durdurulmuş bir hazırlık worker'ı bir
   # sonraki kontrolünde çekilir ve yeni çalışmanın dosyalarını ezemez.
-  if (!is.null(mevcut_runtime) && nzchar(as.character(mevcut_runtime)[1])) {
-    tryCatch(
-      cc_claim_runtime_ownership(mevcut_runtime, ctx$run_request_id),
-      error = function(e) ""
-    )
-  }
-
   istek <- cc_build_run_prepare_request(
     prompt = ctx$prompt,
     workdir = ctx$workdir,
@@ -170,17 +169,55 @@ cc_dispatch_run_preparation <- function(ctx) {
     explicit_files = ctx$explicit_files %||% character(0)
   )
 
-  istek$lease_journal <- tempfile("runtime_lease_", fileext = ".rds")
+  istek$lease_journal <- ctx$lease_journal %||% tempfile("runtime_lease_", fileext = ".rds")
   cleanup_lease_journal <- function(release = FALSE) {
+    if (isTRUE(zaman_asimi_durumu$retiring)) return(invisible(NULL))
+    gunlugu_koru <- FALSE
     if (release && file.exists(istek$lease_journal)) {
       lease <- tryCatch(readRDS(istek$lease_journal), error = function(e) "")
       cc_release_runtime_lease(lease)
+      if (nzchar(lease) && !nzchar(istek$existing_runtime_workdir %||% "") &&
+          !is.null(istek$runtime_base_dir)) {
+        root <- file.path(istek$runtime_base_dir, paste0("user_", istek$user_id),
+                          .cc_runtime_workdir_token(istek$request_id))
+        if (identical(lease, cc_runtime_request_lease(root, istek$request_id)) && dir.exists(root)) {
+          # Kuyruk reddedilse bile sonraki hazırlık aynı günlüğü bulur.
+          if (cc_runtime_handoff_eligible(root, istek$user_id) && cc_runtime_ownership_is(root, istek$request_id)) {
+            hedef <- paste0(lease, ".rds")
+            if (!suppressWarnings(file.rename(istek$lease_journal, hedef)) &&
+                !suppressWarnings(file.copy(istek$lease_journal, hedef))) {
+              gunlugu_koru <- TRUE
+              cc_log_warn("Temizlik günlüğü taşınamadı, ilk kayıt korundu.")
+            }
+          }
+          # Ana olay döngüsü yalnızca tek adayı iletir; silme işçide yapılır.
+          tryCatch({
+            tracked_future_promise(
+              task_fn = function() cc_discard_unadopted_runtime(root, request_id),
+              task_type = "claude_code_run_prepare", dependency_mode = "explicit",
+              cancel_check = function() TRUE, execution_timeout = zaman_asimi_sn,
+              queue_timeout = zaman_asimi_sn,
+              globals = c(list(root = root, request_id = istek$request_id), cc_run_prepare_worker_globals()),
+              packages = c("tools", "utils", "fs", "ps")
+            ) |> promises::catch(function(e) cc_log_warn("Çalışma alanı temizliği ertelendi."))
+          }, error = function(e) cc_log_warn("Çalışma alanı temizliği ertelendi."))
+        }
+      }
     }
-    unlink(istek$lease_journal, force = TRUE)
+    if (!gunlugu_koru) unlink(istek$lease_journal, force = TRUE)
+  }
+  zaman_asimi_durumu <- new.env(parent = emptyenv())
+  # Geç yüklenen sahiplik katmanı yoksa aynı devir sözleşmesini burada uygula.
+  if (is.null(ctx$lease_journal) && nzchar(mevcut_runtime %||% "")) {
+    devir <- list(user_id = ctx$user_id, journal = istek$lease_journal)
+    if (!nzchar(cc_claim_runtime_ownership(mevcut_runtime, ctx$run_request_id, devir))) {
+      unlink(istek$lease_journal, force = TRUE)
+      cc_fail_run_preparation(ctx, "Önceki çalışma alanı devralınamadı.")
+      return(invisible(FALSE))
+    }
   }
   hazirlik_baslangic <- Sys.time()
   zaman_asimi_sn <- cc_runtime_limit("prepare_timeout_sec", 180)
-  zaman_asimi_durumu <- new.env(parent = emptyenv())
   zaman_asimi_durumu$pending <- TRUE
 
   # Başarı callback'inde geçen süreyi ölçmek zaman aşımı değildir: bloke bir
@@ -280,8 +317,16 @@ cc_dispatch_run_preparation <- function(ctx) {
           return(NULL)
         }
 
-        cc_start_streaming_run(ctx, prep)
-        handed_off <- TRUE
+        # Başlatma sonrasında hata olursa sürecin çıkışını bekleyen sonlandırıcı
+        # kirayı ve günlüğü birlikte devralır.
+        ctx$retire_unadopted <- function(proc) {
+          zaman_asimi_durumu$retiring <- TRUE
+          mergen_retire_process(proc, function() {
+            zaman_asimi_durumu$retiring <- FALSE
+            cleanup_lease_journal(TRUE)
+          })
+        }
+        handed_off <- isTRUE(cc_start_streaming_run(ctx, prep))
         NULL
       }) |>
       promises::catch(function(e) {
@@ -360,7 +405,10 @@ cc_start_streaming_run <- function(ctx, prep) {
   session <- ctx$session
   ns <- ctx$ns
   rv <- ctx$rv
-  cc_bind_runtime_lease(prep$runtime_lease %||% "")
+  if (nzchar(prep$runtime_lease %||% "") && !isTRUE(cc_bind_runtime_lease(
+      prep$runtime_lease, summary = isTRUE(prep$document_context$has_binary_docs)))) {
+    stop("Çalışma kirası devralınamadı.", call. = FALSE)
+  }
   lease_handed_off <- FALSE
   on.exit({
     if (!isTRUE(lease_handed_off)) {
@@ -384,10 +432,14 @@ cc_start_streaming_run <- function(ctx, prep) {
   calisma_dizini <- prep$effective_workdir %||% prep$runtime_workdir %||% ctx$workdir
   mirror_kullanildi <- isTRUE(prep$mirrored)
 
-  if (isTRUE(mirror_kullanildi)) {
-    rv$active_runtime_workdir <- prep$runtime_workdir
-    rv$active_runtime_source <- ctx$workdir
-  }
+  baslatma_basarili <- FALSE
+  on.exit({
+    if (isTRUE(baslatma_basarili) && isTRUE(mirror_kullanildi) &&
+        cc_is_active_run(rv, ctx$run_request_id)) {
+      rv$active_runtime_workdir <- prep$runtime_workdir
+      rv$active_runtime_source <- ctx$workdir
+    }
+  }, add = TRUE)
 
   if (nzchar(prep$limit_notice %||% "")) {
     try(showNotification(prep$limit_notice, type = "warning", duration = 8, session = session), silent = TRUE)
@@ -502,7 +554,7 @@ cc_start_streaming_run <- function(ctx, prep) {
 
   # İkili doküman görevleri CLI yerine yerel özetleme yoluna gider.
   if (isTRUE(dokuman_baglami$has_binary_docs)) {
-    cc_handle_document_summary_run(
+    sonuc <- cc_handle_document_summary_run(
       session = session,
       ns = ns,
       rv = rv,
@@ -524,9 +576,8 @@ cc_start_streaming_run <- function(ctx, prep) {
       finalize_streaming = ctx$finalize_streaming,
       observe_dir_contents = ctx$observe_dir_contents
     )
-    lease_handed_off <- TRUE
-
-    return(invisible(TRUE))
+    baslatma_basarili <- lease_handed_off <- isTRUE(sonuc)
+    return(invisible(baslatma_basarili))
   }
 
   oturum_id <- rv$cli_session_id
@@ -635,7 +686,8 @@ cc_start_streaming_run <- function(ctx, prep) {
       # Kira artık emekli edilen sürecin; sonlandırıcı onu ölüm doğrulanmadan
       # bırakmasın diye çalıştırma durumundan çıkarılır.
       stream_env$runtime_lease <- ""
-      mergen_retire_process(baslatilan_surec, function() cc_release_runtime_lease(lease))
+      if (is.function(ctx$retire_unadopted)) ctx$retire_unadopted(baslatilan_surec) else
+        mergen_retire_process(baslatilan_surec, function() cc_release_runtime_lease(lease))
       rv$active_process <- NULL
       # Süreç öldürüldü: lease devri geçersizdir. Aksi hâlde lease'i tazeleyen
       # yoklama gözlemcisi hiç kurulmuyor ve kilit orphan TTL'ine kadar tutuluyordu.
@@ -651,7 +703,7 @@ cc_start_streaming_run <- function(ctx, prep) {
         rv = rv,
         env = stream_env,
         status = "failed",
-        final_output = paste0("Akış başlatma hatası: ", hata_metni),
+        final_output = CC_RUN_START_FAILED_MESSAGE,
         exit_code = NA_integer_,
         duration = as.numeric(difftime(Sys.time(), stream_env$baslangic, units = "secs")),
         tool_uses = list(),
@@ -660,10 +712,9 @@ cc_start_streaming_run <- function(ctx, prep) {
       )
     }
 
-    cc_fail_run_preparation(
-      ctx,
-      paste0("Beklenmeyen hata: ", hata_metni)
-    )
+    # Ham süreç hatası (iç yollar dâhil) yalnızca loga yazılır; kullanıcıya
+    # sade ve yönlendirici bir ileti gösterilir.
+    cc_fail_run_preparation(ctx, CC_RUN_START_FAILED_MESSAGE)
 
     FALSE
   })

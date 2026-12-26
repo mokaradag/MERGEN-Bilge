@@ -76,11 +76,11 @@ create_code_block_html <- function(code, language = "auto") {
        <div class="code-header">
          <span class="code-language">%s</span>
          <div class="code-header-actions">
-           <button class="code-collapse-btn" onclick="toggleCodeCollapse(this)" title="Kodu Daralt/Genişlet">
-             <i class="fas fa-chevron-up"></i>
+           <button type="button" class="code-collapse-btn" onclick="toggleCodeCollapse(this)" title="Kodu daralt veya genişlet" aria-label="Kodu daralt veya genişlet">
+             <i class="fas fa-chevron-up" aria-hidden="true"></i>
            </button>
-           <button class="code-copy-btn" onclick="copyCodeFromCM(this)" title="Kodu Kopyala">
-             <i class="fas fa-copy"></i>
+           <button type="button" class="code-copy-btn" onclick="copyCodeFromCM(this)" title="Kodu kopyala">
+             <i class="fas fa-copy" aria-hidden="true"></i><span class="code-btn-label">Kopyala</span>
            </button>
          </div>
        </div>
@@ -188,7 +188,8 @@ process_message_content <- function(content, type = "user") {
   }
   # --------------------------
 
-  content <- gsub("\\\\n", "\n", content)
+  # Kod içindeki kaçış dizileri satır sonu değildir.
+  if (!grepl("[`]|~~~", content)) content <- gsub("\\\\n", "\n", content)
   content <- trimws(content)
 
   # Yapay zekâ mesajının SONUNDAKİ Kaynakça işaretleyici bloğu ("[KAYNAK n] ...")
@@ -352,7 +353,9 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
   uc <- settings$user_config %||% user_config
 
   div(id = paste0("message_wrapper_", msg$id),
-      class = if (identical(msg$type, "user")) "mergen-kullanici-istemi", {
+      class = if (identical(msg$type, "user")) {
+        if (isTRUE(is_last_user_message)) "mergen-kullanici-istemi mergen-son-istem" else "mergen-kullanici-istemi"
+      }, {
 
     if (msg$type == "user") {
       div(
@@ -361,28 +364,27 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
           class = "user-message",
           div(
             class = "message-header",
-            # Avatar adresi yoksa boş src ile istek üretilmez; simge doğrudan çizilir.
+            # Küçük kullanıcı fotoğrafı; adres yoksa ya da görsel yüklenemezse
+            # baş harfler görünür (boş src ile istek üretilmez).
             local({
               avatar_url <- if (exists("mb_sidebar_user_avatar_url", mode = "function")) {
                 mb_sidebar_user_avatar_url(uc$userId)
               } else {
                 ""
               }
-              if (!nzchar(avatar_url %||% "")) {
-                div(class = "user-avatar gradient-user", style = "overflow: hidden; width: 40px; height: 40px;",
-                    icon("user"))
+              bas_harf <- if (exists("mb_sidebar_user_initials", mode = "function")) {
+                mb_sidebar_user_initials(full_name = uc$name)
               } else {
-                div(
-                  class = "user-avatar",
-                  style = "overflow: hidden; width: 40px; height: 40px;",
-                  tags$img(
-                    src = avatar_url,
-                    alt = uc$name,
-                    style = "width: 100%; height: 100%; object-fit: cover;",
-                    onerror = "this.style.display='none'; this.parentElement.classList.add('gradient-user'); this.parentElement.innerHTML='<i class=\"fas fa-user\"></i>';"
-                  )
-                )
+                ""
               }
+              div(
+                class = "user-avatar",
+                `aria-hidden` = "true",
+                if (nzchar(avatar_url %||% "")) {
+                  tags$img(src = avatar_url, alt = "", onerror = "this.remove();")
+                },
+                span(class = "user-avatar-initials", bas_harf)
+              )
             }),
             div(
               class = "message-info",
@@ -394,16 +396,16 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
               if (is_last_user_message && !is_streaming) {
                 tags$button(
                   id = paste0("edit_user_", msg$id),
-                  class = "btn btn-default message-action-btn", title = "Düzenle",
+                  class = "btn btn-default message-action-btn", title = "Düzenle", `aria-label` = "Düzenle",
                   onclick = sprintf("Shiny.setInputValue('edit_message_request', '%s', {priority: 'event'})", msg$id),
-                  icon("pencil-alt")
+                  tags$i(class = "far fa-pen-to-square", `aria-hidden` = "true")
                 )
               },
               tags$button(
                 id = paste0("copy_user_", msg$id),
-                class = "btn btn-default message-action-btn", title = "Kopyala",
+                class = "btn btn-default message-action-btn", title = "Kopyala", `aria-label` = "Kopyala",
                 onclick = sprintf("copyRenderedMessageById('%s', this)", msg$id),
-                icon("copy")
+                tags$i(class = "far fa-copy", `aria-hidden` = "true")
               )
             )
           ),
@@ -451,71 +453,28 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
           class = if(is_streaming) "ai-message streaming-message" else "ai-message",
           div(
             class = "message-header",
+            # Karakter görseli; yoksa ya da yüklenemezse statik marka işareti.
             div(
               class = "ai-avatar",
-              style = "overflow: hidden; width: 40px; height: 40px;",
-              tags$img(
-                src = if (!is.null(character_data)) character_data$avatar else "characters/avatar/emre/avatar.png",
-                alt = if (!is.null(character_data)) character_data$display_name else "MERGEN Bilge",
-                style = "width: 100%; height: 100%; object-fit: cover;",
-                onerror = "this.style.display='none'; this.parentElement.classList.add('gradient-ai'); this.parentElement.innerHTML='<i class=\"fas fa-magic\"></i>';"
-              )
+              `aria-hidden` = "true",
+              if (nzchar(character_data$avatar %||% "")) {
+                tags$img(src = character_data$avatar, alt = "", onerror = "this.remove();")
+              },
+              if (exists("mb_brand_mark_svg", mode = "function")) {
+                span(class = "ai-avatar-mark", mb_brand_mark_svg())
+              }
             ),
             div(
               class = "message-info",
               div(
                 class = "message-author",
                 if (!is.null(character_data)) {
-                  span(character_data$display_name,
-                       class = "brand-text-primary",
-                       style = paste0("color: ", character_data$accent, " !important;"))
+                  span(character_data$display_name, class = "message-author-name")
                 } else {
                   tagList(span("MERGEN", class = "brand-text-primary"), span("Bilge"))
                 }
               ),
               div(class = paste("message-time", if (isTRUE(settings$enable_timestamps)) "" else "hidden"), msg$timestamp)
-            ),
-            div(
-              class = "message-actions",
-              # Tarayıcıdan geri yüklenen mesajın DB satırı yoktur: geri bildirim düğmesi çizilmez.
-              if (!isTRUE(msg$tarayicidan_geri_yuklendi)) tags$button(
-                id = paste0("like_", msg$id),
-                class = paste(
-                  "btn btn-default message-action-btn like-btn",
-                  if (is_streaming) "streaming-hidden" else "",
-                  if (isTRUE(as.character(msg$db_id) %in% as.character(liked_ids))) "active liked" else ""
-                ),
-                title = "Beğen",
-                onclick = sprintf("Shiny.setInputValue('like_message', '%s', {priority: 'event'})", msg$id),
-                icon("thumbs-up")
-              ),
-              if (!isTRUE(msg$tarayicidan_geri_yuklendi)) tags$button(
-                id = paste0("dislike_", msg$id),
-                class = paste(
-                  "btn btn-default message-action-btn dislike-btn",
-                  if (is_streaming) "streaming-hidden" else "",
-                  if (isTRUE(as.character(msg$db_id) %in% as.character(disliked_ids))) "active disliked" else ""
-                ),
-                title = "Beğenme",
-                onclick = sprintf("Shiny.setInputValue('dislike_message', '%s', {priority: 'event'})", msg$id),
-                icon("thumbs-down")
-              ),
-              tags$button(
-                id = paste0("copy_ai_", msg$id),
-                class = paste("btn btn-default message-action-btn", if(is_streaming) "streaming-hidden" else ""),
-                title = "Kopyala",
-                onclick = sprintf("copyRenderedMessageById('%s', this)", msg$id),
-                icon("copy")
-              ),
-              tags$button(
-                id = paste0("regenerate_", msg$id),
-                class = paste("btn btn-default message-action-btn mergen-alternatif-yanit",
-                              if (is_streaming) "streaming-hidden" else ""),
-                title = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
-                `aria-label` = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
-                onclick = sprintf("Shiny.setInputValue('regenerate_message', '%s', {priority: 'event'})", msg$id),
-                icon("sync-alt")
-              )
             )
           ),
           div(
@@ -532,6 +491,48 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
             msg$id,
             msg$followups %||% NULL,
             pending = isTRUE(msg$is_streaming)
+          ),
+          div(
+            class = "message-actions",
+            # Tarayıcıdan geri yüklenen mesajın DB satırı yoktur: geri bildirim düğmesi çizilmez.
+            if (!isTRUE(msg$tarayicidan_geri_yuklendi)) tags$button(
+              id = paste0("like_", msg$id),
+              class = paste(
+                "btn btn-default message-action-btn like-btn",
+                if (is_streaming) "streaming-hidden" else "",
+                if (isTRUE(as.character(msg$db_id) %in% as.character(liked_ids))) "active liked" else ""
+              ),
+              title = "Beğen", `aria-label` = "Beğen",
+              onclick = sprintf("Shiny.setInputValue('like_message', '%s', {priority: 'event'})", msg$id),
+              tags$i(class = "far fa-thumbs-up", `aria-hidden` = "true")
+            ),
+            if (!isTRUE(msg$tarayicidan_geri_yuklendi)) tags$button(
+              id = paste0("dislike_", msg$id),
+              class = paste(
+                "btn btn-default message-action-btn dislike-btn",
+                if (is_streaming) "streaming-hidden" else "",
+                if (isTRUE(as.character(msg$db_id) %in% as.character(disliked_ids))) "active disliked" else ""
+              ),
+              title = "Beğenme", `aria-label` = "Beğenme",
+              onclick = sprintf("Shiny.setInputValue('dislike_message', '%s', {priority: 'event'})", msg$id),
+              tags$i(class = "far fa-thumbs-down", `aria-hidden` = "true")
+            ),
+            tags$button(
+              id = paste0("copy_ai_", msg$id),
+              class = paste("btn btn-default message-action-btn", if(is_streaming) "streaming-hidden" else ""),
+              title = "Kopyala", `aria-label` = "Kopyala",
+              onclick = sprintf("copyRenderedMessageById('%s', this)", msg$id),
+              tags$i(class = "far fa-copy", `aria-hidden` = "true")
+            ),
+            tags$button(
+              id = paste0("regenerate_", msg$id),
+              class = paste("btn btn-default message-action-btn mergen-alternatif-yanit",
+                            if (is_streaming) "streaming-hidden" else ""),
+              title = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
+              `aria-label` = "Kayıtlı istem metninden alternatif yanıt oluştur (dosya ekleri kullanılmaz)",
+              onclick = sprintf("Shiny.setInputValue('regenerate_message', '%s', {priority: 'event'})", msg$id),
+              tags$i(class = "fas fa-arrows-rotate", `aria-hidden` = "true")
+            )
           )
         )
       )
@@ -554,8 +555,8 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
             ),
             tags$button(
               class = "message-action-btn",
-              title = "Copy Text",
-              icon("copy"),
+              title = "Kopyala", `aria-label` = "Kopyala",
+              tags$i(class = "far fa-copy", `aria-hidden` = "true"),
               onclick = sprintf("copyRenderedMessageById('%s', this)", msg$id)
             )
           ),

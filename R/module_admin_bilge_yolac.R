@@ -95,19 +95,19 @@ admin_bilge_yolac_ui <- function(data, ns, create_metric_card, create_info_butto
   tagList(
     div(
       class = "metrics-grid",
-      create_metric_card("Toplam Oturum", format_number(toplam), "layer-group", "blue",
+      create_metric_card("Toplam Oturum", format_number(toplam),
         tooltip = "Kaydedilmiş tüm Bilge Yolaç ajan oturumlarının sayısı."),
-      create_metric_card("Devam Edilebilir", format_number(devam), "rotate-right", "green",
+      create_metric_card("Devam Edilebilir", format_number(devam),
         tooltip = "CLI oturum kimliği bulunan ve devam ettirilebilen oturumlar."),
-      create_metric_card("Arşivlenmiş", format_number(arsiv), "box-archive", "orange",
+      create_metric_card("Arşivlenmiş", format_number(arsiv),
         tooltip = "Kullanıcı tarafından arşivlenen (yumuşak silinen) oturumlar."),
-      create_metric_card("Kullanıcı Sayısı", format_number(kullanici), "users", "purple",
+      create_metric_card("Kullanıcı Sayısı", format_number(kullanici),
         tooltip = "En az bir Bilge Yolaç oturumu olan benzersiz kullanıcı sayısı."),
-      create_metric_card("Toplam Çalıştırma", format_number(toplam_run), "bolt", "cyan",
+      create_metric_card("Toplam Çalıştırma", format_number(toplam_run),
         tooltip = "Tüm oturumlardaki toplam komut çalıştırma sayısı."),
-      create_metric_card("Dosyalı Çalıştırma", format_number(dosyali_run), "file-arrow-down", "teal",
+      create_metric_card("Dosyalı Çalıştırma", format_number(dosyali_run),
         tooltip = "Dosya üreten çalıştırmaların sayısı."),
-      create_metric_card("Ort. Çalıştırma Süresi", ort_sure, "stopwatch", "yellow",
+      create_metric_card("Ort. Çalıştırma Süresi", ort_sure,
         tooltip = "Çalıştırmaların ortalama süresi (saniye).")
     ),
     fluidRow(
@@ -117,7 +117,7 @@ admin_bilge_yolac_ui <- function(data, ns, create_metric_card, create_info_butto
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-area"), " Son 30 Günlük Oturum Eğilimi"),
+            h4(class = "card-title", "Son 30 Günlük Oturum Eğilimi"),
             create_info_button("Son 30 gündeki günlük Bilge Yolaç oturum sayıları.")
           ),
           highcharter::highchartOutput(ns("by_daily_trend_chart"), height = "300px")
@@ -129,10 +129,10 @@ admin_bilge_yolac_ui <- function(data, ns, create_metric_card, create_info_butto
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-pie"), " Durum Dağılımı"),
+            h4(class = "card-title", "Durum Dağılımı"),
             create_info_button("Aktif oturumların duruma göre dağılımı.")
           ),
-          highcharter::highchartOutput(ns("by_status_chart"), height = "300px")
+          uiOutput(ns("by_status_chart"))
         )
       )
     ),
@@ -143,7 +143,7 @@ admin_bilge_yolac_ui <- function(data, ns, create_metric_card, create_info_butto
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("user-group"), " En Aktif Kullanıcılar"),
+            h4(class = "card-title", "En Aktif Kullanıcılar"),
             create_info_button("En çok Bilge Yolaç oturumu olan kullanıcılar.")
           ),
           DT::dataTableOutput(ns("by_top_users_table"))
@@ -155,7 +155,7 @@ admin_bilge_yolac_ui <- function(data, ns, create_metric_card, create_info_butto
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("clock-rotate-left"), " Son Oturumlar"),
+            h4(class = "card-title", "Son Oturumlar"),
             create_info_button("En son etkinlik gösteren Bilge Yolaç oturumları.")
           ),
           DT::dataTableOutput(ns("by_recent_sessions_table"))
@@ -168,7 +168,7 @@ admin_bilge_yolac_ui <- function(data, ns, create_metric_card, create_info_butto
 #' Bilge Yolaç sekmesi grafik ve tablolarını (output) kaydeder.
 admin_bilge_yolac_outputs <- function(output, bilge_yolac_data_fn, turkish_dt_language) {
 
-  output$by_daily_trend_chart <- mergen_renderHighchart({
+  output$by_daily_trend_chart <- admin_renderHighchart({
     data <- bilge_yolac_data_fn()$daily_trend
     if (!is.data.frame(data) || nrow(data) == 0) return(highcharter::highchart())
 
@@ -180,78 +180,39 @@ admin_bilge_yolac_outputs <- function(output, bilge_yolac_data_fn, turkish_dt_la
     })
 
     highcharter::highchart() %>%
-      highcharter::hc_chart(type = "areaspline", backgroundColor = "transparent") %>%
+      highcharter::hc_chart(type = "areaspline") %>%
       highcharter::hc_title(text = NULL) %>%
       highcharter::hc_xAxis(
         categories = data$tarih_label,
-        labels = list(style = list(color = "#999"), rotation = -45)
+        labels = list(rotation = -45)
       ) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Oturum Sayısı", style = list(color = "#999")),
-        labels = list(style = list(color = "#999")), gridLineColor = "#444"
+        title = list(text = "Oturum Sayısı")
       ) %>%
       highcharter::hc_plotOptions(
         areaspline = list(marker = list(enabled = TRUE, radius = 3), lineWidth = 2.5)
       ) %>%
       highcharter::hc_add_series(
-        name = "Oturum", data = chart_data, color = "#22c55e",
-        fillColor = list(
-          linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-          stops = list(list(0, "rgba(34, 197, 94, 0.3)"), list(1, "rgba(34, 197, 94, 0)"))
-        )
+        name = "Oturum", data = chart_data, color = admin_grafik_renk$ana,
+        fillOpacity = 0.12
       ) %>%
       highcharter::hc_tooltip(
-        backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff"),
         formatter = JS("function() { return '<b>' + this.point.tarih + '</b><br/>Oturum: ' + this.y; }")
       ) %>%
       highcharter::hc_legend(enabled = FALSE) %>%
       highcharter::hc_credits(enabled = FALSE)
   })
 
-  output$by_status_chart <- mergen_renderHighchart({
+  # Oturum durumları (oran çubuğu; durumlar sabit sırada kategorik renk alır)
+  output$by_status_chart <- renderUI({
     data <- bilge_yolac_data_fn()$status_dist
-    if (!is.data.frame(data) || nrow(data) == 0) return(highcharter::highchart())
-
-    etiketler <- c(
-      "completed" = "Tamamlandı", "failed" = "Başarısız",
-      "stopped" = "Durduruldu", "active" = "Aktif"
+    if (!is.data.frame(data)) data <- data.frame()
+    admin_oran_cubugu_kod(
+      data$Status, data$cnt,
+      sira = c("completed", "failed", "stopped", "active"),
+      etiketler = c("Tamamlandı", "Başarısız", "Durduruldu", "Aktif"),
+      renkler = admin_grafik_renk$seri[1:4]
     )
-    durum_renkler <- c(
-      "completed" = "#10b981", "failed" = "#ef4444",
-      "stopped" = "#f59e0b", "active" = "#3b82f6"
-    )
-    durum <- as.character(data$Status)
-    ad <- ifelse(
-      durum %in% names(etiketler), etiketler[durum],
-      ifelse(is.na(durum) | durum == "", "Bilinmiyor", durum)
-    )
-    chart_data <- lapply(seq_len(nrow(data)), function(i) {
-      list(
-        name = unname(ad[i]), y = as.numeric(data$cnt[i]),
-        color = ifelse(durum[i] %in% names(durum_renkler), durum_renkler[durum[i]], "#94a3b8")
-      )
-    })
-
-    highcharter::highchart() %>%
-      highcharter::hc_chart(type = "pie", backgroundColor = "transparent") %>%
-      highcharter::hc_title(text = NULL) %>%
-      highcharter::hc_plotOptions(
-        pie = list(
-          innerSize = "60%", borderWidth = 0,
-          dataLabels = list(
-            enabled = TRUE,
-            format = "<b>{point.name}</b>: {point.y}",
-            style = list(color = "#fff", textOutline = "none")
-          )
-        )
-      ) %>%
-      highcharter::hc_add_series(name = "Durum", data = chart_data) %>%
-      highcharter::hc_tooltip(
-        backgroundColor = "#1a1a1a", borderColor = "#333",
-        style = list(color = "#fff"),
-        pointFormat = "<b>{point.y}</b> oturum ({point.percentage:.1f}%)"
-      ) %>%
-      highcharter::hc_credits(enabled = FALSE)
   })
 
   output$by_top_users_table <- DT::renderDataTable({

@@ -651,6 +651,10 @@ testthat::test_that("oturum başka kullanıcıya geçince yeni sahip de karşıl
     {
       shiny::testServer(.ai_expert_wrapper(env = env, ai_expert = ai_expert), {
         session$userData$kimlik_sahibi <- 5L
+        # Açılış kararı henüz çözülmediyse karşılama başlamamalı (fail-closed)
+        session$flushReact()
+        testthat::expect_identical(karsilama, 0L)
+        session$setInputs(startup_mode_screen = list(goster = FALSE))
         session$flushReact()
         testthat::expect_identical(karsilama, 1L)
         # Aynı kullanıcıda kimlik sinyali karşılamayı yinelemez.
@@ -701,6 +705,7 @@ testthat::test_that("kimlik sınırı boşta konuşmayı, kuyruğu ve bayat LLM 
       shiny::testServer(.ai_expert_wrapper(env = env, ai_expert = ai_expert), {
         session$userData$kimlik_sahibi <- 5L
         session$userData$user_first_name <- "Ayşe"
+        session$setInputs(startup_mode_screen = list(goster = FALSE))
         session$flushReact()
         testthat::expect_gte(length(isler), 1L)
         testthat::expect_identical(isler[[1]]$globals$system_prompt, "isim:Ayşe")

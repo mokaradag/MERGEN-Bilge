@@ -408,6 +408,8 @@ parse_claude_code_json_output <- function(ham_cikti, prefer_result_text = FALSE)
 
   # Metin daha önce delta/blok olarak geldiyse result alanını ikinci kez eklememek için bayrak
   metin_zaten_toplandi <- FALSE
+  # Araç turundan sonra gelen yeni iletinin metni ayrı paragrafta başlar.
+  metin_ayraci_bekliyor <- FALSE
 
   # Araç girdisi delta biriktiricisi (stream-json formatı için)
   arac_girdi_tamponlari <- list()
@@ -438,7 +440,10 @@ parse_claude_code_json_output <- function(ham_cikti, prefer_result_text = FALSE)
 
         olay_turu <- olay$type %||% ""
 
-        if (olay_turu == "content_block_start") {
+        if (olay_turu == "message_start") {
+          if (length(metin_parcalari)) metin_ayraci_bekliyor <- TRUE
+
+        } else if (olay_turu == "content_block_start") {
           blok <- olay$content_block
           if (!is.null(blok) && (blok$type %||% "") == "tool_use") {
             arac <- list(
@@ -458,6 +463,10 @@ parse_claude_code_json_output <- function(ham_cikti, prefer_result_text = FALSE)
             if (delta_turu == "text_delta") {
               delta_metin <- delta$text %||% ""
               if (nzchar(delta_metin)) {
+                if (isTRUE(metin_ayraci_bekliyor)) {
+                  delta_metin <- paste0("\n\n", delta_metin)
+                  metin_ayraci_bekliyor <- FALSE
+                }
                 metin_parcalari <- c(metin_parcalari, delta_metin)
                 metin_zaten_toplandi <- TRUE
               }

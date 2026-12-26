@@ -22,6 +22,10 @@ source(
 
 source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
        encoding = "UTF-8", local = .admin_env)
+# Öncelik rampası (admin_ha_priority_colors) üretimdeki helper'dan gelir; diğer
+# helper'lar aşağıda stub'lanır.
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_hata_analizi.R"),
+       encoding = "UTF-8", local = .admin_env)
 source(file.path(resolve_repo_root_for_tests(), "R", "helpers_user_session_identity.R"),
        encoding = "UTF-8", local = .admin_env)
 
@@ -98,7 +102,7 @@ source(file.path(resolve_repo_root_for_tests(), "R", "helpers_user_session_ident
 # UI
 # -----------------------------------------------------------------------------
 
-test_that("adminHataAnaliziUI sayfa başlığını, ikonunu ve dört sekmeyi doğru değerlerle üretir", {
+test_that("adminHataAnaliziUI sayfa başlığını ve simgesiz dört sekmeyi doğru değerlerle üretir", {
   skip_if_not_installed("shiny")
 
   withr::defer(.admin_env$admin_page_layout <- .apl_orig)
@@ -107,10 +111,9 @@ test_that("adminHataAnaliziUI sayfa başlığını, ikonunu ve dört sekmeyi do�
   } else NULL
 
   # admin_page_layout'u argümanları görünür kılacak biçimde stub'la.
-  .admin_env$admin_page_layout <- function(ns, page_title, page_icon, tab_panels) {
+  .admin_env$admin_page_layout <- function(ns, page_title, tab_panels) {
     shiny::tagList(
       shiny::h1(page_title),
-      shiny::tags$div(`data-page-icon` = page_icon),
       tab_panels
     )
   }
@@ -118,7 +121,8 @@ test_that("adminHataAnaliziUI sayfa başlığını, ikonunu ve dört sekmeyi do�
   html <- paste(as.character(.admin_env$adminHataAnaliziUI("ha")), collapse = "\n")
 
   expect_true(grepl("Hata Analizi", html, fixed = TRUE))
-  expect_true(grepl("data-page-icon=\"bug\"", html, fixed = TRUE))
+  # Sade pano: sekme başlıkları simge taşımaz.
+  expect_false(grepl("<i class=", html, fixed = TRUE))
 
   # Sekme değerleri (data-value).
   expect_true(grepl("ha_overview", html, fixed = TRUE))
@@ -137,9 +141,8 @@ test_that("adminHataAnaliziUI sayfa başlığını, ikonunu ve dört sekmeyi do�
 # Server: durum/öncelik etiket + renk eşlemesi
 # -----------------------------------------------------------------------------
 
-test_that("durum pasta grafiği durum kodlarını Türkçe etikete ve renge çevirir, bilinmeyeni korur", {
+test_that("durum oran çubuğu durumları sabit sırada Türkçe etiketler, bilinmeyeni Diğer'de toplar", {
   skip_if_not_installed("shiny")
-  skip_if_not_installed("highcharter")
 
   withr::defer(.admin_env$admin_ha_fetch_data <- .fd_orig)
   .fd_orig <- if (exists("admin_ha_fetch_data", envir = .admin_env, inherits = FALSE)) .admin_env$admin_ha_fetch_data else NULL
@@ -147,22 +150,38 @@ test_that("durum pasta grafiği durum kodlarını Türkçe etikete ve renge çev
 
   shiny::testServer(.admin_env$adminHataAnaliziServer, args = list(id = "ha"), {
     session$userData$user_config <- list(auth_level = "ADMIN")
-    noktalar <- .seri_noktalari(output$ha_durum_pie_chart)
-    isimler <- vapply(noktalar, function(p) p$name, character(1))
-    renkler <- vapply(noktalar, function(p) p$color, character(1))
+    html <- as.character(output$ha_durum_pie_chart$html)
 
-    # acik -> Açık, cozuldu -> Çözüldü çevrilmeli; xyz bilinmeyen olarak korunmalı.
-    expect_true("Açık" %in% isimler)
-    expect_true("Çözüldü" %in% isimler)
-    expect_true("xyz" %in% isimler)
-    # Renk eşlemesi: acik=#f59e0b, cozuldu=#10b981, bilinmeyen=#94a3b8.
-    expect_true("#f59e0b" %in% renkler)
-    expect_true("#10b981" %in% renkler)
-    expect_true("#94a3b8" %in% renkler)
+    expect_true(grepl(
+      'aria-label="Açık 5 (%56), İncelemede 0 (%0), Çözüldü 3 (%33), Kapandı 0 (%0), Reddedildi 0 (%0), Diğer 1 (%11)"',
+      html, fixed = TRUE
+    ))
+    # Durumlar kategorik sırayla renk alır: acik=1, cozuldu=3; bilinmeyen nötr.
+    expect_true(grepl("flex-grow: 5; background: var(--chart-1);", html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 3; background: var(--chart-3);", html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 1; background: var(--chart-other);", html, fixed = TRUE))
   })
 })
 
-test_that("öncelik pasta grafiği öncelik kodlarını Türkçe etikete ve renge çevirir", {
+test_that("öncelik oran çubuğu düşükten kritiğe tek tonlu rampa kullanır", {
+  skip_if_not_installed("shiny")
+
+  withr::defer(.admin_env$admin_ha_fetch_data <- .fd_orig)
+  .fd_orig <- if (exists("admin_ha_fetch_data", envir = .admin_env, inherits = FALSE)) .admin_env$admin_ha_fetch_data else NULL
+  .admin_env$admin_ha_fetch_data <- .ha_full
+
+  shiny::testServer(.admin_env$adminHataAnaliziServer, args = list(id = "ha"), {
+    session$userData$user_config <- list(auth_level = "ADMIN")
+    html <- as.character(output$ha_oncelik_chart$html)
+
+    expect_true(grepl('aria-label="Düşük 2 (%33), Orta 0 (%0), Yüksek 0 (%0), Kritik 4 (%67), Belirtilmedi 0 (%0)"',
+                      html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 2; background: var(--chart-ramp-1);", html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 4; background: var(--chart-ramp-4);", html, fixed = TRUE))
+  })
+})
+
+test_that("kategori çubuğu ve ısı haritası tek tonlu, değer basamaklı hücre renkleri üretir", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
@@ -172,14 +191,21 @@ test_that("öncelik pasta grafiği öncelik kodlarını Türkçe etikete ve reng
 
   shiny::testServer(.admin_env$adminHataAnaliziServer, args = list(id = "ha"), {
     session$userData$user_config <- list(auth_level = "ADMIN")
-    noktalar <- .seri_noktalari(output$ha_oncelik_chart)
-    isimler <- vapply(noktalar, function(p) p$name, character(1))
-    renkler <- vapply(noktalar, function(p) p$color, character(1))
+    kategori <- jsonlite::fromJSON(as.character(output$ha_kategori_treemap_chart), simplifyVector = FALSE)$x$hc_opts
+    expect_identical(kategori$chart$type, "bar")
+    expect_identical(unlist(kategori$xAxis$categories), c("Arayüz / Tasarım", "Çökme / Hata"))
+    expect_identical(kategori$series[[1]]$color, "var(--chart-1)")
 
-    expect_true("Düşük" %in% isimler)
-    expect_true("Kritik" %in% isimler)
-    expect_true("#3b82f6" %in% renkler)  # dusuk
-    expect_true("#ef4444" %in% renkler)  # kritik
+    hucreler <- .seri_noktalari(output$ha_heatmap_chart)
+    # 1/3 en düşük basamak, 3/3 en yüksek basamak.
+    expect_identical(hucreler[[1]]$color, "var(--chart-ramp-2)")
+    expect_identical(hucreler[[2]]$color, "var(--chart-ramp-4)")
+
+    # Saatlik dağılım 24 sütun; boş saat sıfır, tek saatlik veri de çizilir.
+    saatlik <- jsonlite::fromJSON(as.character(output$ha_saatlik_chart), simplifyVector = FALSE)$x$hc_opts
+    expect_identical(saatlik$chart$type, "column")
+    expect_length(saatlik$xAxis$categories, 24L)
+    expect_equal(unlist(saatlik$series[[1]]$data)[1:4], c(1, 2, 3, 0))
   })
 })
 

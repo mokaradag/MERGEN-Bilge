@@ -11,7 +11,6 @@
 
 ### Current best meaningful targets
 - Claude Code frontend handler-density package: inspect `www/js/claude_code.js` for a coherent Shiny handler grouping or lifecycle cleanup boundary; preserve streaming/asset order.
-- Frontend function-density package: `www/js/tool_backgrounds.js` remains high by function count; choose only if inspection finds a real coherent boundary, not a tiny split.
 - Frontend event-density package: `www/js/file_handlers.js` has the highest event-handler concentration; only target it with deterministic lifecycle/handler tests.
 - Validation blocker package: if `full --boot-smoke` still fails on reproducible Shiny destroyed-reactive isolation, reproduce and fix root cause without weakening tests.
 

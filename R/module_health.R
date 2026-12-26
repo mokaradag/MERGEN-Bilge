@@ -93,42 +93,41 @@ healthUI <- function(id) {
       admin_page_layout(
         ns = ns,
         page_title = "Sistem Durumu",
-        page_icon = "heartbeat",
         refresh_btn_id = "refresh_health",
         last_update_id = "last_update_time",
         tabs_id = "health_tabs",
         content_output_id = "health_tab_content",
         tab_panels = list(
           tabPanel(
-            title = tags$span(title = "Genel sistem sağlık özeti", tagList(icon("tachometer-alt"), " Genel Bakış")),
+            title = tags$span(title = "Genel sistem sağlık özeti", "Genel Bakış"),
             value = "overview"
           ),
           tabPanel(
-            title = tags$span(title = "DB ve servis bağlantıları", tagList(icon("plug"), " Bağlantılar")),
+            title = tags$span(title = "DB ve servis bağlantıları", "Bağlantılar"),
             value = "connectivity"
           ),
           tabPanel(
-            title = tags$span(title = "Dosya sistemi ve disk kontrolleri", tagList(icon("folder-open"), " Depolama")),
+            title = tags$span(title = "Dosya sistemi ve disk kontrolleri", "Depolama"),
             value = "storage"
           ),
           tabPanel(
-            title = tags$span(title = "Worker, bellek ve süreç bilgileri", tagList(icon("server"), " Çalışma Zamanı")),
+            title = tags$span(title = "Worker, bellek ve süreç bilgileri", "Çalışma Zamanı"),
             value = "runtime"
           ),
           tabPanel(
-            title = tags$span(title = "Çevrimiçi kullanıcılar ve oturum takibi", tagList(icon("users"), " Çevrimiçi")),
+            title = tags$span(title = "Çevrimiçi kullanıcılar ve oturum takibi", "Çevrimiçi"),
             value = "presence"
           ),
           tabPanel(
-            title = tags$span(title = "SSO, ortam değişkenleri ve şema", tagList(icon("shield-alt"), " Güvenlik & Yapılandırma")),
+            title = tags$span(title = "SSO, ortam değişkenleri ve şema", "Güvenlik & Yapılandırma"),
             value = "security"
           ),
           tabPanel(
-            title = tags$span(title = "Detaylı sağlık kayıtları", tagList(icon("clipboard-list"), " Tanılama")),
+            title = tags$span(title = "Detaylı sağlık kayıtları", "Tanılama"),
             value = "diagnostics"
           ),
           tabPanel(
-            title = tags$span(title = "En son doğrulama kanıt özeti", tagList(icon("clipboard-check"), " Doğrulama Kanıtı")),
+            title = tags$span(title = "En son doğrulama kanıt özeti", "Doğrulama Kanıtı"),
             value = "release"
           )
         )

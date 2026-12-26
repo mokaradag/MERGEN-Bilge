@@ -39,8 +39,9 @@ source(file.path(repo_root_langflow, "R", "helpers_api_model_config.R"),
        encoding = "UTF-8", local = globalenv())
 source(file.path(repo_root_langflow, "R", "helpers_api_model_tool_runtime.R"),
        encoding = "UTF-8", local = globalenv())
-source(file.path(repo_root_langflow, "R", "helpers_langflow_runtime.R"),
-       encoding = "UTF-8", local = globalenv())
+# Langflow yardımcıları yalnızca bu dosya boyunca küresel kalır; sonraki
+# dosyalara sızıp `exists()` kancalarını tetiklemez.
+local_kuresel_kaynak("helpers_langflow_runtime.R")
 
 # Langflow yapılandırılmış örnek config (çoklu süreç akışı; Langflow araçlarında
 # yerel model_id YOKTUR).

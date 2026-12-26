@@ -101,6 +101,14 @@
     var startEl = container.querySelector('[data-history-date-role="start"]');
     var endEl = container.querySelector('[data-history-date-role="end"]');
 
+    // Durağan sayfanın oluşturulma günü yerine oturumun İstanbul günü.
+    if (startEl && endEl && startEl.value === startEl.defaultValue && endEl.value === endEl.defaultValue) {
+      const bugun = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date());
+      const baslangic = new Date(bugun + 'T00:00:00Z');
+      baslangic.setUTCDate(baslangic.getUTCDate() - 30);
+      startEl.value = baslangic.toISOString().slice(0, 10);
+      endEl.value = bugun;
+    }
     enhanceDateInput(startEl);
     enhanceDateInput(endEl);
 

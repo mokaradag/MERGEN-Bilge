@@ -6,6 +6,7 @@
   'use strict';
 
   // Debounce yardımcısı (çift tetiklenmeyi önle)
+  var acan = null;
   var _searchTimeout = null;
   var _lastTerm = '';
 
@@ -15,32 +16,28 @@
 
     var overlay = document.createElement('div');
     overlay.id = 'chat-search-overlay';
-    overlay.className = 'chat-search-overlay';
+    overlay.className = 'chat-search-overlay mb-belirtec-yuzey';
+    // Sade pencere: başlık + kapat, arama alanı, tek satırlık durum ve sonuç satırları.
     overlay.innerHTML =
-      '<div class="chat-search-modal">' +
+      '<div class="chat-search-modal" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="chat-search-title">' +
         '<div class="chat-search-header">' +
-          '<i class="fas fa-search chat-search-icon"></i>' +
-          '<input type="text" class="chat-search-input" placeholder="Söyleşi içeriklerinde ara..." autocomplete="off" />' +
-          '<button class="chat-search-close" title="Kapat (Esc)"><i class="fas fa-times"></i></button>' +
+          '<h2 id="chat-search-title" class="chat-search-title">Söyleşilerde ara</h2>' +
+          '<button type="button" class="chat-search-close" aria-label="Kapat" title="Kapat (Esc)"><i class="fas fa-xmark" aria-hidden="true"></i></button>' +
         '</div>' +
-        '<div class="chat-search-info" style="display:none;">' +
-          '<span><span class="chat-search-count">0</span> sonuç bulundu</span>' +
-          '<span class="chat-search-hint">Söyleşiye gitmek için tıklayın</span>' +
+        '<div class="chat-search-field">' +
+          '<i class="fas fa-magnifying-glass chat-search-icon" aria-hidden="true"></i>' +
+          '<input type="text" class="chat-search-input" placeholder="Söyleşi içeriklerinde ara…" aria-label="Söyleşi içeriklerinde ara" autocomplete="off" />' +
+        '</div>' +
+        '<div class="chat-search-info" style="display:none;" aria-live="polite">' +
+          '<span><span class="chat-search-count">0</span> sonuç</span>' +
+          '<span class="chat-search-hint">Açmak için bir söyleşi seçin</span>' +
         '</div>' +
         '<div class="chat-search-loading">' +
-          '<div class="chat-search-spinner"></div>' +
-          '<p>Aranıyor...</p>' +
+          '<span class="chat-search-spinner" aria-hidden="true"></span>' +
+          '<span>Aranıyor…</span>' +
         '</div>' +
-        '<div class="chat-search-initial">' +
-          '<i class="fas fa-search"></i>' +
-          '<p>Tüm söyleşi içeriklerinde arama yapın</p>' +
-          '<p style="font-size:12px; color:#444;">En az 2 karakter girin</p>' +
-        '</div>' +
-        '<div class="chat-search-empty">' +
-          '<i class="fas fa-inbox"></i>' +
-          '<p>Sonuç bulunamadı</p>' +
-          '<p style="font-size:12px;">Farklı anahtar kelimeler deneyin</p>' +
-        '</div>' +
+        '<p class="chat-search-initial">Kayıtlı söyleşilerinizin tüm içeriğinde arar. En az 2 karakter girin.</p>' +
+        '<p class="chat-search-empty" aria-live="polite">Sonuç bulunamadı. Farklı anahtar kelimeler deneyin.</p>' +
         '<div class="chat-search-results"></div>' +
       '</div>';
 
@@ -63,9 +60,20 @@
       handleSearchInput(term);
     });
 
-    // Enter tuşuyla anında arama
-    searchInput.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') {
+    // Esc pencerenin her yerinden kapatır
+    overlay.addEventListener('keydown', function(e) {
+      if (e.key === 'Tab') {
+        var odaklar = Array.from(overlay.querySelectorAll('button, input, [tabindex="0"]'))
+          .filter(function (d) { return !d.disabled && d.getClientRects().length; });
+        var son = odaklar[odaklar.length - 1];
+        if (e.target.matches('.chat-search-modal') || e.target === (e.shiftKey ? closeBtn : son)) {
+          e.preventDefault();
+          (e.shiftKey ? son : closeBtn).focus();
+        }
+      }
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
         closeSearchModal();
       }
     });
@@ -122,6 +130,8 @@
     var overlay = document.getElementById('chat-search-overlay');
     if (!overlay) return;
 
+    if (overlay.classList.contains('active')) return;
+    acan = document.activeElement;
     overlay.classList.add('active');
     _lastTerm = '';
 
@@ -141,9 +151,7 @@
     input.value = '';
 
     // Arama kutusuna odaklan
-    setTimeout(function() {
-      input.focus();
-    }, 100);
+    input.focus();
   }
 
   // Modal'ı kapat
@@ -151,6 +159,8 @@
     var overlay = document.getElementById('chat-search-overlay');
     if (overlay) {
       overlay.classList.remove('active');
+      if (acan && acan.isConnected) acan.focus();
+      acan = null;
     }
     _lastTerm = '';
     clearTimeout(_searchTimeout);
@@ -159,10 +169,12 @@
   // Metindeki arama terimini vurgula
   function highlightTerm(text, term) {
     if (!text || !term) return escapeHtml(text || '');
-    var escaped = escapeHtml(text);
     var escapedTerm = escapeRegExp(term);
     var regex = new RegExp('(' + escapedTerm + ')', 'gi');
-    return escaped.replace(regex, '<span class="chat-search-highlight">$1</span>');
+    return text.split(regex).map(function(kisim, i) {
+      var metin = escapeHtml(kisim);
+      return i % 2 ? '<span class="chat-search-highlight">' + metin + '</span>' : metin;
+    }).join('');
   }
 
   // HTML özel karakterlerini güvenli hale getir
@@ -170,6 +182,19 @@
     var div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
+  }
+
+  // Önizleme parçasındaki yalnızca eşli Markdown biçim işaretlerini sadeleştirir;
+  // kod/operatör ifadelerini (x**2 vb.) bozmaz.
+  function sadeMetin(str) {
+    const ham = String(str || '');
+    return window.mergenListe ? window.mergenListe.onizleme(ham) : ham;
+  }
+
+  function eslesmeSayisi(metin, terim) {
+    if (!metin || !terim) return 0;
+    var eslesmeler = String(metin).match(new RegExp(escapeRegExp(terim), 'gi'));
+    return eslesmeler ? eslesmeler.length : 0;
   }
 
   // Regex özel karakterlerini güvenli hale getir
@@ -196,6 +221,7 @@
     var items = data.results || [];
     var totalCount = data.count || 0;
 
+    if (results.contains(document.activeElement)) overlay.querySelector('.chat-search-input').focus();
     if (items.length === 0) {
       empty.classList.add('active');
       results.innerHTML = '';
@@ -210,11 +236,11 @@
     // Sonuç kartlarını oluştur
     var html = '';
     items.forEach(function(item) {
-      html += '<div class="chat-search-result-card" data-chat-id="' + escapeHtml(item.chat_id) + '">';
+      html += '<div class="chat-search-result-card" role="button" tabindex="0" data-chat-id="' + escapeHtml(item.chat_id) + '">';
       html += '<div class="chat-search-result-header">';
       html += '<span class="chat-search-result-title">' + escapeHtml(item.chat_title || 'Söyleşi') + '</span>';
       html += '<div class="chat-search-result-meta">';
-      html += '<span class="chat-search-match-badge">' + item.match_count + ' eşleşme</span>';
+      html += '<span class="chat-search-match-badge">' + escapeHtml(String(item.match_count)) + ' eşleşme</span>';
       html += '</div>';
       html += '</div>';
       html += '<div class="chat-search-snippets">';
@@ -229,7 +255,11 @@
           if (snippet.timestamp) {
             html += '<span class="chat-search-snippet-timestamp">' + escapeHtml(snippet.timestamp) + '</span> ';
           }
-          html += highlightTerm(snippet.snippet, term);
+          var ham = String(snippet.snippet || '');
+          var sade = snippet.kod_belirsiz ? ham : sadeMetin(ham);
+          var hamSayi = eslesmeSayisi(ham, term);
+          var sadeSayi = eslesmeSayisi(sade, term);
+          html += highlightTerm(sadeSayi > 0 && sadeSayi === hamSayi ? sade : ham, term);
           html += '</div>';
         });
       }
@@ -242,11 +272,37 @@
 
     // Sonuç kartlarına tıklama olayı ekle
     results.querySelectorAll('.chat-search-result-card').forEach(function(card) {
-      card.addEventListener('click', function() {
+      function sohbetiAc() {
         var chatId = card.getAttribute('data-chat-id');
         if (chatId && typeof Shiny !== 'undefined' && Shiny.setInputValue) {
+          var eskiAcan = acan;
           Shiny.setInputValue('chat_search_load_chat', chatId, { priority: 'event' });
           closeSearchModal();
+          if (window.jQuery) {
+            var zamanAsimi = null;
+            var odakDevret = function() {
+              window.clearTimeout(zamanAsimi);
+              window.jQuery(document).off('shown.bs.tab.chatSearchFocus', odakDevret);
+              var aktif = document.activeElement;
+              var gizli = !aktif || aktif === document.body || aktif === eskiAcan ||
+                (aktif.getClientRects && !aktif.getClientRects().length);
+              if (!gizli) return;
+              var hedef = document.querySelector('#user_input, .tab-pane.active .chat-header [tabindex], .tab-pane.active .chat-header button');
+              if (hedef && hedef.getClientRects && hedef.getClientRects().length) hedef.focus();
+            };
+            window.jQuery(document).one('shown.bs.tab.chatSearchFocus', odakDevret);
+            zamanAsimi = window.setTimeout(function() {
+              window.jQuery(document).off('shown.bs.tab.chatSearchFocus', odakDevret);
+            }, 3000);
+          }
+        }
+      }
+      card.addEventListener('click', sohbetiAc);
+      // Klavyeyle seçim: Enter veya boşluk
+      card.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          sohbetiAc();
         }
       });
     });

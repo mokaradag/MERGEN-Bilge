@@ -150,5 +150,5 @@ fm_format_file_timestamp <- function(path = NULL, fallback_time = Sys.time()) {
     }
   }
 
-  format(ts, "%Y-%m-%d %H:%M")
+  format(ts, "%Y-%m-%d %H:%M:%OS6", tz = "Europe/Istanbul")
 }

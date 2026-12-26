@@ -96,22 +96,6 @@ test_that("UI varlık manifesti dosyaları, sırası ve çevrimdışı sözleşm
 
   asset_env$ui_asset_validate(root = root, check_files = TRUE)
 
-  expect_identical(
-    asset_env$ui_asset_js_groups$threejs,
-    c(
-      "lib/threejs/three.min.js",
-      "lib/threejs/OrbitControls.js",
-      "lib/threejs/CopyShader.js",
-      "lib/threejs/LuminosityHighPassShader.js",
-      "lib/threejs/Pass.js",
-      "lib/threejs/ShaderPass.js",
-      "lib/threejs/EffectComposer.js",
-      "lib/threejs/RenderPass.js",
-      "lib/threejs/UnrealBloomPass.js",
-      "lib/threejs/Lensflare.js"
-    )
-  )
-
   deferred_paths <- asset_env$ui_asset_deferred_js_paths()
 
   expect_true("js/audio_lifecycle_guard.js" %in% deferred_paths)
@@ -120,23 +104,29 @@ test_that("UI varlık manifesti dosyaları, sırası ve çevrimdışı sözleşm
     .ui_asset_contract_position(js_paths, "js/audio_lifecycle_guard.js")
   )
 
-  expect_true("js/claude_code_pixel_chars.js" %in% deferred_paths)
+  # Piksel persona/karşılama varlıkları kaldırıldı; geri gelmemeli.
+  expect_false(any(c("js/claude_code_pixel_chars.js", "js/pixel_sprite_render.js",
+                     "js/bilge_yolac_karsilama.js") %in% js_paths))
+  expect_true("js/claude_code.js" %in% deferred_paths)
+
+  # Deneyim modu ekranı, Ayarlar işaretleme yardımcısından (mode_selection.js)
+  # sonra yüklenir; updateSettingsMode bu yardımcıyı çağırır.
+  expect_true("js/startup_mode_screen.js" %in% deferred_paths)
   expect_lt(
-    .ui_asset_contract_position(js_paths, "js/claude_code_pixel_chars.js"),
-    .ui_asset_contract_position(js_paths, "js/claude_code.js")
+    .ui_asset_contract_position(js_paths, "js/mode_selection.js"),
+    .ui_asset_contract_position(js_paths, "js/startup_mode_screen.js")
   )
   expect_lt(
     .ui_asset_contract_position(js_paths, "js/claude_code.js"),
     .ui_asset_contract_position(js_paths, "js/claude_code_streaming.js")
   )
 
-  expect_true("js/welcome_tooltip_manager.js" %in% asset_env$ui_asset_js_groups$critical)
   expect_lt(
     .ui_asset_contract_position(js_paths, "js/app_core.js"),
-    .ui_asset_contract_position(js_paths, "js/welcome_tooltip_manager.js")
+    .ui_asset_contract_position(js_paths, "js/streaming_markdown_safety.js")
   )
   expect_lt(
-    .ui_asset_contract_position(js_paths, "js/welcome_tooltip_manager.js"),
+    .ui_asset_contract_position(js_paths, "js/streaming_markdown_safety.js"),
     .ui_asset_contract_position(js_paths, "js/streaming_manager.js")
   )
 
@@ -202,13 +192,13 @@ test_that("UI CSS katman/kaskad sıra kuralları manifest düzeyinde doğrulanı
   expect_true("css/theme_tokens.css -> css/theme_light_core.css" %in% rule_keys)
   expect_true("css/theme_light_core.css -> css/theme_light_welcome.css" %in% rule_keys)
   expect_true("css/theme_light_welcome.css -> css/theme_light_chat.css" %in% rule_keys)
-  expect_true("css/theme_light_chat.css -> css/theme_light_modals.css" %in% rule_keys)
-  expect_true("css/theme_light_modals.css -> css/theme_light_bilge_yolac.css" %in% rule_keys)
+  expect_true("css/theme_light_chat.css -> css/theme_light_bilge_yolac.css" %in% rule_keys)
+  # Kaldırılan açık tema pencere katmanı sıra kurallarında yer almaz.
+  expect_false(any(grepl("theme_light_modals", rule_keys, fixed = TRUE)))
   expect_true("css/theme_light_bilge_yolac.css -> css/theme_light_personalization.css" %in% rule_keys)
   expect_true("css/theme_light_personalization.css -> css/theme_light_pages.css" %in% rule_keys)
   expect_true("css/theme_light_pages.css -> css/brand_title.css" %in% rule_keys)
   expect_true("css/theme_light_pages.css -> css/sidebar_user_panel.css" %in% rule_keys)
-  expect_true("css/theme_light_pages.css -> css/tool_backgrounds.css" %in% rule_keys)
   expect_true("css/claude_code.css -> css/claude_code_generated_files.css" %in% rule_keys)
 
   # Her kural gerçek manifest sırasında sağlanır.
@@ -249,7 +239,6 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/theme_light_core.css",
     "css/theme_light_welcome.css",
     "css/theme_light_chat.css",
-    "css/theme_light_modals.css",
     "css/theme_light_bilge_yolac.css",
     "css/theme_light_personalization.css",
     "css/theme_light_pages.css",
@@ -258,33 +247,27 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/components.css",
     "css/brand_title.css",
     "css/sidebar_user_panel.css",
-    "css/tool_backgrounds.css",
     "css/code_highlighting.css",
-    "css/welcome_screen.css",
     "css/datatables.css",
     "css/chat_messages.css",
     "css/chat_input.css",
     "css/date_picker.css",
-    "css/cinematic_intro.css",
-    "css/deep_space_intro.css",
-    "css/mode_selection.css",
-    "css/explore_cinematic.css",
+    # Bilinçli güncelleme: derin uzay girişi ve sinematik mod penceresi
+    # kaldırıldı; yerini tek deneyim modu ekranı stili aldı.
+    "css/startup_mode_screen.css",
     "css/mcp_indicator.css",
     "css/file_manager.css",
-    "css/history_saved_chats.css",
+    "css/liste_sayfalari.css",
     "css/settings_page.css",
     "css/health_dashboard.css",
     "css/disconnect_overlay.css",
     "css/chat_header.css",
     "css/quick_templates.css",
-    "css/custom_buttons.css",
     "css/utilities.css",
     "css/responsive.css",
     "css/accessibility.css",
     "css/layout_overrides.css",
-    "css/pagination_custom.css",
     "css/modals_custom.css",
-    "css/welcome_styles.css",
     "css/empty_state.css",
     "css/animations_extra.css",
     "css/message_actions.css",
@@ -311,14 +294,12 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/admin_destek_analytics.css",
     "css/admin_yanit_analizi.css",
     "css/admin_documentation.css",
-    "css/explore_character_step.css",
     "css/surum_bilgilendirme.css",
     # Bilinçli güncelleme: Ortak Oturumlar (işbirlikçi çalışma odaları) stilleri.
     # Oda odaklı stiller (seçici/avatar/baloncuk) ve Bilge Yolaç çalışma alanı
     # paneli stilleri AYRI dosyalarda (frontend ratchet tek dosya satır bütçesi);
     # ortak_oturumlar.css hemen ardından yüklenirler.
     "css/ortak_oturumlar.css",
-    "css/ortak_oturumlar_light.css",
     "css/ortak_oturumlar_room.css",
     "css/ortak_oturumlar_bilge_yolac.css",
     "css/sso_auth.css",
@@ -327,8 +308,9 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "css/claude_code_streaming.css",
     "css/claude_code_plugins.css",
     # Bilinçli güncelleme: Bilge Yolaç Oturumları sayfası stilleri eklendi.
-    "css/claude_code_sessions.css",
-    "css/bilge_yolac_welcome.css"
+    "css/claude_code_sessions.css"
+    # Bilinçli güncelleme: bilge_yolac_welcome.css, Bilge Yolaç karşılama
+    # animasyonuyla birlikte kaldırıldı (sade karşılama claude_code.css'te).
   )
 
   expected_deferred_js <- c(
@@ -336,10 +318,9 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "js/file_handlers.js",
     "js/chart_renderer.js",
     "js/table_scroll_handler.js",
+    "js/liste_tablo.js",
     "js/history_date_range.js",
     "js/codemirror-manager.js",
-    "js/cinematic_video.js",
-    "js/character_typing.js",
     "js/tts_visualizer.js",
     "js/music_manager.js",
     "js/audio_lifecycle_guard.js",
@@ -347,28 +328,20 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     # PCM akış oynatıcısı) tüketicilerinden (tts_manager/ai_expert_*) önce.
     "js/speech_controller.js",
     "js/stt_client.js",
-    "js/intro_animation.js",
-    "js/neural_welcome.js",
-    "js/welcome_video_player.js",
-    "js/welcome_neural_modern.js",
-    "js/welcome_greeting.js",
-    "js/welcome_greeting_personal.js",
     "js/tts_manager.js",
     "js/character_manager.js",
     "js/shortcuts_manager.js",
     "js/feedback_modal.js",
     "js/api_key_choice_modal.js",
     "js/image_tools.js",
-    "js/image_gallery.js",
     "js/summarization_tools.js",
     "js/process_tools.js",
     "js/chat_search_modal.js",
-    "js/deep_space_intro_earth_shader.js",
-    "js/deep_space_intro_solar.js",
-    "js/deep_space_intro_lifecycle.js",
-    "js/deep_space_intro.js",
     "js/mode_selection.js",
-    "js/explore_cinematic.js",
+    # Bilinçli güncelleme: derin uzay, sinematik mod, persona videosu ve açılış
+    # müziği betikleri kaldırıldı; ilk açılış deneyim modu ekranı eklendi.
+    "js/startup_mode_screen.js",
+    "js/settings_bolumler.js",
     "js/settings_tools.js",
     "js/settings_model_info.js",
     "js/analysis_tools.js",
@@ -381,17 +354,9 @@ test_that("UI sayfa ve deferred manifest bölümleme sırası birebir korunur", 
     "js/destek_yardim_chatbot.js",
     "js/health_dashboard.js",
     "js/admin_documentation.js",
-    "js/space_intro_music.js",
-    "js/explore_character_video.js",
-    "js/explore_character_step.js",
     "js/surum_bilgilendirme.js",
-    "js/claude_code_pixel_chars.js",
-    # Bilinçli güncelleme: ortak piksel çizim yardımcısı (açık/koyu temaya
-    # duyarlı kontur) persona verisinden SONRA, tüketicilerden ÖNCE yüklenir.
-    "js/pixel_sprite_render.js",
-    # Bilinçli güncelleme: retro (8-bit) Çalışma Alanı karşılama sahnesi;
-    # piksel persona verisinden SONRA yüklenir.
-    "js/bilge_yolac_karsilama.js",
+    # Bilinçli güncelleme: piksel persona animasyonu ve retro karşılama
+    # sahnesi kaldırıldı; Bilge Yolaç grubu claude_code.js ile başlar.
     "js/claude_code.js",
     "js/claude_code_streaming.js",
     "js/claude_code_plugins.js",

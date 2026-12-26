@@ -92,7 +92,7 @@ $(document).ready(function() {
     // sunucu bu arada etiketi değiştirdiyse (ör. durdurma modundan çıkış)
     // sunucunun değeri korunur.
     if (!durdurModu && dugmeOnceki) {
-      if (ikon && ikon.className === 'fa-solid fa-spinner fa-spin') ikon.className = 'fa-solid fa-paper-plane';
+      if (ikon && ikon.className === 'fa-solid fa-spinner fa-spin') ikon.className = 'fa-solid fa-arrow-up';
       if (btn.getAttribute('title') === 'Gönderiliyor…') {
         if (dugmeOnceki.title === null) btn.removeAttribute('title'); else btn.setAttribute('title', dugmeOnceki.title);
       }
@@ -122,17 +122,18 @@ $(document).ready(function() {
         if (el.classList.contains('message-actions')) el.remove(); else el.removeAttribute('id');
       }
     } else {
-      const yeni = function(sinif, ebeveyn) {
-        const el = document.createElement(sinif === 'fas fa-user' ? 'i' : 'div');
+      const yeni = function(sinif, ebeveyn, etiket) {
+        const el = document.createElement(etiket || 'div');
         el.className = sinif;
         if (ebeveyn) ebeveyn.appendChild(el);
         return el;
       };
       baslik = yeni('message-header');
-      const avatar = yeni('user-avatar gradient-user', baslik);
-      avatar.style.width = '40px';
-      avatar.style.height = '40px';
-      yeni('fas fa-user', avatar);
+      // İlk istemde sunucu balonu yoktur: baş harfler kenar çubuğundan alınır.
+      const avatar = yeni('user-avatar', baslik);
+      avatar.setAttribute('aria-hidden', 'true');
+      const basHarf = document.querySelector('.mb-sidebar-user-avatar-fallback');
+      yeni('user-avatar-initials', avatar, 'span').textContent = basHarf ? basHarf.textContent : '';
       const bilgi = yeni('message-info', baslik);
       const ad = document.querySelector('.mb-sidebar-user-name');
       yeni('message-author', bilgi).textContent = ad ? (ad.getAttribute('title') || ad.textContent || '') : '';

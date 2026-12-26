@@ -52,28 +52,21 @@ test_that("seçim modalı yardımcısı manifestte module_api_key.R'den önce y�
   expect_lt(helper_pos, module_pos)
 })
 
-test_that("seçim modalı yardımcısı yeni R/CSS/JS/varlık dosyaları repoda mevcut", {
+test_that("seçim modalı yardımcısı R/CSS/JS dosyaları repoda mevcut, dekor varlık klasörü yok", {
   root <- .akc_repo_root()
 
-  # Not: backdrop.mp4 BİLİNÇLİ olarak repoda yoktur (opsiyonel, internetsiz
-  # ortamda yerel kopyalanır). Eksikliği bir hata değildir; poster + gradyan
-  # geri düşüşü çalışır.
 	expected <- c(
 	  "R/helpers_api_key_password_toggle.R",
 	  "R/module_api_key_choice_modal.R",
 	  "www/css/api_key_choice_modal.css",
 	  "www/css/api_key_password_toggle.css",
-	  "www/js/api_key_choice_modal.js",
-	  "www/assets/api-key-choice/mesh-background.svg",
-	  "www/assets/api-key-choice/security-orbit.svg",
-	  "www/assets/api-key-choice/personal-key.svg",
-	  "www/assets/api-key-choice/corporate-key.svg",
-	  "www/assets/api-key-choice/backdrop-poster.svg",
-	  "www/assets/api-key-choice/README.md"
+	  "www/js/api_key_choice_modal.js"
 	)
 
   missing <- expected[!file.exists(file.path(root, expected))]
   expect_equal(missing, character(0))
+  # Dekoratif video/poster/SVG katmanları kaldırıldı; klasör geri gelmemeli.
+  expect_false(dir.exists(file.path(root, "www", "assets", "api-key-choice")))
 })
 
 test_that("seçim modalı yardımcısı Sys.info kullanıcısına fallback yapmaz", {
@@ -126,7 +119,7 @@ test_that("seçim modalı iki yollu/tek yollu mantığı, input id'leri ve donts
     sep = "\n"
   )
 
-  # Mevcut kaydet/temizle observer'larının bağlanabilmesi için aynı input id'leri.
+  # Mevcut kaydet observer'ının bağlanabilmesi için aynı input id'leri.
   expect_true(grepl("api_key_plain_input", helper_text, fixed = TRUE))
   expect_true(grepl("tags$form", helper_text, fixed = TRUE))
   expect_true(grepl("data-akc-password-form", helper_text, fixed = TRUE))
@@ -138,16 +131,23 @@ test_that("seçim modalı iki yollu/tek yollu mantığı, input id'leri ve donts
   expect_true(grepl("autocomplete = \"username\"", helper_text, fixed = TRUE))
   expect_true(grepl("hidden = \"hidden\"", helper_text, fixed = TRUE))
   expect_true(grepl("api_key_save_btn", helper_text, fixed = TRUE))
-  expect_true(grepl("api_key_clear_btn", helper_text, fixed = TRUE))
+  # Temizle düğmesi ve sunucu işleyicisi kaldırıldı; hayalet kimlik kalmaz.
+  expect_false(grepl("api_key_clear_btn", helper_text, fixed = TRUE))
+  expect_false(grepl("api_key_clear_btn", .akc_text("R/module_api_key.R"), fixed = TRUE))
   # Varsayılan kurum anahtarı yolu için ayrı eylem.
   expect_true(grepl("api_key_use_default_btn", helper_text, fixed = TRUE))
   # default_available bayrağına göre dallanma korunur.
   expect_true(grepl("default_available", helper_text, fixed = TRUE))
-  # "Bu ekranı bir daha gösterme" kutusu (yalnızca varsayılan anahtar varken).
+  # "Bir daha sorma" kutusu (yalnızca varsayılan anahtar varken).
   expect_true(grepl("akc-dontshow", helper_text, fixed = TRUE))
-  # Anahtar giriş alanı her zaman görünür olmalı (JS'e bağlı aç/kapa yok);
-  # kullanıcı anahtarını doğrudan girip kaydedebilmeli.
+  # Anahtar alanı JS'e bağlı aç/kapa taşımaz; kişisel satır seçilince yalnız
+  # CSS kardeş seçicisiyle açılır, böylece betik gecikse de kullanılabilir.
   expect_false(grepl("akc-reveal", helper_text, fixed = TRUE))
+  css_text <- .akc_text("www/css/api_key_choice_modal.css")
+  expect_true(grepl(".akc-secim--kisisel:checked ~ .akc-liste .akc-key-entry", css_text, fixed = TRUE))
+  # Seçili olmayan yolun "Devam" düğmesi ve kişisel yolda "Bir daha sorma" gizlenir.
+  expect_true(grepl(".akc-secim--kurum:checked ~ .akc-foot .akc-devam--kisisel", css_text, fixed = TRUE))
+  expect_true(grepl(".akc-secim--kisisel:checked ~ .akc-foot .akc-dontshow", css_text, fixed = TRUE))
 })
 
 test_that("onboarding kararı istemci bastırma bayrağı için tolerans penceresi kullanır", {
@@ -158,7 +158,7 @@ test_that("onboarding kararı istemci bastırma bayrağı için tolerans pencere
   expect_true(grepl("api_key_decision_start", module_text, fixed = TRUE))
 })
 
-test_that("modal merkezleme, sayfa bulanıklığı ve animasyonlar CSS ile çalışır", {
+test_that("modal merkezleme, sayfa bulanıklığı ve giriş hareketi CSS ile çalışır", {
   css_text <- .akc_text("www/css/api_key_choice_modal.css")
   # Dikey + yatay ortalama (Bootstrap 3 uyumlu, JS'siz).
   expect_true(grepl("vertical-align: middle", css_text, fixed = TRUE))
@@ -169,32 +169,65 @@ test_that("modal merkezleme, sayfa bulanıklığı ve animasyonlar CSS ile çal�
   expect_true(grepl("margin: 0", css_text, fixed = TRUE))
   # Sayfa (modal arkası) bulanıklığı CSS ile.
   expect_true(grepl("backdrop-filter: blur", css_text, fixed = TRUE))
-  # Giriş animasyonları mevcut.
+  # Giriş hareketi yalnız azaltılmış hareket tercihi yokken çalışır.
   expect_true(grepl("@keyframes akcCardIn", css_text, fixed = TRUE))
+  expect_true(grepl("@media (prefers-reduced-motion: no-preference)", css_text, fixed = TRUE))
 })
 
-test_that("seçim modalı yatay kaydırma taşmasını ve video karartmasını dengeler", {
+test_that("seçim modalı yatay kaydırma taşmasını önler", {
   css_text <- .akc_text("www/css/api_key_choice_modal.css")
 
   expect_true(grepl("overflow-x: hidden", css_text, fixed = TRUE))
   expect_true(grepl("scrollbar-gutter: stable", css_text, fixed = TRUE))
-  expect_true(grepl("--akc-video-opacity: 0.68", css_text, fixed = TRUE))
-  expect_true(grepl("--akc-video-opacity: 0.36", css_text, fixed = TRUE))
 })
 
-test_that("seçim modalı koyu temada düşük kontrastlı gri madde metinlerini güçlendirir", {
+test_that("seçim modalı satır açıklamalarını iki temada kontrast güvenli belirteçle boyar", {
+  css_text <- .akc_text("www/css/api_key_choice_modal.css")
+  dikkat <- regmatches(
+    css_text,
+    regexpr("\\.api-key-choice-modal-root \\.akc-slogan \\{[^}]*\\}", css_text, perl = TRUE)
+  )
+
+  expect_length(dikkat, 1L)
+  expect_true(grepl("color: var(--color-text-soft)", dikkat, fixed = TRUE))
+  # Yerel sabit renk paleti yok; renkler tema belirteçlerinden gelir.
+  expect_false(grepl("--akc-", css_text, fixed = TRUE))
+  expect_false(grepl("#[0-9a-fA-F]{3,6}\\b", css_text, perl = TRUE))
+})
+
+test_that("seçim modalı dekoratif video, poster veya arka plan katmanı taşımaz", {
+  helper_text <- .akc_text("R/module_api_key_choice_modal.R")
   css_text <- .akc_text("www/css/api_key_choice_modal.css")
 
-  expect_true(grepl("--akc-con-text: #d7deec", css_text, fixed = TRUE))
-  expect_true(grepl("color: var(--akc-con-text)", css_text, fixed = TRUE))
-  expect_true(grepl("--akc-con-text: #5b6577", css_text, fixed = TRUE))
+  expect_false(grepl("tags$video", helper_text, fixed = TRUE))
+  expect_false(grepl("assets/api-key-choice", helper_text, fixed = TRUE))
+  expect_false(grepl("assets/api-key-choice", css_text, fixed = TRUE))
+  for (sinif in c("akc-video", "akc-aurora", "akc-scrim", "akc-card-glow", "akc-ribbon", "akc-emblem")) {
+    expect_false(grepl(sinif, helper_text, fixed = TRUE), info = sinif)
+    expect_false(grepl(sinif, css_text, fixed = TRUE), info = sinif)
+  }
+  # Başlıkta paylaşılan marka işareti kullanılır.
+  expect_true(grepl("mb_brand_mark_svg()", helper_text, fixed = TRUE))
 })
 
-test_that("seçim modalı yerel arka plan videosu/posteri kullanır (uzak değil)", {
-  helper_text <- .akc_text("R/module_api_key_choice_modal.R")
+test_that("ilk açılış kurulum adımı lacivert sahneyi paylaşır ve yalnız onboarding penceresinde açılır", {
+  js_text <- .akc_text("www/js/api_key_choice_modal.js")
+  css_text <- .akc_text("www/css/api_key_choice_modal.css")
+  mod_css <- .akc_text("www/css/startup_mode_screen.css")
 
-  expect_true(grepl("assets/api-key-choice/backdrop.mp4", helper_text, fixed = TRUE))
-  expect_true(grepl("assets/api-key-choice/backdrop-poster.svg", helper_text, fixed = TRUE))
+  # Ayarlar'dan açılan pencere kurulum adımına dönüşmez.
+  expect_true(grepl("root.getAttribute(\"data-akc-onboarding\") !== \"1\"", js_text, fixed = TRUE))
+  expect_true(grepl("root.classList.add(\"akc-kurulum\", \"mb-lacivert-yuzey\")", js_text, fixed = TRUE))
+  # Adım sayacı metin düğümleriyle yazılır (innerHTML yok).
+  kurulum_govdesi <- regmatches(js_text, regexpr("function kurulumHazirla\\(root\\) \\{[\\s\\S]*?\\n  \\}\\n", js_text, perl = TRUE))
+  expect_length(kurulum_govdesi, 1L)
+  expect_false(grepl("innerHTML", kurulum_govdesi, fixed = TRUE))
+  expect_true(grepl("textContent", kurulum_govdesi, fixed = TRUE))
+  # Boş kişisel anahtarla "Devam/Kaydet" pasiftir.
+  expect_true(grepl("devam.disabled = !alan.value.trim()", js_text, fixed = TRUE))
+  # Sahne belirteçleri mod ekranıyla ortak sınıftan gelir.
+  expect_true(grepl(".mb-lacivert-yuzey {", mod_css, fixed = TRUE))
+  expect_true(grepl("var(--mbm-zemin)", css_text, fixed = TRUE))
 })
 
 test_that("module_api_key.R seçim modalını çağırır ve bastırma bayrağını okur", {
@@ -217,7 +250,7 @@ test_that("Yapılandırma onboarding anahtarı geç yükleme ve Shiny input senk
   expect_true(grepl("function syncSettingsToggleSoon", js_text, fixed = TRUE))
   expect_true(grepl("DOMContentLoaded", js_text, fixed = TRUE))
   expect_true(grepl(
-    "document.addEventListener(\"shiny:connected\", syncSettingsToggleSoon)",
+    "window.jQuery(document).on(\"shiny:connected.mergenApiKeyChoice\", syncSettingsToggleSoon)",
     js_text,
     fixed = TRUE
   ))
@@ -248,23 +281,6 @@ test_that("seçim modalı varlıkları yereldir (CDN/uzak kaynak yok)", {
     expect_false(
       grepl("//cdn", text, fixed = TRUE),
       info = paste("CDN referansı bulundu:", rel)
-    )
-  }
-
-  # SVG'lerde yalnızca SVG namespace URL'sine izin verilir.
-  svg_files <- c(
-    "www/assets/api-key-choice/mesh-background.svg",
-    "www/assets/api-key-choice/security-orbit.svg",
-    "www/assets/api-key-choice/personal-key.svg",
-    "www/assets/api-key-choice/corporate-key.svg",
-    "www/assets/api-key-choice/backdrop-poster.svg"
-  )
-
-  for (rel in svg_files) {
-    stripped <- gsub("http://www\\.w3\\.org/2000/svg", "", .akc_text(rel), perl = TRUE)
-    expect_false(
-      grepl("https?://", stripped, perl = TRUE),
-      info = paste("SVG içinde beklenmedik uzak URL:", rel)
     )
   }
 })

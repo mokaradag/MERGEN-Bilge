@@ -321,43 +321,31 @@ admin_yanit_overview_ui <- function(data, ns) {
       admin_create_metric_card(
         "Toplam Geri Bildirim",
         admin_format_number(toplam),
-        "comments",
-        "blue",
         tooltip = "Kullanıcıların yapay zekâ yanıtlarına verdikleri toplam geri bildirim sayısı."
       ),
       admin_create_metric_card(
         "Beğeni Oranı",
         begeni_oran,
-        "thumbs-up",
-        "green",
         tooltip = "Toplam geri bildirimlerin içinde beğeni oranı."
       ),
       admin_create_metric_card(
         "Beğeni",
         admin_format_number(begeni_cnt),
-        "heart",
-        "green",
         tooltip = "Toplam beğeni sayısı."
       ),
       admin_create_metric_card(
         "Beğenmeme",
         admin_format_number(begenmeme_cnt),
-        "thumbs-down",
-        "red",
         tooltip = "Toplam beğenmeme sayısı."
       ),
       admin_create_metric_card(
         "Bugün Gelen",
         admin_format_number(bugun_toplam),
-        "calendar-day",
-        "orange",
         tooltip = "Bugün alınan geri bildirim sayısı."
       ),
       admin_create_metric_card(
         "Yorum İçeren",
         yorum_oran,
-        "comment",
-        "purple",
         tooltip = "Metin yorumu içeren geri bildirim oranı."
       )
     ),
@@ -368,7 +356,7 @@ admin_yanit_overview_ui <- function(data, ns) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-area"), " Günlük Geri Bildirim Eğilimi (30 Gün)"),
+            h4(class = "card-title", "Günlük Geri Bildirim Eğilimi (30 Gün)"),
             admin_create_info_button("Son 30 gündeki günlük beğeni ve beğenmeme sayıları.")
           ),
           highcharter::highchartOutput(ns("ya_gunluk_trend_chart"), height = "320px")
@@ -380,10 +368,10 @@ admin_yanit_overview_ui <- function(data, ns) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-pie"), " Beğeni / Beğenmeme Dağılımı"),
+            h4(class = "card-title", "Beğeni / Beğenmeme Dağılımı"),
             admin_create_info_button("Tüm geri bildirimlerin beğeni ve beğenmeme olarak dağılımı.")
           ),
-          highcharter::highchartOutput(ns("ya_tip_pie_chart"), height = "320px")
+          uiOutput(ns("ya_tip_pie_chart"))
         )
       )
     ),
@@ -394,7 +382,7 @@ admin_yanit_overview_ui <- function(data, ns) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("ruler-combined"), " Yanıt Uzunluğuna Göre Beğeni"),
+            h4(class = "card-title", "Yanıt Uzunluğuna Göre Beğeni"),
             admin_create_info_button("Yapay zekâ yanıt uzunluğu ile beğeni/beğenmeme ilişkisi.")
           ),
           highcharter::highchartOutput(ns("ya_uzunluk_chart"), height = "320px")
@@ -406,7 +394,7 @@ admin_yanit_overview_ui <- function(data, ns) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("stopwatch"), " Yanıt Süresine Göre Beğeni"),
+            h4(class = "card-title", "Yanıt Süresine Göre Beğeni"),
             admin_create_info_button("Yanıt süresi ile kullanıcı memnuniyeti arasındaki ilişki.")
           ),
           highcharter::highchartOutput(ns("ya_sure_chart"), height = "320px")
@@ -425,7 +413,7 @@ admin_yanit_model_ui <- function(ns) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("robot"), " Model Bazlı Beğeni Performansı"),
+            h4(class = "card-title", "Model Bazlı Beğeni Performansı"),
             admin_create_info_button("Her modelin beğeni ve beğenmeme dağılımı. Oranlar, modelin kullanıcı memnuniyetini gösterir.")
           ),
           highcharter::highchartOutput(ns("ya_model_bar_chart"), height = "400px")
@@ -441,7 +429,7 @@ admin_yanit_model_ui <- function(ns) {
           style = "min-height: 460px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-line"), " Haftalık Beğeni Oranı Eğilimi"),
+            h4(class = "card-title", "Haftalık Beğeni Oranı Eğilimi"),
             admin_create_info_button("Son 12 haftadaki beğeni oranı değişimi (beğeni / toplam × 100).")
           ),
           highcharter::highchartOutput(ns("ya_haftalik_oran_chart"), height = "380px")
@@ -454,7 +442,7 @@ admin_yanit_model_ui <- function(ns) {
           style = "min-height: 460px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("table"), " Model Karşılaştırma Tablosu"),
+            h4(class = "card-title", "Model Karşılaştırma Tablosu"),
             admin_create_info_button("Modellerin detaylı performans karşılaştırması: toplam yanıt, beğeni oranı ve ortalama yanıt süresi.")
           ),
           div(
@@ -472,24 +460,12 @@ admin_yanit_etiket_ui <- function(ns) {
   tagList(
     fluidRow(
       column(
-        width = 6,
+        width = 12,
         div(
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("sitemap"), " Etiket Dağılımı (Ağaç Haritası)"),
-            admin_create_info_button("Kullanıcıların geri bildirimde seçtiği etiketlerin görsel dağılımı.")
-          ),
-          highcharter::highchartOutput(ns("ya_etiket_treemap_chart"), height = "380px")
-        )
-      ),
-      column(
-        width = 6,
-        div(
-          class = "analytics-card",
-          div(
-            class = "card-title-row",
-            h4(class = "card-title", icon("balance-scale"), " Etiket Bazlı Beğeni / Beğenmeme"),
+            h4(class = "card-title", "Etiket Bazlı Beğeni / Beğenmeme"),
             admin_create_info_button("Her etiketin beğeni ve beğenmeme olarak dağılımı. Hangi konuların daha çok beğenildiğini veya eleştirildiğini gösterir.")
           ),
           highcharter::highchartOutput(ns("ya_etiket_diverging_chart"), height = "380px")
@@ -503,7 +479,7 @@ admin_yanit_etiket_ui <- function(ns) {
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("comment-dots"), " Son Kullanıcı Yorumları"),
+            h4(class = "card-title", "Son Kullanıcı Yorumları"),
             admin_create_info_button("Kullanıcıların bıraktığı son metin yorumları. Yanıt önizlemesi ve geri bildirim tipi ile birlikte gösterilir.")
           ),
           div(class = "table-container", DT::DTOutput(ns("ya_yorum_tablo")))
@@ -517,26 +493,12 @@ admin_yanit_zaman_ui <- function(ns) {
   tagList(
     fluidRow(
       column(
-        width = 12,
-        div(
-          class = "analytics-card",
-          div(
-            class = "card-title-row",
-            h4(class = "card-title", icon("th"), " Saat × Gün Isı Haritası"),
-            admin_create_info_button("Haftanın günleri ve günün saatlerine göre geri bildirim yoğunluğu.")
-          ),
-          highcharter::highchartOutput(ns("ya_saat_gun_heatmap"), height = "350px")
-        )
-      )
-    ),
-    fluidRow(
-      column(
         width = 6,
         div(
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("clock"), " Saatlere Göre Geri Bildirim"),
+            h4(class = "card-title", "Saatlere Göre Geri Bildirim"),
             admin_create_info_button("Günün hangi saatlerinde daha fazla geri bildirim verildiği.")
           ),
           highcharter::highchartOutput(ns("ya_saatlik_chart"), height = "320px")
@@ -549,7 +511,7 @@ admin_yanit_zaman_ui <- function(ns) {
           style = "min-height: 400px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("users"), " Kullanıcı Bazlı Geri Bildirim"),
+            h4(class = "card-title", "Kullanıcı Bazlı Geri Bildirim"),
             admin_create_info_button("En çok geri bildirim veren kullanıcılar ve beğeni oranları.")
           ),
           div(

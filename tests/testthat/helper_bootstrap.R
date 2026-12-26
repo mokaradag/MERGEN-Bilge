@@ -166,6 +166,7 @@ source(file.path(repo_root_for_tests, "R", "helpers_db_chat_mutations.R"), encod
 source(file.path(repo_root_for_tests, "R", "helpers_db_chat_revisions.R"), encoding = "UTF-8", local = .test_global)
 source(file.path(repo_root_for_tests, "R", "helpers_database.R"), encoding = "UTF-8", local = .test_global)
 source(file.path(repo_root_for_tests, "R", "utils_file_index.R"), encoding = "UTF-8", local = .test_global)
+source(file.path(repo_root_for_tests, "R", "helpers_liste_sayfasi_ui.R"), encoding = "UTF-8", local = .test_global)
 source(file.path(repo_root_for_tests, "R", "helpers_file_manager_policy.R"), encoding = "UTF-8", local = .test_global)
 source(file.path(repo_root_for_tests, "R", "helpers_file_manager_context_policy.R"), encoding = "UTF-8", local = .test_global)
 source(file.path(repo_root_for_tests, "R", "helpers_file_manager_table.R"), encoding = "UTF-8", local = .test_global)
@@ -177,3 +178,9 @@ source(file.path(repo_root_for_tests, "R", "helpers_file_manager_artifact_recove
 source(file.path(repo_root_for_tests, "R", "helpers_file_manager_delete_runtime.R"), encoding = "UTF-8", local = .test_global)
 source(file.path(repo_root_for_tests, "R", "helpers_claude_code_session_context.R"), encoding = "UTF-8", local = .test_global)
 source(file.path(repo_root_for_tests, "R", "helpers_claude_code_dir_ui.R"), encoding = "UTF-8", local = .test_global)
+# Yalnız hazırlığı sınayan izole ortama gerçek dizin kilidini yükle.
+yukle_calisma_alani_kilidi <- function(env) {
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_codex_runtime_lock.R"),
+         encoding = "UTF-8", local = env)
+  env$.cc_codex_guard_check <- function(guard) if (is.function(guard)) guard()
+}

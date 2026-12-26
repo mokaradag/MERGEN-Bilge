@@ -86,14 +86,16 @@
   "www/css/theme_light_core.css",
   "www/css/theme_light_welcome.css",
   "www/css/theme_light_chat.css",
-  "www/css/theme_light_modals.css",
   "www/css/theme_light_bilge_yolac.css",
   "www/css/theme_light_personalization.css",
   "www/css/theme_light_pages.css"
 )
 
 # Kaldırılan eski patch-zinciri dosyaları: geri getirilemez (tombstone).
+# Açılır pencereler iki temada components.css kabuğundan çizildiği için
+# kaldırılan pencere alan dosyası da bu listededir.
 .theme_light_tombstoned_files <- c(
+  "www/css/theme_light_modals.css",
   "www/css/theme_light.css",
   "www/css/theme_light_extras.css",
   "www/css/theme_light_refinements.css",
@@ -107,12 +109,7 @@
 # Bilinçli tema-bağımsız (her iki temada geçerli) seçici aileleri.
 # Bunlar dışında her tema kuralı html[data-theme="light"] kapsamında olmalı.
 .theme_light_unscoped_allowlist_patterns <- c(
-  "^\\.highcharts-grid-line",
-  "^\\.stt-modal(-header)? \\.modal-title",
-  "^\\.(month-group|gallery-month-group|saved-chats-month-group|image-gallery-month-group)",
-  "^\\.(saved-chats-month-count|month-count-badge)",
-  "^\\.modern-welcome-bg-grid",
-  "^\\.modern-welcome-action-btn"
+  "^\\.highcharts-grid-line"
 )
 
 .theme_light_selector_is_allowed_unscoped <- function(selector) {
@@ -182,7 +179,6 @@ test_that("UI varlık manifesti tema alan dosyalarını doğru sırayla yükler"
   pos_core <- position_of('"css/theme_light_core.css"')
   pos_welcome <- position_of('"css/theme_light_welcome.css"')
   pos_chat <- position_of('"css/theme_light_chat.css"')
-  pos_modals <- position_of('"css/theme_light_modals.css"')
   pos_bilge <- position_of('"css/theme_light_bilge_yolac.css"')
   pos_personal <- position_of('"css/theme_light_personalization.css"')
   pos_pages <- position_of('"css/theme_light_pages.css"')
@@ -193,7 +189,6 @@ test_that("UI varlık manifesti tema alan dosyalarını doğru sırayla yükler"
     list(name = "theme_light_core", v = pos_core),
     list(name = "theme_light_welcome", v = pos_welcome),
     list(name = "theme_light_chat", v = pos_chat),
-    list(name = "theme_light_modals", v = pos_modals),
     list(name = "theme_light_bilge_yolac", v = pos_bilge),
     list(name = "theme_light_personalization", v = pos_personal),
     list(name = "theme_light_pages", v = pos_pages)
@@ -210,10 +205,8 @@ test_that("UI varlık manifesti tema alan dosyalarını doğru sırayla yükler"
               info = "core welcome'dan önce yüklenmeli.")
   expect_true(pos_welcome < pos_chat,
               info = "welcome chat'ten önce yüklenmeli.")
-  expect_true(pos_chat < pos_modals,
-              info = "chat modals'tan önce yüklenmeli.")
-  expect_true(pos_modals < pos_bilge,
-              info = "modals bilge_yolac'tan önce yüklenmeli.")
+  expect_true(pos_chat < pos_bilge,
+              info = "chat bilge_yolac'tan önce yüklenmeli.")
   expect_true(pos_bilge < pos_personal,
               info = "bilge_yolac personalization'dan önce yüklenmeli.")
   expect_true(pos_personal < pos_pages,
@@ -278,31 +271,22 @@ test_that("açık tema kuralları light kapsamındadır; tema-bağımsız istisn
 
 test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını taşır", {
   # Çapalar runtime kaynaklarıyla doğrulanmış GERÇEK sınıflardır:
-  #   .modern-welcome-card     -> R/welcome_screen_modern.R
+  #   .modern-welcome-motif    -> R/welcome_screen_modern.R
   #   .input-wrapper           -> chat giriş alanı
   #   .message-actions         -> R mesaj eylem butonları
-  #   .tag-like                -> geri bildirim modal etiketleri
-  #   .cc-badge / .cc-character-badge -> R/module_claude_code_ui.R + server setup
+  #   .feedback-tag-btn        -> geri bildirim modalı (feedback_modal.css)
+  #   .cc-tool-block           -> Bilge Yolaç araç blokları (claude_code.js)
   #   .mode-card               -> deneyim modu kartları
-  #   .destek-nps-btn          -> R/module_destek_geri_bildirim.R (NPS 0-10)
-  #   .month-group             -> kayıtlı söyleşi/galeri ay grupları
   core_txt <- .read_repo_text_theme_light("www/css/theme_light_core.css")
   expect_true(grepl(".sidebar-menu", core_txt, fixed = TRUE),
               info = "core kenar çubuğu kurallarını taşımalı.")
 
   welcome_txt <- .read_repo_text_theme_light("www/css/theme_light_welcome.css")
-  expect_true(grepl(".modern-welcome-card", welcome_txt, fixed = TRUE),
-              info = "welcome cam karşılama kartı kuralını taşımalı.")
-  expect_true(
-    grepl("rgba(255, 255, 255, 0.22)", welcome_txt, fixed = TRUE) ||
-      grepl("rgba(255,255,255,0.22)", welcome_txt, fixed = TRUE),
-    info = "Welcome cam yüzeyi şeffaflığı (~0.22 alpha) korunmalı."
-  )
-  # Not: Eski testteki blur(18px) çapası ölü metindi; kaskadın gerçek
-  # kazananı blur(10px) saturate(132%) idi (sonraki polish katmanı ezmişti).
-  # Konsolide dosya yalnızca etkin değeri taşır.
-  expect_true(grepl("backdrop-filter: blur(10px) saturate(132%)", welcome_txt, fixed = TRUE),
-              info = "Welcome cam yüzeyi etkin blur değeri korunmalı.")
+  expect_true(grepl(".modern-welcome-motif", welcome_txt, fixed = TRUE),
+              info = "welcome yedigen kesitinin açık tema görünürlüğünü taşımalı.")
+  # Sade karşılamada cam kart yoktur; kaldırılan kural geri gelmemeli.
+  expect_false(grepl(".modern-welcome-card", welcome_txt, fixed = TRUE))
+  expect_false(grepl("backdrop-filter", welcome_txt, fixed = TRUE))
 
   chat_txt <- .read_repo_text_theme_light("www/css/theme_light_chat.css")
   expect_true(grepl(".input-wrapper", chat_txt, fixed = TRUE),
@@ -316,40 +300,71 @@ test_that("alan dosyaları gerçek (runtime'da var olan) seçici çapalarını t
   expect_true(grepl("#chat_content_container", chat_txt, fixed = TRUE),
               info = "Söyleşi konteyneri kuralı chat dosyasında olmalı.")
 
-  modals_txt <- .read_repo_text_theme_light("www/css/theme_light_modals.css")
-  expect_true(grepl(".tag-like.active", modals_txt, fixed = TRUE),
-              info = "tag-like.active kuralı (pozitif feedback) olmalı.")
-  expect_true(
-    grepl("22, 163, 74", modals_txt, fixed = TRUE) ||
-      grepl("#15803d", modals_txt, fixed = TRUE),
-    info = "Pozitif feedback aktif etiketi yeşil ton kullanmalı."
+  # Geri bildirim ve sesli giriş pencereleri iki temada kendi dosyalarında
+  # belirteçlerle çizilir; hiçbir açık tema alan dosyası onları ezmez.
+  for (rel in .theme_light_canonical_files) {
+    alan_txt <- .read_repo_text_theme_light(rel)
+    expect_false(grepl(".feedback-modal", alan_txt, fixed = TRUE), info = rel)
+    expect_false(grepl(".stt-", alan_txt, fixed = TRUE), info = rel)
+  }
+  feedback_txt <- .read_repo_text_theme_light("www/css/feedback_modal.css")
+  secili_kural <- regmatches(
+    feedback_txt,
+    regexpr("\\.feedback-tag-btn\\.active \\{[^}]*\\}", feedback_txt)
   )
+  expect_length(secili_kural, 1L)
+  expect_true(grepl("var(--color-selection-soft)", secili_kural, fixed = TRUE),
+              info = "Seçili etiket uygulamanın seçim yüzey belirtecini kullanmalı.")
+  expect_true(grepl("var(--color-selection-ink)", secili_kural, fixed = TRUE),
+              info = "Seçili etiket yazısı seçim mürekkep belirtecini kullanmalı.")
+  # Beğeni/eleştiri ayrımı başlıktadır; renkli etiket sınıfları kalmamalı.
+  expect_false(grepl(".tag-like", feedback_txt, fixed = TRUE))
+  expect_false(grepl(".tag-dislike", feedback_txt, fixed = TRUE))
 
   bilge_txt <- .read_repo_text_theme_light("www/css/theme_light_bilge_yolac.css")
-  expect_true(grepl(".cc-badge", bilge_txt, fixed = TRUE),
-              info = "AJAN rozeti (.cc-badge) kuralı olmalı.")
-  expect_true(grepl(".cc-character-badge", bilge_txt, fixed = TRUE),
-              info = "Karakter rozeti kuralı olmalı.")
-  expect_true(grepl("--char-accent", bilge_txt, fixed = TRUE),
-              info = "Karakter rozeti --char-accent kimliğini taşımalı.")
-  expect_true(grepl(".cc-tool-block", bilge_txt, fixed = TRUE),
-              info = "Bilge Yolaç tool blok kuralı olmalı.")
+  # Araç satırları iki temada belirteçlerle çizilir; açık tema dosyası cam
+  # komut kutusunu ve genel pre kuralına karşı araç çıktısı yüzeyini taşır.
+  expect_true(grepl(".cc-input-wrapper", bilge_txt, fixed = TRUE),
+              info = "Bilge Yolaç cam komut kutusu açık tema kuralı olmalı.")
+  expect_true(grepl(".cc-tool-result pre", bilge_txt, fixed = TRUE),
+              info = "Araç çıktısı koyu pre kutusuna dönmemeli.")
+  expect_false(grepl(".cc-tool-block", bilge_txt, fixed = TRUE))
+  # Çalışma alanı kabuğu iki temada belirteçlerle çizilir; AJAN rozeti ve
+  # persona renkli kabuk geçersiz kılmaları geri gelmemeli.
+  expect_false(grepl(".cc-badge", bilge_txt, fixed = TRUE))
+  expect_false(grepl(".cc-model-tier-btn", bilge_txt, fixed = TRUE))
 
+  # Bilinçli güncelleme: Ayarlar "bölüm listesi" düzenine geçti; sayfa iki
+  # temada belirteçlerle çizilir. Açık tema dosyası yalnız persona avatarı ve
+  # anahtar düğmesi farklarını taşır; eski renkli karakter kartları geri gelmez.
   personal_txt <- .read_repo_text_theme_light("www/css/theme_light_personalization.css")
-  expect_true(grepl("--char-accent", personal_txt, fixed = TRUE),
-              info = "Karakter renk kimliği --char-accent korunmalı.")
-  expect_true(grepl(".mode-card", personal_txt, fixed = TRUE),
-              info = "Deneyim modu kart kuralı olmalı.")
-  expect_true(grepl(".character-info-container", personal_txt, fixed = TRUE),
-              info = "Karakter bilgi konteyneri kuralı olmalı.")
+  expect_true(grepl(".mb-persona-avatar", personal_txt, fixed = TRUE),
+              info = "Persona avatarı açık tema kuralı olmalı.")
+  expect_true(grepl(".mb-anahtar", personal_txt, fixed = TRUE),
+              info = "Anahtar düğmesi açık tema kuralı olmalı.")
+  expect_false(grepl("--char-accent", personal_txt, fixed = TRUE))
+  expect_false(grepl(".character-info-container", personal_txt, fixed = TRUE))
+  expect_false(grepl(".character-btn[data-character", personal_txt, fixed = TRUE))
 
+  # Bilinçli güncelleme: Destek sayfaları "tek destek merkezi" düzenine geçti;
+  # iki tema aynı belirteç kurallarıyla çizilir. Açık tema dosyası Destek ve
+  # Yenilikler için ayrı (sabit renkli) kural taşımaz.
   pages_txt <- .read_repo_text_theme_light("www/css/theme_light_pages.css")
-  expect_true(grepl(".destek-nps-btn", pages_txt, fixed = TRUE),
-              info = "NPS 0-10 buton kuralı pages dosyasında olmalı.")
-  expect_true(grepl(".month-group", pages_txt, fixed = TRUE),
-              info = "Ay grubu kuralları pages dosyasında olmalı.")
-  expect_true(grepl(".health-tooltip", pages_txt, fixed = TRUE),
-              info = "Sistem Durumu tooltip kuralı pages dosyasında olmalı.")
+  expect_false(grepl(".destek-", pages_txt, fixed = TRUE))
+  expect_false(grepl(".surum-", pages_txt, fixed = TRUE))
+  forms_txt <- .read_repo_text_theme_light("www/css/destek_forms.css")
+  expect_true(grepl(".destek-nps-btn", forms_txt, fixed = TRUE),
+              info = "NPS 0-10 buton kuralı Destek form dosyasında olmalı.")
+  expect_true(grepl("var(--color-selection-soft)", forms_txt, fixed = TRUE),
+              info = "Seçili düğme rengi tema belirtecinden gelmeli.")
+  # Liste sayfaları (geçmiş, kayıtlı, galeri, dosya) iki temada aynı belirteç
+  # kurallarıyla çizilir; açık tema dosyasında ayrı kural taşımaz.
+  for (kok in c("month-group", "saved-chat", "drop-zone", "bulk_upload", "gallery")) {
+    expect_false(grepl(kok, pages_txt, fixed = TRUE), info = kok)
+  }
+  liste_txt <- .read_repo_text_theme_light("www/css/liste_sayfalari.css")
+  expect_true(grepl(".mb-liste-grup {", liste_txt, fixed = TRUE),
+              info = "Gün/ay grup başlığı ortak liste dosyasında olmalı.")
 })
 
 test_that("theme_tokens.css koyu varsayılan + açık tema token bloklarını taşır", {

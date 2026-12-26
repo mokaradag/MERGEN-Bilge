@@ -28,7 +28,7 @@ const AIExpertManager = {
     hideTimeout: null,        // Gizleme zamanlayıcısı
     audioElement: null,       // Ses elemanı (AI konuşması için)
     nsPrefix: '',             // Shiny namespace öneki
-    accentColor: '#7C4DFF',   // Karakter tema rengi
+    characterName: '',        // Konuşan personanın adı (altyazı etiketi)
     fontSize: 'medium',       // Yazı tipi boyutu ayarı
     stopRequested: false,     // Durdurma istendi mi
     currentPage: 'chat',      // Aktif sayfa (altyazı konumu için)
@@ -71,7 +71,7 @@ const AIExpertManager = {
     this.state.currentText = data.text || '';
     this.state.displayedChars = 0;
     this.state.nsPrefix = data.nsPrefix || '';
-    this.state.accentColor = data.accentColor || '#7C4DFF';
+    this.state.characterName = data.characterName || '';
     this.state.fontSize = data.fontSize || 'medium';
     this.state.totalChunks = Math.max(1, Number(data.totalChunks || 1));
     this.state.sequenceMode = this.state.totalChunks > 1;
@@ -108,14 +108,9 @@ const AIExpertManager = {
     // Yazı tipi boyutunu uygula
     this._applyFontSize(textEl);
 
-    // Avatar güncelle
-    if (avatar && data.avatarSrc) {
-      avatar.src = data.avatarSrc;
-      avatar.style.borderColor = this.state.accentColor;
-    }
-
-    // CSS değişkenini güncelle
-    strip.style.setProperty('--ai-expert-accent', this.state.accentColor);
+    // Avatar ve persona adı güncelle
+    this._applyAvatar(avatar, data.avatarSrc);
+    this._applyName(strip);
 
     // Metni sıfırla
     textEl.textContent = '';
@@ -167,7 +162,7 @@ const AIExpertManager = {
     this.state.currentText = data.text || '';
     this.state.displayedChars = 0;
     this.state.nsPrefix = data.nsPrefix || '';
-    this.state.accentColor = data.accentColor || '#7C4DFF';
+    this.state.characterName = data.characterName || '';
     this.state.fontSize = data.fontSize || 'medium';
     this.state.speechToken += 1;
     this.state.serverSpeechToken = (data.speechToken !== undefined && data.speechToken !== null)
@@ -200,14 +195,9 @@ const AIExpertManager = {
     // Yazı tipi boyutunu uygula
     this._applyFontSize(textEl);
 
-    // Avatar güncelle
-    if (avatar && data.avatarSrc) {
-      avatar.src = data.avatarSrc;
-      avatar.style.borderColor = this.state.accentColor;
-    }
-
-    // CSS değişkenini güncelle
-    strip.style.setProperty('--ai-expert-accent', this.state.accentColor);
+    // Avatar ve persona adı güncelle
+    this._applyAvatar(avatar, data.avatarSrc);
+    this._applyName(strip);
 
     // Metni sıfırla
     textEl.textContent = '';
@@ -771,18 +761,46 @@ const AIExpertManager = {
     }
   },
 
+  // --- PERSONA ADI (altyazı etiketi: "Uzman · Ad") ---
+  _applyName: function(strip) {
+    var ad = strip && strip.querySelector('.ai-expert-subtitle-ad');
+    if (ad) ad.textContent = this.state.characterName ? '· ' + this.state.characterName : '';
+    // Avatar görseli yüklenemezse çerçevede baş harf görünür.
+    var cerceve = strip && strip.querySelector('.ai-expert-avatar-wrapper');
+    if (cerceve) cerceve.setAttribute('data-harf', (this.state.characterName || '').charAt(0));
+  },
+
+  _applyAvatar: function(avatar, src) {
+    if (!avatar || !src) return;
+    avatar.onload = function() { avatar.classList.remove('ai-expert-avatar-yok'); };
+    avatar.onerror = function() { avatar.classList.add('ai-expert-avatar-yok'); };
+    avatar.src = src;
+  },
+
   // --- SAYFA BAZLI KONUM AYARI ---
+  // Ana Söyleşi'de kart yazma alanının hemen üstüne, onunla aynı genişlikte
+  // yerleşir (yazma alanını örtmez); ölçüm yoksa CSS varsayılanı geçerlidir.
   _applyPageClass: function(strip) {
     if (!strip) return;
-    // Önceki sayfa sınıflarını kaldır
-    strip.classList.remove('ai-expert-page-chat', 'ai-expert-page-files');
-    // Aktif sayfaya göre sınıf ekle
+    strip.classList.remove('ai-expert-page-chat', 'ai-expert-page-files', 'ai-expert-hizali');
     var page = this.state.currentPage || 'chat';
     if (page === 'chat') {
       strip.classList.add('ai-expert-page-chat');
+      this._alignToComposer(strip);
     } else if (page === 'files') {
       strip.classList.add('ai-expert-page-files');
     }
+  },
+
+  _alignToComposer: function(strip) {
+    var yazma = document.querySelector('#chat_main_wrapper .input-wrapper');
+    var r = yazma && yazma.getBoundingClientRect();
+    strip.classList.toggle('ai-expert-hizali', !!(r && r.width > 0));
+    if (!r || r.width === 0) return;
+    strip.style.setProperty('--ai-expert-sol', r.left + 'px');
+    strip.style.setProperty('--ai-expert-genislik', r.width + 'px');
+    var ust = (yazma.closest('.input-container') || yazma).getBoundingClientRect().top;
+    strip.style.setProperty('--ai-expert-alt', (window.innerHeight - ust + 12) + 'px');
   },
 
   // Aktif sayfayı güncelle (R tarafından çağrılır)
@@ -814,3 +832,19 @@ const AIExpertManager = {
 
 // Global erişim
 window.AIExpertManager = AIExpertManager;
+
+// Pencere ya da yazma alanı boyutu değişince görünür kart yeniden hizalanır.
+(function() {
+  function hizala() {
+    if (AIExpertManager.state.isSpeaking) AIExpertManager.setPage(AIExpertManager.state.currentPage);
+  }
+  window.addEventListener('resize', hizala);
+  if (typeof window.ResizeObserver !== 'function') return;
+  var gozcu = new window.ResizeObserver(hizala);
+  var bagla = function() {
+    var kap = document.querySelector('#chat_main_wrapper .input-container');
+    if (kap) gozcu.observe(kap);
+    return !!kap;
+  };
+  if (!bagla()) document.addEventListener('DOMContentLoaded', bagla, { once: true });
+})();

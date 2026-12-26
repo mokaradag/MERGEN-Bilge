@@ -21,8 +21,8 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # GRAFİKLER: GENEL BAKIŞ
     # ============================================================
 
-    # Günlük trend (çift eksenli: sayı + ortalama memnuniyet)
-	output$gb_gunluk_trend_chart <- mergen_renderHighchart({
+    # Günlük trend (tek tonlu sütun; ortalama memnuniyet ipucunda)
+	output$gb_gunluk_trend_chart <- admin_renderHighchart({
 	  data <- gb_data()$gunluk_trend
 	  if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -37,96 +37,36 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
 	  }
 
 	  highcharter::highchart() %>%
-		highcharter::hc_chart(backgroundColor = "transparent") %>%
+		highcharter::hc_chart() %>%
 		highcharter::hc_title(text = NULL) %>%
 		highcharter::hc_xAxis(
 		  type = "category",
-		  categories = as.list(data$tarih_label),
-		  labels = list(style = list(color = "#999"))
+		  categories = as.list(data$tarih_label)
 		) %>%
-		mergen_hc_dual_y_axis(
-		  list(
-			title = list(text = "Bildirim Sayısı", style = list(color = "#06b6d4")),
-			labels = list(style = list(color = "#999")),
-			gridLineColor = "#444",
-			min = 0
-		  ),
-		  list(
-			title = list(text = "Ort. Memnuniyet", style = list(color = "#f59e0b")),
-			labels = list(style = list(color = "#999")),
-			opposite = TRUE,
-			gridLineWidth = 0,
-			min = 1, max = 5,
-			tickPositions = 1:5
-		  )
-		) %>%
+		highcharter::hc_yAxis(title = list(text = "Bildirim Sayısı"), min = 0) %>%
 		highcharter::hc_add_series(
 		  name = "Bildirim Sayısı",
-		  data = unname(data$cnt),
+		  data = lapply(seq_len(nrow(data)), function(i) list(y = data$cnt[i], memnuniyet = data$ort_memnuniyet[i])),
 		  type = "column",
-		  color = "#06b6d4",
-		  yAxis = 0,
+		  color = admin_grafik_renk$ana,
 		  borderWidth = 0
 		) %>%
-		highcharter::hc_add_series(
-		  name = "Ort. Memnuniyet",
-		  data = unname(data$ort_memnuniyet),
-		  type = "spline",
-		  color = "#f59e0b",
-		  yAxis = 1,
-		  marker = list(enabled = TRUE, radius = 4),
-		  lineWidth = 3
-		) %>%
+		# Ortalama memnuniyet ikinci eksen yerine ipucunda okunur
 		highcharter::hc_tooltip(
-		  backgroundColor = "#1a1a1a",
-		  borderColor = "#333",
-		  style = list(color = "#fff"),
-		  shared = TRUE
+		  pointFormat = "<b>{point.y}</b> bildirim<br/>Ort. memnuniyet: <b>{point.memnuniyet}</b>"
 		) %>%
-		highcharter::hc_legend(itemStyle = list(color = "#999")) %>%
+		highcharter::hc_legend(enabled = FALSE) %>%
 		highcharter::hc_credits(enabled = FALSE)
 	})
 
-    # Memnuniyet polar/radar grafik
-    output$gb_memnuniyet_polar_chart <- mergen_renderHighchart({
+    # Memnuniyet dağılımı (oran çubuğu: kötüden iyiye ıraksak iki ton, nötr orta)
+    output$gb_memnuniyet_polar_chart <- renderUI({
       data <- gb_data()$memnuniyet_dagilim
-      if (nrow(data) == 0) return(highcharter::highchart())
-
-      etiketler <- c("Çok Kötü", "Kötü", "Orta", "İyi", "Çok İyi")
-      renkler <- c("#ef4444", "#f97316", "#f59e0b", "#22c55e", "#10b981")
-
-      # Tüm puanlar için değer oluştur (1-5)
-      tam_data <- data.frame(Memnuniyet = 1:5, cnt = 0)
-      for (i in 1:nrow(data)) {
-        idx <- data$Memnuniyet[i]
-        if (idx >= 1 && idx <= 5) tam_data$cnt[idx] <- data$cnt[i]
-      }
-
-      chart_data <- lapply(1:5, function(i) {
-        list(name = etiketler[i], y = tam_data$cnt[i], color = renkler[i])
-      })
-
-      highcharter::highchart() %>%
-        highcharter::hc_chart(type = "pie", backgroundColor = "transparent") %>%
-        highcharter::hc_title(text = NULL) %>%
-        highcharter::hc_plotOptions(
-          pie = list(
-            innerSize = "55%",
-            borderWidth = 0,
-            dataLabels = list(
-              enabled = TRUE,
-              format = "<b>{point.name}</b>: {point.y}",
-              style = list(color = "#fff", textOutline = "none", fontSize = "11px")
-            )
-          )
-        ) %>%
-        highcharter::hc_add_series(name = "Memnuniyet", data = chart_data) %>%
-        highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"),
-          pointFormat = "<b>{point.y}</b> bildirim ({point.percentage:.1f}%)"
-        ) %>%
-        highcharter::hc_credits(enabled = FALSE)
+      admin_oran_cubugu_kod(
+        data$Memnuniyet, data$cnt, sira = as.character(1:5),
+        etiketler = c("Çok Kötü", "Kötü", "Orta", "İyi", "Çok İyi"),
+        renkler = admin_grafik_renk$irak, vurgu = NULL
+      )
     })
 
     # ============================================================
@@ -134,12 +74,11 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # ============================================================
 
     # Memnuniyet puanı dağılımı (gradyan sütun grafik)
-    output$gb_memnuniyet_column_chart <- mergen_renderHighchart({
+    output$gb_memnuniyet_column_chart <- admin_renderHighchart({
       data <- gb_data()$memnuniyet_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())
 
       etiketler <- c("1 - Çok Kötü", "2 - Kötü", "3 - Orta", "4 - İyi", "5 - Çok İyi")
-      renkler <- c("#ef4444", "#f97316", "#f59e0b", "#22c55e", "#10b981")
 
       tam_data <- data.frame(Memnuniyet = 1:5, cnt = 0)
       for (i in 1:nrow(data)) {
@@ -148,40 +87,33 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
       }
 
       chart_data <- lapply(1:5, function(i) {
-        list(y = tam_data$cnt[i], color = renkler[i])
+        list(y = tam_data$cnt[i])
       })
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "column", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "column") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
-          categories = etiketler,
-          labels = list(style = list(color = "#999"))
+          categories = etiketler
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Bildirim Sayısı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444", min = 0
+          title = list(text = "Bildirim Sayısı"),
+          min = 0
         ) %>%
         highcharter::hc_plotOptions(
           column = list(
             borderWidth = 0,
             borderRadius = 6,
-            dataLabels = list(enabled = TRUE, color = "#fff",
-              style = list(textOutline = "none", fontWeight = "bold"))
+            dataLabels = list(enabled = TRUE, style = list(textOutline = "none", fontWeight = "bold"))
           )
         ) %>%
-        highcharter::hc_add_series(name = "Bildirim", data = chart_data) %>%
-        highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff")
-        ) %>%
+        highcharter::hc_add_series(name = "Bildirim", data = chart_data, color = admin_grafik_renk$ana) %>%
         highcharter::hc_legend(enabled = FALSE) %>%
         highcharter::hc_credits(enabled = FALSE)
     })
 
     # Haftalık memnuniyet trendi (areaspline)
-    output$gb_memnuniyet_trend_chart <- mergen_renderHighchart({
+    output$gb_memnuniyet_trend_chart <- admin_renderHighchart({
       data <- gb_data()$memnuniyet_trend
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -206,16 +138,14 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
       })
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "areaspline", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "areaspline") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
-          categories = as.list(data$label),
-          labels = list(style = list(color = "#999"))
+          categories = as.list(data$label)
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Ortalama Memnuniyet", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444", min = 1, max = 5
+          title = list(text = "Ortalama Memnuniyet"), allowDecimals = TRUE,
+          min = 1, max = 5
         ) %>%
         highcharter::hc_plotOptions(
           areaspline = list(
@@ -225,18 +155,10 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
         ) %>%
         highcharter::hc_add_series(
           name = "Memnuniyet", data = chart_data,
-          color = "#22c55e",
-          fillColor = list(
-            linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-            stops = list(
-              list(0, "rgba(34, 197, 94, 0.3)"),
-              list(1, "rgba(34, 197, 94, 0)")
-            )
-          )
+          color = admin_grafik_renk$ana,
+          fillOpacity = 0.12
         ) %>%
         highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"),
           formatter = JS("function() { return '<b>Hafta başlangıcı:</b> ' + this.point.hafta_basi + '<br/><b>Ort. Memnuniyet:</b> ' + this.y + '<br/><b>Bildirim:</b> ' + this.point.cnt; }")
         ) %>%
         highcharter::hc_legend(enabled = FALSE) %>%
@@ -244,7 +166,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     })
 
     # Memnuniyet \U2014 NPS korelasyonu (bubble grafik)
-	output$gb_korelasyon_chart <- mergen_renderHighchart({
+	output$gb_korelasyon_chart <- admin_renderHighchart({
 	  data <- gb_data()$memnuniyet_nps_korelasyon
 	  if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -266,19 +188,15 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
 	  })
 
 	  highcharter::highchart() %>%
-		highcharter::hc_chart(type = "bubble", backgroundColor = "transparent") %>%
+		highcharter::hc_chart(type = "bubble") %>%
 		highcharter::hc_title(text = NULL) %>%
 		highcharter::hc_xAxis(
-		  title = list(text = "Memnuniyet Puanı (1-5)", style = list(color = "#999")),
-		  labels = list(style = list(color = "#999")),
+		  title = list(text = "Memnuniyet Puanı (1-5)"),
 		  min = 0.5,
-		  max = 5.5,
-		  gridLineColor = "#444"
+		  max = 5.5
 		) %>%
 		highcharter::hc_yAxis(
-		  title = list(text = "Ortalama NPS Puanı (0-10)", style = list(color = "#999")),
-		  labels = list(style = list(color = "#999")),
-		  gridLineColor = "#444",
+		  title = list(text = "Ortalama NPS Puanı (0-10)"), allowDecimals = TRUE,
 		  min = 0,
 		  max = y_ust_limit,
 		  maxPadding = 0.18,
@@ -293,13 +211,10 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
 		highcharter::hc_add_series(
 		  name = "Korelasyon",
 		  data = chart_data,
-		  color = "#8b5cf6",
-		  marker = list(fillOpacity = 0.7)
+		  color = admin_grafik_renk$ana,
+		  marker = list(fillOpacity = 1, fillColor = sprintf("color-mix(in srgb, %s 55%%, transparent)", admin_grafik_renk$ana))
 		) %>%
 		highcharter::hc_tooltip(
-		  backgroundColor = "#1a1a1a",
-		  borderColor = "#333",
-		  style = list(color = "#fff"),
 		  formatter = JS("function() { return '<b>' + this.point.name + '</b><br/>Ort. NPS: ' + this.y + '<br/>Yanıt Sayısı: ' + this.point.z; }")
 		) %>%
 		highcharter::hc_legend(enabled = FALSE) %>%
@@ -309,7 +224,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # Kullanıcı bazlı memnuniyet tablosu
     output$gb_kullanici_tablo <- DT::renderDT({
       display_data <- admin_gb_prepare_kullanici_table_data(gb_data()$kullanici_memnuniyet)
-      if (nrow(display_data) == 0) return(DT::datatable(data.frame()))
+      if (nrow(display_data) == 0) return(admin_bos_tablo())
 
       DT::datatable(
         display_data,
@@ -334,7 +249,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # ============================================================
 
     # NPS Solid Gauge (gösterge)
-    output$gb_nps_gauge_chart <- mergen_renderHighchart({
+    output$gb_nps_gauge_chart <- admin_renderHighchart({
       data <- gb_data()$nps_dagilim
       if (nrow(data) == 0 || is.na(data$toplam[1]) || data$toplam[1] == 0)
         return(highcharter::highchart())
@@ -342,11 +257,8 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
       t <- data
       nps_val <- round(((t$promoter[1] - t$detractor[1]) / t$toplam[1]) * 100)
 
-      # Renk belirleme
-      gauge_color <- if (nps_val >= 50) "#10b981" else if (nps_val >= 0) "#f59e0b" else "#ef4444"
-
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "solidgauge", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "solidgauge") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_pane(
           center = list("50%", "60%"),
@@ -354,25 +266,22 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
           startAngle = -120,
           endAngle = 120,
           background = list(
-            backgroundColor = "#333",
             innerRadius = "60%",
             outerRadius = "100%",
             shape = "arc",
-            borderWidth = 0
+            borderWidth = 0,
+            backgroundColor = admin_grafik_renk$izgara
           )
         ) %>%
+        # Göstergede ızgara/çentik çizgisi yok; yalnız iz ve değer yayı görünür
         highcharter::hc_yAxis(
           min = -100, max = 100,
           lineWidth = 0,
           tickWidth = 0,
-          minorTickInterval = NULL,
-          labels = list(enabled = FALSE),
-          stops = list(
-            list(0, "#ef4444"),
-            list(0.5, "#f59e0b"),
-            list(0.75, "#22c55e"),
-            list(1, "#10b981")
-          )
+          gridLineWidth = 0,
+          minorTickWidth = 0,
+          minorGridLineWidth = 0,
+          labels = list(enabled = FALSE)
         ) %>%
         highcharter::hc_plotOptions(
           solidgauge = list(
@@ -380,15 +289,15 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
               enabled = TRUE,
               borderWidth = 0,
               y = -30,
-              style = list(fontSize = "32px", color = gauge_color, textOutline = "none"),
-              format = paste0('<span style="font-size:36px;color:', gauge_color, '">{y}</span>')
+              style = list(fontSize = "34px", fontWeight = "650", color = admin_grafik_renk$metin, textOutline = "none"),
+              format = "{y}"
             ),
             rounded = TRUE
           )
         ) %>%
         highcharter::hc_add_series(
           name = "NPS",
-          data = list(list(y = nps_val, color = gauge_color)),
+          data = list(list(y = nps_val, color = admin_grafik_renk$ana)),
           innerRadius = "60%"
         ) %>%
         highcharter::hc_tooltip(enabled = FALSE) %>%
@@ -396,7 +305,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     })
 
     # NPS puan dağılımı (0-10, renkli sütun)
-    output$gb_nps_dagilim_chart <- mergen_renderHighchart({
+    output$gb_nps_dagilim_chart <- admin_renderHighchart({
       data <- gb_data()$nps_puan_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -407,44 +316,37 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
         if (idx >= 1 && idx <= 11) tam$cnt[idx] <- data$cnt[i]
       }
 
-      # Renk: 0-6 kırmızı, 7-8 sarı, 9-10 yeşil
-      renkler <- c(rep("#ef4444", 7), rep("#f59e0b", 2), rep("#10b981", 2))
+      # Renk segmenti izler: 0-6 eleştirmen, 7-8 pasif, 9-10 destekçi
+      renkler <- c(rep(admin_grafik_renk$olumsuz, 7), rep(admin_grafik_renk$diger, 2), rep(admin_grafik_renk$olumlu, 2))
 
       chart_data <- lapply(1:11, function(i) {
         list(y = tam$cnt[i], color = renkler[i])
       })
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "column", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "column") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
           categories = as.character(0:10),
-          labels = list(style = list(color = "#999")),
-          title = list(text = "NPS Puanı", style = list(color = "#999"))
+          title = list(text = "NPS Puanı")
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Yanıt Sayısı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444", min = 0
+          title = list(text = "Yanıt Sayısı"),
+          min = 0
         ) %>%
         highcharter::hc_plotOptions(
           column = list(
             borderWidth = 0, borderRadius = 4,
-            dataLabels = list(enabled = TRUE, color = "#fff",
-              style = list(textOutline = "none"))
+            dataLabels = list(enabled = TRUE, style = list(textOutline = "none"))
           )
         ) %>%
         highcharter::hc_add_series(name = "Yanıt", data = chart_data) %>%
-        highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff")
-        ) %>%
         highcharter::hc_legend(enabled = FALSE) %>%
         highcharter::hc_credits(enabled = FALSE)
     })
 
     # NPS trend (yığılmış alan - haftalık)
-    output$gb_nps_trend_chart <- mergen_renderHighchart({
+    output$gb_nps_trend_chart <- admin_renderHighchart({
       data <- gb_data()$nps_trend
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -459,166 +361,80 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
         }
       }, character(1))
 
+      # Haftalık bileşim: üst üste sütun (yumuşatılmış alanlar birbirini örtmez)
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "areaspline", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "column") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
-          categories = as.list(data$label),
-          labels = list(style = list(color = "#999"))
+          categories = as.list(data$label)
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Yanıt Sayısı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444"
+          title = list(text = "Yanıt Sayısı")
         ) %>%
         highcharter::hc_plotOptions(
-          areaspline = list(
-            stacking = "normal",
-            marker = list(enabled = TRUE, radius = 3),
-            lineWidth = 2
-          )
+          column = list(stacking = "normal", borderWidth = 1)
         ) %>%
         highcharter::hc_add_series(
-          name = "Destekçi (9-10)", data = data$promoter, color = "#10b981",
-          fillColor = list(
-            linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-            stops = list(list(0, "rgba(16, 185, 129, 0.4)"), list(1, "rgba(16, 185, 129, 0.05)"))
-          )
+          name = "Destekçi (9-10)", data = data$promoter, color = admin_grafik_renk$olumlu
         ) %>%
         highcharter::hc_add_series(
-          name = "Pasif (7-8)", data = data$passive, color = "#f59e0b",
-          fillColor = list(
-            linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-            stops = list(list(0, "rgba(245, 158, 11, 0.4)"), list(1, "rgba(245, 158, 11, 0.05)"))
-          )
+          name = "Pasif (7-8)", data = data$passive, color = admin_grafik_renk$diger
         ) %>%
         highcharter::hc_add_series(
-          name = "Eleştirmen (0-6)", data = data$detractor, color = "#ef4444",
-          fillColor = list(
-            linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-            stops = list(list(0, "rgba(239, 68, 68, 0.4)"), list(1, "rgba(239, 68, 68, 0.05)"))
-          )
+          name = "Eleştirmen (0-6)", data = data$detractor, color = admin_grafik_renk$olumsuz
         ) %>%
         highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"), shared = TRUE
+          shared = TRUE
         ) %>%
-        highcharter::hc_legend(itemStyle = list(color = "#999")) %>%
+        highcharter::hc_legend() %>%
         highcharter::hc_credits(enabled = FALSE)
     })
 
-    # NPS segment dağılımı (halka grafik)
-    output$gb_nps_pie_chart <- mergen_renderHighchart({
-      data <- gb_data()$nps_dagilim
-      if (nrow(data) == 0 || is.na(data$toplam[1]) || data$toplam[1] == 0)
-        return(highcharter::highchart())
-
-      t <- data
-      chart_data <- list(
-        list(name = "Destekçi (9-10)", y = t$promoter[1], color = "#10b981"),
-        list(name = "Pasif (7-8)",     y = t$passive[1],  color = "#f59e0b"),
-        list(name = "Eleştirmen (0-6)", y = t$detractor[1], color = "#ef4444")
+    # NPS segment dağılımı (oran çubuğu)
+    output$gb_nps_pie_chart <- renderUI({
+      t <- gb_data()$nps_dagilim
+      if (identical(nrow(t), 0L) || isTRUE(t$toplam[1] == 0))
+        return(div(class = "admin-oran admin-oran-bos", "Henüz veri yok"))
+      if (!isTRUE(is.finite(t$toplam[1]) & t$toplam[1] > 0))
+        return(div(class = "admin-oran admin-oran-bos", "Veri eksik"))
+      deger <- function(x) if (length(x)) x[1] else NA_real_
+      admin_oran_cubugu(
+        adlar = c("Destekçi (9-10)", "Pasif (7-8)", "Eleştirmen (0-6)"),
+        sayilar = c(deger(t$promoter), deger(t$passive), deger(t$detractor)),
+        renkler = c(admin_grafik_renk$olumlu, admin_grafik_renk$diger, admin_grafik_renk$olumsuz),
+        vurgu = 1L
       )
-
-      highcharter::highchart() %>%
-        highcharter::hc_chart(type = "pie", backgroundColor = "transparent") %>%
-        highcharter::hc_title(text = NULL) %>%
-        highcharter::hc_plotOptions(
-          pie = list(
-            innerSize = "65%", borderWidth = 0,
-            dataLabels = list(
-              enabled = TRUE,
-              format = "<b>{point.name}</b>: {point.percentage:.1f}%",
-              style = list(color = "#fff", textOutline = "none")
-            )
-          )
-        ) %>%
-        highcharter::hc_add_series(name = "NPS Segment", data = chart_data) %>%
-        highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"),
-          pointFormat = "<b>{point.y}</b> yanıt ({point.percentage:.1f}%)"
-        ) %>%
-        highcharter::hc_credits(enabled = FALSE)
     })
 
     # ============================================================
     # GRAFİKLER: ETİKET & İÇERİK
     # ============================================================
 
-    # Etiket treemap
-    output$gb_etiket_treemap_chart <- mergen_renderHighchart({
-      data <- etiket_sayilari()
-      if (nrow(data) == 0) return(highcharter::highchart())
-
-      treemap_renkler <- c("#6366f1", "#8b5cf6", "#06b6d4", "#f59e0b", "#ef4444", "#22c55e", "#ec4899")
-
-      chart_data <- lapply(1:nrow(data), function(i) {
-        list(
-          name = data$etiket_tr[i],
-          value = data$cnt[i],
-          colorValue = i,
-          color = treemap_renkler[((i - 1) %% length(treemap_renkler)) + 1]
-        )
-      })
-
-      highcharter::highchart() %>%
-        highcharter::hc_chart(type = "treemap", backgroundColor = "transparent") %>%
-        highcharter::hc_title(text = NULL) %>%
-        highcharter::hc_add_series(
-          data = chart_data,
-          layoutAlgorithm = "squarified",
-          borderWidth = 2, borderColor = "#1a1a1a",
-          dataLabels = list(
-            enabled = TRUE,
-            format = "<b>{point.name}</b><br/>{point.value}",
-            style = list(color = "#fff", textOutline = "none", fontSize = "13px")
-          )
-        ) %>%
-        highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"),
-          pointFormat = "<b>{point.name}</b>: {point.value} kez seçildi"
-        ) %>%
-        highcharter::hc_credits(enabled = FALSE)
-    })
-
     # Etiket sıklığı (yatay çubuk)
-    output$gb_etiket_bar_chart <- mergen_renderHighchart({
+    output$gb_etiket_bar_chart <- admin_renderHighchart({
       data <- etiket_sayilari()
       if (nrow(data) == 0) return(highcharter::highchart())
 
       data <- data[order(-data$cnt), ]
-      renk_paleti <- c("#6366f1", "#8b5cf6", "#06b6d4", "#f59e0b", "#ef4444", "#22c55e", "#ec4899")
-
-      chart_data <- lapply(1:nrow(data), function(i) {
-        list(y = data$cnt[i], color = renk_paleti[((i - 1) %% length(renk_paleti)) + 1])
-      })
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "bar", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "bar") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
           categories = data$etiket_tr,
-          labels = list(style = list(color = "#ccc", fontSize = "13px"))
+          labels = list(style = list(fontSize = "13px"))
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Seçilme Sayısı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444", min = 0
+          title = list(text = "Seçilme Sayısı"),
+          min = 0
         ) %>%
         highcharter::hc_plotOptions(
           bar = list(
             borderWidth = 0, borderRadius = 4,
-            dataLabels = list(enabled = TRUE, color = "#fff",
-              style = list(textOutline = "none", fontWeight = "bold"))
+            dataLabels = list(enabled = TRUE, style = list(textOutline = "none", fontWeight = "bold"))
           )
         ) %>%
-        highcharter::hc_add_series(name = "Seçilme", data = chart_data) %>%
-        highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff")
-        ) %>%
+        highcharter::hc_add_series(name = "Seçilme", data = as.list(data$cnt), color = admin_grafik_renk$ana) %>%
         highcharter::hc_legend(enabled = FALSE) %>%
         highcharter::hc_credits(enabled = FALSE)
     })
@@ -626,7 +442,7 @@ admin_gb_outputs <- function(output, gb_data, etiket_sayilari) {
     # Detaylı geri bildirim tablosu
     output$gb_detay_tablo <- DT::renderDT({
       display_data <- admin_gb_prepare_detay_table_data(gb_data()$tumu)
-      if (nrow(display_data) == 0) return(DT::datatable(data.frame()))
+      if (nrow(display_data) == 0) return(admin_bos_tablo())
 
       DT::datatable(
         display_data,

@@ -138,24 +138,19 @@
 testthat::test_that("welcome UX bileşenleri ve top-gap sözleşmesi korunur", {
   welcome_css <- .ux_guard_read_text("www/css/welcome_modern.css")
   welcome_r <- .ux_guard_read_text("R/welcome_screen_modern.R")
-  video_js <- .ux_guard_read_text("www/js/welcome_video_player.js")
-  neural_js <- .ux_guard_read_text("www/js/welcome_neural_modern.js")
-  greeting_js <- .ux_guard_read_text("www/js/welcome_greeting_personal.js")
-  handlers_js <- .ux_guard_read_text("www/js/shiny_message_handlers.js")
-  modern_welcome_handler_js <- .ux_guard_read_text("www/js/modern_welcome_handler.js")
 
   .ux_guard_expect_all(
     welcome_css,
     c(
       ".welcome-fullscreen-wrapper",
       "top: 0 !important;",
-      "left: 250px !important;",
-      ".sidebar-collapse .welcome-fullscreen-wrapper",
-      "left: 50px !important;",
-      ".modern-welcome-video",
-      ".modern-welcome-neural-canvas",
+      # Konum kenar çubuğu değişkenini izler: sabitli ve daraltılmış rayda doğru.
+      "left: var(--shell-sidebar-w) !important;",
+      # Alt boşluk en az 176 piksel kalır ve çok satırlı taslağı da kapsar.
+      "padding: var(--shell-topbar-h) 24px max(176px, calc(var(--mb-composer-height, 0px) + 12px));",
       ".modern-welcome-action-btn",
-      ".modern-welcome-recent-list"
+      ".modern-welcome-recent-list",
+      "@media (prefers-reduced-motion: reduce)"
     ),
     "Welcome CSS UX sözleşmesi eksik:"
   )
@@ -164,9 +159,7 @@ testthat::test_that("welcome UX bileşenleri ve top-gap sözleşmesi korunur", {
     welcome_r,
     c(
       "modern-welcome-root",
-      "modern-welcome-video-container",
-      "modern-welcome-neural-canvas",
-      "dynamic-greeting-text",
+      "modern-welcome-greeting",
       "createModernRecentChatsSection",
       "max_preview <- min(3, length(recent_chats))",
       "for (i in seq_len(max_preview))",
@@ -177,54 +170,16 @@ testthat::test_that("welcome UX bileşenleri ve top-gap sözleşmesi korunur", {
     "Modern welcome HTML sözleşmesi eksik:"
   )
 
-  .ux_guard_expect_all(
-    modern_welcome_handler_js,
-    c(
-      "initModernWelcome",
-      "bootModernWelcome",
-      "WelcomeVideoPlayer.init(videoContainer)",
-      "WelcomeNeuralNetwork.init(neuralCanvas, accentColor)",
-      "WelcomeGreeting.init(greetingText)"
-    ),
-    "Modern welcome boot sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    video_js,
-    c(
-      "isInitialized && container === containerElement",
-      "document.contains(containerElement)",
-      "attemptPlay(0)"
-    ),
-    "Welcome video yeniden başlatma guard sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    neural_js,
-    c(
-      "width <= 0 || height <= 0",
-      "window.setTimeout(resize, 80)",
-      "requestAnimationFrame(animate)"
-    ),
-    "Welcome neural ölçüm/animasyon guard sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    greeting_js,
-    c(
-      "MERGEN_PERSONAL_GREETING_HANDLER_REGISTERED",
-      "registerShinyHandler(attempt + 1)",
-      "initPersonalGreeting",
-      "startGreetingSequence(firstName)"
-    ),
-    "Kişisel greeting handler sözleşmesi eksik:"
-  )
+  # Kaldırılan arka plan videosu, nöral tuval ve yazı animasyonu dönmemeli.
+  for (eski in c("modern-welcome-video", "neural-canvas", "dynamic-greeting-text", ".sidebar-collapse")) {
+    testthat::expect_false(.ux_guard_has_text(welcome_css, eski), info = eski)
+    testthat::expect_false(.ux_guard_has_text(welcome_r, eski), info = eski)
+  }
 })
 
 testthat::test_that("quick action model, tool, intro ve duplicate-event sözleşmesi korunur", {
   quick_r <- .ux_guard_read_text("R/module_quick_actions.R")
   handlers_js <- .ux_guard_read_text("www/js/shiny_message_handlers.js")
-  modern_welcome_handler_js <- .ux_guard_read_text("www/js/modern_welcome_handler.js")
 
   .ux_guard_expect_all(
     handlers_js,
@@ -307,9 +262,6 @@ testthat::test_that("TTS, STT ve müzik state guardrail sözleşmeleri korunur",
   messaging_r <- .ux_guard_read_text("R/helpers_messaging.R")
   module_tts_r <- .ux_guard_read_text("R/module_tts.R")
   audio_guard_js <- .ux_guard_read_text("www/js/audio_lifecycle_guard.js")
-  intro_music_js <- .ux_guard_read_text("www/js/space_intro_music.js")
-  cinematic_js <- .ux_guard_read_text("www/js/explore_cinematic.js")
-  character_step_js <- .ux_guard_read_text("www/js/explore_character_step.js")
   visualizer_js <- .ux_guard_read_text("www/js/tts_visualizer.js")
   ai_expert_js <- .ux_guard_read_text("www/js/ai_expert_manager.js")
 
@@ -354,8 +306,8 @@ testthat::test_that("TTS, STT ve müzik state guardrail sözleşmeleri korunur",
       "window.STT_Client",
       "restoreMusicAfterSTT",
       "config = config || {}",
-      "if (!canvasId)",
-      "canvasCtx.setTransform",
+      "if (!barsId)",
+      "prefers-reduced-motion: reduce",
       "MusicManager.duckForSTT()",
       "MusicManager.unduckAfterSTT()",
       "bindModalHiddenCleanup",
@@ -502,43 +454,11 @@ testthat::test_that("TTS, STT ve müzik state guardrail sözleşmeleri korunur",
       "window.MergenAudioLifecycle",
       "duckOwners",
       "activeDuckOwners",
-      "stopIntroBeforeMain",
       "cleanupTransient",
       "markAudio",
       "getAudioOwner"
     ),
     "Audio lifecycle sahiplik koruması sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    intro_music_js,
-    c(
-      "_failedTrackUrls",
-      "_consecutiveTrackErrors",
-      "_maxConsecutiveTrackErrors",
-      "_errorRetryDelay",
-      "fadeOutAndStop: function(callback)"
-    ),
-    "Intro müzik sonsuz hata döngüsü/handoff sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    cinematic_js,
-    c(
-      "dismissDeepSpace(function()",
-      "stopIntroBeforeMain",
-      "afterIntroStopped"
-    ),
-    "Cinematic intro-main müzik handoff sözleşmesi eksik:"
-  )
-
-  .ux_guard_expect_all(
-    character_step_js,
-    c(
-      "sendSelectionToShiny",
-      "dismissDeepSpace(sendSelectionToShiny)"
-    ),
-    "Karakter seçim intro-main müzik handoff sözleşmesi eksik:"
   )
 
   testthat::expect_false(
@@ -599,22 +519,4 @@ testthat::test_that("reasoning panel ve chat scroll davranışı korunur", {
     ),
     "Input/stop/scroll sözleşmesi eksik:"
   )
-})
-
-testthat::test_that("Keşfet karakter adımı erişilebilir adı ve odağı günceller; iptal gönderim hatasında da tamamlanır", {
-  js <- .ux_guard_read_text("www/js/explore_character_step.js")
-  ui <- .ux_guard_read_text("R/module_startup_screen_ui.R")
-  testthat::expect_true(grepl('id = "cinematic-char-step-title"', ui, fixed = TRUE))
-  goster <- regmatches(js, regexpr("function showCharacterStep\\(\\) \\{[\\s\\S]*?\\n  \\}", js, perl = TRUE))
-  testthat::expect_length(goster, 1L)
-  testthat::expect_true(grepl("setDialogLabel('cinematic-char-step-title')", goster, fixed = TRUE))
-  testthat::expect_true(grepl("focusFirst(['.cinematic-char-btn.active'", goster, fixed = TRUE))
-  for (fn in c("showModeStep", "resetCharStep")) {
-    govde <- regmatches(js, regexpr(paste0("function ", fn, "\\(\\) \\{[\\s\\S]*?\\n  \\}"), js, perl = TRUE))
-    testthat::expect_length(govde, 1L)
-    testthat::expect_true(grepl("setDialogLabel('mode-modal-title')", govde, fixed = TRUE), info = fn)
-  }
-  iptal <- regmatches(js, regexpr("function cancelPendingSelection\\(\\) \\{[\\s\\S]*?\\n  \\}", js, perl = TRUE))
-  testthat::expect_length(iptal, 1L)
-  testthat::expect_true(grepl("try {\n        Shiny.setInputValue('explore_preheat_initial_greeting'", iptal, fixed = TRUE))
 })

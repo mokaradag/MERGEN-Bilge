@@ -173,8 +173,10 @@ fm_register_owner_reset <- function(session, ns, module_values_provider, control
     mv$file_contents <- list()
     mv$files_in_context <- list()
     mv$file_id_to_delete <- NULL
-    # Önceki sahibin açık onay pencereleri (tek dosya/tümünü sil) kapatılır.
+    mv$yukleme_secim_nesli <- NULL
+    # Önceki sahibin açık onay pencereleri ve bekleyen yükleme seçimi temizlenir.
     try(shiny::removeModal(session = session), silent = TRUE)
+    try(session$sendCustomMessage("resetBulkUpload", list(zorla = TRUE)), silent = TRUE)
     onceden_yuklu <- !isTRUE(shiny::isolate(scan_pending()))
     scan_pending(TRUE)
     if (length(ids)) try(session$sendCustomMessage(ns("setAttachState"), list(ids = ids, checked = FALSE)), silent = TRUE)

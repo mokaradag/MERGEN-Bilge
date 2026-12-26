@@ -78,7 +78,7 @@
         temp_selected_character = temp_selected_character,
         temp_experience_mode = temp_experience_mode,
         mode_was_clicked = mode_was_clicked,
-        update_character_display = function(character_id, committed = FALSE) invisible(NULL)
+        update_character_display = function(character_id) invisible(NULL)
       )
     })
   }
@@ -183,4 +183,51 @@ testthat::test_that("save gozlemcileri pozitif oncelige sahip degildir (regresyo
   )
   testthat::expect_length(ilgili_blok, 1L)
   testthat::expect_false(grepl("priority\\s*=\\s*[1-9]", ilgili_blok, perl = TRUE, useBytes = TRUE))
+})
+
+testthat::test_that("ilk mod seçimi beklerken geri yüklenen araç değerleri söyleşiye aktarılır", {
+  env <- .source_settings_init_for_test()
+  rec <- .run_settings_init(env, function(session, rec) {
+    session$setInputs('settings_kisisel_module-save_settings' = 0)
+    session$setInputs(loaded_settings = list(startup_lane = "fast_lane", image_size = "1792x1024",
+      image_quality_hd = TRUE, summary_detail_level = "detailed", summary_focus_mode = "decisions",
+      analysis_deep_thinking = TRUE))
+    testthat::expect_equal(.last_msg_of_type(rec, "syncImageSettingsToChat"),
+                          list(size = "1792x1024", quality_hd = TRUE))
+    testthat::expect_equal(.last_msg_of_type(rec, "syncSummarySettingsToChat"),
+                          list(detail_level = "detailed", focus_mode = "decisions"))
+    testthat::expect_true(.last_msg_of_type(rec, "syncAnalysisSettingsToChat")$deep_thinking)
+    session$setInputs('settings_kisisel_module-save_settings' = 1)
+  })
+  testthat::expect_null(.last_msg_of_type(rec, "saveSettings")$experience_mode)
+})
+
+testthat::test_that("geri yüklenen uzman, ses ve araç seçimleri ilgisiz kayıt sırasında korunur", {
+  env <- .source_settings_init_for_test()
+  source(file.path(resolve_repo_root_for_tests(), "R", "module_startup_screen_ui.R"),
+         encoding = "UTF-8", local = env)
+  rec <- .run_settings_init(env, function(session, rec) {
+    rec$kutular <- list()
+    session$sendInputMessage <- function(inputId, message) rec$kutular[[inputId]] <- message$value
+    session$setInputs(`settings_kisisel_module-save_settings` = 0,
+                      `settings_yapilandirma_module-enable_background_music` = FALSE,
+                      `settings_yapilandirma_module-enable_ai_expert` = FALSE)
+    session$setInputs(loaded_settings = list(
+      experience_mode = "kesif", ai_expert_talk_style = "samimi", music_volume = 0,
+      enable_coding_tools = TRUE, enable_process_tools = TRUE
+    ))
+    session$setInputs(`settings_kisisel_module-save_settings` = 1)
+  })
+  kayit <- .last_msg_of_type(rec, "saveSettings")
+  testthat::expect_true(kayit$enable_ai_expert && kayit$enable_background_music && kayit$enable_tts_audio)
+  testthat::expect_identical(kayit$ai_expert_talk_style, "samimi")
+  testthat::expect_identical(.last_msg_of_type(rec, "setMusicVolume"), 0)
+  testthat::expect_equal(as.numeric(rec$kutular[["settings_yapilandirma_module-music_volume"]]), 0)
+  testthat::expect_identical(kayit$music_volume, 0)
+  testthat::expect_true(kayit$enable_coding_tools)
+  testthat::expect_false(kayit$enable_process_tools)
+  for (ad in c("enable_coding_tools", "enable_process_tools", "enable_ai_expert",
+               "enable_tts_audio", "enable_background_music", "ai_expert_talk_style")) {
+    testthat::expect_equal(rec$kutular[[paste0("settings_yapilandirma_module-", ad)]], kayit[[ad]], info = ad)
+  }
 })

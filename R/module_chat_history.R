@@ -1,4 +1,4 @@
-# R/module_chat_history.R (Updated with "Bugün" button functionality)
+# R/module_chat_history.R
 
 # Erişilebilir tarih aralığı girdisi üretir.
 # Bootstrap datepicker yerine tarayıcının yerel tarih alanları kullanılır.
@@ -10,7 +10,7 @@ history_accessible_date_range_input <- function(ns) {
   end_id <- ns("date_range_end")
   label_id <- paste0(input_id, "-label")
 
-  today <- Sys.Date()
+  today <- as.Date(Sys.time(), tz = "Europe/Istanbul")
   start_value <- format(today - 30, "%Y-%m-%d")
   end_value <- format(today, "%Y-%m-%d")
 
@@ -22,7 +22,7 @@ history_accessible_date_range_input <- function(ns) {
     tags$div(
       "Tarih Aralığı:",
       id = label_id,
-      class = "control-label history-date-range-label"
+      class = "sr-only"
     ),
 
     tags$div(
@@ -47,7 +47,7 @@ history_accessible_date_range_input <- function(ns) {
 
       tags$span(
         class = "history-native-date-separator",
-        " - "
+        "–"
       ),
 
       tags$label(
@@ -70,32 +70,38 @@ history_accessible_date_range_input <- function(ns) {
 
 historyUI <- function(id) {
   ns <- NS(id)
-  
-  tagList(
+
+  mb_liste_sayfasi(
+    "Söyleşi Geçmişi",
     div(
-      class = "content-container",
+      class = "mb-liste-araclar",
+      mb_liste_arama(tags$input(
+        type = "search", class = "form-control", `data-liste-arama` = ns("history_table"),
+        placeholder = "Ad, tarih, soru ve yanıtta ara", `aria-label` = "Ad, tarih, soru ve yanıtta ara",
+        autocomplete = "off"
+      )),
       div(
-        class = "files-header",
-        h3("Söyleşi Geçmişi", class = "page-title"),
-        div(
-          class = "history-actions",
-          actionButton(ns("refresh_history"), label = tagList(icon("sync-alt"), "Yenile"), class = "btn-modern btn-refresh"),
-          actionButton(ns("today_filter"), label = tagList(icon("calendar-day"), "Bugün"), class = "btn-modern btn-info"),
-          downloadButton(ns("export_history"), label = "Excel'e Aktar", class = "btn-modern btn-success")
-        )
-      ),
-      div(
-        class = "scrollable-content",
-		div(
-		  class = "history-controls date-filter dark-date-picker",
-		  history_accessible_date_range_input(ns)
-		),
-        div(
-          class = "history-table-card",
-		  tags$style(HTML(sprintf("#%s table.dataTable thead th { text-align: center !important; }", ns("history_table")))),
-          DTOutput(ns("history_table"))
-        )
+        class = "mb-liste-araclar-son",
+        tags$select(
+          class = "form-control mb-liste-sira",
+          `data-liste-sira` = ns("history_table"),
+          `aria-label` = "Sıralama düzeni",
+          tags$option(value = "1:desc", "En yeni tarih"),
+          tags$option(value = "1:asc", "En eski tarih"),
+          tags$option(value = "0:asc", "Söyleşi adı (A–Z)"),
+          tags$option(value = "0:desc", "Söyleşi adı (Z–A)"),
+          tags$option(value = "2:asc", "Soru (A–Z)"),
+          tags$option(value = "3:asc", "Yanıt (A–Z)")
+        ),
+        history_accessible_date_range_input(ns),
+        actionButton(ns("today_filter"), "Bugün", class = "mb-sessiz-btn"),
+        downloadButton(ns("export_history"), label = "Excel", class = "btn-modern", title = "Excel'e aktar"),
+        mb_ikon_dugmesi(ns("refresh_history"), "arrows-rotate", "Yenile")
       )
+    ),
+    div(
+      class = "mb-liste-tablo mb-gecmis-tablo", `data-grup-sutunu` = "1",
+      DTOutput(ns("history_table"))
     )
   )
 }
@@ -157,47 +163,15 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
 
     history_chat_activity_day_num <- function(chat_info) {
       stamp_obj <- chat_info$last_message_timestamp %||% chat_info$timestamp %||% NA
-
-      if (inherits(stamp_obj, "POSIXt")) {
-        return(as.numeric(as.Date(stamp_obj)))
+      if (inherits(stamp_obj, "Date")) return(as.numeric(stamp_obj))
+      sn <- mergen_chat_activity_seconds(stamp_obj, tz = "Europe/Istanbul")
+      if (is.finite(sn)) {
+        return(as.numeric(as.Date(as.POSIXct(sn, origin = "1970-01-01", tz = "Europe/Istanbul"), tz = "Europe/Istanbul")))
       }
-
-      if (inherits(stamp_obj, "Date")) {
-        return(as.numeric(stamp_obj))
-      }
-
       stamp_chr <- as.character(stamp_obj %||% "")
-      if (!nzchar(stamp_chr) || is.na(stamp_chr)) {
-        return(NA_real_)
-      }
-
-      parsed_time <- suppressWarnings(as.POSIXct(
-        stamp_chr,
-        tz = Sys.timezone(),
-        tryFormats = c(
-          "%Y-%m-%d %H:%M:%S",
-          "%Y-%m-%d %H:%M",
-          "%Y-%m-%d",
-          "%d.%m.%Y - %H:%M",
-          "%d.%m.%Y %H:%M",
-          "%d/%m/%Y"
-        )
-      ))
-
-      if (!is.na(parsed_time)) {
-        return(as.numeric(as.Date(parsed_time)))
-      }
-
-      parsed_date <- suppressWarnings(as.Date(
-        stamp_chr,
-        tryFormats = c("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y")
-      ))
-
-      if (!is.na(parsed_date)) {
-        return(as.numeric(parsed_date))
-      }
-
-      NA_real_
+      if (!nzchar(stamp_chr) || is.na(stamp_chr)) return(NA_real_)
+      parsed_date <- suppressWarnings(as.Date(stamp_chr, tryFormats = c("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y")))
+      if (!is.na(parsed_date)) as.numeric(parsed_date) else NA_real_
     }
     history_normalize_date_range <- function(date_range) {
       if (is.null(date_range)) {
@@ -273,7 +247,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
           Chat_ID = chat_title,
           Tarih = user_messages[[i]]$timestamp,
           Soru = substr(user_messages[[i]]$content, 1, 100),
-          Cevap = substr(ai_messages[[i]]$content, 1, 100)
+          Cevap = substr(ai_messages[[i]]$content, 1, 101)
         )
       })
     }
@@ -487,7 +461,7 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
     # Bugün düğmesi: yerel tarih alanlarını istemci tarafında günceller;
     # bildirim partiler tamamlandıktan sonra gösterilir.
     observeEvent(input$today_filter, {
-      today <- Sys.Date()
+      today <- as.Date(Sys.time(), tz = "Europe/Istanbul")
       today_value <- format(today, "%Y-%m-%d")
       # İstemcinin aralık yankısı (priority: event) ikinci yenileme başlatmaz.
       bugun_bekleyen(c(today, today))
@@ -616,39 +590,44 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
 
       return(history_data)
     })
+    istanbul_gun <- mb_istanbul_gun_reaktif(session, simdi_fn = Sys.time)
     output$history_table <- DT::renderDT({
+      istanbul_gun()
       DT::datatable(
-        filtered_history(),
-        colnames = c("Söyleşi Adı", "Tarih", "Soru", "Cevap"),
+        mb_gecmis_tablosu(filtered_history(), simdi = Sys.time()),
+        colnames = c("Söyleşi Adı", "Tarih", "Soru", "Cevap", "Kısa tarih", "Zaman"),
         escape = TRUE,
-        class = "display compact stripe hover dark-table",
+        class = "mb-tablo-liste",
+        selection = "none",
+        rownames = FALSE,
         options = list(
-          selection = "none",
           pageLength = 10,
-          lengthMenu = list(c(5, 10, 25, 50, -1), c('5', '10', '25', '50', 'Tümü')),
-          dom = 'lfrtip',
-          responsive = TRUE,
+          autoWidth = FALSE,
+          ordering = TRUE,
+          order = list(),
+          lengthMenu = list(c(10, 25, 50, -1), c("10", "25", "50", "Tümü")),
+          dom = 't<"mb-liste-tablo-alt"lip>',
           language = list(
-            search = "Ara:",
-            lengthMenu = "Sayfa başına _MENU_ kayıt göster",
+            lengthMenu = "Sayfa başına _MENU_",
             paginate = list(first = "İlk", last = "Son", previous = "Önceki", `next` = "Sonraki"),
-            emptyTable = "Gösterilecek sohbet geçmişi yok",
-            zeroRecords = "Filtre ile eşleşen kayıt bulunamadı",
-            info = "_TOTAL_ kayıttan _START_ - _END_ arası gösteriliyor",
-            infoEmpty = "0 kayıt gösteriliyor",
-            infoFiltered = "(_MAX_ kayıt içerisinden filtrelendi)"
+            emptyTable = "Bu tarih aralığında söyleşi yok.",
+            zeroRecords = "Aramanızla eşleşen kayıt bulunamadı.",
+            info = "_TOTAL_ kayıttan _START_-_END_ arası",
+            infoEmpty = "Kayıt yok",
+            infoFiltered = "(toplam _MAX_)"
           ),
           columnDefs = list(
-            list(className = 'dt-center', targets = '_all')
+            list(className = "mb-gecmis-ad", targets = 0),
+            list(className = "mb-gecmis-tarih", targets = 1, orderData = 5L,
+                 render = DT::JS("function(d, t, row) { if (t === 'sort' || t === 'type') return window.mergenListe ? mergenListe.siraAnahtari(d) : d; if (t === 'display') return window.mergenListe ? mergenListe.tarih(d) : (row[4] || d); return d; }")),
+            list(visible = FALSE, targets = 4),
+            list(visible = FALSE, searchable = FALSE, targets = 5),
+            list(className = "mb-gecmis-soru", targets = 2),
+            list(className = "mb-gecmis-yanit", targets = 3,
+                 render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.onizleme(d) : d; }"))
           )
-        ),
-        rownames = FALSE
-      ) %>%
-        formatStyle(
-          columns = 1:4,
-          color = '#e6e6e6',
-          backgroundColor = 'transparent'
         )
+      )
     })
 	# Gizli sekmede tablo arka plan hazırlığı sırasında yeniden kurulmaz.
 	outputOptions(output, "history_table", suspendWhenHidden = TRUE)
@@ -657,7 +636,8 @@ historyServer <- function(id, all_messages, current_user_id = NULL) {
         paste0("mergen_sohbet_gecmisi_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".xlsx")
       },
       content = function(file) {
-        export_data <- filtered_history()
+        export_data <- data.table::copy(filtered_history())
+        export_data$Cevap <- substr(export_data$Cevap, 1, 100)
         if (nrow(export_data) == 0) {
           export_data <- data.frame(Bilgi = "Dışa aktarılacak veri bulunamadı.")
         }

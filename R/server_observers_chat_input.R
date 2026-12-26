@@ -274,19 +274,6 @@ chatInputObserversInit <- function(input, session, values, settings_data,
       return(invisible(NULL))
     }
 
-    # Kullanıcı gerçek bir prompt gönderdiğinde araç bağlamlı arka plan
-    # animasyonu temizlenir. Animasyonlar yalnızca hızlı eylem tanıtım
-    # mesajı görünürken (henüz prompt gönderilmemişken) gösterilmelidir.
-    # Bu sunucu otoriter sinyaldir; tool_backgrounds.js bunu alır almaz
-    # snippet/heptagon katmanlarını gizler.
-    tryCatch(
-      session$sendCustomMessage("setToolBackgroundFamily", list(
-        clear = TRUE,
-        reason = "user_prompt"
-      )),
-      error = function(e) invisible(NULL)
-    )
-
     # Balonsuz gönderimde de yalnız kesin kabul, geri alınan dökümü tüketir.
     sesli_kopya <- !is.null(sesli_ret) && identical(trimws(ham_metin), trimws(sesli_ret$metin))
     if (!nzchar(istem_kimligi) && sesli_kopya) {

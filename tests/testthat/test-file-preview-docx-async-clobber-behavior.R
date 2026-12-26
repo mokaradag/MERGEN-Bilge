@@ -562,3 +562,20 @@ test_that("DOCX başarı ve hata geri çağrıları reaktif bağlam dışında i
     })
   }
 })
+
+test_that("önizleme küçük dosyanın bayt sayısını korur ve bilinmeyen boyutu uydurmaz", {
+  env <- .fp_make_env()
+  kaynak <- withr::local_tempfile(fileext = ".txt")
+  writeLines("İçerik", kaynak)
+  kayit <- new.env()
+  env$showModal <- function(ui, ...) kayit$html <- as.character(ui)
+  shiny::testServer(env$filePreviewServer, {
+    for (n in c(0, 1, 1023, 1024, NA_real_)) {
+      kayit$html <- NULL
+      session$returned$open(list(name = "ölçüm.txt", datapath = kaynak, size = n))
+      expect_match(kayit$html, "Dosya önizleme", fixed = TRUE)
+      if (is.na(n)) expect_false(grepl("bayt| KB", kayit$html))
+      else expect_match(kayit$html, if (n < 1024) paste(n, "bayt") else "1 KB", fixed = TRUE)
+    }
+  })
+})

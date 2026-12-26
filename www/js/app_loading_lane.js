@@ -5,11 +5,12 @@
 //   yardımcılarının istemci eşleniğidir; iki taraf aynı sözleşmeyi paylaşır.
 //
 //   Şeritler:
-//     - fast_lane : Hızlı Başlangıç. Derin uzay girişi, sinematik/persona
-//                   medya ön yüklemesi ve açılış müziği atlanır; kullanıcı
-//                   doğrudan Ana Söyleşi'ye iner. Özellik SİLİNMEZ; yalnızca
-//                   açılış yükü ertelenir.
-//     - rich_lane : Zengin Deneyim. Mevcut sinematik açılış korunur.
+//     - fast_lane : Hızlı Başlangıç. Deneyim modu ekranı ve açılış müziği
+//                   atlanır; kullanıcı doğrudan Ana Söyleşi'ye iner. Diğer
+//                   sayfalar gerektiğinde yüklenir.
+//     - rich_lane : Zengin Deneyim. İlk açılışta deneyim modu ekranı
+//                   (js/startup_mode_screen.js) gösterilir; sayfalar açılışta
+//                   hazırlanır.
 //
 //   Çözümleme önceliği:
 //     1) localStorage mergen_settings.startup_lane (kullanıcı tercihi)
@@ -17,9 +18,9 @@
 //        varsayılanı; R/module_app_loading.R gömer)
 //     3) ask_once -> ilk açılış şerit seçicisi gösterilir
 //
-//   Seçici; video, Three.js veya persona medyası GEREKTİRMEZ. Yalnızca koyu
-//   temalı, CSS mikro-animasyonlu iki karttan oluşur ve seçim anında
-//   localStorage'a yazılır (bir sonraki açılışta tekrar sorulmaz).
+//   Seçici iki sade satırdan oluşur; seçim anında localStorage'a yazılır
+//   (bir sonraki açılışta tekrar sorulmaz). Altındaki Görünüm düğmeleri
+//   uygulama temasını MergenTheme ile hemen değiştirir.
 //
 //   Bu dosya R/module_app_loading.R tarafından açılış katmanına satır içi
 //   gömülür (app_loading.js'ten ÖNCE) ve bilinçli olarak normal UI varlık
@@ -78,28 +79,12 @@
     return normalizeLane(window.__mergenStartupLaneEnvDefault || "");
   }
 
-  // Hızlı şeritte derin uzay girişi de atlanır: mergen-skip-intro sınıfı
-  // mevcut CSS/JS atlama davranışını, mergen-fast-lane sınıfı ise şeride özel
-  // stilleri (statik karşılama zemini, gizlenen Deneyim Modu kartları vb.)
-  // sürer. Zengin şeritte fast-lane sınıfı kaldırılır; skip-intro yalnızca
-  // ayrı kullanıcı tercihi gerçekten açıksa korunur.
-  function settingsSkipIntroEnabled() {
-    var settings = readSettingsObject();
-    return !!(settings && settings.skip_intro === true);
-  }
-
+  // mergen-fast-lane sınıfı şeride özel stilleri (statik karşılama zemini,
+  // gizlenen Deneyim Modu seçenekleri vb.) sürer.
   function applyLaneClasses(lane) {
     var html = document.documentElement;
     if (!html) return;
-    if (lane === "fast_lane") {
-      html.classList.add("mergen-fast-lane");
-      html.classList.add("mergen-skip-intro");
-    } else {
-      html.classList.remove("mergen-fast-lane");
-      if (!settingsSkipIntroEnabled()) {
-        html.classList.remove("mergen-skip-intro");
-      }
-    }
+    html.classList.toggle("mergen-fast-lane", lane === "fast_lane");
   }
 
   // source: "stored" (kayıtlı kullanıcı tercihi), "selector" (ilk açılış
@@ -162,7 +147,7 @@
   }
 
   // ------------------------------------------------------------------
-  // İlk açılış şerit seçicisi (koyu, iki kart; medya/Three.js yok)
+  // İlk açılış şerit seçicisi (lacivert zemin, iki seçenek satırı)
   // ------------------------------------------------------------------
   function selectorEl() {
     return document.getElementById("mergen-lane-select");
@@ -171,6 +156,7 @@
   function hideSelector() {
     var el = selectorEl();
     if (el) {
+      el.inert = true;
       el.classList.remove("mlane-visible");
       window.setTimeout(function () {
         if (el.parentNode) el.parentNode.removeChild(el);
@@ -184,6 +170,7 @@
     card.__mlaneBound = true;
 
     function choose() {
+      if (!selectorOpen) return;
       var lane = normalizeLane(card.getAttribute("data-lane"));
       if (!lane) return;
       // Kullanıcı seçimi kalıcıdır: bir sonraki açılışta tekrar sorulmaz.
@@ -198,6 +185,43 @@
         choose();
       }
     });
+  }
+
+  // Görünüm (Koyu/Açık): tema yöneticisi yüklüyse onun üzerinden uygulanır;
+  // değilse öznitelik ve kayıtlı tercih doğrudan yazılır, tema yöneticisi
+  // açılışta aynı tercihi okur.
+  function applyTheme(theme) {
+    if (theme !== "dark" && theme !== "light") return;
+    if (window.MergenTheme && typeof window.MergenTheme.set === "function") {
+      window.MergenTheme.set(theme, { persist: true });
+      return;
+    }
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      var settings = readSettingsObject() || {};
+      settings.theme = theme;
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch (e) {}
+  }
+
+  function bindThemeButtons(el) {
+    var buttons = el.querySelectorAll(".mlane-tema");
+    function mark() {
+      var current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].setAttribute("aria-pressed",
+          buttons[i].getAttribute("data-tema") === current ? "true" : "false");
+      }
+    }
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].__mlaneBound) continue;
+      buttons[i].__mlaneBound = true;
+      buttons[i].addEventListener("click", function (ev) {
+        applyTheme(ev.currentTarget.getAttribute("data-tema"));
+        mark();
+      });
+    }
+    mark();
   }
 
   function showSelector() {
@@ -220,17 +244,22 @@
     el.removeAttribute("hidden");
     // Görünürlük sınıfı bir sonraki karede eklenir ki giriş geçişi oynasın.
     window.requestAnimationFrame(function () {
-      el.classList.add("mlane-visible");
+      if (selectorOpen) el.classList.add("mlane-visible");
     });
 
     var cards = el.querySelectorAll(".mlane-card");
     for (var i = 0; i < cards.length; i++) {
       bindSelectorCard(cards[i]);
     }
-    // Klavye erişimi: ilk kart odaklanır.
-    if (cards.length > 0 && typeof cards[0].focus === "function") {
+    bindThemeButtons(el);
+    // Klavye erişimi: odak diyalog başlığına alınır (ekran okuyucu soruyu
+    // duyurur); Tab ilk seçeneğe geçer. Böylece açılışta hiçbir seçenek
+    // önerilmiş gibi vurgulanmaz.
+    var baslik = el.querySelector(".mlane-title");
+    if (baslik && typeof baslik.focus === "function") {
       window.setTimeout(function () {
-        try { cards[0].focus(); } catch (e) {}
+        if (!selectorOpen || document.querySelector(".modal.in")) return;
+        try { baslik.focus(); } catch (e) {}
       }, 60);
     }
   }

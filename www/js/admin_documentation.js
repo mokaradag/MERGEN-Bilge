@@ -172,14 +172,28 @@
   window.addEventListener("resize", syncDocHeadOffset, { passive: true });
 
   // Dokumantasyon icerigi yeniden render edildikce (uiOutput) yeniden olcer.
+  var cizimGozlemci = null;
+
   // Yalnizca admin icerik ciktisi guncellemelerinde calisir (ucuz erken cikis).
-  document.addEventListener("shiny:value", function (ev) {
-    if (!ev || !ev.name || ev.name.indexOf("tab_content_area") === -1) {
+  // Shiny olaylari yalniz jQuery kanalindan yayilir ve cizimden ONCE gelir;
+  // bu nedenle ilk DOM degisikligi beklenir.
+  function belgeCiziminiBekle(ev) {
+    if (ev.name !== "admin_dokumantasyon_module-tab_content_area" || ev.target.id !== ev.name) {
       return;
     }
-    setTimeout(function () {
+    var alan = ev.target;
+    if (cizimGozlemci) {
+      cizimGozlemci.disconnect();
+      cizimGozlemci = null;
+    }
+    var gozlemci = new MutationObserver(function () {
+      if (!alan.firstElementChild) {
+        return;
+      }
+      gozlemci.disconnect();
+      if (cizimGozlemci === gozlemci) cizimGozlemci = null;
       syncDocHeadOffset();
-      var govde = document.querySelector(".mb-doc-body[data-rendered-doc-id]");
+      var govde = alan.querySelector(".mb-doc-body[data-rendered-doc-id]");
       if (pendingAnchor && govde) {
         // Hedef belge çizildiyse kaydırılır; başka belge/grup çizildiyse
         // gezinme geçersizleşmiştir, eski hedef sonraki ziyarette uygulanmaz.
@@ -191,8 +205,14 @@
           pendingAnchor = null;
         }
       }
-    }, 0);
-  });
+    });
+    cizimGozlemci = gozlemci;
+    gozlemci.observe(alan, { childList: true });
+  }
+
+  if (window.jQuery) {
+    window.jQuery(document).on("shiny:value.mergenAdminBelge", belgeCiziminiBekle);
+  }
 
   setTimeout(syncDocHeadOffset, 0);
 })();

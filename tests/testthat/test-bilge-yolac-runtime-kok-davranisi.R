@@ -1,0 +1,317 @@
+# ==============================================================================
+# Dosya Yolu: tests/testthat/test-bilge-yolac-runtime-kok-davranisi.R
+# Açıklama: Bilge Yolaç hazırlığı tek kullanımlık işçide koşar; işçinin
+#           tempdir()'i süreç bitince silinir. Runtime çalışma alanı ana sürecin
+#           kökünde kurulmalı, aksi hâlde CLI silinmiş bir dizinde başlatılır
+#           ve "system error 2" ile düşer.
+# ==============================================================================
+
+.runtime_kok_dosyalari <- c(
+  "config_claude_code.R",
+  "helpers_process_ownership.R",
+  "helpers_claude_code_codex_runtime_lock.R",
+  "helpers_claude_code_bounded_scan.R",
+  "helpers_claude_code_runtime_prepare.R",
+  "helpers_claude_code_runtime_lease.R",
+  "helpers_claude_code_output_sync.R",
+  "helpers_claude_code_runtime_resolver.R",
+  "helpers_claude_code_runtime_workdir.R",
+  "helpers_claude_code_run_prepare_task.R"
+)
+
+.runtime_kok_ortami <- function(repo_root) {
+  env <- new.env(parent = globalenv())
+  env$`%||%` <- function(x, y) if (is.null(x)) y else x
+  env$log_info <- env$log_warn <- env$log_error <- function(...) invisible(NULL)
+  env$CLAUDE_CODE_LOG_PREFIX <- "[TEST]"
+  env$.cc_codex_guard_check <- function(guard) if (is.function(guard)) guard()
+  for (dosya in .runtime_kok_dosyalari) {
+    source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
+  }
+  env
+}
+
+test_that("ertelenen temizlik kirayı ve sonraki sahibin alanını korur", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "ilk"))
+  kok <- dirname(dirname(kira))
+  saveRDS(kira, paste0(kira, ".rds"))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 0L)
+  env$cc_release_runtime_lease(kira)
+  writeLines("sonraki", env$cc_runtime_owner_file(kok))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 0L)
+  writeLines("ilk", env$cc_runtime_owner_file(kok))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 1L)
+  expect_false(dir.exists(kok))
+})
+
+test_that("hazırlık isteği runtime kökünü ana süreçten taşır", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(stats::setNames(list(NULL), env$CC_RUNTIME_OWNER_BASE_OPTION))
+
+  istek <- env$cc_build_run_prepare_request(
+    prompt = "incele", workdir = "", user_id = 3L, request_id = "req-kok"
+  )
+
+  expect_identical(istek$runtime_base_dir, file.path(tempdir(), "claude_code_runtime"))
+  expect_identical(
+    env$cc_runtime_user_dir(3L),
+    file.path(tempdir(), "claude_code_runtime", "user_3")
+  )
+})
+
+test_that("devralınan kök yalnızca hazırlık görevi süresince geçerlidir", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  secenek <- env$CC_RUNTIME_OWNER_BASE_OPTION
+  withr::local_options(stats::setNames(list(NULL), secenek))
+  kok <- withr::local_tempdir()
+
+  gorev_sirasinda <- NULL
+  env$prepare_claude_runtime_workdir <- function(...) {
+    gorev_sirasinda <<- env$cc_runtime_base_dir()
+    stop("durdur", call. = FALSE)
+  }
+
+  expect_error(
+    env$cc_prepare_run_workspace(list(
+      workdir = "", user_id = 3L, request_id = "req-kapsam", runtime_base_dir = kok,
+      existing_runtime_workdir = "", prompt = "incele",
+      explicit_files = character(0), limits = list()
+    )),
+    "durdur",
+    fixed = TRUE
+  )
+
+  expect_identical(gorev_sirasinda, kok)
+  expect_null(getOption(secenek))
+  expect_identical(env$cc_runtime_base_dir(), file.path(tempdir(), "claude_code_runtime"))
+})
+
+test_that("tek kullanımlık işçide hazırlanan runtime işçi çıktıktan sonra da durur", {
+  skip_if_not_installed("callr")
+  repo_root <- resolve_repo_root_for_tests()
+  ana_kok <- withr::local_tempdir()
+  kaynak <- withr::local_tempdir()
+  writeLines("veri", file.path(kaynak, "girdi.txt"), useBytes = TRUE)
+
+  isci <- function(repo_root, dosyalar, istek) {
+    env <- globalenv()
+    env$`%||%` <- function(x, y) if (is.null(x)) y else x
+    env$log_info <- env$log_warn <- env$log_error <- function(...) invisible(NULL)
+    env$CLAUDE_CODE_LOG_PREFIX <- "[TEST]"
+  env$.cc_codex_guard_check <- function(guard) if (is.function(guard)) guard()
+    for (dosya in dosyalar) {
+      source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
+    }
+    # Kopyalama/tarama dışarıda bırakılır; dizin GERÇEK kök çözümüyle kurulur.
+    env$prepare_claude_runtime_workdir <- function(workdir, user_id = NULL,
+                                                   runtime_token = NULL, ...) {
+      kok <- file.path(cc_runtime_user_dir(user_id), paste0("run_", runtime_token))
+      duzen <- cc_runtime_ensure_layout(list(
+        root = kok,
+        input = file.path(kok, "input"),
+        output = file.path(kok, "output"),
+        metadata = file.path(kok, "metadata"),
+        document_support = file.path(kok, "document_support")
+      ))
+      list(
+        mirrored = TRUE, reused = FALSE, layout = duzen,
+        source_workdir = workdir, runtime_workdir = duzen$root,
+        selection = list(files = character(0), total_bytes = 0),
+        preflight = list(limited = FALSE, message = ""), scan_metrics = list()
+      )
+    }
+    env$prepare_claude_code_document_context <- function(...) list(
+      prompt = "incele", text_sidecars_ready = FALSE, support_dir = ""
+    )
+    env$cc_snapshot_run_output_area <- function(...) list()
+    env$cc_cleanup_stale_runtime_dirs <- function(...) invisible(0L)
+    env$cc_reclaim_orphaned_runtime_dirs <- function(...) invisible(0L)
+    env$cc_cleanup_stale_document_support_dirs <- function(...) invisible(0L)
+
+    sonuc <- cc_prepare_run_workspace(istek)
+    list(runtime = sonuc$runtime_workdir, isci_tempdir = tempdir())
+  }
+
+  istek <- list(
+    workdir = kaynak, user_id = 5L, request_id = "req-isci",
+    runtime_base_dir = ana_kok, existing_runtime_workdir = "",
+    prompt = "incele", explicit_files = character(0), limits = list()
+  )
+
+  sonuc <- callr::r(
+    isci,
+    # Test sürecinin yardımcıları alt süreçte yoktur; ortak yardımcılar da yüklenir.
+    args = list(
+      repo_root = repo_root,
+      dosyalar = c("utils_common.R", .runtime_kok_dosyalari),
+      istek = istek
+    ),
+    user_profile = FALSE, system_profile = FALSE
+  )
+
+  # İşçi çıktı: kendi geçici dizini silindi ama runtime ana kökte duruyor.
+  expect_false(dir.exists(sonuc$isci_tempdir))
+  expect_true(startsWith(
+    normalizePath(sonuc$runtime, winslash = "/", mustWork = TRUE),
+    normalizePath(ana_kok, winslash = "/", mustWork = TRUE)
+  ))
+  expect_true(dir.exists(file.path(sonuc$runtime, "input")))
+  expect_true(dir.exists(file.path(sonuc$runtime, "output")))
+})
+
+test_that("başlatma hatası kullanıcıya ham süreç iletisi ve iç yol göstermez", {
+  repo_root <- resolve_repo_root_for_tests()
+  kaynak <- paste(
+    readLines(file.path(repo_root, "R", "helpers_claude_code_run_dispatch.R"),
+              encoding = "UTF-8", warn = FALSE),
+    collapse = "\n"
+  )
+
+  expect_false(grepl('paste0("Beklenmeyen hata: ", hata_metni)', kaynak, fixed = TRUE))
+  expect_true(grepl("cc_fail_run_preparation(ctx, CC_RUN_START_FAILED_MESSAGE)", kaynak, fixed = TRUE))
+
+  env <- new.env(parent = globalenv())
+  sys.source(
+    file.path(repo_root, "R", "helpers_claude_code_run_dispatch.R"),
+    envir = env, keep.source = FALSE, toplevel.env = env
+  )
+  expect_match(env$CC_RUN_START_FAILED_MESSAGE, "başlatılamadı", fixed = TRUE)
+  expect_false(grepl("[/\\\\]", env$CC_RUN_START_FAILED_MESSAGE))
+})
+
+test_that("eşzamanlı hazırlıklar ayrıldıkları andan başlayarak birbirlerinin temizliğinden korunur", {
+  repo <- resolve_repo_root_for_tests()
+  env <- .runtime_kok_ortami(repo)
+  env$.cc_codex_guard_check <- function(guard) if (is.function(guard)) guard()
+  source(file.path(repo, "R/utils_path_reservation.R"), local = env, encoding = "UTF-8")
+  source(file.path(repo, "R/helpers_claude_code_codex_runtime_lock.R"), local = env, encoding = "UTF-8")
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  istek <- env$cc_build_run_prepare_request("oku", withr::local_tempdir(), 7L, "ilk")
+  ilk <- env$cc_reserve_fresh_runtime(istek)
+  kok <- dirname(dirname(ilk))
+  expect_error(env$cc_reserve_fresh_runtime(istek), "ayrılamadı")
+  istek$request_id <- "ikinci"
+  ikinci <- env$cc_reserve_fresh_runtime(istek)
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_true(all(file.exists(c(ilk, ikinci))))
+  expect_false(env$cc_discard_unadopted_runtime(kok, "ilk"))
+  env$cc_release_runtime_lease(ilk)
+  expect_false(env$cc_discard_unadopted_runtime(kok, "ikinci"))
+  expect_true(env$cc_discard_unadopted_runtime(kok, "ilk"))
+  expect_false(dir.exists(kok))
+  expect_true(file.exists(ikinci))
+  env$cc_release_runtime_lease(ikinci)
+  ikinci_kok <- dirname(dirname(ikinci))
+  expect_true(nzchar(env$cc_claim_runtime_ownership(ikinci_kok, "takip")))
+  expect_false(env$cc_discard_unadopted_runtime(ikinci_kok, "ikinci"))
+  expect_true(dir.exists(ikinci_kok))
+})
+
+test_that("hazırlık kesilince yalnızca yeni ayrılan çalışma alanı geri alınır", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  istek <- env$cc_build_run_prepare_request("oku", withr::local_tempdir(), 7L, "yeni")
+  istek$lease_journal <- withr::local_tempfile()
+  env$prepare_claude_runtime_workdir <- function(...) {
+    kira <- readRDS(istek$lease_journal)
+    expect_true(file.exists(kira))
+    writeLines("veri", file.path(dirname(dirname(kira)), "girdi.txt"))
+    stop("hazırlık reddedildi")
+  }
+  expect_error(env$cc_prepare_run_workspace(istek), "hazırlık reddedildi")
+  expect_false(dir.exists(dirname(dirname(readRDS(istek$lease_journal)))))
+})
+
+test_that("ertelenen silme gerçek istek kimliğini ve yarım kalan verinin günlüğünü korur", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  kimlik <- "ilk::istek"
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = kimlik))
+  kok <- dirname(dirname(kira))
+  env$cc_release_runtime_lease(kira)
+  gunluk <- paste0(kira, ".rds")
+  dir.create(gunluk)
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 0L)
+  unlink(gunluk, recursive = TRUE)
+  saveRDS(kira, gunluk)
+  writeLines("metin", file.path(kok, "girdi.txt"))
+  env$unlink <- function(x, ...) if (any(basename(x) == "girdi.txt")) 1L else base::unlink(x, ...)
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_true(file.exists(paste0(kira, ".rds")))
+  expect_true(env$cc_runtime_ownership_is(kok, kimlik))
+  # İki taşıma yolu da başarısızsa hizmet işçisi günlüğü yeniden bırakır.
+  unlink(gunluk)
+  expect_false(env$cc_discard_unadopted_runtime(kok, kimlik))
+  # Windows'ta dirname() geçici dizinin ayırıcılarını değiştirebilir.
+  expect_identical(chartr("\\", "/", readRDS(gunluk)), chartr("\\", "/", kira))
+  env$unlink <- base::unlink
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L), 1L)
+  expect_false(dir.exists(kok))
+})
+
+test_that("belge desteği devralınan kökte yalnız kendi eski dizinini toplar", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  kok <- file.path(env$cc_runtime_user_dir(7L), "document_support")
+  for (ad in c("eski", "etkin")) dir.create(file.path(kok, ad), recursive = TRUE)
+  etkin <- file.path(kok, "etkin")
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_identical(env$cc_cleanup_stale_document_support_dirs(7L, 0, etkin), 1L)
+  expect_true(dir.exists(etkin))
+  expect_false(dir.exists(file.path(kok, "eski")))
+})
+
+test_that("kilit yardımcıları yüklenmemiş işçi ortak çalışma alanını silemez", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "deneme"))
+  kok <- dirname(dirname(kira))
+  env$cc_release_runtime_lease(kira)
+  environment(env$cc_with_runtime_cleanup_lock) <- list2env(list(
+    cc_runtime_cleanup_lock_dir = env$cc_runtime_cleanup_lock_dir
+  ), parent = baseenv())
+  expect_false(env$cc_discard_unadopted_runtime(kok, "deneme"))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_true(dir.exists(kok))
+})
+
+test_that("doğrudan projenin belge desteği tüketici bırakana kadar korunur", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "alan"))
+  istek <- env$cc_build_run_prepare_request("oku", withr::local_tempdir(), 7L, "belge")
+  env$prepare_claude_runtime_workdir <- function(workdir, ...) list(mirrored = FALSE, runtime_workdir = workdir)
+  env$prepare_claude_code_document_context <- function(support_base_dir, ...) {
+    hedef <- file.path(support_base_dir, "belge")
+    dir.create(hedef, recursive = TRUE)
+    writeLines("içerik", file.path(hedef, "metin.txt"))
+    list(text_sidecars_ready = TRUE, effective_workdir = hedef, support_dir = hedef)
+  }
+  env$cc_snapshot_run_output_area <- function(...) character()
+  sonuc <- env$cc_prepare_run_workspace(istek)
+  expect_true(file.exists(sonuc$runtime_lease))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_true(file.exists(file.path(sonuc$effective_workdir, "metin.txt")))
+  env$cc_release_runtime_lease(sonuc$runtime_lease)
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 1L)
+})
+
+test_that("yaş temizliği yabancı dizini ve doğrulanamayan kirayı korur", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "alan"))
+  kok <- env$cc_runtime_user_dir(7L)
+  for (ad in c("belgeler", "run_eksik", "run_okunamiyor")) {
+    alt <- file.path(kok, ad)
+    dir.create(alt, recursive = TRUE)
+    writeLines("sakla", file.path(alt, "koru.txt"))
+    if (ad != "run_eksik") dir.create(file.path(alt, "metadata"))
+    if (ad == "run_okunamiyor") writeLines("okunamiyor", env$cc_runtime_owner_file(alt))
+  }
+  env$list.files <- function(path, ...) {
+    if (basename(path) == "metadata") return(character())
+    base::list.files(path, ...)
+  }
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_length(list.files(kok, pattern = "koru.txt", recursive = TRUE), 3L)
+})

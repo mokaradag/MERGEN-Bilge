@@ -1,0 +1,236 @@
+// ==============================================================================
+// Dosya Yolu: www/js/liste_tablo.js
+// Açıklama: Liste görünümlü DataTables tabloları (.mb-liste-tablo) için arama
+//           alanı, gün/ay grup başlıkları ve Türkçe tarih/boyut gösterimi.
+//           Arama, sıralama ve sayfalama DataTables'ta kalır.
+// ==============================================================================
+
+(function() {
+  'use strict';
+
+  const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz',
+    'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  const ARAMA_GECIKMESI = 250;
+  const takvim = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' });
+  const EN_KISA_SAYFA = 10;
+  const TARIH = /^(\d{2})\.(\d{2})\.(\d{4})(?: - (\d{2}:\d{2}))?/;
+  const ISO_TARIH = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/;
+  let aramaZamanlayici = null;
+
+  function tarihOku(metin) {
+    const yazi = String(metin ?? '');
+    const yerel = TARIH.exec(yazi);
+    const t = yerel
+      ? { gun: yerel[1], ay: yerel[2], yil: yerel[3], saat: yerel[4] || '' }
+      : (() => {
+          const iso = ISO_TARIH.exec(yazi);
+          return iso ? { gun: iso[3], ay: iso[2], yil: iso[1], saat: iso[4] || '' } : null;
+        })();
+    if (!t) return null;
+    const ay = Number(t.ay);
+    const gun = Number(t.gun);
+    return ay >= 1 && ay <= 12 && gun >= 1 && gun <= 31 ? t : null;
+  }
+
+  function bugunMu(t) {
+    return takvim.format(new Date()) === `${t.yil}-${t.ay}-${t.gun}`;
+  }
+
+  // Çözülemeyen değer olduğu gibi döner; sunucu onu zaten kaçırmıştır.
+  function tarih(metin) {
+    const t = tarihOku(metin);
+    if (!t) return metin;
+    if (bugunMu(t) && t.saat) return t.saat;
+    if (!takvim.format(new Date()).startsWith(t.yil)) return `${t.gun}.${t.ay}.${t.yil} ${t.saat}`.trim();
+    return `${Number(t.gun)} ${AYLAR[Number(t.ay) - 1].slice(0, 3)} ${t.saat}`.trim();
+  }
+
+  function siraAnahtari(metin) {
+    const t = tarihOku(metin);
+    return t ? `${t.yil}-${t.ay}-${t.gun} ${t.saat || '00:00'}` : '';
+  }
+
+  function grupAdi(metin) {
+    const t = tarihOku(metin);
+    if (!t) return 'Diğer';
+    return bugunMu(t) ? 'Bugün' : `${AYLAR[Number(t.ay) - 1]} ${t.yil}`;
+  }
+
+  function boyut(metin) {
+    const kb = Number.parseFloat(String(metin).replace(',', '.'));
+    if (!Number.isFinite(kb)) return metin;
+    const buyuk = kb >= 1024;
+    const sayi = (buyuk ? kb / 1024 : kb).toLocaleString('tr-TR', { maximumFractionDigits: buyuk ? 1 : 2 });
+    return `${sayi} ${buyuk ? 'MB' : 'KB'}`;
+  }
+
+  // Kesme sunucuda, HTML kaçışından önce yapılır. Boş hücreli tablolarda ham düzen korunur.
+  function onizleme(metin) {
+    const ham = String(metin ?? '');
+    if (/^\s*(?:`{3,}|~~~)/m.test(ham)) return ham;
+    // Satır sınırını tablo ayracından önce koru. Başlık ve düzyazı ayrı kalır.
+    if (ham.includes('\n') && ham.includes('|')) {
+      const satir = ham.split(/\r?\n/);
+      const ayrac = satir.findIndex(x => /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(x));
+      if (ayrac > 0 && satir[ayrac - 1].trim().startsWith('|')) {
+        let son = ayrac + 1;
+        while (son < satir.length && satir[son].trim().startsWith('|')) son++;
+        const tablo = satir.slice(ayrac - 1, son).join(' ').trim();
+        const kesik = tablo.endsWith('|...');
+        satir.splice(ayrac - 1, son - ayrac + 1, kesik ? onizleme(tablo.slice(0, -3)) + '...' : onizleme(tablo));
+        return satir.join('\n');
+      }
+    }
+    const sade = ham.split(/((?<!`)`+(?!`))/).reduce((durum, parca, i) => {
+      if (i % 2) {
+        if (!durum.acik) durum.acik = parca;
+        else if (durum.acik === parca) durum.acik = '';
+        else durum.metin += parca;
+      } else {
+        durum.metin += durum.acik ? parca : parca.replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
+          .replace(/^#{1,6}[ \t]+/gm, '').replace(/(^|[\s(])\*\*([^*\n]+)\*\*(?=$|[\s.,!?:;)'’])/g, '$1$2');
+      }
+      return durum;
+    }, { acik: '', metin: '' });
+    if (sade.acik) return ham;
+    const temiz = sade.metin;
+    const ayirac = /\|\s+\|(?:\s*:?-{3,}:?\s*\|)+\s+\|/;
+    if (!temiz.startsWith('|') || !ayirac.test(temiz) || ham.includes('`') || temiz.includes('\\|') || temiz.includes('||')) return temiz;
+    const [baslik, govde] = temiz.replace(/\r?\n/g, ' ').replace(ayirac, '|\n|').split('\n');
+    const baslikHucre = baslik.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(h => h.trim());
+    const veriHucre = (govde || '').trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(h => h.trim());
+    if (!baslikHucre.length || baslikHucre.some(h => !h) || !veriHucre.length) return temiz;
+    const sutun = baslikHucre.length;
+    const temizVeri = [];
+    for (let i = 0; i < veriHucre.length; i++) {
+      if (!veriHucre[i]) {
+        const satirSiniri = (i + 1) % (sutun + 1) === 0 && i + 1 < veriHucre.length &&
+          (veriHucre.length + 1) % (sutun + 1) === 0;
+        if (!satirSiniri) return temiz;
+      } else {
+        temizVeri.push(veriHucre[i]);
+      }
+    }
+    return [...baslikHucre, ...temizVeri].join(' · ');
+  }
+
+  window.mergenListe = { tarih, siraAnahtari, boyut, onizleme, grupAdi };
+
+  if (!window.jQuery) return;
+  const $ = window.jQuery;
+
+  function tabloApiBul(id) {
+    const kutu = document.getElementById(id);
+    const tablo = kutu?.querySelector('table.dataTable');
+    return tablo && $.fn.dataTable?.isDataTable(tablo) ? $(tablo).DataTable() : null;
+  }
+
+  function aramayiUygula(alan) {
+    const api = tabloApiBul(alan.dataset.listeArama);
+    if (api && api.search() !== alan.value) api.search(alan.value).draw();
+  }
+
+  function siralamayiUygula(secim) {
+    const api = tabloApiBul(secim.dataset.listeSira);
+    if (!api) return;
+    const [sutunMetin, yon] = String(secim.value || '').split(':');
+    const sutun = Number(sutunMetin);
+    if (!Number.isInteger(sutun) || (yon !== 'asc' && yon !== 'desc')) return;
+    api.order([[sutun, yon]]).draw();
+  }
+
+  document.addEventListener('input', function(olay) {
+    const alan = olay.target.closest?.('input[data-liste-arama]');
+    if (!alan) return;
+    clearTimeout(aramaZamanlayici);
+    aramaZamanlayici = setTimeout(() => aramayiUygula(alan), ARAMA_GECIKMESI);
+  });
+
+  document.addEventListener('change', function(olay) {
+    const secim = olay.target.closest?.('select[data-liste-sira]');
+    if (secim) siralamayiUygula(secim);
+  });
+
+  // Izgara yerleşimi tarayıcının örtük tablo rollerini düşürür.
+  function rolleriYaz(tablo) {
+    tablo.setAttribute('role', 'table');
+    tablo.querySelectorAll('thead, tbody').forEach(el => el.setAttribute('role', 'rowgroup'));
+    tablo.querySelectorAll('tr').forEach(el => el.setAttribute('role', 'row'));
+    tablo.querySelectorAll('th').forEach(el => {
+      el.setAttribute('role', 'columnheader');
+      if (el.matches('.sorting_disabled, .dt-orderable-none')) el.removeAttribute('tabindex');
+    });
+    tablo.querySelectorAll('td').forEach(el => el.setAttribute('role', 'cell'));
+  }
+
+  function grupSatiri(ad, sutunSayisi) {
+    const satir = document.createElement('tr');
+    const hucre = document.createElement('td');
+    satir.className = 'mb-liste-grup-satiri';
+    hucre.colSpan = sutunSayisi;
+    hucre.textContent = ad;
+    satir.appendChild(hucre);
+    return satir;
+  }
+
+  function gruplariCiz(tablo, sutun) {
+    const api = $(tablo).DataTable();
+    const sira = api.order();
+    const tariheGore = !sira.length || Number(sira[0][0]) === sutun;
+    let onceki = null;
+    let oncekiSatir = null;
+    api.rows({ page: 'current' }).every(function() {
+      const satir = this.node();
+      satir.classList.remove('mb-liste-ilk', 'mb-liste-son');
+      if (tariheGore) {
+        const ad = grupAdi(this.data()[sutun]);
+        if (ad !== onceki) {
+          satir.before(grupSatiri(ad, satir.cells.length));
+          satir.classList.add('mb-liste-ilk');
+          oncekiSatir?.classList.add('mb-liste-son');
+        }
+        onceki = ad;
+      } else if (!oncekiSatir) {
+        satir.classList.add('mb-liste-ilk');
+      }
+      oncekiSatir = satir;
+    });
+    oncekiSatir?.classList.add('mb-liste-son');
+  }
+
+  function gunDonusumunuYenile() {
+    if (document.hidden) return;
+    const bugun = takvim.format(new Date());
+    document.querySelectorAll('.mb-liste-tablo table.dataTable').forEach(tablo => {
+      if (tablo.dataset.cizimGunu !== bugun && $.fn.dataTable?.isDataTable(tablo)) $(tablo).DataTable().rows().invalidate('data').draw(false);
+    });
+  }
+  document.addEventListener('visibilitychange', gunDonusumunuYenile);
+
+  $(document).on('init.dt', function(olay) {
+    const kutu = olay.target.closest('.mb-liste-tablo .datatables');
+    const alan = kutu && document.querySelector(`input[data-liste-arama="${CSS.escape(kutu.id)}"]`);
+    if (alan?.value) aramayiUygula(alan);
+    const secim = kutu && document.querySelector(`select[data-liste-sira="${CSS.escape(kutu.id)}"]`);
+    if (secim && secim.value && secim.value !== '1:desc') siralamayiUygula(secim);
+  });
+
+  $(document).on('draw.dt', function(olay) {
+    const kap = olay.target.closest('.mb-liste-tablo');
+    if (!kap) return;
+    olay.target.dataset.cizimGunu = takvim.format(new Date());
+    const api = $(olay.target).DataTable();
+    if (kap.dataset.grupSutunu) gruplariCiz(olay.target, Number(kap.dataset.grupSutunu));
+    const bilgi = api.page.info();
+    kap.classList.toggle('mb-tek-sayfa', bilgi.pages <= 1);
+    kap.classList.toggle('mb-kisa-liste', bilgi.recordsTotal <= EN_KISA_SAYFA);
+    const kutu = olay.target.closest('.datatables');
+    const secim = kutu && document.querySelector(`select[data-liste-sira="${CSS.escape(kutu.id)}"]`);
+    const sira = api.order();
+    if (secim && sira.length) {
+      const hedef = `${sira[0][0]}:${sira[0][1]}`;
+      if ([...secim.options].some(o => o.value === hedef)) secim.value = hedef;
+    }
+    rolleriYaz(olay.target);
+  });
+})();

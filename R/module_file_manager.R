@@ -94,10 +94,11 @@ moduleServer(id, function(input, output, session) {
 	observeEvent(input$attach_toggled, {
 	  req(input$attach_toggled)
 	  fid <- input$attach_toggled$id
-	  fname <- input$attach_toggled$filename
+	  req(is.character(fid), length(fid) == 1L, !is.na(fid), nzchar(fid))
 	  checked <- isTRUE(input$attach_toggled$checked)
 	  info <- get_file_by_id(fid)
-	  req(info)
+	  req(info, !isTRUE(info$unsupported))
+	  fname <- info$name
 	  
 	  # Define summarization_mode BEFORE the conditional block
 	  summarization_mode <- FALSE
@@ -342,14 +343,6 @@ moduleServer(id, function(input, output, session) {
       shinyjs::runjs(sprintf("$('#%s').show();", ns("execute_bulk_upload_container")))
     }, ignoreInit = TRUE)
 
-	observeEvent(input$clear_pending_files, {
-      shinyjs::reset(ns("bulk_upload"))
-      shinyjs::runjs(sprintf("$('#%s').hide();", ns("execute_bulk_upload_container")))
-	  shinyjs::runjs("$('#bulk_upload_div .progress').hide(); $('#bulk_upload_div .shiny-file-input-progress').hide();")
-      session$sendCustomMessage('resetBulkUploadCaption', list())
-      showToast(session, "Seçili dosyalar kaldırıldı.", "info")
-    })
-
     # a single file coming from outside (chat area)
     observeEvent(new_file_trigger(), {
       req(new_file_trigger())
@@ -358,15 +351,20 @@ moduleServer(id, function(input, output, session) {
       if (!new_file$name %in% existing) process_uploaded_file(new_file, generate_message = TRUE)
     }, ignoreInit = TRUE)
 
+    observeEvent(input$bulk_upload, {
+      module_values$yukleme_secim_nesli <- fm_owner_generation(session)
+    }, ignoreInit = TRUE)
+
     # bulk upload button
 	observeEvent(input$execute_bulk_upload, {
       req(input$bulk_upload)
+      if (!identical(module_values$yukleme_secim_nesli, fm_owner_generation(session))) {
+        showToast(session, "Oturum kimliği değişti; dosyayı yeniden seçin.", "warning")
+        session$sendCustomMessage("resetBulkUpload", list(secim = input$execute_bulk_upload, kabul = TRUE))
+        return(invisible(NULL))
+      }
 
       files_df <- file_ingestion_session_uploads(input$bulk_upload, session)  # yalnızca Shiny kaynaklı
-      shinyjs::reset(ns("bulk_upload"))
-	  shinyjs::runjs("$('#bulk_upload_div .progress').hide(); $('#bulk_upload_div .shiny-file-input-progress').hide();")
-      session$sendCustomMessage('resetBulkUploadCaption', list())
-      shinyjs::runjs(sprintf("$('#%s').hide();", ns("execute_bulk_upload_container")))
 
       existing_names <- vapply(module_values$file_contents, `[[`, "", "name")
       uid <- module_user_id_chr()
@@ -374,7 +372,7 @@ moduleServer(id, function(input, output, session) {
       # Doğrulama/kopyalama/bütünlük denetimi arka plana gider; observer anında
       # döner ve olay döngüsü serbest kalır. Tablo satırları ve bildirimler
       # commit geri çağrısında ana süreçte üretilir.
-      fm_dispatch_bulk_upload_batch(
+      sonuc <- fm_dispatch_bulk_upload_batch(
         files_df = files_df,
         existing_names = existing_names,
         session = session,
@@ -384,8 +382,9 @@ moduleServer(id, function(input, output, session) {
         commit_ctx = upload_runtime$commit_ctx,
         fm_debug = fm_debug
       )
-
-      shinyjs::delay(100, session$sendCustomMessage('resetBulkUploadCaption', list()))
+      session$sendCustomMessage("resetBulkUpload", list(
+        secim = input$execute_bulk_upload, kabul = sonuc$status %in% c("started", "queued")
+      ))
     }, ignoreInit = TRUE)
 
     # per-row actions
@@ -402,13 +401,13 @@ moduleServer(id, function(input, output, session) {
       } else if (input$file_action$action == "delete") {
         module_values$file_id_to_delete <- info$id
         showModal(modalDialog(
-          title = "Dosyayı Sil",
-          paste0("'", info$name, "' adlı dosyayı silmek istediğinizden emin misiniz?"),
+          title = "Dosya silinsin mi?",
+          tags$p(class = "modal-lead", paste0("'", info$name, "' kalıcı olarak silinir.")),
           footer = tagList(
-            actionButton(ns("confirm_delete_file"), "Evet, Sil", class = "btn-modern btn-danger"),
-            modalButton("İptal", icon = icon("ban"))
+            modalButton("İptal"),
+            actionButton(ns("confirm_delete_file"), "Sil", class = "btn-danger")
           ),
-          easyClose = TRUE
+          size = "s", easyClose = TRUE
         ))
       }
     }, ignoreInit = TRUE)
@@ -465,13 +464,13 @@ moduleServer(id, function(input, output, session) {
       if (nrow(module_values$files) == 0) return(showToast(session, "Temizlenecek dosya yok.", "info"))
       module_values$temizlik_nesli <- fm_owner_generation(session)  # onay açıldığı kimliğe bağlıdır
       showModal(modalDialog(
-        title = "Tüm Dosyaları Temizle",
-        "Tüm yüklenmiş dosyaları silmek istediğinizden emin misiniz?",
+        title = "Tüm dosyalar silinsin mi?",
+        tags$p(class = "modal-lead", "Yüklediğiniz tüm dosyalar kalıcı olarak silinir."),
         footer = tagList(
-          actionButton(ns("confirm_clear_files"), "Evet, Tümünü Sil", class = "btn-modern btn-danger"),
-          modalButton("İptal", icon = icon("ban"))
+          modalButton("İptal"),
+          actionButton(ns("confirm_clear_files"), "Tümünü sil", class = "btn-danger")
         ),
-        easyClose = TRUE
+        size = "s", easyClose = TRUE
       ))
     })
 
@@ -515,8 +514,7 @@ moduleServer(id, function(input, output, session) {
       session$userData$current_session_files <- list()
       all_files_cleared(TRUE)
       showToast(session, "Tüm dosyalar (diskten de) temizlendi.", "warning")
-	  session$sendCustomMessage('resetBulkUploadCaption', list())
-      shinyjs::runjs("$('#bulk_upload_div .progress').hide(); $('#bulk_upload_div .shiny-file-input-progress').hide();")
+      session$sendCustomMessage("resetBulkUpload", list(temizlik = TRUE))
       message_data(list(type = "system", content = "Tüm dosyalar kalıcı klasörden silindi.", html = NULL))
       message_trigger(message_trigger() + 1)
       shinyjs::delay(100, { all_files_cleared(FALSE) })

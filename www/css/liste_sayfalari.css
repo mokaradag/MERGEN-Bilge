@@ -1,0 +1,560 @@
+/* ============================================================
+ * Dosya: www/css/liste_sayfalari.css
+ * Açıklama: Söyleşi Geçmişi, Kayıtlı Söyleşiler, Görsel Galerisi ve Dosya
+ *           Yönetimi sayfalarının ortak dili: araç satırı, ince çizgili tek
+ *           liste, grup başlığı, sayfalama ve boş durum.
+ * ============================================================ */
+
+.mb-liste-sayfa {
+  /* Satırlar ekrana değil, kenar çubuğundan artan genişliğe göre dizilir. */
+  container: liste / inline-size;
+  height: var(--mb-viewport-h);
+  overflow-y: auto;
+}
+
+.mb-liste-govde {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 22px 28px 40px;
+}
+
+/* Geniş ekranda sayfa adını üst çubuk taşır; başlık okuyucuya kalır. */
+.mb-liste-baslik {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Araç satırı ---------------------------------------------------------- */
+.mb-liste-araclar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.mb-liste-araclar.mb-tts-aktif {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  padding: 8px 0;
+  background: var(--color-bg);
+}
+
+.mb-liste-araclar-son {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.mb-liste-arama {
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+
+.mb-liste-arama .shiny-input-container:not(.shiny-input-container-inline) {
+  width: 100%;
+  margin: 0;
+}
+
+.mb-liste-arama .control-label {
+  position: absolute;
+  margin: 0;
+}
+
+.mb-liste-arama .form-control {
+  height: 38px;
+  padding-left: 36px !important;
+  border-radius: 10px !important;
+}
+
+.mb-liste-arama-ikon {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  z-index: 1;
+  transform: translateY(-50%);
+  color: var(--color-text-dim);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.mb-ikon-btn.btn,
+.mb-ikon-btn {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text-soft);
+  font-size: 13.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.mb-ikon-btn:hover,
+.mb-ikon-btn:focus {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.mb-ikon-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.mb-ikon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mb-ikon-btn-sil:hover,
+.mb-ikon-btn-sil:focus {
+  color: var(--color-danger-ink);
+}
+
+/* Çerçevesiz metin düğmesi: ikincil eylemler araç satırını kalabalıklaştırmaz */
+.btn.mb-sessiz-btn {
+  min-height: 32px;
+  padding: 6px 13px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text-soft);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.btn.mb-sessiz-btn:hover,
+.btn.mb-sessiz-btn:focus {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.btn.mb-sessiz-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.btn.mb-sessiz-btn-tehlike:hover,
+.btn.mb-sessiz-btn-tehlike:focus {
+  color: var(--color-danger-ink);
+}
+
+/* --- Liste ---------------------------------------------------------------- */
+.mb-liste-grup {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 22px 2px 9px;
+  color: var(--color-text-soft);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.mb-liste-grup > span {
+  color: var(--color-text-dim);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-liste {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  list-style: none;
+}
+
+.mb-liste-satir {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 72px 32px;
+  align-items: center;
+  column-gap: 18px;
+  min-height: 48px;
+  padding: 8px 10px 8px 16px;
+  transition: background-color 0.12s ease;
+}
+
+.mb-liste-satir + .mb-liste-satir {
+  border-top: 1px solid var(--color-border);
+}
+
+.mb-liste-satir:first-child {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.mb-liste-satir:last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.mb-liste-satir:only-child {
+  border-radius: var(--radius-lg);
+}
+
+.mb-liste-satir:hover {
+  background: var(--color-hover);
+}
+
+/* Satırın tamamı açar: düğmenin tıklama alanı satıra yayılır. */
+.mb-liste-ac {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-liste-ac::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.mb-liste-ac:focus-visible {
+  outline: none;
+}
+
+.mb-liste-satir:has(.mb-liste-ac:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.mb-liste-bilgi {
+  color: var(--color-muted);
+  font-size: 12.8px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Sil düğmesi satırın üstünde durur; fare varken yalnız üzerine gelince görünür. */
+.mb-liste-satir > .mb-ikon-btn {
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mb-liste-satir > .mb-ikon-btn {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mb-liste-satir:hover > .mb-ikon-btn,
+  .mb-liste-satir:focus-within > .mb-ikon-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.mb-liste-sira.form-control {
+  width: auto;
+  min-width: 150px;
+  height: 36px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+/* --- Sayfalama ------------------------------------------------------------ */
+.mb-sayfalama {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 0 12px;
+  color: var(--color-text-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-sayfalama .shiny-text-output {
+  padding: 0 10px;
+}
+
+/* --- Boş durum ve yükleme ------------------------------------------------- */
+.mb-bos-durum {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 72px 24px;
+  text-align: center;
+}
+
+.mb-bos-durum-ikon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--color-surface-2);
+  color: var(--color-text-dim);
+  font-size: 16px;
+}
+
+.mb-bos-durum h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 15.5px;
+  font-weight: 650;
+}
+
+.mb-bos-durum p {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* --- Liste görünümlü tablo (DataTables) ----------------------------------- */
+.mb-liste-tablo {
+  min-width: 0;
+}
+
+.mb-liste-tablo .dataTables_wrapper .mb-tablo-liste,
+.mb-liste-tablo .mb-tablo-liste tbody {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border: 0;
+}
+
+/* Sütun adları okuyucuda kalır; satır düzeni onları görsel olarak gereksiz kılar. */
+.mb-liste-tablo .mb-tablo-liste thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody tr {
+  position: relative;
+  display: grid;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-top-width: 0;
+  background: var(--color-surface);
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody tr:first-child,
+.mb-liste-tablo .mb-tablo-liste tbody tr.mb-liste-ilk {
+  border-top-width: 1px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody tr:last-child,
+.mb-liste-tablo .mb-tablo-liste tbody tr.mb-liste-son {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody tr:only-child,
+.mb-liste-tablo .mb-tablo-liste tbody tr.mb-liste-ilk.mb-liste-son {
+  border-radius: var(--radius-lg);
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody tr:hover {
+  background: var(--color-hover);
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody tr > td {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 12.8px;
+  text-align: left;
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody tr.mb-liste-grup-satiri {
+  display: block;
+  padding: 22px 2px 9px;
+  border: 0;
+  background: transparent;
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody tr.mb-liste-grup-satiri:first-child {
+  padding-top: 4px;
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody tr.mb-liste-grup-satiri > td {
+  color: var(--color-text-soft);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.mb-liste-tablo .mb-tablo-liste tbody td.dataTables_empty {
+  padding: 56px 24px;
+  color: var(--color-muted);
+  font-size: 13.5px;
+  font-weight: 400;
+  text-align: center;
+}
+
+/* Tablo altı: kayıt bilgisi solda, sayfalama sağda */
+.mb-liste-tablo-alt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 14px;
+}
+
+/* İlk veri gelene kadar tablo altı boş denetim göstermez. */
+.mb-liste-tablo-alt:has(.dataTables_info:empty) {
+  visibility: hidden;
+}
+
+.mb-liste-tablo-alt > div {
+  float: none !important; /* DataTables kendi yüzdürmesini sonradan yükler */
+  padding: 0;
+}
+
+.mb-liste-tablo-alt > .dataTables_paginate {
+  margin-left: auto;
+}
+
+.mb-liste-tablo-alt .dataTables_length label {
+  margin: 0;
+  font-weight: 400;
+}
+
+/* Tek sayfaya sığan listede sayfalama ve satır sayısı seçimi gereksizdir. */
+.mb-tek-sayfa .mb-liste-tablo-alt > .dataTables_paginate,
+.mb-kisa-liste .mb-liste-tablo-alt > .dataTables_length {
+  display: none;
+}
+
+/* --- Söyleşi Geçmişi satırı ----------------------------------------------- */
+.mb-gecmis-tablo .mb-tablo-liste tbody tr:not(.mb-liste-grup-satiri, :has(.dataTables_empty)) {
+  grid-template: "soru ad tarih" auto "yanit ad tarih" auto / minmax(0, 1fr) minmax(0, 190px) auto;
+  column-gap: 20px;
+  row-gap: 3px;
+  padding: 11px 16px;
+}
+
+.mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-ad,
+.mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-soru,
+.mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-yanit {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-soru {
+  grid-area: soru;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-yanit {
+  grid-area: yanit;
+}
+
+.mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-ad {
+  grid-area: ad;
+  font-weight: 400;
+  text-align: right;
+}
+
+.mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-tarih {
+  grid-area: tarih;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* --- Dar ekran ------------------------------------------------------------ */
+@media (width <= 767px) {
+  .mb-liste-govde {
+    padding: 16px 14px 32px;
+  }
+
+  .mb-liste-baslik {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 12px;
+    clip-path: none;
+    color: var(--color-text);
+    font-size: 18px;
+    font-weight: 650;
+  }
+}
+
+@container liste (width <= 700px) {
+  .mb-liste-arama {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .mb-liste-araclar-son {
+    flex: 1 1 auto;
+    margin-left: 0;
+  }
+
+  .mb-liste-satir {
+    grid-template: "ad sil" auto "bilgi sil" auto / minmax(0, 1fr) 32px;
+    row-gap: 2px;
+    padding: 10px 8px 10px 14px;
+  }
+
+  .mb-liste-ac {
+    grid-area: ad;
+  }
+
+  .mb-liste-bilgi {
+    grid-area: bilgi;
+    text-align: left;
+  }
+
+  .mb-liste-bilgi + .mb-liste-bilgi {
+    text-align: right;
+  }
+
+  .mb-liste-satir > .mb-ikon-btn {
+    grid-area: sil;
+  }
+
+  .mb-gecmis-tablo .mb-tablo-liste tbody tr:not(.mb-liste-grup-satiri, :has(.dataTables_empty)) {
+    grid-template: "soru soru" auto "yanit yanit" auto "ad tarih" auto / minmax(0, 1fr) auto;
+    column-gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .mb-gecmis-tablo .mb-tablo-liste tbody td.mb-gecmis-ad {
+    text-align: left;
+  }
+
+  .mb-liste-tablo-alt > .dataTables_paginate {
+    margin-left: 0;
+  }
+}

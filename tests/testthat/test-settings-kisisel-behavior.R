@@ -6,13 +6,13 @@
 #
 #           Kapsananlar (shiny::testServer + kök session mesaj yakalama +
 #           prime-then-set observer tetikleme):
-#           - update_character_display(): persona aksanlarıyla üç custom message.
+#           - update_character_display(): tek düğme mesajı + sunucuda üretilen
+#             persona bilgisi (video/yazma animasyonu mesajları kaldırıldı).
 #           - experience_mode değişiklik doğrulaması (odak/denge/kesif).
 #           - save/reset tetikleyici sayaçları.
 #
-#           get_character_video_data / characterVideoServer stub'lanır; persona
-#           tek kaynağı (config_characters) helper_bootstrap.R ile yüklüdür.
-#           Gerçek DB/LLM/video GEREKMEZ.
+#           Persona tek kaynağı (config_characters) helper_bootstrap.R ile
+#           yüklüdür. Gerçek DB/LLM GEREKMEZ.
 # ==============================================================================
 
 .source_settings_kisisel_for_test <- function() {
@@ -23,11 +23,6 @@
   if (!exists("%||%", envir = env, inherits = TRUE)) {
     env$`%||%` <- function(a, b) if (is.null(a)) b else a
   }
-  # Ağır video bağımlılıkları stub'lanır.
-  env$get_character_video_data <- function(char_id) {
-    list(character = char_id, image = "", videos = list(intro = list(), loop = list(), select = list()))
-  }
-  env$characterVideoServer <- function(id, trigger) invisible(NULL)
   source(
     file.path(resolve_repo_root_for_tests(), "R", "module_settings_kisisel.R"),
     encoding = "UTF-8",
@@ -49,6 +44,8 @@
           rec$msgs[[length(rec$msgs) + 1L]] <- list(type = type, message = message)
           invisible(TRUE)
         }
+        # testServer çıktılarına gövdeden erişim için.
+        rec$output <- output
         body(session, rec)
       }
     )
@@ -80,21 +77,31 @@ testthat::test_that("settingsKisiselServer beklenen koordinatör listesini dönd
 # ------------------------------------------------------------------------------
 # update_character_display
 # ------------------------------------------------------------------------------
-testthat::test_that("update_character_display persona aksanlarıyla üç custom message gönderir", {
+testthat::test_that("update_character_display yalnız düğme mesajı gönderir, bilgiyi sunucuda üretir", {
   env <- .source_settings_kisisel_for_test()
+  sonuc <- new.env()
   rec <- .run_kisisel(env, function(session, rec) {
-    session$returned$update_character_display("emre")
+    # İlk boşaltma kayıtlı personayı (emre) bir kez gösterir; tıklama sonra gelir.
+    session$flushReact()
+    session$returned$update_character_display("selin")
+    session$flushReact()
+    sonuc$bilgi <- paste(as.character(rec$output$persona_bilgi$html), collapse = "")
   })
 
-  testthat::expect_true(length(.msgs_of_type(rec, "updateCharacterButtons")) >= 1L)
-  testthat::expect_true(length(.msgs_of_type(rec, "transitionCharacterImage")) >= 1L)
-  testthat::expect_true(length(.msgs_of_type(rec, "updateCharacterInfoTyping")) >= 1L)
-
-  # updateCharacterButtons mesajı persona kimliğini ve aksan rengini içermeli.
   btn <- .msgs_of_type(rec, "updateCharacterButtons")
+  testthat::expect_true(length(btn) >= 1L)
   son <- btn[[length(btn)]]$message
-  testthat::expect_identical(son$character, "emre")
-  testthat::expect_true(is.character(son$accent) && nzchar(son$accent))
+  testthat::expect_identical(son$character, "selin")
+  # Persona renk aksanı ve video/yazma animasyonu mesajları kaldırıldı.
+  testthat::expect_null(son$accent)
+  testthat::expect_length(.msgs_of_type(rec, "transitionCharacterImage"), 0L)
+  testthat::expect_length(.msgs_of_type(rec, "updateCharacterInfoTyping"), 0L)
+  testthat::expect_length(.msgs_of_type(rec, "updateCharacterVideo"), 0L)
+
+  # Bilgi kutusu yapılandırılmış persona kaydından gelir.
+  kayit <- get_character_record("selin")
+  testthat::expect_true(grepl("mb-persona-bilgi", sonuc$bilgi, fixed = TRUE))
+  testthat::expect_true(grepl(kayit$full_name, sonuc$bilgi, fixed = TRUE))
 })
 
 testthat::test_that("update_character_display eski persona kimliğini normalize eder", {

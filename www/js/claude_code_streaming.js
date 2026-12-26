@@ -68,45 +68,33 @@
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // KABUK GÖRÜNÜRLÜĞÜNÜAÇ/KAPA
-  // Tüm kabuk/araç bloklarının görünürlüğünü değiştirir.
-  // ---------------------------------------------------------------------------
+  // KABUK GÖRÜNÜRLÜĞÜNÜ AÇ/KAPA
   window.ccToggleShellVisibility = function(el) {
     shellVisible = !shellVisible;
-    var icon = el ? el.querySelector('i') : null;
-
-    // Tüm araç bloklarını bul
-    var allBlocks = document.querySelectorAll('.cc-shell-block');
-    allBlocks.forEach(function(block) {
-      if (shellVisible) {
-        block.classList.remove('cc-shell-hidden');
-      } else {
-        block.classList.add('cc-shell-hidden');
-      }
-    });
-
-    // İkonu güncelle
-    if (icon) {
-      if (shellVisible) {
-        icon.classList.remove('fa-terminal');
-        icon.classList.add('fa-terminal');
-        el.title = 'Kabuk komutlarını gizle';
-        el.classList.remove('cc-shell-toggle-off');
-      } else {
-        el.title = 'Kabuk komutlarını göster';
-        el.classList.add('cc-shell-toggle-off');
-      }
-    }
+    kabukGorunumunuGuncelle(document);
   };
 
-  // ---------------------------------------------------------------------------
+  function kabukGorunumunuGuncelle(kap) {
+    for (var blok of kap.querySelectorAll('.cc-shell-block')) {
+      blok.classList.toggle('cc-shell-hidden', !shellVisible);
+    }
+    for (var dugme of kap.querySelectorAll('.cc-shell-visibility-toggle')) {
+      var etiket = shellVisible ? 'Kabuk komutlarını gizle' : 'Kabuk komutlarını göster';
+      dugme.title = etiket;
+      dugme.setAttribute('aria-label', etiket);
+      dugme.classList.toggle('cc-shell-toggle-off', !shellVisible);
+      dugme.setAttribute('aria-expanded', String(shellVisible));
+    }
+  }
+  window.MergenClaudeCode = window.MergenClaudeCode || {};
+  window.MergenClaudeCode.kabukEsitle = kabukGorunumunuGuncelle;
+
   // CANLI AKIŞ PARÇASI EKLEME
-  // Sunucudan gelen parçaları gerçek zamanlı olarak çıktı alanına ekler.
-  // ---------------------------------------------------------------------------
   Shiny.addCustomMessageHandler('cc-stream-chunk', function(data) {
     var target = document.getElementById(data.target);
     if (!target) return;
+    var w = target.closest('.cc-output-wrapper');
+    var dipte = !w || (w.scrollHeight - w.scrollTop - w.clientHeight <= 64);
 
     // Karşılama ekranını gizle
     if (data.welcomeId) {
@@ -139,7 +127,7 @@
     }
 
     // Otomatik kaydır
-    scrollToBottom(target);
+    scrollToBottom(target, dipte);
   });
 
   // ---------------------------------------------------------------------------
@@ -159,13 +147,14 @@
         '<div class="cc-tool-section-header">' +
         '<i class="fas fa-cogs"></i> Araç Kullanımları ' +
         '<span class="cc-tool-count">(0)</span>' +
-        '<span class="cc-tool-toggle-all" onclick="window.ccToggleAllTools(this)" ' +
-        'title="Tümünü gizle/göster"><i class="fas fa-eye"></i></span>' +
-        '<span class="cc-shell-visibility-toggle" ' +
+        '<span class="cc-tool-toggle-all" role="button" tabindex="0" aria-expanded="true" onclick="window.ccToggleAllTools(this)" ' +
+        'title="Tüm araç sonuçlarını gizle" aria-label="Tüm araç sonuçlarını gizle"><i class="fas fa-eye"></i></span>' +
+        '<span class="cc-shell-visibility-toggle" role="button" tabindex="0" aria-expanded="true" ' +
         'onclick="window.ccToggleShellVisibility(this)" ' +
-        'title="Kabuk komutlarını gizle/göster">' +
+        'title="Kabuk komutlarını gizle" aria-label="Kabuk komutlarını gizle">' +
         '<i class="fas fa-terminal"></i></span>' +
         '</div>';
+      kabukGorunumunuGuncelle(toolSection);
       // Araç bölümünü mesaj gövdesinin önüne ekle
       var body = msgContainer.querySelector('.cc-message-body');
       if (body) {
@@ -181,24 +170,14 @@
       wrapper.innerHTML = fixHtmlMojibake(data.html);
       var block = wrapper.firstElementChild;
       if (block) {
-        // Kabuk gizleme durumu aktifse bloğu gizle
-        if (!shellVisible) {
-          block.classList.add('cc-shell-hidden');
-        }
+        if (!shellVisible) block.classList.add('cc-shell-hidden');
         toolSection.appendChild(block);
-
-        // Sayacı güncelle
-        var count = toolSection.querySelectorAll('.cc-tool-block').length;
+        var tumu = toolSection.querySelector('.cc-tool-toggle-all');
+        if (tumu && tumu.getAttribute('aria-expanded') === 'false' && block.querySelector('.cc-tool-result:not(.cc-tool-result-hidden)')) {
+          window.ccToggleAllTools(tumu);
+        }
         var countEl = toolSection.querySelector('.cc-tool-count');
-        if (countEl) {
-          countEl.textContent = '(' + count + ')';
-        }
-
-        // Tıklama ile açma/kapama
-        var header = block.querySelector('.cc-tool-header');
-        if (header) {
-          header.style.cursor = 'pointer';
-        }
+        if (countEl) countEl.textContent = '(' + toolSection.querySelectorAll('.cc-tool-block').length + ')';
       }
     }
   }
@@ -225,13 +204,13 @@
     if (!aracId) return;
 
     // Araç bloğunu ID ile bul
-    var block = findToolBlockById(target, aracId);
+    var block = findToolBlockById(target.querySelector('#cc-streaming-msg'), aracId);
     if (!block) return;
 
     // Durum ikonunu güncelle (çalışıyor -> tamamlandı)
     var statusEl = block.querySelector('.cc-tool-status');
     if (statusEl) {
-      statusEl.innerHTML = '<i class="fas fa-check" style="color:#81C784;"></i>';
+      statusEl.innerHTML = '<i class="fas fa-check cc-status-ton-success" aria-hidden="true"></i>';
       statusEl.classList.remove('cc-tool-running');
       statusEl.classList.add('cc-tool-done');
     }
@@ -436,6 +415,11 @@
   // AKIŞ MESAJ KONTEYNERİ
   // Aktif akış mesajını bulur veya yeni bir tane oluşturur.
   // ---------------------------------------------------------------------------
+  // Yanıt başlığındaki sabit marka avatarı (claude_code.js tanımlar).
+  function markaAvatari() {
+    return (window.MergenClaudeCode && window.MergenClaudeCode.markaAvatari) || '';
+  }
+
   function getOrCreateStreamingMessage(target, data) {
     var streamingId = 'cc-streaming-msg';
     var existing = target.querySelector('#' + streamingId);
@@ -446,16 +430,11 @@
     msgDiv.id = streamingId;
     msgDiv.className = 'cc-message cc-message-assistant cc-message-streaming';
 
-    if (data.accentColor) {
-      msgDiv.style.setProperty('--cc-accent', data.accentColor);
-    }
-
     // Başlık
     var charName = normalizeMojibakeText(data.characterName || 'Claude Code');
     var timestamp = normalizeMojibakeText(data.timestamp || '');
-    var headerHtml = '<div class="cc-message-header">' +
-      '<span class="cc-message-sender" style="color:' +
-      (data.accentColor || '#7C4DFF') + ';">' + charName + '</span>' +
+    var headerHtml = '<div class="cc-message-header">' + markaAvatari() +
+      '<span class="cc-message-sender">' + charName + '</span>' +
       '<span class="cc-message-time">' + timestamp + '</span>' +
       '<span class="cc-streaming-indicator"><i class="fas fa-circle-notch fa-spin"></i></span>' +
       '</div>';
@@ -469,13 +448,12 @@
     return msgDiv;
   }
 
-  // ---------------------------------------------------------------------------
   // AKIŞ TAMAMLANDI
-  // Akış mesajını sonlandırır, süre bilgisi ekler, kaydırma ID sini kaldırır.
-  // ---------------------------------------------------------------------------
   Shiny.addCustomMessageHandler('cc-stream-end', function(data) {
     var target = document.getElementById(data.target);
     if (!target) return;
+    var w = target.closest('.cc-output-wrapper');
+    var dipte = !w || (w.scrollHeight - w.scrollTop - w.clientHeight <= 64);
 
     var streamingMsg = target.querySelector('#cc-streaming-msg');
 
@@ -484,13 +462,9 @@
     if (!streamingMsg && data.finalContent) {
       streamingMsg = document.createElement('div');
       streamingMsg.className = 'cc-message cc-message-assistant';
-      if (data.accentColor) {
-        streamingMsg.style.setProperty('--cc-accent', data.accentColor);
-      }
       var charName = data.characterName || 'Claude Code';
-      var headerHtml = '<div class="cc-message-header">' +
-        '<span class="cc-message-sender" style="color:' +
-        (data.accentColor || '#7C4DFF') + ';">' + charName + '</span>' +
+      var headerHtml = '<div class="cc-message-header">' + markaAvatari() +
+        '<span class="cc-message-sender">' + charName + '</span>' +
         '</div>';
       streamingMsg.innerHTML = headerHtml + '<div class="cc-message-body"></div>';
       target.appendChild(streamingMsg);
@@ -511,9 +485,16 @@
         if (header) {
           var durationSpan = document.createElement('span');
           durationSpan.className = 'cc-message-duration';
-          durationSpan.textContent = data.duration + ' sn';
+          durationSpan.textContent = String(data.duration).replace('.', ',') + ' sn';
           header.appendChild(durationSpan);
         }
+      }
+
+      // Mesaj eylemleri (kopyala, yeniden çalıştır) akış bitince eklenir.
+      var eylemBasligi = streamingMsg.querySelector('.cc-message-header');
+      var mcc = window.MergenClaudeCode;
+      if (eylemBasligi && mcc && mcc.eylemCubugu && !streamingMsg.querySelector('.cc-message-actions')) {
+        eylemBasligi.insertAdjacentHTML('beforeend', mcc.eylemCubugu('assistant'));
       }
 
       // ARAÇ KULLANIMLARI bölümünü güvene al:
@@ -525,14 +506,23 @@
       // için boş gönderir.
       if (typeof data.finalToolUsesHtml === 'string') {
         var existingSection = streamingMsg.querySelector('.cc-tool-section');
+        var topluGizli = existingSection?.querySelector('.cc-tool-toggle-all')?.getAttribute('aria-expanded') === 'false';
         var trimmedFinal = data.finalToolUsesHtml.replace(/^\s+|\s+$/g, '');
 
         if (trimmedFinal.length > 0) {
           // Var olan canlı akış bölümünü kaldır ve sunucudan gelen final
           // HTML ile değiştir. Böylece sayaç gerçek tool_use sayısını yansıtır.
-          if (existingSection) {
-            existingSection.remove();
+          var odak = document.activeElement;
+          var secici = '';
+          var aracKimligi = null;
+          if (existingSection && existingSection.contains(odak)) {
+            if (odak.matches('.cc-shell-visibility-toggle')) secici = '.cc-shell-visibility-toggle';
+            else if (odak.matches('.cc-tool-toggle-all')) secici = '.cc-tool-toggle-all';
+            else if (odak.matches('.cc-tool-header')) {
+              aracKimligi = odak.closest('.cc-tool-block').getAttribute('data-tool-id') || '';
+            }
           }
+          if (existingSection) existingSection.remove();
 
           var wrapper = document.createElement('div');
           wrapper.innerHTML = fixHtmlMojibake(trimmedFinal);
@@ -544,6 +534,17 @@
               streamingMsg.insertBefore(newSection, bodyEl);
             } else {
               streamingMsg.appendChild(newSection);
+            }
+            kabukGorunumunuGuncelle(newSection);
+            var toplu = newSection.querySelector('.cc-tool-toggle-all');
+            if (topluGizli && toplu?.getAttribute('aria-expanded') === 'true') window.ccToggleAllTools(toplu);
+            if (secici || aracKimligi !== null) {
+              var blok = findToolBlockById(newSection, aracKimligi);
+              var hedef = secici ? newSection.querySelector(secici) : blok && blok.querySelector('.cc-tool-header');
+              if (!hedef || hedef.tabIndex < 0 || !hedef.getClientRects().length) {
+                hedef = newSection.querySelector('.cc-shell-visibility-toggle');
+              }
+              if (hedef) hedef.focus();
             }
           }
         } else if (existingSection) {
@@ -557,34 +558,43 @@
         }
       }
 
-      // Mesaj gövdesini son içerikle güncelle
-      // HTML içindeki metin düğümlerinde mojibake düzeltmesi uygula
-      if (data.finalContent) {
-        var body = streamingMsg.querySelector('.cc-message-body');
-        if (body) {
-          body.innerHTML = fixHtmlMojibake(data.finalContent);
-          body.removeAttribute('data-raw-text');
-        }
+      // Mesaj gövdesini son içerikle güncelle; kopyalanabilir metin yoksa Kopyala'yı kaldır
+      var body = streamingMsg.querySelector('.cc-message-body');
+      if (body && data.finalContent) {
+        body.innerHTML = fixHtmlMojibake(data.finalContent);
+        body.removeAttribute('data-raw-text');
+      }
+      if (body && !window.extractMessageTextFromNode(body).trim()) {
+        var kopyala = streamingMsg.querySelector('[data-cc-eylem="kopyala"]');
+        if (kopyala) kopyala.remove();
       }
 
       // Araç bloklarındaki bekleyen sonuçları temizle
-      var pendingResults = streamingMsg.querySelectorAll('.cc-tool-result-pending');
-      pendingResults.forEach(function(r) {
-        r.classList.remove('cc-tool-result-pending');
-        var loading = r.querySelector('.cc-tool-result-loading');
-        if (loading) loading.remove();
-      });
+      for (var r of streamingMsg.querySelectorAll('.cc-tool-result-pending')) {
+        var baslik = r.closest('.cc-tool-block')?.querySelector('.cc-tool-header');
+        r.remove();
+        if (!baslik) continue;
+        if (document.activeElement === baslik) baslik.closest('.cc-tool-section')?.querySelector('.cc-shell-visibility-toggle')?.focus();
+        baslik.removeAttribute('role');
+        baslik.removeAttribute('tabindex');
+        baslik.removeAttribute('aria-expanded');
+        baslik.querySelector('.cc-tool-toggle-icon')?.remove();
+      }
+      for (var bolum of streamingMsg.querySelectorAll('.cc-tool-section')) {
+        if (bolum.querySelector('.cc-tool-result')) continue;
+        var tumu = bolum.querySelector('.cc-tool-toggle-all');
+        if (tumu && document.activeElement === tumu) bolum.querySelector('.cc-shell-visibility-toggle')?.focus();
+        tumu?.remove();
+      }
 
-      // Çalışıyor ikonlarını güncelle
-      var runningStatuses = streamingMsg.querySelectorAll('.cc-tool-running');
-      runningStatuses.forEach(function(s) {
-        s.innerHTML = '<i class="fas fa-check" style="color:#81C784;"></i>';
+      streamingMsg.querySelectorAll('.cc-tool-running').forEach(function(s) {
+        s.innerHTML = '<i class="fas fa-check cc-status-ton-success" aria-hidden="true"></i>';
         s.classList.remove('cc-tool-running');
         s.classList.add('cc-tool-done');
       });
     }
 
-    scrollToBottom(target);
+    scrollToBottom(target, dipte);
   });
 
   // ---------------------------------------------------------------------------
@@ -677,11 +687,9 @@
   // ---------------------------------------------------------------------------
   // YARDIMCI: ALT KAYDIRMA
   // ---------------------------------------------------------------------------
-  function scrollToBottom(target) {
+  function scrollToBottom(target, dipte) {
     var wrapper = target.closest('.cc-output-wrapper');
-    if (wrapper) {
-      wrapper.scrollTop = wrapper.scrollHeight;
-    }
+    if (wrapper && (dipte || !target.contains(document.activeElement))) wrapper.scrollTop = wrapper.scrollHeight;
   }
 
 })();

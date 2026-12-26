@@ -1,7 +1,22 @@
 // Dosya Yolu: www/js/destek_form.js
-// Açıklama: Destek sayfası form etkileşimleri.
+// Açıklama: Destek sayfası etkileşimleri.
 //           Memnuniyet seçici, NPS puanlama, etiket/kategori seçimi,
-//           dosya sürükle-bırak, konu ekleme/silme ve form sıfırlama işlevleri.
+//           dosya sürükle-bırak, konu ekleme/silme, form sıfırlama ve
+//           destek merkezi satırlarından sekme geçişi.
+
+// ==============================================================================
+// SEÇİM DURUMU
+// ==============================================================================
+
+/**
+ * Seçim düğmesinin etkin durumunu sınıf ve aria-pressed ile birlikte yazar
+ * @param {HTMLElement} el - Seçim düğmesi
+ * @param {boolean} etkin - Seçili mi
+ */
+function destekEtkin(el, etkin) {
+  el.classList.toggle('active', etkin);
+  if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', etkin ? 'true' : 'false');
+}
 
 // ==============================================================================
 // MEMNUNİYET SEÇİCİ (Tekrar tıklayarak iptal edilebilir)
@@ -23,18 +38,18 @@ function destekSelectSatisfaction(inputId, value) {
   // Aynı değere tıklanırsa iptal et (toggle)
   if (currentValue === String(value)) {
     items.forEach(function(item) {
-      item.classList.remove('active');
+      destekEtkin(item, false);
     });
     hiddenInput.value = '';
     Shiny.setInputValue(inputId, '', {priority: 'event'});
   } else {
     // Yeni değer seç
     items.forEach(function(item) {
-      item.classList.remove('active');
+      destekEtkin(item, false);
     });
     var selected = container.querySelector('.destek-satisfaction-item[data-value="' + value + '"]');
     if (selected) {
-      selected.classList.add('active');
+      destekEtkin(selected, true);
     }
     hiddenInput.value = value;
     Shiny.setInputValue(inputId, value, {priority: 'event'});
@@ -65,18 +80,18 @@ function destekSelectNPS(inputId, value) {
   // Aynı değere tıklanırsa iptal et (toggle)
   if (currentValue === String(value)) {
     buttons.forEach(function(btn) {
-      btn.classList.remove('active');
+      destekEtkin(btn, false);
     });
     hiddenInput.value = '';
     Shiny.setInputValue(inputId, '', {priority: 'event'});
   } else {
     // Yeni değer seç
     buttons.forEach(function(btn) {
-      btn.classList.remove('active');
+      destekEtkin(btn, false);
     });
     var selected = container.querySelector('.destek-nps-btn[data-value="' + value + '"]');
     if (selected) {
-      selected.classList.add('active');
+      destekEtkin(selected, true);
     }
     hiddenInput.value = value;
     Shiny.setInputValue(inputId, value, {priority: 'event'});
@@ -93,7 +108,7 @@ function destekSelectNPS(inputId, value) {
  * @param {string} inputId - Shiny gizli input ID'si
  */
 function destekToggleTag(el, inputId) {
-  el.classList.toggle('active');
+  destekEtkin(el, !el.classList.contains('active'));
 
   // Seçili etiketleri topla
   var container = el.closest('.destek-tags-container');
@@ -117,7 +132,7 @@ function destekToggleTag(el, inputId) {
  * @param {string} inputId - Shiny gizli input ID'si
  */
 function destekToggleCategory(el, inputId) {
-  el.classList.toggle('active');
+  destekEtkin(el, !el.classList.contains('active'));
 
   var container = el.closest('.destek-category-container');
   var activeCategories = container.querySelectorAll('.destek-category-btn.active');
@@ -154,16 +169,16 @@ function destekSelectPriority(el, inputId) {
   // Aynı değere tıklanırsa iptal et (toggle)
   if (currentValue === clickedValue) {
     container.querySelectorAll('.destek-priority-btn').forEach(function(btn) {
-      btn.classList.remove('active');
+      destekEtkin(btn, false);
     });
     hiddenInput.value = '';
     Shiny.setInputValue(inputId, '', {priority: 'event'});
   } else {
     // Yeni değer seç
     container.querySelectorAll('.destek-priority-btn').forEach(function(btn) {
-      btn.classList.remove('active');
+      destekEtkin(btn, false);
     });
-    el.classList.add('active');
+    destekEtkin(el, true);
     hiddenInput.value = clickedValue;
     Shiny.setInputValue(inputId, clickedValue, {priority: 'event'});
   }
@@ -186,11 +201,9 @@ function destekToggleCheckbox(inputId) {
   var isChecked = hiddenInput.value === '1';
   hiddenInput.value = isChecked ? '0' : '1';
 
-  if (isChecked) {
-    visualCheckbox.classList.remove('checked');
-  } else {
-    visualCheckbox.classList.add('checked');
-  }
+  visualCheckbox.classList.toggle('checked', !isChecked);
+  var sarmal = visualCheckbox.closest('[role="checkbox"]');
+  if (sarmal) sarmal.setAttribute('aria-checked', isChecked ? 'false' : 'true');
 
   Shiny.setInputValue(inputId, hiddenInput.value, {priority: 'event'});
 }
@@ -273,7 +286,9 @@ function destekAddKonu(nsPrefix) {
   var deleteBtn = document.createElement('button');
   deleteBtn.className = 'destek-konu-sil-btn';
   deleteBtn.type = 'button';
-  deleteBtn.innerHTML = '<i class="fas fa-trash"></i>';
+  deleteBtn.setAttribute('aria-label', 'Konuyu kaldır');
+  deleteBtn.title = 'Konuyu kaldır';
+  deleteBtn.innerHTML = '<i class="fas fa-xmark" aria-hidden="true"></i>';
   deleteBtn.setAttribute('data-index', destekKonuSayac);
   deleteBtn.onclick = function() {
     row.remove();
@@ -392,7 +407,9 @@ function destekUpdateFileList(nsPrefix, files) {
 
     var removeBtn = document.createElement('button');
     removeBtn.className = 'destek-file-item-remove';
+    removeBtn.type = 'button';
     removeBtn.title = 'Kaldır';
+    removeBtn.setAttribute('aria-label', 'Dosyayı kaldır');
     var removeIcon = document.createElement('i');
     removeIcon.className = 'fas fa-xmark';
     removeBtn.appendChild(removeIcon);
@@ -428,7 +445,7 @@ function destekRemoveFile(nsPrefix, index) {
 function destekResetFeedbackForm(nsPrefix) {
   // Memnuniyet seçimini temizle
   document.querySelectorAll('.destek-satisfaction-item').forEach(function(item) {
-    item.classList.remove('active');
+    destekEtkin(item, false);
   });
   var memnuniyetInput = document.getElementById(nsPrefix + 'memnuniyet');
   if (memnuniyetInput) {
@@ -438,7 +455,7 @@ function destekResetFeedbackForm(nsPrefix) {
 
   // NPS seçimini temizle
   document.querySelectorAll('.destek-nps-btn').forEach(function(btn) {
-    btn.classList.remove('active');
+    destekEtkin(btn, false);
   });
   var npsInput = document.getElementById(nsPrefix + 'nps_puan');
   if (npsInput) {
@@ -448,7 +465,7 @@ function destekResetFeedbackForm(nsPrefix) {
 
   // Etiketleri temizle
   document.querySelectorAll('.destek-tag-btn').forEach(function(btn) {
-    btn.classList.remove('active');
+    destekEtkin(btn, false);
   });
   var tagsInput = document.getElementById(nsPrefix + 'secili_etiketler');
   if (tagsInput) {
@@ -478,7 +495,11 @@ function destekResetFeedbackForm(nsPrefix) {
     iletisimInput.value = '0';
     Shiny.setInputValue(nsPrefix + 'iletisim_izni', '0', {priority: 'event'});
   }
-  if (checkboxVisual) checkboxVisual.classList.remove('checked');
+  if (checkboxVisual) {
+    checkboxVisual.classList.remove('checked');
+    var sarmal = checkboxVisual.closest('[role="checkbox"]');
+    if (sarmal) sarmal.setAttribute('aria-checked', 'false');
+  }
 }
 
 /**
@@ -510,7 +531,7 @@ function destekResetBugForm(nsPrefix) {
   var katContainer = document.getElementById(nsPrefix + 'kategori_container');
   if (katContainer) {
     katContainer.querySelectorAll('.destek-category-btn').forEach(function(btn) {
-      btn.classList.remove('active');
+      destekEtkin(btn, false);
     });
   }
   var katInput = document.getElementById(nsPrefix + 'secili_kategoriler');
@@ -523,7 +544,7 @@ function destekResetBugForm(nsPrefix) {
   var oncContainer = document.getElementById(nsPrefix + 'oncelik_container');
   if (oncContainer) {
     oncContainer.querySelectorAll('.destek-priority-btn').forEach(function(btn) {
-      btn.classList.remove('active');
+      destekEtkin(btn, false);
     });
   }
   var oncInput = document.getElementById(nsPrefix + 'secili_oncelik');
@@ -557,148 +578,46 @@ function destekResetBugForm(nsPrefix) {
 // KLAVYE KISAYOLLARI
 // ==============================================================================
 
-// Form gönderimi için Ctrl+Enter / Cmd+Enter kısayolu
+// Form gönderimi için Ctrl+Enter / Cmd+Enter kısayolu. Yalnız ekranda görünen
+// destek formu gönderilir; başka sayfadaki (ör. Ana Söyleşi) kısayol gizli
+// geri bildirim formunu tetiklemez.
 document.addEventListener('keydown', function(e) {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-    // Aktif destek formunu bul
-    var activeGeriBildirim = document.querySelector('.destek-tab-content.active .destek-submit-btn, .destek-tab-content[style*="block"] .destek-submit-btn');
-    if (!activeGeriBildirim) {
-      // Geri bildirim formunda olabilir (doğrudan görünür)
-      var visibleSubmit = document.querySelector('#sekme_geri_bildirim:not([style*="none"]) .destek-submit-btn');
-      if (visibleSubmit) {
-        visibleSubmit.click();
-        return;
-      }
-    }
-    if (activeGeriBildirim) {
-      activeGeriBildirim.click();
+  if (e.key === 'Enter' && e.repeat && e.target.closest(
+    '.destek-checkbox-wrapper, .destek-submit-btn, .destek-satisfaction-item, .destek-nps-btn, .destek-tag-btn, .destek-category-btn, .destek-priority-btn'
+  )) {
+    e.preventDefault();
+    return;
+  }
+  if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
+  if (e.defaultPrevented || e.repeat || e.isComposing ||
+      $('.modal:visible, [aria-modal="true"]:visible').length) return;
+  var dugmeler = document.querySelectorAll('.destek-tab-content .destek-submit-btn');
+  for (var i = 0; i < dugmeler.length; i++) {
+    if (!dugmeler[i].disabled && dugmeler[i].offsetParent !== null) {
+      e.preventDefault();
+      dugmeler[i].click();
+      return;
     }
   }
 });
 
 // ==============================================================================
-// İSTATİSTİK SAYAÇ ANİMASYONU (Hakkında sayfası)
+// DESTEK MERKEZİ GEZİNMESİ
 // ==============================================================================
 
-/**
- * Sayfa kaydırıldığında istatistik sayılarını animasyonla sayar
- * IntersectionObserver kullanarak görünürlük takibi yapar
- */
-(function() {
-  // Animasyonu devam eden elemanları takip et (eş zamanlı çift tetiklemeyi önler)
-  var animatingElements = new WeakSet();
-
-  function getGradientColor(percent) {
-    // Kırmızı(0%) -> Sarı(50%) -> Yeşil(100%) gradyan renk skalası
-    var r, g, b;
-    if (percent <= 50) {
-      var t = percent / 50;
-      r = Math.round(239 + (250 - 239) * t);
-      g = Math.round(68 + (204 - 68) * t);
-      b = Math.round(68 + (21 - 68) * t);
-    } else {
-      var t2 = (percent - 50) / 50;
-      r = Math.round(250 + (74 - 250) * t2);
-      g = Math.round(204 + (222 - 204) * t2);
-      b = Math.round(21 + (128 - 21) * t2);
-    }
-    return 'rgb(' + r + ',' + g + ',' + b + ')';
-  }
-
-  // Sayacı başlangıç değerine döndür
-  function resetCounter(counter) {
-    var suffix = counter.getAttribute('data-suffix') || '';
-    counter.textContent = '0' + suffix;
-    counter.style.color = '';
-    counter.style.textShadow = '';
-  }
-
-  function animateCounter(counter) {
-    // Zaten animasyon sürmekteyse tekrar başlatma
-    if (animatingElements.has(counter)) return;
-    animatingElements.add(counter);
-
-    var target = parseInt(counter.getAttribute('data-target'), 10);
-    var suffix = counter.getAttribute('data-suffix') || '';
-    var useGradient = counter.hasAttribute('data-gradient');
-    var duration = 1500;
-    var startTime = null;
-
-    function step(timestamp) {
-      if (!startTime) startTime = timestamp;
-      var progress = Math.min((timestamp - startTime) / duration, 1);
-      var easedProgress = 1 - Math.pow(1 - progress, 3);
-      var current = Math.round(easedProgress * target);
-      counter.textContent = current + suffix;
-
-      if (useGradient) {
-        var percent = (current / target) * 100;
-        var color = getGradientColor(percent);
-        counter.style.color = color;
-        counter.style.textShadow = '0 0 20px ' + color.replace('rgb', 'rgba').replace(')', ',0.3)');
-      }
-
-      if (progress < 1) {
-        requestAnimationFrame(step);
-      } else {
-        // Animasyon tamamlandı, kilidi serbest bırak
-        animatingElements.delete(counter);
-      }
-    }
-
-    requestAnimationFrame(step);
-  }
-
-  // IntersectionObserver ile görünürlük takibi
-  var currentObserver = null;
-
-  function setupObserver() {
-    // Önceki gözlemciyi temizle
-    if (currentObserver) {
-      currentObserver.disconnect();
-      currentObserver = null;
-    }
-
-    var statsSection = document.getElementById('destek-stats-section');
-    if (!statsSection) return;
-
-    var counters = statsSection.querySelectorAll('.destek-stat-animated');
-    if (counters.length === 0) return;
-
-    // Sayaçları sıfırla (her sayfa ziyaretinde yeniden animasyon için)
-    counters.forEach(function(c) { resetCounter(c); });
-
-    if ('IntersectionObserver' in window) {
-      currentObserver = new IntersectionObserver(function(entries) {
-        entries.forEach(function(entry) {
-          if (entry.isIntersecting) {
-            counters.forEach(function(counter) {
-              animateCounter(counter);
-            });
-            if (currentObserver) currentObserver.disconnect();
-          }
-        });
-      }, { threshold: 0.3 });
-      currentObserver.observe(statsSection);
-    } else {
-      counters.forEach(function(counter) { animateCounter(counter); });
-    }
-  }
-
-  // Sayfa yüklendiğinde
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupObserver);
-  } else {
-    setupObserver();
-  }
-
-  // Shiny sekme değişikliklerini dinle (Hakkında sayfasına geçildiğinde)
-  $(document).on('shiny:value', function() {
-    setTimeout(setupObserver, 200);
-  });
-
-  // Sidebar menü tıklamalarını da dinle
-  $(document).on('click', '.sidebar-menu a', function() {
-    setTimeout(setupObserver, 500);
-  });
-})();
+// Merkez satırları ve alt sayfa dönüş bağlantısı gizli kenar çubuğu sekmesini
+// açar (sekme yönlendirmesi ve sunucu denetimi aynı kalır). data-destek-sekme
+// verilmişse Geri Bildirim & Hata sayfasında ilgili bölüm düğmesi tıklanır.
+document.addEventListener('click', function(olay) {
+  var oge = olay.target.closest ? olay.target.closest('[data-destek-git]') : null;
+  if (!oge) return;
+  olay.preventDefault();
+  var hedef = oge.getAttribute('data-destek-git');
+  var baglanti = document.querySelector('.sidebar-menu a[data-value="' + hedef + '"]');
+  if (baglanti) baglanti.click();
+  var sekme = oge.getAttribute('data-destek-sekme');
+  var dugme = sekme ? document.getElementById(sekme) : null;
+  if (dugme) dugme.click();
+  var odak = dugme || document.querySelector('.tab-pane.active .destek-page :is(button, input, textarea, a[href])');
+  if (odak) odak.focus();
+});

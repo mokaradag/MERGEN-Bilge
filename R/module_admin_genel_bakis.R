@@ -30,21 +30,21 @@ admin_overview_ui <- function(data, ns, create_metric_card, create_info_button, 
   tagList(
     div(
       class = "metrics-grid",
-      create_metric_card("Toplam Kullanıcı", format_number(total_users), "users", "blue",
+      create_metric_card("Toplam Kullanıcı", format_number(total_users),
         tooltip = "Sistemde kayıtlı olan tüm benzersiz kullanıcıların toplam sayısı."),
-      create_metric_card("Bugün Aktif", format_number(active_today), "user-clock", "green",
+      create_metric_card("Bugün Aktif", format_number(active_today),
         tooltip = "Bugün en az bir söyleşi başlatan veya YZ çağrısı yapan kullanıcı sayısı."),
-      create_metric_card("Toplam Söyleşi", format_number(total_chats), "comments", "purple",
+      create_metric_card("Toplam Söyleşi", format_number(total_chats),
         tooltip = "Sistemde oluşturulan tüm söyleşi oturumlarının toplam sayısı."),
-      create_metric_card("Toplam Mesaj", format_number(total_messages), "envelope", "orange",
+      create_metric_card("Toplam Mesaj", format_number(total_messages),
         tooltip = "Kullanıcı ve YZ mesajları dahil tüm mesajların sayısı."),
-      create_metric_card("YZ Çağrısı", format_number(total_ai_calls), "robot", "cyan",
+      create_metric_card("YZ Çağrısı", format_number(total_ai_calls),
         tooltip = "Yapay zeka API'sine yapılan toplam çağrı sayısı."),
-      create_metric_card("Ortalama Yanıt Süresi", avg_response, "stopwatch", "yellow",
+      create_metric_card("Ortalama Yanıt Süresi", avg_response,
         tooltip = "Başarılı YZ yanıtlarının ortalama üretim süresi."),
-      create_metric_card("Hata Oranı", error_rate, "exclamation-triangle", "red",
+      create_metric_card("Hata Oranı", error_rate,
         tooltip = "Başarısız YZ çağrılarının toplam çağrılara oranı."),
-      create_metric_card("Ortalama Mesaj/Söyleşi", avg_chat_len, "chart-bar", "teal",
+      create_metric_card("Ortalama Mesaj/Söyleşi", avg_chat_len,
         tooltip = "Her söyleşideki ortalama mesaj sayısı.")
     ),
     fluidRow(
@@ -54,7 +54,7 @@ admin_overview_ui <- function(data, ns, create_metric_card, create_info_button, 
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-area"), " Son 30 Günlük Söyleşi Eğilimi"),
+            h4(class = "card-title", "Son 30 Günlük Söyleşi Eğilimi"),
             create_info_button("Son 30 gündeki günlük söyleşi sayılarının eğilimi.")
           ),
           highcharter::highchartOutput(ns("daily_trend_chart"), height = "300px")
@@ -66,10 +66,10 @@ admin_overview_ui <- function(data, ns, create_metric_card, create_info_button, 
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("thumbs-up"), " Geri Bildirim Dağılımı"),
+            h4(class = "card-title", "Geri Bildirim Dağılımı"),
             create_info_button("Beğeni ve beğenmeme dağılımını gösterir.")
           ),
-          highcharter::highchartOutput(ns("feedback_donut_chart"), height = "300px")
+          uiOutput(ns("feedback_donut_chart"))
         )
       )
     )
@@ -83,67 +83,39 @@ admin_overview_ui <- function(data, ns, create_metric_card, create_info_button, 
 admin_overview_outputs <- function(output, analytics_data_fn, format_turkish_date) {
 
   # Günlük söyleşi trendi (areaspline grafik)
-  output$daily_trend_chart <- mergen_renderHighchart({
+  output$daily_trend_chart <- admin_renderHighchart({
     data <- analytics_data_fn()$daily_trend
     if (nrow(data) == 0) return(highcharter::highchart())
 
     data$date_label <- sapply(data$chat_date, format_turkish_date)
 
     highcharter::highchart() %>%
-      highcharter::hc_chart(type = "areaspline", backgroundColor = "transparent") %>%
+      highcharter::hc_chart(type = "areaspline") %>%
       highcharter::hc_title(text = NULL) %>%
       highcharter::hc_xAxis(
-        categories = data$date_label,
-        labels = list(style = list(color = "#999"))
+        categories = data$date_label
       ) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Söyleşi Sayısı", style = list(color = "#999")),
-        labels = list(style = list(color = "#999")),
-        gridLineColor = "#444"
+        title = list(text = "Söyleşi Sayısı")
       ) %>%
       highcharter::hc_plotOptions(
         areaspline = list(marker = list(enabled = FALSE), lineWidth = 2.5)
       ) %>%
       highcharter::hc_add_series(
-        name = "Söyleşi", data = data$chat_count, color = "#ff6b35",
-        fillColor = list(
-          linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-          stops = list(list(0, "rgba(255, 107, 53, 0.3)"), list(1, "rgba(255, 107, 53, 0)"))
-        )
+        name = "Söyleşi", data = data$chat_count, color = admin_grafik_renk$ana,
+        fillOpacity = 0.12
       ) %>%
-      highcharter::hc_tooltip(backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff")) %>%
       highcharter::hc_legend(enabled = FALSE) %>%
       highcharter::hc_credits(enabled = FALSE)
   })
 
-  # Geri bildirim dağılımı (halka grafik)
-  output$feedback_donut_chart <- mergen_renderHighchart({
+  # Geri bildirim dağılımı (oran çubuğu)
+  output$feedback_donut_chart <- renderUI({
     data <- analytics_data_fn()$feedback_summary
-    if (nrow(data) == 0) return(highcharter::highchart())
-
-    data$label <- ifelse(data$FeedbackType == "like", "Beğeni", "Beğenmeme")
-
-    chart_data <- lapply(1:nrow(data), function(i) {
-      list(
-        name = data$label[i], y = data$cnt[i],
-        color = if (data$FeedbackType[i] == "like") "#10b981" else "#ef4444"
-      )
-    })
-
-    highcharter::highchart() %>%
-      highcharter::hc_chart(type = "pie", backgroundColor = "transparent") %>%
-      highcharter::hc_title(text = NULL) %>%
-      highcharter::hc_plotOptions(
-        pie = list(
-          innerSize = "60%", borderWidth = 0,
-          dataLabels = list(
-            enabled = TRUE, format = "<b>{point.name}</b>: {point.y}",
-            style = list(color = "#fff", textOutline = "none")
-          )
-        )
-      ) %>%
-      highcharter::hc_add_series(name = "Geri Bildirim", data = chart_data) %>%
-      highcharter::hc_tooltip(backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff")) %>%
-      highcharter::hc_credits(enabled = FALSE)
+    admin_oran_cubugu_kod(
+      data$FeedbackType, data$cnt,
+      sira = c("like", "dislike"), etiketler = c("Beğeni", "Beğenmeme"),
+      renkler = c(admin_grafik_renk$olumlu, admin_grafik_renk$olumsuz), vurgu = 1L
+    )
   })
 }

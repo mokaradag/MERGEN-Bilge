@@ -95,14 +95,6 @@ chatUIObserversInit <- function(input, session, values, start_new_chat,
       error = function(e) invisible(NULL)
     )
 
-    # Sunucu otoriter olarak araç arka plan ailesini temizle. İstemci
-    # tarafında bind edilen #new_chat_btn click handler stale duruma
-    # düşerse de bu mesaj sayesinde arka plan animasyonu güvenle silinir.
-    tryCatch(
-      session$sendCustomMessage("setToolBackgroundFamily", list(clear = TRUE)),
-      error = function(e) invisible(NULL)
-    )
-
     # Süreç Yönetimi (Langflow) sohbet içi akış seçici, yalnızca JS `hidden`
     # sınıfıyla gizlenir ve #chat_input_wrapper içinde #chat_content_container'ın
     # kardeşi olduğundan yeni söyleşi DOM temizliğinden etkilenmez. Aktif süreç

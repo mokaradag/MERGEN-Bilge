@@ -7,6 +7,15 @@
   repo_root <- resolve_repo_root_for_tests()
   env <- new.env(parent = globalenv())
 
+  # Öncelik/durum renkleri yönetici grafik dili yardımcılarından gelir;
+  # üretim sırasıyla önce yüklenir, aşağıdaki küçük stub'lar üzerine yazar.
+  env$JS <- htmlwidgets::JS
+  source(
+    file.path(repo_root, "R", "helpers_admin_analytics.R"),
+    encoding = "UTF-8",
+    local = env
+  )
+
   # Bu test helper dosyasını izole environment içinde source eder.
   # Runtime'da bu fonksiyonlar global.R üzerinden admin ortak helperlarından gelir;
   # testte ise UI router sözleşmesini DB/ana admin bağımlılıklarından bağımsız
@@ -15,13 +24,12 @@
     as.character(x)
   }
 
-  env$admin_create_metric_card <- function(title, value, icon_name, color, tooltip = NULL) {
+  env$admin_create_metric_card <- function(title, value, tooltip = NULL) {
     shiny::div(
-      class = paste("metric-card", color),
+      class = "metric-card",
       title = tooltip %||% "",
       shiny::span(class = "metric-title", title),
-      shiny::span(class = "metric-value", value),
-      shiny::span(class = "metric-icon", icon_name)
+      shiny::span(class = "metric-value", value)
     )
   }
 

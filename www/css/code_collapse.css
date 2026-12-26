@@ -8,34 +8,16 @@
   gap: 2px;
 }
 
-/* Daralt/Genişlet butonu */
-.code-collapse-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 4px;
-  transition: all var(--transition-fast);
-  font-size: 12px;
-  line-height: 1;
-}
-
-.code-collapse-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
-}
-
 /* Daraltılmış durum bilgi çubuğu */
 .code-collapse-info {
   display: none;
   align-items: center;
   justify-content: center;
   padding: 10px 16px;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-style: italic;
-  background: #252525;
+  color: var(--color-text-dim);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  background: var(--color-code-bg);
   cursor: pointer;
   transition: all 0.2s ease;
   user-select: none;
@@ -43,8 +25,8 @@
 }
 
 .code-collapse-info:hover {
-  color: var(--text-primary);
-  background: #2a2a2a;
+  color: var(--color-text);
+  background: var(--color-code-head-bg);
 }
 
 .code-collapse-info .code-collapse-icon {

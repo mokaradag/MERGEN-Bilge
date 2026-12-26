@@ -141,24 +141,26 @@ ortakOturumYzBind <- function(input, output, session, ctx, motor) {
       error = function(e) NA
     )
 
+    # FALSE kaydın reddi, NA kayıt sonrası üretimin doğrulanamaması demektir.
+    # İkinci durumda aynı soru tekrar gönderilmeden önce onay istenir.
     if (isTRUE(is.na(kilit_alindi))) {
-      ctx$bildir("Yapay zekâ yanıtı başlatılamadı; lütfen tekrar deneyin.", tur = "error")
+      ctx$bildir("Soru odaya yazıldı ancak yanıt başlatılamadı. Yeniden göndermeden önce odayı kontrol edin.", tur = "error")
       ctx$yenile()
-      return(invisible(FALSE))
+      return(invisible(NA))
     }
 
     if (!isTRUE(kilit_alindi)) {
       kuyruk_id <- ortak_db_kuyruk_ekle(oturum_id, soru_id)
       if (is.null(kuyruk_id)) {
         ctx$bildir(
-          "Yanıt üretimi sürüyor; sorunuz kalıcı kuyruğa alınamadı ve yapay zekâ bağlamından çıkarıldı. Lütfen yeniden gönderin.",
+          "Soru sıraya alınamadı. Yeniden göndermeden önce odadaki kaydı kontrol edin.",
           tur = "warning"
         )
       } else {
         ctx$bildir("Yanıt üretimi sürüyor; sorunuz sıraya alındı ve otomatik yanıtlanacak.")
       }
       ctx$yenile()
-      return(invisible(TRUE))
+      return(invisible(if (is.null(kuyruk_id)) NA else TRUE))
     }
 
     # Kilit alındı: arayüzü tazele, yalnızca ağır üretim işini (bağlam + worker)

@@ -293,13 +293,12 @@ test_that("near-limit runtime files do not silently consume remaining headroom",
   assert_current_budget("R/helpers_db_chat_readers.R", 560L, 14L)
   assert_current_budget("R/helpers_db_chat_read_queries.R", 180L, 8L)
 
-  # Derin uzay giriş ekranı UI/sunucu olarak bölündü: createStartupScreenUI()
-  # ve saf .startup_*() yapıcıları module_startup_screen_ui.R'ye taşındı; üç
-  # deneyim-modu kartı tek veri-odaklı .startup_mode_card() ile üretilir.
-  # module_startup_screen.R 740 -> 358 satıra indi. Bütçeler geri birleşmeyi
-  # ve büyümeyi yakalar.
-  assert_current_budget("R/module_startup_screen.R", 380L, 7L)
-  assert_current_budget("R/module_startup_screen_ui.R", 430L, 16L)
+  # Deneyim modu ekranı UI/sunucu olarak bölünmüştür: createStartupScreenUI()
+  # ve saf .startup_*() yapıcıları module_startup_screen_ui.R'dedir. Derin uzay
+  # girişi ve persona videoları kaldırılınca bütçeler daraltıldı
+  # (380/7 -> 200/6, 430/16 -> 300/13); geri birleşmeyi ve büyümeyi yakalar.
+  assert_current_budget("R/module_startup_screen.R", 200L, 6L)
+  assert_current_budget("R/module_startup_screen_ui.R", 300L, 13L)
 
   # Yapılandırma UI'sinin medya/görsel/analiz kartları ayrı gelişmiş UI dosyasına
   # çıkarıldı; ana kompozitör ve temel kartlar ayrı kaldı. Bütçeler geri birleşmeyi

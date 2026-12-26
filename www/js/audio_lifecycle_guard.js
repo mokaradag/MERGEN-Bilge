@@ -1,7 +1,7 @@
 // www/js/audio_lifecycle_guard.js
 // Dosya Yolu: www/js/audio_lifecycle_guard.js
-// Açıklama: TTS, STT, AI Uzman ve intro/main müzik geçişleri için küçük
-//           sahiplik tabanlı ses yaşam döngüsü koruması.
+// Açıklama: TTS, STT, AI Uzman ve arka plan müziği için küçük sahiplik
+//           tabanlı ses yaşam döngüsü koruması.
 
 (function() {
   'use strict';
@@ -58,10 +58,7 @@
       targetVolume = 0;
       duration = 300;
     } else if (hasOwners) {
-      targetVolume = Math.max(
-        0.02,
-        manager.state.normalVolume * manager.config.duckedVolumeRatio
-      );
+      targetVolume = manager.state.normalVolume * manager.config.duckedVolumeRatio;
     }
 
     if (typeof manager._fadeToVolume === 'function') {
@@ -131,30 +128,6 @@
     logThrottled('log', 'releaseAll:' + reason, ['releaseAll', reason || '']);
   }
 
-  function stopIntroBeforeMain(callback) {
-    var doneCalled = false;
-
-    function done() {
-      if (doneCalled) return;
-      doneCalled = true;
-      if (typeof callback === 'function') {
-        callback();
-      }
-    }
-
-    var intro = window.SpaceIntroMusic;
-    if (intro &&
-        typeof intro.isActive === 'function' &&
-        intro.isActive() &&
-        typeof intro.fadeOutAndStop === 'function') {
-      logThrottled('log', 'intro_handoff', ['intro music stopping before main music']);
-      intro.fadeOutAndStop(done);
-      return;
-    }
-
-    done();
-  }
-
   function markAudio(audio, owner) {
     if (audio && audio.dataset) {
       audio.dataset.mergenAudioOwner = normalizeOwner(owner);
@@ -170,6 +143,7 @@
   }
 
   function cleanupTransient(reason) {
+    window.STT_Client?.stopAndCleanup?.();
     releaseMany(
       ['tts', 'ai_expert', 'stt', 'external_audio', 'tts_manual'],
       reason || 'cleanup'
@@ -183,7 +157,6 @@
     releaseMany: releaseMany,
     activeDuckOwners: ownerList,
     applyMusicDuckState: applyMusicDuckState,
-    stopIntroBeforeMain: stopIntroBeforeMain,
     markAudio: markAudio,
     getAudioOwner: getAudioOwner,
     cleanupTransient: cleanupTransient

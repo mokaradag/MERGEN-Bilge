@@ -18,15 +18,14 @@ window.STT_Client = (function() {
     let animationId = null;
     let analyser = null;
     let dataArray = null;
-    let canvasCtx = null;
-    let canvasElement = null;
-    
+    // Ses çubukları kabı (beş <i>); pencere yaşam döngüsünün de çapasıdır.
+    let barsElement = null;
+    let barItems = [];
+
     // UI Elements
     let timerElement = null;
-    let dbElement = null;
     let startTime = 0;
     let timerInterval = null;
-    let accentColor = '#7C4DFF';
     
     // Config
     const CHUNK_INTERVAL_MS = 3000;
@@ -43,9 +42,21 @@ window.STT_Client = (function() {
     
     let isRecordingActive = false;
     let chunkTimer = null;
-    let audioChunks = [];
-    let currentSegmentMaxRMS = 0;
+    let restartTimer = null;
+
     let lifecycleToken = 0;
+
+    function microphoneOff() {
+        if (!barsElement) return;
+        const modal = barsElement.closest('.modal');
+        const status = modal?.querySelector('.stt-status');
+        if (status) {
+            status.textContent = 'Mikrofon kapalı';
+            status.classList.remove('recording');
+        }
+        const button = modal?.querySelector('.btn-stt-record');
+        if (button) button.disabled = true;
+    }
 	
     let modalCleanupElement = null;
 
@@ -69,9 +80,9 @@ window.STT_Client = (function() {
     function bindModalHiddenCleanup(nsPrefix) {
         unbindModalHiddenCleanup();
 
-        if (!canvasElement || !window.jQuery) return;
+        if (!barsElement || !window.jQuery) return;
 
-        const modal = canvasElement.closest('.modal');
+        const modal = barsElement.closest('.modal');
         if (!modal) return;
 
         modalCleanupElement = modal;
@@ -90,27 +101,22 @@ window.STT_Client = (function() {
             });
     }
     
-    // --- SONIC PULSE VISUALIZER STATE ---
+    // --- SES ÇUBUKLARI DURUMU ---
     const MODES = {
         IDLE: 'IDLE',
         LISTENING: 'LISTENING'
     };
-    
-    // Modern colors (Blue/Purple/Pink gradients) independent of character theme
-    const VIS_CONFIGS = {
-        LISTENING:  { colors: ['#22d3ee', '#3b82f6', '#06b6d4'], speed: 1.2, ampMult: 1.0, tension: 0.8, glow: 15, particleRate: 0.2 },
-        IDLE:       { colors: ['#475569', '#64748b', '#94a3b8'], speed: 0.4, ampMult: 0.2, tension: 0.5, glow: 0, particleRate: 0 }
-    };
+
+    // Beş çubuk, konuşma bandındaki frekans dilimlerini izler. Hareket
+    // azaltıldığında çubuklar CSS'teki sabit basamaklarda kalır.
+    const BAR_COUNT = 5;
+    const BAR_MIN = 0.22;
+    const azHareket = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 
     let currentMode = MODES.IDLE;
-    let width = 0;
-    let height = 0;
-    let time = 0;
-    let strands = [];
-    let particles = [];
-    let smoothedVolume = 0;
-    let smoothedFreqs = new Array(64).fill(0);
-    
+    let frameNo = 0;
+    let smoothedBars = new Array(BAR_COUNT).fill(0);
+
 	function init(config) {
 		config = config || {};
 
@@ -125,49 +131,39 @@ window.STT_Client = (function() {
 			window.MusicManager.duckForSTT();
 		}
 
-		const { canvasId, timerId, dbId, nsPrefix } = config;
-		if (!canvasId) {
+		const { barsId, timerId, nsPrefix } = config;
+		if (!barsId) {
 			restoreMusicAfterSTT();
 			return;
 		}
 
-		canvasElement = document.getElementById(canvasId);
+		barsElement = document.getElementById(barsId);
 		timerElement = timerId ? document.getElementById(timerId) : null;
-        dbElement = dbId ? document.getElementById(dbId) : null;
-        accentColor = config.accentColor || '#7C4DFF';
-        
-        // 1. Set Avatar Border Color Dynamically
-        const avatarEl = document.querySelector('.stt-avatar');
-        if (avatarEl) {
-            avatarEl.style.borderColor = accentColor;
-        }
-        
-        if(!canvasElement) {
+
+        if(!barsElement) {
             restoreMusicAfterSTT();
             return;
         }
 
         bindModalHiddenCleanup(nsPrefix || '');
-        
-        canvasCtx = canvasElement.getContext("2d");
-        
-        // Resize Handler
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
-        
-        // Initialize Visualizer Elements
-        strands = generateStrands(40);
-        particles = [];
-        
+
+        barItems = Array.prototype.slice.call(barsElement.querySelectorAll('i'), 0, BAR_COUNT);
+        smoothedBars = new Array(BAR_COUNT).fill(0);
+
         // Start Microphone
         navigator.mediaDevices.getUserMedia({ audio: true })
             .then(audioStream => {
-                if (token !== lifecycleToken || !canvasElement) {
+                if (token !== lifecycleToken || !barsElement) {
                     audioStream.getTracks().forEach(track => track.stop());
                     return;
                 }
 
                 stream = audioStream;
+                stream.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
+                    if (token === lifecycleToken) stopAndCleanup(nsPrefix);
+                }, { once: true }));
+                const status = barsElement.closest('.modal')?.querySelector('.stt-status');
+                if (status) status.textContent = 'Dinleniyor';
                 startVisualizer(stream);
                 
                 isRecordingActive = true;
@@ -184,37 +180,9 @@ window.STT_Client = (function() {
                 if (token !== lifecycleToken) return;
 
                 console.warn("[STT] Mikrofon erişimi başlatılamadı:", err);
-                isRecordingActive = false;
-                currentMode = MODES.IDLE;
-                restoreMusicAfterSTT();
+                stopAndCleanup(nsPrefix);
                 alert("Mikrofona erişilemedi. Lütfen tarayıcı izinlerini kontrol edin.");
             });
-    }
-    
-    function resizeCanvas() {
-        if (!canvasElement || !canvasElement.parentElement) return;
-        const rect = canvasElement.parentElement.getBoundingClientRect();
-        width = rect.width;
-        height = rect.height;
-        
-        const dpr = window.devicePixelRatio || 1;
-        canvasElement.width = width * dpr;
-        canvasElement.height = height * dpr;
-        if (canvasCtx.setTransform) {
-            canvasCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        } else {
-            canvasCtx.scale(dpr, dpr);
-        }
-    }
-    
-    function generateStrands(count) {
-        return Array.from({ length: count }).map((_, i) => ({
-            phaseOffset: Math.random() * Math.PI * 2,
-            frequency: 1 + Math.random() * 3,
-            speed: 0.5 + Math.random() * 1.5,
-            amplitude: 0.3 + Math.random() * 0.7,
-            colorOffset: i / count,
-        }));
     }
     
 	function startVisualizer(stream) {
@@ -231,138 +199,50 @@ window.STT_Client = (function() {
 	  // Not: Müzik zaten init() içinde duckForSTT() ile sessize alındı
 	}
     
+    // Ölçüm döngüsü: sessizlik eşiği için segment RMS'ini izler ve çubukları
+    // günceller. Çizim yoktur; yalnız beş çubuğun dikey ölçeği değişir.
     function draw() {
-        if (!canvasElement) return;
+        if (!barsElement) return;
         animationId = requestAnimationFrame(draw);
-        
-        // --- DATA PROCESSING ---
-        let vol = 0;
+
+        let bands = null;
         if (analyser) {
             analyser.getByteFrequencyData(dataArray);
-            
-            // Calculate RMS
+
             let sum = 0;
-            for(let i=0; i<dataArray.length; i++) sum += dataArray[i] * dataArray[i];
+            for (let i = 0; i < dataArray.length; i++) sum += dataArray[i] * dataArray[i];
             const rms = Math.sqrt(sum / dataArray.length);
-            
-            // Normalize volume (0.0 to 1.0)
-            vol = Math.min(rms / 128, 1.0);
-            
-            // Update recording logic
+
             if (isRecordingActive) {
-                currentSegmentMaxRMS = Math.max(currentSegmentMaxRMS, (rms / 128.0));
+                if (mediaRecorder) mediaRecorder.maxRMS = Math.max(mediaRecorder.maxRMS, rms / 128.0);
             }
 
-            // DB Display
-            if (dbElement && vol > 0.001) {
-                 const db = 20 * Math.log10(vol);
-                 dbElement.innerText = Math.max(-60, Math.floor(db * 2)) + " dB";
-            } else if (dbElement) {
-                 dbElement.innerText = "-Inf dB";
+            // Konuşma bandı (yaklaşık ilk 40 kutu) beş dilime bölünür.
+            bands = [];
+            const bandWidth = 8;
+            for (let b = 0; b < BAR_COUNT; b++) {
+                let bandSum = 0;
+                for (let k = 0; k < bandWidth; k++) bandSum += dataArray[2 + b * bandWidth + k] || 0;
+                bands.push(bandSum / bandWidth / 255);
             }
         }
-        
-        // --- ANIMATION STATE ---
-        const config = CONFIGS[currentMode] || CONFIGS.IDLE;
-        time += 0.01 * config.speed;
-        
-        smoothedVolume += (vol - smoothedVolume) * 0.1;
-        const renderVol = Math.max(0.01, smoothedVolume);
 
-        // Smooth Frequencies
-        for(let i=0; i<64; i++) {
-             const target = dataArray ? (dataArray[i] || 0) : 0;
-             smoothedFreqs[i] += (target - smoothedFreqs[i]) * 0.15;
+        // Hareket azaltıldığında ya da her ikinci karede DOM'a yazılmaz.
+        frameNo++;
+        if (barItems.length === 0 || (frameNo % 2) !== 0) return;
+        if ((azHareket && azHareket.matches) || !document.body.classList.contains('animations-enabled')) {
+            if (barItems[0].style.transform) barItems.forEach(function (bar) { bar.style.removeProperty('transform'); });
+            return;
         }
-        
-        // --- DRAWING ---
-        canvasCtx.clearRect(0, 0, width, height);
-        canvasCtx.globalCompositeOperation = 'lighter';
-        canvasCtx.lineCap = 'round';
-        canvasCtx.lineJoin = 'round';
-        
-        const centerY = height / 2;
-        
-        // 1. Draw Strands
-        strands.forEach((strand, idx) => {
-             const freqIndex = idx % 20;
-             const freqVal = (smoothedFreqs[freqIndex] || 0) / 255;
 
-             // Color Cycling
-             const colorTime = time * 0.2 + strand.colorOffset;
-             const colorCycle = Math.floor(colorTime) % config.colors.length;
-             const baseColor = config.colors[colorCycle];
-
-             canvasCtx.beginPath();
-             
-             // Dynamic Amplitude
-             const effectiveAmp = (height * 0.4) * config.ampMult * (0.5 + renderVol + freqVal) * strand.amplitude;
-             
-             let isFirst = true;
-             // Reduce resolution slightly for performance
-             for (let x = 0; x <= width; x += 5) {
-                 const nx = (x / width) * 2 - 1; 
-                 const window = Math.pow(1 - Math.pow(nx, 2), 2); // Hanning window
-                 
-                 const wave = Math.sin(
-                   (x * 0.01 * strand.frequency * config.tension) +
-                   (time * strand.speed) +
-                   strand.phaseOffset
-                 );
-                 
-                 // Add harmonic detail
-                 const harmonic = Math.cos((x * 0.03) - (time * strand.speed * 1.5)) * 0.3;
-                 
-                 const y = centerY + (wave + harmonic) * effectiveAmp * window;
-                 
-                 if (isFirst) { canvasCtx.moveTo(x, y); isFirst = false; }
-                 else { canvasCtx.lineTo(x, y); }
-             }
-             
-             const opacity = Math.min(1, (renderVol * 0.8 + 0.2) * (1 - Math.abs(idx/strands.length - 0.5)));
-             
-             canvasCtx.strokeStyle = baseColor;
-             canvasCtx.lineWidth = 1.5;
-             canvasCtx.globalAlpha = opacity;
-             canvasCtx.shadowBlur = config.glow;
-             canvasCtx.shadowColor = baseColor;
-             canvasCtx.stroke();
-             canvasCtx.globalAlpha = 1.0;
-             canvasCtx.shadowBlur = 0;
-        });
-        
-        // 2. Particles
-        if (Math.random() < config.particleRate * renderVol * 2) {
-            particles.push({
-               x: width / 2 + (Math.random() - 0.5) * width * 0.5,
-               y: centerY + (Math.random() - 0.5) * 50,
-               vx: (Math.random() - 0.5) * 2,
-               vy: (Math.random() - 0.5) * 2,
-               life: 1.0,
-               size: Math.random() * 2 + 1,
-               color: config.colors[Math.floor(Math.random() * config.colors.length)]
-            });
+        const dinliyor = currentMode === MODES.LISTENING;
+        for (let b = 0; b < barItems.length; b++) {
+            const target = (dinliyor && bands) ? Math.min(1, bands[b] * 1.6) : 0;
+            smoothedBars[b] += (target - smoothedBars[b]) * 0.35;
+            const olcek = BAR_MIN + (1 - BAR_MIN) * smoothedBars[b];
+            barItems[b].style.transform = 'scaleY(' + olcek.toFixed(3) + ')';
         }
-        
-        particles.forEach((p, i) => {
-            p.x += p.vx;
-            p.y += p.vy;
-            p.life -= 0.02;
-            p.size *= 0.95;
-            
-            if(p.life <= 0) { particles.splice(i, 1); return; }
-            
-            canvasCtx.beginPath();
-            canvasCtx.arc(p.x, p.y, p.size, 0, Math.PI*2);
-            canvasCtx.fillStyle = p.color;
-            canvasCtx.globalAlpha = p.life * renderVol;
-            canvasCtx.fill();
-        });
-        canvasCtx.globalAlpha = 1.0;
     }
-    
-    // Config Alias
-    const CONFIGS = VIS_CONFIGS;
 
     function startTimer() {
         if (timerInterval) clearInterval(timerInterval);
@@ -383,69 +263,108 @@ window.STT_Client = (function() {
             mediaRecorder = new MediaRecorder(stream); 
         }
 
-        audioChunks = [];
-        currentSegmentMaxRMS = 0;
+        const kayit = mediaRecorder;
+        const beklemeJetonu = lifecycleToken;
+        const audioChunks = [];
+        kayit.maxRMS = 0;
 
-        mediaRecorder.addEventListener('dataavailable', event => {
+        kayit.addEventListener('dataavailable', event => {
             if (event.data.size > 0) audioChunks.push(event.data);
         });
 
-        mediaRecorder.addEventListener('stop', () => {
-            if (currentSegmentMaxRMS >= SILENCE_THRESHOLD && audioChunks.length > 0) {
-                const blob = new Blob(audioChunks, { type: 'audio/webm' });
-                if (blob.size > 0) {
-                    sendChunkToShiny(blob, nsPrefix);
-                }
-            }
-            if (isRecordingActive) {
-                setTimeout(() => {
+        // Kayıtçı, son okuma bitene kadar bu döngünün tek sahibidir.
+        function tamamla(veri) {
+            if (beklemeJetonu !== lifecycleToken || kayit !== mediaRecorder) return;
+            mediaRecorder = null;
+            if (veri) Shiny.setInputValue(nsPrefix + "-audio_chunk",
+                kayit.onay == null ? veri : { token: kayit.onay, veri }, { priority: "event" });
+            if (kayit.onay != null || veri === false) {
+                stopAndCleanup(nsPrefix);
+                if (!veri && kayit.onay != null) Shiny.setInputValue(nsPrefix + "-audio_final",
+                    { token: kayit.onay, ok: veri !== false }, { priority: "event" });
+            } else if (isRecordingActive) {
+                restartTimer = setTimeout(() => {
+                    restartTimer = null;
+                    if (!isRecordingActive || beklemeJetonu !== lifecycleToken || mediaRecorder || !stream) return;
                     startRecordingLoop(stream, nsPrefix);
                 }, 50);
             }
+        }
+        kayit.addEventListener('error', () => tamamla(false));
+        kayit.addEventListener('stop', () => {
+            if (beklemeJetonu !== lifecycleToken || kayit !== mediaRecorder || kayit.okunuyor) return;
+            kayit.okunuyor = true;
+            if (kayit.maxRMS < SILENCE_THRESHOLD) return tamamla(null);
+            if (!audioChunks.length) return tamamla(false);
+            const reader = new FileReader();
+            reader.onloadend = () => tamamla(reader.result?.split(',')[1] || false);
+            reader.readAsDataURL(new Blob(audioChunks, { type: 'audio/webm' }));
         });
-
         mediaRecorder.start();
 
         chunkTimer = setTimeout(() => {
-            if (mediaRecorder && mediaRecorder.state === "recording") {
-                mediaRecorder.stop();
+            if (kayit === mediaRecorder && kayit.state === "recording") {
+                kayit.stop();
             }
         }, CHUNK_INTERVAL_MS);
     }
     
-    function sendChunkToShiny(blob, nsPrefix) {
-        const reader = new FileReader();
-        reader.readAsDataURL(blob);
-        reader.onloadend = function() {
-            const base64data = reader.result.split(',')[1];
-            Shiny.setInputValue(nsPrefix + "-audio_chunk", base64data, { priority: "event" });
-        };
+    function finalize(nsPrefix, token) {
+        if (!stream) {
+            stopAndCleanup(nsPrefix);
+            Shiny.setInputValue(nsPrefix + "-audio_final", { token, ok: false }, { priority: "event" });
+            return;
+        }
+        if (mediaRecorder) mediaRecorder.onay = token;
+        stopRecording(nsPrefix);
+        microphoneOff();
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        if (!mediaRecorder) {
+            stopAndCleanup(nsPrefix);
+            Shiny.setInputValue(nsPrefix + "-audio_final", { token, ok: true }, { priority: "event" });
+        }
     }
-    
+
     function stopRecording(nsPrefix) {
         isRecordingActive = false;
         currentMode = MODES.IDLE;
-        if (chunkTimer) clearTimeout(chunkTimer);
+        if (chunkTimer) {
+            clearTimeout(chunkTimer);
+            chunkTimer = null;
+        }
+        if (restartTimer) {
+            clearTimeout(restartTimer);
+            restartTimer = null;
+        }
         if (mediaRecorder && mediaRecorder.state === "recording") {
             mediaRecorder.stop();
         }
     }
     
     function startRecording(nsPrefix) {
-        if (!isRecordingActive && stream) {
+        if (!stream) return microphoneOff();
+        if (!isRecordingActive && stream && mediaRecorder?.onay == null) {
             isRecordingActive = true;
             currentMode = MODES.LISTENING;
-            startRecordingLoop(stream, nsPrefix);
+            if (!mediaRecorder) startRecordingLoop(stream, nsPrefix);
         }
     }
     
 		function stopAndCleanup(nsPrefix) {
+            microphoneOff();
 			unbindModalHiddenCleanup();
 
 			lifecycleToken++;
 			isRecordingActive = false;
 			currentMode = MODES.IDLE;
-        if (chunkTimer) clearTimeout(chunkTimer);
+        if (chunkTimer) {
+            clearTimeout(chunkTimer);
+            chunkTimer = null;
+        }
+        if (restartTimer) {
+            clearTimeout(restartTimer);
+            restartTimer = null;
+        }
         if (timerInterval) clearInterval(timerInterval);
         if (animationId) cancelAnimationFrame(animationId);
         
@@ -458,8 +377,8 @@ window.STT_Client = (function() {
         
 		mediaRecorder = null;
 		stream = null;
-		canvasElement = null;
-		window.removeEventListener('resize', resizeCanvas);
+		barsElement = null;
+		barItems = [];
 
 		// STT bitti: müziği yumuşak geçişle normale döndür
 		restoreMusicAfterSTT();
@@ -467,6 +386,7 @@ window.STT_Client = (function() {
     
     return {
         init: init,
+        finalize: finalize,
         startRecording: startRecording,
         stopRecording: stopRecording,
         stopAndCleanup: stopAndCleanup

@@ -10,62 +10,90 @@
 # metinler htmlEscape'ten geçer (XSS sınırı).
 # ==============================================================================
 
-ortakOturumRoomUI <- function(id) {
+ortakOturumRoomUI <- function(id, oturum_id = NULL) {
   ns <- NS(id)
 
   div(
     class = "oo-oda-yerlesim",
     `data-oo-role` = "oda",
+    `data-oo-oda` = as.character(oturum_id %||% ""),
 
-    # Oda başlığı: başlık + tür/durum rozetleri + kapatma eylemleri.
+    # Oda başlığı (Odak oda): geri, başlık + kısa meta, katılımcı yığını,
+    # çekmece düğmesi, "Davet et" ve sessiz üç nokta menüsü.
     div(
       class = "oo-oda-baslik",
+      actionButton(
+        ns("oda_kapat"),
+        label = icon("arrow-left"),
+        class = "oo-oda-ikon-btn oo-btn-kapat",
+        title = "Ortak oturum listesine dön",
+        `aria-label` = "Odayı kapat ve listeye dön"
+      ),
       div(
         class = "oo-oda-baslik-sol",
         uiOutput(ns("oda_baslik_alani"))
       ),
       div(
         class = "oo-oda-baslik-aksiyonlar",
+        uiOutput(ns("oda_cekmece_dugmesi_alani"), inline = TRUE),
+        tags$button(
+          type = "button",
+          class = "oo-avatar-yigini",
+          `data-oo-cekmece-ac` = "katilimcilar",
+          `aria-controls` = ns("oda_cekmece"),
+          `aria-expanded` = "false",
+          title = "Katılımcılar",
+          `aria-label` = "Katılımcıları göster",
+          uiOutput(ns("oda_katilimci_yigini"), inline = TRUE)
+        ),
         actionButton(
           ns("oda_katilimci_cagir"),
-          label = tagList(icon("user-plus"), span("Katılımcı Çağır")),
-          class = "oo-oda-btn oo-oda-btn-birincil oo-btn-cagir",
+          label = tagList(icon("plus"), span("Davet et")),
+          class = "oo-oda-btn oo-btn-cagir",
           title = "Ortak oturuma yeni katılımcı çağır",
-          `aria-label` = "Ortak oturuma katılımcı çağır"
+          `aria-label` = "Ortak oturuma katılımcı davet et"
         ),
-        downloadButton(
-          ns("oda_disa_aktar"),
-          label = "Tutanağı İndir",
-          class = "oo-oda-btn oo-oda-btn-notr oo-btn-disa-aktar",
-          title = "Oturum tutanağını UTF-8 metin dosyası olarak indir",
-          `aria-label` = "Ortak oturum tutanağını UTF-8 metin olarak indir"
-        ),
-        uiOutput(ns("oda_yonetim_aksiyonlari"), inline = TRUE),
-        actionButton(
-          ns("oda_ayril"),
-          label = tagList(icon("right-from-bracket"), span("Ayrıl")),
-          class = "oo-oda-btn oo-oda-btn-uyari oo-btn-ayril",
-          title = "Ortak oturumdan ayrıl",
-          `aria-label` = "Ortak oturumdan ayrıl"
-        ),
-        actionButton(
-          ns("oda_kapat"),
-          label = tagList(icon("arrow-left"), span("Listeye Dön")),
-          class = "oo-oda-btn oo-oda-btn-notr oo-btn-kapat",
-          title = "Odayı kapat ve ortak oturum listesine dön",
-          `aria-label` = "Odayı kapat ve listeye dön"
+        # Menü görünmezken bile (visibility) çıktılar askıya alınmaz: indirme
+        # bağlantısı ve yetkiye bağlı arşiv düğmesi hazır kalır.
+        div(
+          class = "oo-oda-menu",
+          tags$button(
+            type = "button",
+            class = "oo-oda-ikon-btn",
+            `data-oo-menu-ac` = "1",
+            `aria-haspopup` = "true",
+            `aria-expanded` = "false",
+            title = "Diğer eylemler",
+            `aria-label` = "Oda eylemleri",
+            icon("ellipsis")
+          ),
+          div(
+            class = "oo-oda-menu-liste",
+            downloadButton(
+              ns("oda_disa_aktar"),
+              label = "Tutanağı indir",
+              icon = NULL,
+              class = "oo-oda-menu-oge oo-btn-disa-aktar",
+              title = "Oturum tutanağını UTF-8 metin dosyası olarak indir",
+              `aria-label` = "Ortak oturum tutanağını UTF-8 metin olarak indir"
+            ),
+            uiOutput(ns("oda_yonetim_aksiyonlari")),
+            actionButton(
+              ns("oda_ayril"),
+              label = "Odadan ayrıl",
+              class = "oo-oda-menu-oge oo-oda-menu-tehlike oo-btn-ayril",
+              title = "Ortak oturumdan ayrıl",
+              `aria-label` = "Ortak oturumdan ayrıl"
+            )
+          )
         )
       )
     ),
 
-    # Ortak Bilge Yolaç odaları için çalışma alanı paneli (yalnızca BY türünde
-    # görünür; NormalSohbet odalarında renderUI NULL döner).
-    uiOutput(ns("by_alani")),
-
     div(
       class = "oo-oda-govde",
 
-      # Ana panel: yapay zekâ akışı + üretim durumu + mesaj yazma alanı.
+      # Ana sütun: mesaj akışı + üretim durumu + yazma alanı (ortalanmış).
       div(
         class = "oo-oda-ana-panel",
         div(
@@ -76,101 +104,122 @@ ortakOturumRoomUI <- function(id) {
           `aria-label` = "Ortak oturum mesaj akışı",
           uiOutput(ns("mesajlar_alani"))
         ),
-        uiOutput(ns("uretim_durumu_alani")),
-
-        # Mesaj yazma alanı: oda mesajı ile yapay zekâ sorusu AYRI eylemlerdir.
-        # Model / persona / araç seçimleri girdi kutusunun ALTINDA, aksiyon
-        # butonlarıyla AYNI satırdadır (dikey alan tasarrufu; ana söyleşi
-        # "Model Değiştir" dili). Açıklama paragrafı yerine buton title'ları
-        # kullanılır: "Yapay Zekâya Sor" başlığı yanıtın tüm katılımcılar
-        # tarafından görüleceğini açıklamaya devam eder.
         div(
-          class = "oo-composer",
-          uiOutput(ns("composer_uyari_alani")),
-          # Rozet + araç ayar paneli aynı satırda: araç seçilince ayarlar
-          # menü içinde saklı kalmaz, her zaman erişilebilir görünür.
+          class = "oo-oda-alt",
+          uiOutput(ns("uretim_durumu_alani")),
+
+          # "Odaya Yaz" ile "Yapay Zekâya Sor" AYRI eylemler olarak kalır; bölümlü
+          # seçici yalnızca hangi gönder düğmesinin görüneceğini seçer (istemci).
           div(
-            class = "oo-composer-arac-satiri",
-            uiOutput(ns("oda_arac_rozet_alani"), inline = TRUE),
-            uiOutput(ns("oda_arac_ayar_paneli"), inline = TRUE)
-          ),
-          tags$textarea(
-            id = ns("oda_mesaj_metni"),
-            class = "oo-composer-girdi form-control",
-            rows = "2",
-            placeholder = "Mesajınızı yazın...",
-            `aria-label` = "Ortak oturum mesajı"
-          ),
-          div(
-            class = "oo-composer-aksiyonlar",
+            class = "oo-composer",
+            `data-oo-mod` = "yz",
+            uiOutput(ns("composer_uyari_alani")),
             div(
-              class = "oo-composer-secimler",
-              uiOutput(ns("oda_model_secim_alani"), inline = TRUE),
-              uiOutput(ns("oda_persona_secim_alani"), inline = TRUE),
-              uiOutput(ns("oda_arac_secim_alani"), inline = TRUE)
+              class = "oo-composer-arac-satiri",
+              uiOutput(ns("oda_arac_rozet_alani"), inline = TRUE),
+              uiOutput(ns("oda_arac_ayar_paneli"), inline = TRUE)
+            ),
+            tags$textarea(
+              id = ns("oda_mesaj_metni"),
+              class = "oo-composer-girdi",
+              rows = "2",
+              placeholder = "Yapay zekâya sorun…",
+              `aria-label` = "Ortak oturum mesajı"
             ),
             div(
-              class = "oo-composer-butonlar",
-              actionButton(
-                ns("oda_baglam_temizle"),
-                label = icon("wand-magic-sparkles"),
-                class = "oo-oda-btn oo-oda-btn-notr oo-btn-baglam-temizle oo-btn-ikon",
-                title = "Yeni bağlam başlat: bundan sonraki sorular önceki yazışmaları bağlam olarak kullanmaz (transkript korunur)",
-                `aria-label` = "Yeni yapay zekâ bağlamı başlat"
+              class = "oo-composer-aksiyonlar",
+              div(
+                class = "mb-segmented oo-gonderim-modu",
+                role = "radiogroup",
+                `aria-label` = "Gönderim türü",
+                div(
+                  class = "shiny-options-group",
+                  tags$label(
+                    class = "radio-inline",
+                    tags$input(
+                      type = "radio", name = ns("gonderim_modu"), value = "yz",
+                      checked = NA, `data-oo-mod-sec` = "yz",
+                      `data-oo-yer-tutucu` = "Yapay zekâya sorun…"
+                    ),
+                    tags$span("Yapay zekâya sor")
+                  ),
+                  tags$label(
+                    class = "radio-inline",
+                    tags$input(
+                      type = "radio", name = ns("gonderim_modu"), value = "oda",
+                      `data-oo-mod-sec` = "oda",
+                      `data-oo-yer-tutucu` = "Odaya yazın…"
+                    ),
+                    tags$span("Odaya yaz")
+                  )
+                )
               ),
-              uiOutput(ns("oda_sohbet_temizle_alani"), inline = TRUE),
-              actionButton(
-                ns("odaya_yaz"),
-                label = tagList(icon("comments"), span("Odaya Yaz")),
-                class = "oo-oda-btn oo-oda-btn-notr oo-btn-odaya-yaz",
-                title = "Mesajı yalnızca katılımcılara gönder; yapay zekâya GİTMEZ",
-                `aria-label` = "Mesajı odaya yaz; yapay zekâya gönderilmez"
+              div(
+                class = "oo-composer-secimler",
+                uiOutput(ns("oda_model_secim_alani"), inline = TRUE),
+                uiOutput(ns("oda_persona_secim_alani"), inline = TRUE),
+                uiOutput(ns("oda_arac_secim_alani"), inline = TRUE)
               ),
-              actionButton(
-                ns("yapay_zekaya_sor"),
-                label = tagList(icon("robot"), span("Yapay Zekâya Sor")),
-                class = "oo-oda-btn oo-oda-btn-birincil oo-btn-yz-sor",
-                title = "Bu mesaj yapay zekâya gönderilecek ve yanıt tüm katılımcılar tarafından görülecek.",
-                `aria-label` = "Soruyu yapay zekâya gönder; yanıtı tüm katılımcılar görür"
+              div(
+                class = "oo-composer-butonlar",
+                actionButton(
+                  ns("oda_baglam_temizle"),
+                  label = icon("wand-magic-sparkles"),
+                  class = "oo-oda-ikon-btn oo-btn-baglam-temizle",
+                  title = "Yeni bağlam başlat: bundan sonraki sorular önceki yazışmaları bağlam olarak kullanmaz (transkript korunur)",
+                  `aria-label` = "Yeni yapay zekâ bağlamı başlat"
+                ),
+                uiOutput(ns("oda_sohbet_temizle_alani"), inline = TRUE),
+                tags$button(
+                  type = "button", id = ns("odaya_yaz"),
+                  icon("arrow-up"),
+                  class = "oo-gonder-btn oo-btn-odaya-yaz",
+                  title = "Mesajı yalnızca katılımcılara gönder; yapay zekâya GİTMEZ",
+                  `aria-label` = "Odaya Yaz: mesaj yalnızca katılımcılara gider, yapay zekâya gönderilmez"
+                ),
+                tags$button(
+                  type = "button", id = ns("yapay_zekaya_sor"),
+                  icon("arrow-up"),
+                  class = "oo-gonder-btn oo-btn-yz-sor",
+                  title = "Bu mesaj yapay zekâya gönderilecek ve yanıt tüm katılımcılar tarafından görülecek.",
+                  `aria-label` = "Yapay Zekâya Sor: yanıtı tüm katılımcılar görür"
+                )
               )
             )
           )
         )
       ),
 
-      # Yan panel: katılımcılar + ortak belgeler (daraltılabilir).
-      div(
-        class = "oo-oda-yan-panel",
-        `data-oo-yan-panel` = "1",
-        tags$button(
-          type = "button",
-          class = "oo-yan-panel-toggle",
-          `data-oo-toggle-yan` = "1",
-          `aria-label` = "Yan paneli daralt/genişlet",
-          title = "Katılımcılar ve Ortak Belgeler panelini daralt/genişlet",
-          icon("chevron-right", class = "oo-yan-panel-toggle-ikon")
+      # Çekmece: Bilge Yolaç çalışma alanı (yalnızca BY odasında), katılımcılar
+      # ve ortak belgeler. Kapalıyken görünmezdir ama çıktılar askıya alınmaz.
+      tags$aside(
+        id = ns("oda_cekmece"),
+        class = "oo-cekmece",
+        `data-oo-cekmece` = "1",
+        `aria-label` = "Oda ayrıntıları",
+        div(
+          class = "oo-cekmece-baslik",
+          tags$h4("Oda ayrıntıları"),
+          tags$button(
+            type = "button",
+            class = "oo-oda-ikon-btn",
+            `data-oo-cekmece-kapat` = "1",
+            title = "Kapat",
+            `aria-label` = "Oda ayrıntılarını kapat",
+            icon("xmark")
+          )
         ),
         div(
-          class = "oo-yan-panel-icerik",
+          class = "oo-cekmece-icerik",
+          uiOutput(ns("by_alani")),
           div(
-            class = "oo-yan-bolum oo-yan-katilimcilar",
-            h4(class = "oo-bolum-baslik", tagList(icon("users"), span("Katılımcılar"))),
+            class = "oo-cekmece-bolum oo-katilimcilar",
+            h5(class = "oo-bolum-baslik", "Katılımcılar"),
             div(class = "oo-katilimci-listesi", uiOutput(ns("katilimcilar_alani")))
           ),
-          # Sürüklenebilir dikey ayraç: Katılımcılar / Ortak Belgeler yüksekliğini
-          # kullanıcı ayarlar (oturum boyunca korunur; sadece görsel — JS köprüsü).
-          tags$div(
-            class = "oo-yan-resizer",
-            `data-oo-resizer` = "1",
-            role = "separator",
-            `aria-orientation` = "horizontal",
-            `aria-label` = "Katılımcılar ve Ortak Belgeler panel yüksekliğini ayarla",
-            tabindex = "0",
-            tags$span(class = "oo-yan-resizer-tutamac", `aria-hidden` = "true")
-          ),
           div(
-            class = "oo-yan-bolum oo-yan-belgeler",
-            h4(class = "oo-bolum-baslik", tagList(icon("folder-open"), span("Ortak Belgeler"))),
+            class = "oo-cekmece-bolum oo-belgeler",
+            h5(class = "oo-bolum-baslik", "Ortak belgeler"),
             uiOutput(ns("belge_yukleme_alani")),
             div(class = "oo-belgeler-listesi", uiOutput(ns("belgeler_alani")))
           )
@@ -207,13 +256,24 @@ oo_mesaj_html <- function(satir, aktif_kullanici_id = NULL, persona = NULL,
   tur <- as.character(satir$MesajTuru %||% "OdaMesajı")[1]
   metin <- as.character(satir$MesajMetni %||% "")[1]
   gonderen <- as.character(satir$GonderenAdi %||% "")[1]
-  zaman <- as.character(satir$OlusturmaZamani %||% "")[1]
+  zaman <- oo_mesaj_zaman_etiketi(satir$OlusturmaZamani %||% "")
+
+  # Sistem / belge bildirimleri: ortalanmış tek satırlık sessiz not.
+  if (tur %in% c("SistemMesajı", "BelgeBildirimi")) {
+    return(div(
+      class = paste("oo-mesaj", if (identical(tur, "BelgeBildirimi")) "oo-mesaj-belge" else "oo-mesaj-sistem"),
+      icon(if (identical(tur, "BelgeBildirimi")) "file-lines" else "circle-info"),
+      tags$span(class = "oo-mesaj-metin", HTML(htmltools::htmlEscape(metin))),
+      tags$span(class = "oo-mesaj-zaman", HTML(htmltools::htmlEscape(zaman)))
+    ))
+  }
 
   # Yapay zekâ yanıtı yalnızca kendi metadata'sındaki persona_id ile etiketlenir.
   # Metadata yoksa room-level/current persona kullanılmaz; eski ya da içe aktarılan
   # yanıtlar güvenli biçimde genel "Yapay Zekâ" etiketiyle kalır.
+  yz_yanit <- identical(tur, "YapayZekaYanıtı")
   mesaj_persona_id <- oo_mesaj_persona_id(satir)
-  if (identical(tur, "YapayZekaYanıtı")) {
+  if (yz_yanit) {
     persona <- if (nzchar(mesaj_persona_id)) {
       ortak_oturum_persona_gorunumu(mesaj_persona_id)
     } else {
@@ -221,16 +281,6 @@ oo_mesaj_html <- function(satir, aktif_kullanici_id = NULL, persona = NULL,
     }
   }
   yz_persona_ad <- if (is.list(persona)) as.character(persona$ad %||% "")[1] else ""
-  yz_persona_accent <- if (is.list(persona)) as.character(persona$accent %||% "")[1] else ""
-
-  tur_sinifi <- switch(
-    tur,
-    "YapayZekaSorusu" = "oo-mesaj-yz-soru",
-    "YapayZekaYanıtı" = "oo-mesaj-yz-yanit",
-    "SistemMesajı" = "oo-mesaj-sistem",
-    "BelgeBildirimi" = "oo-mesaj-belge",
-    "oo-mesaj-oda"
-  )
 
   benim <- !is.null(aktif_kullanici_id) &&
     identical(
@@ -238,63 +288,38 @@ oo_mesaj_html <- function(satir, aktif_kullanici_id = NULL, persona = NULL,
       suppressWarnings(as.integer(aktif_kullanici_id)[1])
     )
 
-  gonderen_etiket <- if (identical(tur, "YapayZekaYanıtı")) {
+  gonderen_etiket <- if (yz_yanit) {
     if (nzchar(yz_persona_ad)) yz_persona_ad else "Yapay Zekâ"
-  } else if (identical(tur, "SistemMesajı")) {
-    "Sistem"
-  } else if (identical(tur, "BelgeBildirimi")) {
-    "Ortak Belge"
   } else if (nzchar(gonderen)) {
     gonderen
   } else {
     "Katılımcı"
   }
 
-  rozet <- switch(
+  # Tür yalnızca renge dayanmaz: gönderen adının yanında sessiz metin etiketi.
+  tur_etiketi <- switch(
     tur,
-    "YapayZekaSorusu" = tags$span(class = "oo-rozet oo-rozet-yz-soru",
-                                  tagList(icon("robot"), span("Yapay Zekâya Soru"))),
-    "YapayZekaYanıtı" = tags$span(class = "oo-rozet oo-rozet-yz-yanit",
-                                  tagList(icon("wand-magic-sparkles"), span("Yapay Zekâ Yanıtı"))),
-    "OdaMesajı" = tags$span(class = "oo-rozet oo-rozet-oda",
-                            tagList(icon("comments"), span("Oda"))),
-    "SistemMesajı" = tags$span(class = "oo-rozet oo-rozet-sistem",
-                               tagList(icon("circle-info"), span("Sistem"))),
-    "BelgeBildirimi" = tags$span(class = "oo-rozet oo-rozet-belge",
-                                 tagList(icon("file-lines"), span("Belge"))),
+    "YapayZekaSorusu" = "yapay zekâya sordu",
+    "YapayZekaYanıtı" = "yapay zekâ",
     NULL
   )
 
-  # Gönderen adının baş harfi: küçük avatar rozeti (Ana Söyleşi deseni).
-  bas_harf <- {
-    temiz <- trimws(gonderen_etiket)
-    if (nzchar(temiz)) toupper(substr(temiz, 1L, 1L)) else "?"
-  }
-  avatar_sinifi <- switch(
-    tur,
-    "YapayZekaYanıtı" = "oo-mesaj-avatar-yz",
-    "SistemMesajı" = "oo-mesaj-avatar-sistem",
-    "BelgeBildirimi" = "oo-mesaj-avatar-belge",
-    "oo-mesaj-avatar-kullanici"
-  )
-
-  # Yapay zekâ avatarı persona aksan rengiyle boyanır (görsel varlık gerekmez).
-  avatar_stili <- if (identical(tur, "YapayZekaYanıtı") && nzchar(yz_persona_accent)) {
-    sprintf("background:%s;", yz_persona_accent)
+  # Avatar: baş harfler (yapay zekâda marka işareti) her zaman yerindedir;
+  # görsel üstte durur ve yüklenemezse kaldırılır (kırık görsel kalmaz).
+  temiz_ad <- trimws(gonderen_etiket)
+  bas_harf <- if (nzchar(temiz_ad)) toupper(substr(temiz_ad, 1L, 1L)) else "?"
+  yedek <- if (yz_yanit && exists("mb_brand_mark_svg", mode = "function", inherits = TRUE)) {
+    tags$span(class = "oo-mesaj-avatar-isaret", mb_brand_mark_svg())
   } else {
-    NULL
+    tags$span(class = "oo-mesaj-avatar-harf", bas_harf)
   }
 
-  # Avatar görseli (ana söyleşi deseni): yapay zekâ yanıtı için persona görseli,
-  # kullanıcı mesajı için Sicil'e dayalı profil fotoğrafı. Görsel yüklenemezse
-  # onerror ile baş harf yedeğe geçilir (kırık görsel riski yok).
   avatar_url <- ""
-  if (identical(tur, "YapayZekaYanıtı") && nzchar(mesaj_persona_id) &&
+  if (yz_yanit && nzchar(mesaj_persona_id) &&
       exists("get_character_asset_paths", mode = "function", inherits = TRUE)) {
     varliklar <- tryCatch(get_character_asset_paths(mesaj_persona_id), error = function(e) NULL)
     avatar_url <- as.character((varliklar$avatar %||% "")[1])
-  } else if (identical(avatar_sinifi, "oo-mesaj-avatar-kullanici") &&
-             exists("mb_sidebar_user_avatar_url", mode = "function", inherits = TRUE)) {
+  } else if (!yz_yanit && exists("mb_sidebar_user_avatar_url", mode = "function", inherits = TRUE)) {
     sicil <- as.character(satir$GonderenSicil %||% "")[1]
     if (!is.na(sicil) && nzchar(sicil)) {
       avatar_url <- tryCatch(mb_sidebar_user_avatar_url(sicil), error = function(e) "")
@@ -302,20 +327,6 @@ oo_mesaj_html <- function(satir, aktif_kullanici_id = NULL, persona = NULL,
   }
   if (is.na(avatar_url)) {
     avatar_url <- ""
-  }
-
-  avatar_icerik <- if (nzchar(avatar_url)) {
-    tagList(
-      tags$img(
-        src = avatar_url,
-        class = "oo-mesaj-avatar-img",
-        alt = "",
-        onerror = "this.style.display='none'; var p=this.parentElement; if(p){var f=p.querySelector('.oo-mesaj-avatar-yedek'); if(f){f.style.display='flex';}}"
-      ),
-      tags$span(class = "oo-mesaj-avatar-yedek", style = "display:none;", bas_harf)
-    )
-  } else {
-    span(bas_harf)
   }
 
   # Yapay zekâ yanıtı: güvenli markdown; diğerleri düz metin (escape).
@@ -327,9 +338,9 @@ oo_mesaj_html <- function(satir, aktif_kullanici_id = NULL, persona = NULL,
   # çözümlenir, kişisel kova taranmaz (çapraz-kullanıcı sızıntısı önlenir).
   # Model tarafından uydurulmuş sahte marker geçerli bütünlük kodu taşımadığından
   # yükseltilmez; ham metin olarak kalır.
-  metin_html <- if (identical(tur, "YapayZekaYanıtı") && !is.null(icerik_html)) {
+  metin_html <- if (yz_yanit && !is.null(icerik_html)) {
     HTML(as.character(icerik_html))
-  } else if (identical(tur, "YapayZekaYanıtı") &&
+  } else if (yz_yanit &&
                     exists("render_safe_markdown_html", mode = "function", inherits = TRUE)) {
     kaynak_split <- if (exists("mergen_kaynakca_marker_split", mode = "function", inherits = TRUE) &&
                         exists("mergen_kaynakca_marker_html", mode = "function", inherits = TRUE)) {
@@ -351,22 +362,46 @@ oo_mesaj_html <- function(satir, aktif_kullanici_id = NULL, persona = NULL,
   }
 
   div(
-    class = paste("oo-mesaj", tur_sinifi, if (benim) "oo-mesaj-benim" else NULL),
+    class = paste(
+      "oo-mesaj",
+      switch(tur, "YapayZekaSorusu" = "oo-mesaj-yz-soru", "YapayZekaYanıtı" = "oo-mesaj-yz-yanit", "oo-mesaj-oda"),
+      if (benim) "oo-mesaj-benim" else NULL
+    ),
     div(
-      class = paste("oo-mesaj-avatar", avatar_sinifi),
-      style = avatar_stili,
+      class = paste("oo-mesaj-avatar", if (yz_yanit) "oo-mesaj-avatar-yz" else "oo-mesaj-avatar-kullanici"),
       `aria-hidden` = "true",
-      avatar_icerik
+      yedek,
+      if (nzchar(avatar_url)) {
+        tags$img(src = avatar_url, class = "oo-mesaj-avatar-img", alt = "", onerror = "this.remove();")
+      } else {
+        NULL
+      }
     ),
     div(
       class = "oo-mesaj-govde",
       div(
         class = "oo-mesaj-ust",
         tags$span(class = "oo-mesaj-gonderen", HTML(htmltools::htmlEscape(gonderen_etiket))),
-        rozet,
+        if (!is.null(tur_etiketi)) tags$span(class = "oo-mesaj-tur", tur_etiketi) else NULL,
         tags$span(class = "oo-mesaj-zaman", HTML(htmltools::htmlEscape(zaman)))
       ),
-      div(class = "oo-mesaj-metin", metin_html)
+      div(class = "oo-mesaj-metin", metin_html),
+      # Yanıt eylemi: istemci tarafı kopyalama (sunucuya istek göndermez).
+      if (yz_yanit) {
+        div(
+          class = "oo-mesaj-eylemler",
+          tags$button(
+            type = "button",
+            class = "oo-mesaj-eylem",
+            `data-oo-kopyala` = "1",
+            `aria-label` = "Yanıtı kopyala",
+            icon("copy"),
+            tags$span("Kopyala")
+          )
+        )
+      } else {
+        NULL
+      }
     )
   )
 }
@@ -416,11 +451,11 @@ oo_uretim_kismi_html <- function(kismi, by_odasi = FALSE) {
   )
 }
 
-# Katılımcı satırı: canlı durum noktası + ad + rol rozeti. Durum göstergesi
-# saf ortak_sunum_rozeti() ile üretilir: yalnızca renge dayanmaz, title/
-# aria-label metni taşır. ayni_odada = TRUE iken yeşil "bu odada" göstergesi.
+# Katılımcı satırı: baş harf avatarı + canlı durum noktası + ad + rol/durum
+# metni. Durum göstergesi saf ortak_sunum_rozeti() ile üretilir: yalnızca renge
+# dayanmaz, title/aria-label ve görünür metin taşır.
 oo_katilimci_html <- function(satir, canli_durum = "ÇevrimDışı", ayni_odada = FALSE) {
-  ad <- as.character(satir$KaynakAdi %||% satir$KullaniciAdi %||% "Kullanıcı")[1]
+  ad <- oo_gorunen_metin(satir$KaynakAdi, oo_gorunen_metin(satir$KullaniciAdi, "Kullanıcı"))
   rol <- as.character(satir$Rol %||% "")[1]
   katilim <- as.character(satir$KatilimDurumu %||% "")[1]
 
@@ -431,17 +466,56 @@ oo_katilimci_html <- function(satir, canli_durum = "ÇevrimDışı", ayni_odada 
   div(
     class = paste("oo-katilimci", if (bekliyor) "oo-katilimci-bekliyor" else NULL),
     tags$span(
-      class = paste("oo-canli-nokta", rozet$sinif),
-      title = rozet$etiket,
-      `aria-label` = rozet$etiket
+      class = "oo-katilimci-avatar",
+      `aria-hidden` = "true",
+      oo_bas_harfler(ad),
+      tags$span(class = paste("oo-canli-nokta", rozet$sinif))
     ),
-    tags$span(class = "oo-katilimci-ad", HTML(htmltools::htmlEscape(ad))),
-    if (nzchar(rol_etiket)) {
-      tags$span(class = "oo-rozet oo-rozet-rol", HTML(htmltools::htmlEscape(rol_etiket)))
+    div(
+      class = "oo-katilimci-kimlik",
+      tags$span(class = "oo-katilimci-ad", HTML(htmltools::htmlEscape(ad))),
+      tags$span(
+        class = "oo-katilimci-durum",
+        HTML(htmltools::htmlEscape(paste(Filter(nzchar, c(rol_etiket, rozet$etiket)), collapse = " · ")))
+      )
+    )
+  )
+}
+
+# Ad soyaddan en fazla iki baş harf (SAF): "Selin Sezgin" -> "SS".
+oo_bas_harfler <- function(ad) {
+  parcalar <- strsplit(trimws(as.character(ad %||% "")[1]), "\\s+")[[1]]
+  parcalar <- parcalar[!is.na(parcalar) & nzchar(parcalar)]
+  if (length(parcalar) == 0L) {
+    return("?")
+  }
+  secilen <- if (length(parcalar) == 1L) parcalar[1] else parcalar[c(1L, length(parcalar))]
+  toupper(paste(substr(secilen, 1L, 1L), collapse = ""))
+}
+
+# Başlıktaki katılımcı yığını (SAF): ilk dört katılımcının baş harfleri ve
+# canlı durum noktaları; fazlası "+N" ile özetlenir. katilimcilar: ad + rozet
+# listesi (list(ad, sinif, etiket)).
+oo_katilimci_yigini_html <- function(katilimcilar, en_fazla = 4L, toplam = length(katilimcilar)) {
+  if (length(katilimcilar) == 0L) {
+    return(NULL)
+  }
+  gorunen <- utils::head(katilimcilar, en_fazla)
+  toplam_sayi <- max(length(katilimcilar), as.integer(toplam)[1])
+  tagList(
+    lapply(gorunen, function(k) {
+      tags$span(
+        class = "oo-yigin-avatar",
+        title = paste0(k$ad, " · ", k$etiket),
+        oo_bas_harfler(k$ad),
+        tags$span(class = paste("oo-canli-nokta", k$sinif))
+      )
+    }),
+    if (toplam_sayi > en_fazla) {
+      tags$span(class = "oo-yigin-avatar oo-yigin-fazla", sprintf("+%d", toplam_sayi - en_fazla))
     } else {
       NULL
-    },
-    if (bekliyor) tags$span(class = "oo-rozet oo-rozet-bekliyor", "Davet Bekliyor") else NULL
+    }
   )
 }
 
@@ -456,8 +530,8 @@ oo_davet_kullanici_html <- function(satir,
                                     cagir_input_id,
                                     eposta_input_id,
                                     mevcut_durum = "") {
-  ad <- as.character(satir$KaynakAdi %||% satir$KullaniciAdi %||% "Kullanıcı")[1]
-  kullanici_adi <- as.character(satir$KullaniciAdi %||% "")[1]
+  ad <- oo_gorunen_metin(satir$KaynakAdi, oo_gorunen_metin(satir$KullaniciAdi, "Kullanıcı"))
+  kullanici_adi <- oo_gorunen_metin(satir$KullaniciAdi)
   eposta <- as.character(satir$Email %||% "")[1]
   departman <- as.character(satir$Departman %||% "")[1]
   kullanici_id <- suppressWarnings(as.integer(satir$UserID %||% NA_integer_)[1])

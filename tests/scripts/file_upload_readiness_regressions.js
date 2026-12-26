@@ -9,6 +9,7 @@ const dugumler = new Map();
 const secim = { files: [] };
 const olaylar = new Map();
 const gonderilen = [];
+const iletiler = new Map();
 
 function dugum() {
   const siniflar = new Set();
@@ -17,7 +18,7 @@ function dugum() {
   const el = { disabled: false };
   return Object.assign(el, {
     length: 1,
-    css: () => el, html: () => el, empty: () => { metin = ''; return el; }, show: () => el,
+    css: () => el, html: () => el, trigger: () => el, empty: () => { metin = ''; return el; }, show: () => el,
     hide: () => el, append: () => el, off: () => el, val: () => el,
     closest: () => el, ready: fn => fn(),
     on: (ad, secici, fn) => {
@@ -58,7 +59,13 @@ durum.addClass('active');
 const baglam = vm.createContext({
   document: belge,
   MutationObserver: class { constructor(fn) { izle = fn; } observe() {} },
-  Shiny: { setInputValue: (...args) => gonderilen.push(args) },
+  Shiny: {
+    setInputValue: (...args) => gonderilen.push(args),
+    addCustomMessageHandler: (ad, isle) => {
+      assert.equal(isle.length, 1, 'Shiny tek argümanlı işleyici ister');
+      iletiler.set(ad, isle);
+    }
+  },
   $: v => dugumler.get(v) || dugum()
 });
 baglam.window = baglam;
@@ -130,7 +137,25 @@ assert.equal(gonderilen.length, 1);
 assert.equal(gonderilen[0][0], 'file_manager_module-execute_bulk_upload');
 
 durum.addClass('active');
+secim.files = [{ name: 'İkinci.csv' }, { name: 'Üçüncü.txt' }];
 sec();
 btn = dugumler.get(aktifAnahtar);
 assert.equal(btn.disabled, true, 'yeni seçim yeniden onay beklemeli');
+
+cubuk.text('Aktarım için hazır');
+cubuk.addClass('upload-complete');
+const yanit = iletiler.get('resetBulkUpload');
+yanit({ secim: gonderilen[0][1], kabul: true });
+assert.equal(cubuk.text(), 'Aktarım için hazır', 'önceki yanıt yeni seçimin ilerlemesini silmemeli');
+durum.removeClass('active');
+izle();
+tikla(btn);
+yanit({ secim: gonderilen[1][1], kabul: false });
+assert.equal(btn.disabled, false);
+tikla(btn);
+yanit({ secim: gonderilen[1][1], kabul: true });
+assert.equal(cubuk.text(), 'Aktarım için hazır');
+yanit({ secim: gonderilen[2][1], kabul: true });
+assert.equal(cubuk.text(), '', 'yükleme teslim alınınca ilerleme metni silinmeli');
+assert.equal(cubuk.hasClass('upload-complete'), false);
 console.log('file_upload_readiness_regressions: OK');

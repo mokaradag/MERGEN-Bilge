@@ -122,3 +122,15 @@ test_that("process_message_content uzunluğu sıfır içeriği güvenle boş str
   expect_false(isTRUE(sonuc$has_code))
   expect_true(is.character(sonuc$html))
 })
+
+test_that("uzun yanıtta kaynak ve takip sorusu eylem düğmelerinden önce gezilir", {
+  mesaj <- list(id = "ornek", type = "assistant", timestamp = "12:00", content = "Kaynak",
+                html_content = paste0('<a href="#bilgi">Kaynak</a>', strrep("<p>Yanıt</p>", 55)),
+                followups = "Devam?")
+  balon <- .msg_env$render_message_bubble_ui(mesaj, list(user_config = list()))
+  belge <- xml2::read_html(as.character(balon))
+  odaklar <- xml2::xml_find_all(belge, "//a | //button")
+  expect_identical(xml2::xml_attr(odaklar[1], "href"), "#bilgi")
+  expect_identical(xml2::xml_attr(odaklar[2], "class"), "followup-option")
+  expect_identical(xml2::xml_attr(odaklar[3], "id"), "like_ornek")
+})

@@ -151,8 +151,43 @@ $(document).ready(function() {
 
   initBulkUploadProgressObserver();
 
+  // Seçim, sunucu yüklemeyi teslim alınca ya da kullanıcı vazgeçince boşaltılır.
+  let secimNesli = 0;
+  let temizlikOnaySecimi = null;
+
+  function bekleyenSecimiTemizle() {
+    $('#file_manager_module-bulk_upload').val('').trigger('change');
+    const $progress = $('#bulk_upload_div .shiny-file-input-progress');
+    $progress.hide().find('.progress-bar').removeClass('upload-complete').css('width', '0%').text('');
+  }
+
+  if (window.Shiny?.addCustomMessageHandler) {
+    Shiny.addCustomMessageHandler('resetBulkUpload', veri => {
+      if (veri?.zorla === true) {
+        bekleyenSecimiTemizle();
+        return;
+      }
+      if (veri?.temizlik === true) {
+        if (temizlikOnaySecimi === null || secimNesli === temizlikOnaySecimi) {
+          bekleyenSecimiTemizle();
+        }
+        temizlikOnaySecimi = null;
+        return;
+      }
+      const dugme = $('#file_manager_module-execute_bulk_upload');
+      if (veri?.secim != null && veri.secim !== dugme.data('secim')) return;
+      if (veri?.kabul === false) {
+        dugme.data('mergenDispatched', false);
+        updateBulkUploadProgressBar();
+        return;
+      }
+      bekleyenSecimiTemizle();
+    });
+  }
+
   $(document).on('change', '#file_manager_module-bulk_upload', function () {
     const hasFiles = this.files && this.files.length > 0;
+    if (hasFiles) secimNesli++;
     const $grp = $(this).closest('.input-group');
     const $txt = $grp.find('.form-control');
     if (hasFiles) {
@@ -170,23 +205,18 @@ $(document).ready(function() {
     if (hasFiles) {
       $container.empty();
       
-      const $buttonWrapper = $('<div></div>').css({
-        'display': 'flex',
-        'justify-content': 'center',
-        'gap': '10px',
-        'margin-top': '20px'
-      });
+      const $buttonWrapper = $('<div></div>').addClass('dosya-serit-eylemler');
       
       const $uploadBtn = $('<button></button>')
         .attr('id', 'file_manager_module-execute_bulk_upload')
         .prop('disabled', true)
-        .addClass('btn btn-modern btn-success')
-        .html('<i class="fas fa-upload"></i> Dosyaları Yükle');
+        .addClass('btn btn-modern btn-primary')
+        .text('Dosyaları yükle');
       
       const $clearBtn = $('<button></button>')
         .attr('id', 'file_manager_module-clear_pending_files')
-        .addClass('btn btn-modern btn-warning')
-        .html('<i class="fas fa-times"></i> Dosyaları Temizle');
+        .addClass('btn mb-sessiz-btn')
+        .text('Seçimi temizle');
       
       $buttonWrapper.append($uploadBtn).append($clearBtn);
       $container.append($buttonWrapper).show();
@@ -196,24 +226,22 @@ $(document).ready(function() {
         e.preventDefault();
         if (this.disabled) return;
         // Çift tıklama aynı aktarımı iki kez başlatmasın; temizliği sunucu yapar.
-        $uploadBtn.data('mergenDispatched', true).prop('disabled', true);
-        Shiny.setInputValue('file_manager_module-execute_bulk_upload', Math.random(), {priority: 'event'});
+        const secim = String(Math.random());
+        $uploadBtn.data('secim', secim).data('mergenDispatched', true).prop('disabled', true);
+        try {
+          Shiny.setInputValue('file_manager_module-execute_bulk_upload', secim, {priority: 'event'});
+        } catch (hata) {
+          $uploadBtn.data('mergenDispatched', false);
+          updateBulkUploadProgressBar();
+          window.showToast?.('Yükleme isteği gönderilemedi.', 'error');
+        }
       });
 
       $clearBtn.off('click').on('click', function(e) {
         e.preventDefault();
         if (this.disabled) return;
-        $('#file_manager_module-bulk_upload').val('');
-        $('#file_manager_module-bulk_upload').trigger('change');
-        $container.hide().empty();
+        bekleyenSecimiTemizle();
         if (window.showToast) showToast('Dosya seçimi temizlendi', 'info');
-        const $progress = $('#bulk_upload_div .shiny-file-input-progress');
-        $progress.hide();
-        $progress.find('.progress-bar').removeClass('upload-complete');
-        $('#bulk_upload_div .progress').hide();
-        $progress.find('.progress-bar').css('width', '0%');
-        $progress.find('.progress-bar').text('');
-        $progress.find('span').text('');
       });
 
     } else {
@@ -223,7 +251,11 @@ $(document).ready(function() {
 
   // --- Dosya Aksiyonları ve İndirme ---
 
-  $(document).on('click', '.js-file-action', function (e) {
+  $(document).on('click', '.js-file-action, #file_manager_module-confirm_clear_files', function (e) {
+    if (this.id === 'file_manager_module-confirm_clear_files') {
+      temizlikOnaySecimi = secimNesli;
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     const action = $(this).data('action');
@@ -277,12 +309,7 @@ $(document).ready(function() {
   });
   
   // Varsayılan sürükle-bırak davranışını engelle
-  $(document).on('dragover dragenter', function(e) {
-    e.preventDefault();
-    e.stopPropagation();
-  });
-  
-  $(document).on('drop', function(e) {
+  $(document).on('dragover dragenter drop', function(e) {
     e.preventDefault();
     e.stopPropagation();
   });

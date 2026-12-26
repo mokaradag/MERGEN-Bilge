@@ -549,7 +549,7 @@ ortakOturumByCalistirmaBind <- function(input, output, session, ctx, motor, by_c
       title = "Bilge Yolaç model katmanı: sonraki çalıştırmalarda kullanılır",
       tags$span(
         class = "oo-by-composer-model-etiket",
-        tagList(icon("robot"), span("Bilge Yolaç"))
+        tagList(icon("route"), span("Bilge Yolaç"))
       ),
       oo_by_model_govde_html(
         katmanlar = by_ctx$model_katmanlari(),

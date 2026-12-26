@@ -3,7 +3,7 @@
 # Açıklama: R/module_destek_surum.R sürüm bilgilendirme modülünün DAVRANIŞSAL
 #           testleri. Bu dosya daha önce hiçbir test tarafından çağrılmıyordu.
 #
-#           destekSurumUI(): hero + sürüm sekme/içerik konteynerleri (yapı).
+#           destekSurumUI(): sürüm seçici ve içerik konteynerleri (yapı; hero yok).
 #           destekSurumServer(): init anında get_version_history() verisini
 #           "initSurumPage" custom message'ı ile istemciye gönderir; veri NULL
 #           ise mesaj göndermez. Mesaj, modül session_proxy'si yerine kök
@@ -34,11 +34,16 @@
 # ------------------------------------------------------------------------------
 # destekSurumUI yapısı
 # ------------------------------------------------------------------------------
-testthat::test_that("destekSurumUI hero başlığını ve ad alanlı sekme/içerik konteynerlerini üretir", {
+testthat::test_that("destekSurumUI hero olmadan ad alanlı sürüm seçici ve içerik konteynerini üretir", {
   env <- .source_destek_surum_for_test()
   html <- paste(as.character(env$destekSurumUI("srm")), collapse = "\n")
 
-  testthat::expect_true(grepl("Sürüm Bilgilendirme", html, fixed = TRUE))
+  # Sayfa adı üst çubuktadır; sayfa içinde ikinci başlık ya da hero yoktur.
+  testthat::expect_false(grepl("Sürüm Bilgilendirme", html, fixed = TRUE))
+  testthat::expect_false(grepl("<h1", html, fixed = TRUE))
+  # Sürüm seçici ortak bölümlü seçici görünümünü paylaşır.
+  testthat::expect_match(html, "destek-surum-tabs mb-segmented", fixed = TRUE)
+  testthat::expect_match(html, 'aria-live="polite"', fixed = TRUE)
   testthat::expect_true(grepl("srm-version_tabs", html, fixed = TRUE))
   testthat::expect_true(grepl("srm-version_content", html, fixed = TRUE))
   testthat::expect_true(grepl("destek-surum-container", html, fixed = TRUE))
@@ -64,7 +69,8 @@ testthat::test_that("destekSurumServer init anında sürüm verisini initSurumPa
   testthat::expect_true("initSurumPage" %in% tipler)
 
   msg <- rec$msgs[[which(tipler == "initSurumPage")[1]]]$message
-  testthat::expect_identical(msg$current_version, "v1.0")
+  # İstemci kullanmadığı için güncel sürüm alanı mesajda taşınmaz.
+  testthat::expect_null(msg$current_version)
   testthat::expect_length(msg$versions, 1L)
   # tabsId/contentId ad alanıyla üretilmeli.
   testthat::expect_true(grepl("version_tabs", msg$tabsId, fixed = TRUE))

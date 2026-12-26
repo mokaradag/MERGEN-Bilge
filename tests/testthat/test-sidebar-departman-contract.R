@@ -67,14 +67,6 @@
     skip("Bu testte shiny veya htmltools yuklenemedi.")
   }
 
-  # get_app_version_label() varsa ekle; yoksa fallback
-  if (!exists("get_app_version_label", mode = "function", envir = env, inherits = FALSE)) {
-    env$get_app_version_label <- function() "v?"
-  }
-  if (!exists("get_current_version", mode = "function", envir = env, inherits = FALSE)) {
-    env$get_current_version <- function() "?"
-  }
-
   # Saf görünüm yardımcıları (Departman seçimi dahil) ayrı dosyadadır ve
   # manifest sırasına uygun olarak modülden ÖNCE yüklenir.
   helper_path <- file.path(repo_root, "R", "helpers_sidebar_user_display.R")

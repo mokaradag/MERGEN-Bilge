@@ -304,10 +304,9 @@ test_that("bağlam sıfırlama işareti sonrası yalnızca sonraki soru/yanıt b
 })
 
 test_that("Langflow imzalı Kaynakça işaretleyicisi LLM bağlamından (assistant içerik) sökülür", {
-  repo_root <- resolve_repo_root_for_tests()
   if (!exists("mergen_strip_kaynakca_marker", mode = "function", inherits = TRUE)) {
-    source(file.path(repo_root, "R", "helpers_langflow_runtime.R"), encoding = "UTF-8", local = globalenv())
-    source(file.path(repo_root, "R", "helpers_langflow_sources.R"), encoding = "UTF-8", local = globalenv())
+    # Yardımcılar yalnızca bu test boyunca küresel kalır (sonraki dosyalara sızmaz).
+    local_kuresel_kaynak(c("helpers_langflow_runtime.R", "helpers_langflow_sources.R"))
   }
 
   prose <- "Risk yönetimi kurumsal süreçlerde belirsizlik yönetimidir."

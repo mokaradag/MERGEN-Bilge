@@ -103,7 +103,7 @@ assert.deepEqual(p.writes, []);
 
 // Kalıcı profil: eski sohbet/şerit tercihinden bağımsız welcome, sonra tam iade.
 for (const initial of [[], [
-  ['mergen_settings', JSON.stringify({ skip_intro: false, startup_lane: 'fast_lane', custom: 'tercih' })],
+  ['mergen_settings', JSON.stringify({ experience_mode_chosen: false, startup_lane: 'fast_lane', custom: 'tercih' })],
   ['mergen_current_chat', 'önceki sohbet'], ['mergen_active_tab', 'history'],
   ['mergen_bilge_jwt_token', 'synthetic-sso-sentinel'], ['unrelated', 'koru']
 ]]) {
@@ -111,7 +111,12 @@ for (const initial of [[], [
   const snapshot = new Map(p.store);
   p.context.storageContract.prepareFreshAppStorage();
   const settings = JSON.parse(p.store.get('mergen_settings'));
-  assert.equal(settings.skip_intro, true);
+  assert.equal(settings.experience_mode_chosen, true);
+  assert.equal(settings.experience_mode, 'odak');
+  assert.equal(settings.enable_followups, false);
+  assert.equal(settings.enable_background_music, false);
+  assert.equal(settings.enable_tts_audio, false);
+  assert.equal(settings.enable_ai_expert, false);
   assert.equal(settings.startup_lane, 'rich_lane');
   assert.equal(p.store.has('mergen_current_chat'), false);
   p.store.set('mergen_current_chat', 'smoke sohbeti');

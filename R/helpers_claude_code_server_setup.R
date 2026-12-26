@@ -133,21 +133,6 @@ cc_bind_server_setup <- function(input,
   # --- Aktif karakter bilgisini al ---
   get_active_character <- cc_create_active_character_reactive(settings_data)
 
-  # --- Karakter değiştiğinde temayı güncelle ---
-  observe({
-    karakter <- get_active_character()
-
-    session$sendCustomMessage(
-      type = "cc-update-theme",
-      message = list(
-        characterId = karakter$id,
-        accentColor = karakter$accent,
-        accentHover = karakter$accent_hover %||% karakter$accent,
-        displayName = karakter$display_name
-      )
-    )
-  })
-
   # --- Yazı tipi boyutu değiştiğinde Claude Code sayfasına uygula ---
   observe({
     req(!is.null(settings_data))
@@ -192,17 +177,6 @@ cc_bind_server_setup <- function(input,
     }
   })
 
-  # --- Aktif Karakter Göstergesi ---
-  output$active_character_indicator <- renderUI({
-    karakter <- get_active_character()
-
-    tags$span(
-      class = "cc-character-badge",
-      style = paste0("background-color: ", karakter$accent, ";"),
-      karakter$display_name
-    )
-  })
-
   # --- Kullanıcının yükleme klasörüne yönlendirme ---
   observeEvent(input$go_upload_folder, {
     user_check <- ensure_ready_user_id("yükleme klasörüne geçiş")
@@ -224,6 +198,21 @@ cc_bind_server_setup <- function(input,
         duration = 5
       )
       return()
+    }
+
+    # Geri yüklenmiş bozuk oturumda input$workdir zaten yükleme klasörüyse
+    # updateTextInput aynı değeri gönderir ve workdir gözlemcisi tetiklenmez;
+    # bayat oturum bağını burada açıkça kopar.
+    if (isTRUE(rv$claude_session_loaded) &&
+        identical(isolate(input$workdir), yukle_dizin) &&
+        !identical(rv$claude_session_workdir, yukle_dizin)) {
+      rv$cli_session_id <- NULL
+      rv$conversation_context <- list()
+      rv$active_runtime_workdir <- NULL
+      rv$active_runtime_source <- NULL
+      if (exists("cc_persist_detach_session", mode = "function", inherits = TRUE)) {
+        cc_persist_detach_session(rv)
+      }
     }
 
     updateTextInput(session, "workdir", value = yukle_dizin)
@@ -537,8 +526,10 @@ cc_bind_server_setup <- function(input,
     # yalnızca o tek güncelleme için reset'i bastırır.
     if (isTRUE(rv$suppress_workdir_reset_once)) {
       rv$suppress_workdir_reset_once <- FALSE
-      observe_dir_contents()
-      return()
+      if (identical(input$workdir, rv$claude_session_workdir)) {
+        observe_dir_contents()
+        return()
+      }
     }
 
     rv$cli_session_id <- NULL

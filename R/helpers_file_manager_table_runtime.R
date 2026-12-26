@@ -3,21 +3,39 @@
 # Açıklama: Dosya Yönetimi DT tablo render ve ek işaretleme runtime yardımcıları.
 # ==============================================================================
 
+fm_sirali_dosyalar <- function(dat, secim, icerik = list()) {
+  # Eşit zaman damgasında listeye en son eklenen dosya öne gelir.
+  sira <- order(dat$Yuklenme_Tarihi, seq_len(nrow(dat)), decreasing = !identical(secim, "eski"))
+  if (length(secim) && secim %in% c("kucuk", "buyuk") && nrow(dat)) {
+    bayt <- vapply(rownames(dat)[sira], function(id) {
+      boyut <- icerik[[id]]$size
+      if (length(boyut) == 1L) as.numeric(boyut) else NA_real_
+    }, numeric(1))
+    sira <- sira[order(bayt, decreasing = identical(secim, "buyuk"))]
+  }
+  if (length(secim) && secim %in% c("az", "za", "tur_az", "tur_za")) {
+    alan <- dat$Dosya_Adi[sira]
+    if (startsWith(secim, "tur_")) alan <- toupper(tools::file_ext(alan))
+    adlar <- stringi::stri_order(alan, locale = "tr", decreasing = endsWith(secim, "za"))
+    sira <- sira[adlar]
+  }
+  dat[sira, , drop = FALSE]
+}
+
 fm_register_file_manager_table_runtime <- function(session,
                                                    output,
                                                    ns,
                                                    module_values_provider) {
   output$files_table <- DT::renderDT({
     module_values <- module_values_provider()
-    dat <- module_values$files
-
-    if (nrow(dat) == 0) {
-      dat <- dat[0, ]
-    }
+    dat <- fm_sirali_dosyalar(module_values$files, session$input$dosya_sirasi,
+                              shiny::isolate(module_values$file_contents))
 
     DT::datatable(
       dat,
-      escape = FALSE,
+      # Yalnız uygulamanın ürettiği HTML sütunları ham çizilir; dosya adı kaçırılır.
+      escape = c(1, 2, 4),
+      class = "mb-tablo-liste",
       rownames = FALSE,
       selection = "none",
       colnames = c(
@@ -30,21 +48,27 @@ fm_register_file_manager_table_runtime <- function(session,
       ),
       options = list(
         pageLength = 10,
-        lengthMenu = list(
-          c(5, 10, 25, 50, 100),
-          c("5", "10", "25", "50", "100")
-        ),
+        autoWidth = FALSE,
+        ordering = FALSE,
+        lengthMenu = c(10, 25, 50, 100),
         language = list(
-          lengthMenu = "Sayfa başına _MENU_ kayıt göster",
-          info = "_TOTAL_ kayıttan _START_ - _END_ arası gösteriliyor",
-          infoEmpty = "Gösterilecek kayıt yok",
+          lengthMenu = "Sayfa başına _MENU_",
+          info = "_TOTAL_ dosyadan _START_-_END_ arası",
+          infoEmpty = "Dosya yok",
+          emptyTable = "Henüz dosya yok. Yüklediğiniz belgeler burada listelenir.",
           paginate = list(previous = "Önceki", `next` = "Sonraki")
         ),
         paging = TRUE,
-        dom = "l tip",
+        dom = 't<"mb-liste-tablo-alt"lip>',
         columnDefs = list(
-          list(orderable = FALSE, targets = c(ncol(dat) - 2, ncol(dat) - 1)),
-          list(className = "dt-center", targets = ncol(dat) - 1)
+          list(className = "dosya-ad", targets = 0),
+          list(className = "dosya-boyut", targets = 1,
+               render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.boyut(d) : d; }")),
+          list(className = "dosya-tur", targets = 2),
+          list(className = "dosya-tarih", targets = 3,
+               render = DT::JS("function(d, t) { return t === 'display' && window.mergenListe ? mergenListe.tarih(d) : d; }")),
+          list(className = "dosya-islem", targets = 4),
+          list(className = "dosya-sec", targets = 5)
         ),
         # DT sayfalama/sıralamada satırları değiştirir; eski Shiny çıktıları
         # kaldırılır, yeni satırların oturuma bağlı indirme adresi üretilir.
@@ -64,6 +88,8 @@ fm_register_file_manager_table_runtime <- function(session,
               var tbl = table.container();
               var ns = '%s';
               var $tbl = $(tbl);
+              var host = document.getElementById(ns + 'files_table');
+              if (host && host.fmBaglamiUygula) host.fmBaglamiUygula();
 
               // Bu kutular ayrı Shiny inputları değildir. Tek sunucu girdisi
               // attach_toggled olduğundan yalnızca delege change handler bağlanır.
@@ -120,6 +146,14 @@ fm_register_file_manager_table_runtime <- function(session,
   }, once = TRUE)
 
   fm_register_attach_state_client_handler(session = session, ns = ns)
+  # Tabloyu baştan yüklemeden her değişimde yalnız yetkili kimlikleri eşitle.
+  shiny::observe({
+    secim <- module_values_provider()$files_in_context
+    ids <- names(secim)[vapply(secim, isTRUE, logical(1))]
+    session$onFlushed(function() {
+      session$sendCustomMessage(ns("setAttachState"), list(secim = as.list(ids)))
+    }, once = TRUE)
+  })
 
   invisible(TRUE)
 }

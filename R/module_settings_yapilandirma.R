@@ -104,7 +104,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
     # API Anahtarı güncelleme modalı
     observeEvent(input$update_api_key_btn, {
       showModal(modalDialog(
-        title = "API Anahtarı Güncelleme",
+        title = "API anahtarını güncelle",
         easyClose = TRUE, size = "m",
         div(
           class = "api-key-update-modal",
@@ -117,7 +117,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
           )
         ),
         footer = tagList(
-          tags$button("Kapat", class = "btn-modern btn-secondary", `data-dismiss` = "modal"),
+          modalButton("İptal"),
           actionButton(ns("api_key_save_btn"), "Kaydet", class = "btn-modern btn-primary")
         )
       ))
@@ -195,26 +195,9 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
       })
     }, ignoreInit = TRUE)
 
-    # Müzik ayarları observer'ları
-    # Checkbox değişikliği müziği hemen başlatmaz/durdurmaz.
-    # Müzik durumu yalnızca "Ayarları Kaydet" butonuna basıldığında uygulanır.
-    # Bu sayede yarış durumları ve üst üste çalma engellenir.
-    observeEvent(input$enable_background_music, {
-      cat(sprintf("[MUSIC] Checkbox değişti: %s (kaydedilmeden uygulanmayacak)\n", isTRUE(input$enable_background_music)))
-    }, ignoreInit = TRUE)
-
     observeEvent(input$music_volume, {
       settings$music_volume <- input$music_volume
       session$sendCustomMessage("setMusicVolume", input$music_volume)
-    }, ignoreInit = TRUE)
-
-    # Giriş animasyonu ayarı
-    observeEvent(input$show_intro_animation, {
-      settings$show_intro_animation <- isTRUE(input$show_intro_animation)
-      shinyjs::runjs(sprintf(
-        "try { var s = JSON.parse(localStorage.getItem('mergen_settings') || '{}'); s.skip_intro = %s; localStorage.setItem('mergen_settings', JSON.stringify(s)); } catch(e) {}",
-        tolower(as.character(!isTRUE(input$show_intro_animation)))
-      ))
     }, ignoreInit = TRUE)
 
     # Görsel ayarları değişiklik observer'ları - sadece geçici değişkenleri güncelle
@@ -261,11 +244,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
       current_temp <- temp_image_quality_hd()
       if (!identical(settings$image_quality_hd, current_temp)) {
         temp_image_quality_hd(settings$image_quality_hd)
-        if (isTRUE(settings$image_quality_hd)) {
-          shinyjs::runjs(sprintf("$('#%s').prop('checked', true);", ns("image_quality_hd")))
-        } else {
-          shinyjs::runjs(sprintf("$('#%s').prop('checked', false);", ns("image_quality_hd")))
-        }
+        updateCheckboxInput(session, "image_quality_hd", value = isTRUE(settings$image_quality_hd))
       }
     }, ignoreInit = TRUE)
 
@@ -289,11 +268,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
       current_temp <- temp_analysis_deep_thinking()
       if (!identical(settings$analysis_deep_thinking, current_temp)) {
         temp_analysis_deep_thinking(settings$analysis_deep_thinking)
-        if (isTRUE(settings$analysis_deep_thinking)) {
-          shinyjs::runjs(sprintf("$('#%s').prop('checked', true);", ns("analysis_deep_thinking")))
-        } else {
-          shinyjs::runjs(sprintf("$('#%s').prop('checked', false);", ns("analysis_deep_thinking")))
-        }
+        updateCheckboxInput(session, "analysis_deep_thinking", value = isTRUE(settings$analysis_deep_thinking))
       }
     }, ignoreInit = TRUE)
 
@@ -332,15 +307,6 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
     observeEvent(input$enable_ai_expert,        { settings$enable_ai_expert        <- isTRUE(input$enable_ai_expert) })
     observeEvent(input$enable_followups,        { settings$enable_followups        <- isTRUE(input$enable_followups) })
 
-    # Araç arka plan animasyonları: anlık güncelleme + istemciye uygula.
-    # Kullanıcı checkbox'ı değiştirdiğinde sohbet ekranındaki heptagon ve
-    # parçacık katmanı kayıt aşamasını beklemeden açılır/kapatılır.
-    observeEvent(input$enable_tool_backgrounds, {
-      flag <- mb_tool_bg_coerce_enabled(input$enable_tool_backgrounds)
-      settings$enable_tool_backgrounds <- flag
-      mb_tool_bg_apply_to_client(session, flag)
-    }, ignoreInit = TRUE)
-
     # AI Uzman konuşma ayarları - anlık güncelleme
     observeEvent(input$ai_expert_talk_length,   { settings$ai_expert_talk_length   <- input$ai_expert_talk_length })
     observeEvent(input$ai_expert_talk_frequency, { settings$ai_expert_talk_frequency <- input$ai_expert_talk_frequency })
@@ -360,12 +326,25 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
     lapply(ANALYSIS_TOOLS, function(tool_name) {
       observeEvent(input[[tool_name]], {
         settings[[tool_name]] <- isTRUE(input[[tool_name]])
+        # Görsel modeli yalnız kendi aracı etkinken geçerlidir.
+        if ((tool_name == "enable_image_tools" && !isTRUE(input[[tool_name]])) ||
+            (tool_name != "enable_image_tools" && isTRUE(input[[tool_name]]))) {
+          if (identical(settings$model_selection, Sys.getenv("IMAGE_GEN_MODEL", "FLUX.2-dev"))) {
+            sohbet <- unname(api_config$local_models[1])
+            if (length(sohbet) && !is.na(sohbet) && nzchar(sohbet)) {
+              settings$model_selection <- sohbet
+              temp_model_selection(sohbet)
+              updateSelectInput(session, "model_selection", selected = sohbet)
+              session$sendCustomMessage("saveSettings", list(model_selection = sohbet))
+            }
+          }
+        }
 
         if (isTRUE(input[[tool_name]])) {
           # Diğer araçları devre dışı bırak
           other_tools <- setdiff(ANALYSIS_TOOLS, tool_name)
           for (other in other_tools) {
-            if (isTRUE(input[[other]])) {
+            if (isTRUE(input[[other]]) || isTRUE(settings[[other]])) {
               updateCheckboxInput(session, other, value = FALSE)
               settings[[other]] <- FALSE
             }
@@ -378,38 +357,15 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
 
           # Aktif araca bağlı modeli merkezi kayıttan çöz ve uygula (Langflow
           # araçlarında yerel model değişimi yapılmaz).
-          if (!isTRUE(tool_is_langflow)) {
+          if (!tool_is_langflow && tool_name != "enable_image_tools") {
             resolved_tool_model <- resolve_tool_model_for_flag(
-              tool_name,
-              fallback_model = isolate(settings$model_selection)
+              tool_name, fallback_model = isolate(settings$model_selection)
             )
-
             if (!is.null(resolved_tool_model) && nzchar(resolved_tool_model)) {
               settings$model_selection <- resolved_tool_model
               temp_model_selection(resolved_tool_model)
               updateSelectInput(session, "model_selection", selected = resolved_tool_model)
               session$sendCustomMessage("saveSettings", list(model_selection = resolved_tool_model))
-            }
-          } else {
-            # Langflow araçları yerel model taşımaz; bu yüzden yukarıdaki model
-            # çözümlemesi atlanır. Ancak Görsel Uzmanı'ndan geçişte model_selection
-            # hâlâ görsel modeli (IMAGE_GEN_MODEL) olabilir. Langflow
-            # aracı sonradan kapatıldığında (veya yeni söyleşi araçları temizlediğinde)
-            # normal yerel-LLM gönderimi bu geçersiz görsel modelini kullanıp sohbet
-            # uç noktasını hatalı model ile çağırmasın diye, görsel modeli seçiliyse
-            # geçerli bir varsayılan sohbet modeline geri dönülür.
-            image_model <- Sys.getenv("IMAGE_GEN_MODEL", "FLUX.2-dev")
-            current_model <- as.character(isolate(settings$model_selection) %||% "")[1]
-            if (identical(current_model, image_model)) {
-              fallback_chat_model <- api_config$local_models[1]
-              if (length(fallback_chat_model) &&
-                  !is.na(fallback_chat_model) &&
-                  nzchar(fallback_chat_model)) {
-                settings$model_selection <- fallback_chat_model
-                temp_model_selection(fallback_chat_model)
-                updateSelectInput(session, "model_selection", selected = fallback_chat_model)
-                session$sendCustomMessage("saveSettings", list(model_selection = fallback_chat_model))
-              }
             }
           }
 
@@ -520,7 +476,8 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
           }
 
           # Süreç/Uygulama Uzmanı pasifleştirildiğinde model seçim kilidini serbest bırak.
-          if (tool_name %in% c("enable_process_tools", "enable_app_expert_tools")) {
+          if (tool_name %in% c("enable_process_tools", "enable_app_expert_tools") &&
+              !isTRUE(input$enable_process_tools) && !isTRUE(input$enable_app_expert_tools)) {
             session$sendCustomMessage("setToolModelLock", list(active = FALSE))
           }
         }
@@ -534,20 +491,11 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
       yol <- resolve_claude_cli_path(claude_code_config$cli_path)
 
       if (!is.null(yol)) {
-        tags$div(
-          style = "padding: 8px 10px; border-radius: 8px; font-size: 12px; background: rgba(76,175,80,0.1); color: #81C784; border: 1px solid rgba(76,175,80,0.2);",
-          icon("check-circle"),
-          tags$span("CLI bulundu:"),
-          tags$br(),
-          tags$code(style = "font-size: 11px; word-break: break-all; background: rgba(0,0,0,0.2); padding: 1px 4px; border-radius: 3px;", yol)
-        )
+        mb_ayar_durum("tamam", "CLI bulundu", tags$code(yol))
       } else {
-        tags$div(
-          style = "padding: 8px 10px; border-radius: 8px; font-size: 12px; background: rgba(255,152,0,0.1); color: #FFB74D; border: 1px solid rgba(255,152,0,0.2);",
-          icon("exclamation-triangle"),
-          tags$span("CLI otomatik tespit edilemedi."),
-          tags$br(),
-          tags$small("npm ile Claude Code kurulu olduğundan emin olun.")
+        mb_ayar_durum(
+          "uyari", "CLI otomatik tespit edilemedi.",
+          "npm ile Claude Code kurulu olduğundan emin olun."
         )
       }
     })
@@ -558,8 +506,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
 
 	  shinyjs::disable("cc_test_connection")
 	  output$cc_test_result_ui <- renderUI({
-		tags$span(style = "font-size: 12px; color: #64B5F6;",
-				  icon("spinner", class = "fa-spin"), "Test ediliyor...")
+		mb_ayar_durum("bekliyor", "Test ediliyor…")
 	  })
 
 	  api_key_plan <- cc_resolve_runtime_api_key(app_session)
@@ -567,13 +514,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
 		settings$claude_code_connection_ok <- FALSE
 
 		output$cc_test_result_ui <- renderUI({
-		  tags$div(
-			style = "font-size: 12px; color: #E57373; margin-top: 8px;",
-			icon("exclamation-triangle"),
-			tags$span("Claude Code API anahtarı bulunamadı."),
-			tags$br(),
-			tags$small(style = "opacity: 0.8;", api_key_plan$message)
-		  )
+		  mb_ayar_durum("hata", "Claude Code API anahtarı bulunamadı.", api_key_plan$message)
 		})
 
 		shinyjs::enable("cc_test_connection")
@@ -629,23 +570,11 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
         settings$claude_code_connection_ok <- sonuc$success
 
         output$cc_test_result_ui <- renderUI({
-          if (sonuc$success) {
-            tags$div(
-              style = "font-size: 12px; color: #81C784; margin-top: 8px;",
-              icon("check-circle"),
-              tags$span(sonuc$message),
-              tags$br(),
-              tags$small(style = "opacity: 0.8;", sonuc$details)
-            )
-          } else {
-            tags$div(
-              style = "font-size: 12px; color: #E57373; margin-top: 8px;",
-              icon("exclamation-triangle"),
-              tags$span(sonuc$message),
-              tags$br(),
-              tags$small(style = "opacity: 0.8;", sonuc$details)
-            )
-          }
+          mb_ayar_durum(
+            if (isTRUE(sonuc$success)) "tamam" else "hata",
+            sonuc$message,
+            sonuc$details
+          )
         })
         shinyjs::enable("cc_test_connection")
       }) %...!% (function(hata) {
@@ -653,12 +582,7 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
         # Süslü parantezleri temizle (glue formatter çakışmasını önle)
         temiz_hata <- gsub("[{}]", "", conditionMessage(hata))
         output$cc_test_result_ui <- renderUI({
-          tags$div(
-            style = "font-size: 12px; color: #E57373; margin-top: 8px;",
-            icon("exclamation-triangle"),
-            tags$span("Test sırasında beklenmeyen hata."),
-            tags$small(temiz_hata)
-          )
+          mb_ayar_durum("hata", "Test sırasında beklenmeyen hata.", temiz_hata)
         })
         shinyjs::enable("cc_test_connection")
       })

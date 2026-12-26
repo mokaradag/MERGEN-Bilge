@@ -31,16 +31,16 @@ admin_chat_quality_ui <- function(data, ns, create_metric_card, create_info_butt
 
   tagList(
     div(
-      class = "metrics-grid-5",
-      create_metric_card("Hemen Çıkma Oranı", bounce_rate, "door-open", "red",
+      class = "metrics-grid",
+      create_metric_card("Hemen Çıkma Oranı", bounce_rate,
         tooltip = "2 veya daha az mesaj içeren söyleşilerin oranı."),
-      create_metric_card("Ortalama Mesaj/Söyleşi", avg_msg, "comment-dots", "blue",
+      create_metric_card("Ortalama Mesaj/Söyleşi", avg_msg,
         tooltip = "Her söyleşideki ortalama mesaj sayısı."),
-      create_metric_card("Kullanıcı Tutma Oranı", retention_rate, "user-check", "green",
+      create_metric_card("Kullanıcı Tutma Oranı", retention_rate,
         tooltip = "Birden fazla söyleşi başlatan kullanıcıların oranı."),
-      create_metric_card("Ortalama Oturum Süresi", avg_session, "hourglass-half", "orange",
+      create_metric_card("Ortalama Oturum Süresi", avg_session,
         tooltip = "Söyleşilerin ortalama süre uzunluğu."),
-      create_metric_card("Toplam Geri Bildirim", format_number(total_feedback), "comments", "purple",
+      create_metric_card("Toplam Geri Bildirim", format_number(total_feedback),
         tooltip = "Verilen tüm geri bildirimlerin sayısı.")
     ),
     fluidRow(
@@ -51,10 +51,10 @@ admin_chat_quality_ui <- function(data, ns, create_metric_card, create_info_butt
           class = "analytics-card", style = "min-height: 420px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("code"), " Kodlu ve Kodsuz Yanıtlar"),
+            h4(class = "card-title", "Kodlu ve Kodsuz Yanıtlar"),
             create_info_button("YZ yanıtlarının kod içerip içermediğine göre dağılımı.")
           ),
-          highcharter::highchartOutput(ns("code_ratio_chart"), height = "350px")
+          uiOutput(ns("code_ratio_chart"))
         )
       ),
       column(
@@ -63,7 +63,7 @@ admin_chat_quality_ui <- function(data, ns, create_metric_card, create_info_butt
           class = "analytics-card", style = "min-height: 420px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("list-ol"), " En Uzun Söyleşiler"),
+            h4(class = "card-title", "En Uzun Söyleşiler"),
             create_info_button("En fazla mesaj içeren söyleşiler.")
           ),
           div(class = "table-container scrollable-table-equal", DT::DTOutput(ns("longest_chats_table")))
@@ -77,7 +77,7 @@ admin_chat_quality_ui <- function(data, ns, create_metric_card, create_info_butt
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("redo"), " En Çok Yeniden Oluşturulan Yanıtlar"),
+            h4(class = "card-title", "En Çok Yeniden Oluşturulan Yanıtlar"),
             create_info_button("Birden fazla YZ yanıtı içeren söyleşiler (yeniden oluşturma göstergesi).")
           ),
           div(class = "table-container", DT::DTOutput(ns("regenerated_table")))
@@ -90,40 +90,20 @@ admin_chat_quality_ui <- function(data, ns, create_metric_card, create_info_butt
 #' Sohbet Kalitesi grafiklerini ve tablolarını kaydeder
 admin_chat_quality_outputs <- function(output, analytics_data_fn, turkish_dt_language) {
 
-  # Kodlu/kodsuz yanıt dağılımı (halka grafik)
-  output$code_ratio_chart <- mergen_renderHighchart({
+  # Kodlu/kodsuz yanıt dağılımı (oran çubuğu)
+  output$code_ratio_chart <- renderUI({
     data <- analytics_data_fn()$code_ratio
-    if (nrow(data) == 0) return(highcharter::highchart())
-
-    chart_data <- lapply(1:nrow(data), function(i) {
-      list(name = data$has_code[i], y = data$cnt[i],
-        color = if (data$has_code[i] == "Kodlu") "#8b5cf6" else "#64748b")
-    })
-
-    highcharter::highchart() %>%
-      highcharter::hc_chart(type = "pie", backgroundColor = "transparent") %>%
-      highcharter::hc_title(text = NULL) %>%
-      highcharter::hc_plotOptions(
-        pie = list(
-          innerSize = "70%", borderWidth = 0,
-          dataLabels = list(
-            enabled = TRUE, format = "<b>{point.name}</b>: {point.percentage:.1f}%",
-            style = list(color = "#fff", textOutline = "none")
-          )
-        )
-      ) %>%
-      highcharter::hc_add_series(name = "Yanıt", data = chart_data) %>%
-      highcharter::hc_tooltip(
-        backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff"),
-        pointFormat = "<b>{point.y}</b> yanıt ({point.percentage:.1f}%)"
-      ) %>%
-      highcharter::hc_credits(enabled = FALSE)
+    admin_oran_cubugu_kod(
+      data$has_code, data$cnt,
+      sira = c("Kodlu", "Kodsuz"), etiketler = c("Kodlu", "Kodsuz"),
+      renkler = c(admin_grafik_renk$ana, admin_grafik_renk$diger), vurgu = 1L
+    )
   })
 
   # En uzun söyleşiler tablosu
   output$longest_chats_table <- DT::renderDT({
     data <- analytics_data_fn()$longest_chats
-    if (nrow(data) == 0) return(DT::datatable(data.frame()))
+    if (nrow(data) == 0) return(admin_bos_tablo())
 
     data$row_num <- 1:nrow(data)
     data$display_name <- ifelse(!is.na(data$full_name) & nzchar(data$full_name), data$full_name, data$user_name)
@@ -151,7 +131,7 @@ admin_chat_quality_outputs <- function(output, analytics_data_fn, turkish_dt_lan
   # Yeniden oluşturulan yanıtlar tablosu
   output$regenerated_table <- DT::renderDT({
     data <- analytics_data_fn()$regenerated_responses
-    if (nrow(data) == 0) return(DT::datatable(data.frame()))
+    if (nrow(data) == 0) return(admin_bos_tablo())
 
     data$regen_count <- pmax(data$ai_count - data$user_count, 0)
     data <- data[order(-data$regen_count), ]

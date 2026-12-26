@@ -440,23 +440,24 @@ format_tool_uses_html <- function(tool_uses) {
     # Sonuç metnini kısalt (çok uzunsa)
     sonuc_html <- ""
     if (nzchar(sonuc_metni)) {
-      sonuc_kisaltilmis <- if (nchar(sonuc_metni) > 500) {
-        paste0(substr(sonuc_metni, 1, 500), "...")
-      } else {
-        sonuc_metni
+      if (nchar(sonuc_metni) > 500) {
+        sonuc_metni <- paste0(substr(sonuc_metni, 1, 500), "...")
       }
       sonuc_html <- paste0(
         '<div class="cc-tool-result"><pre>',
-        htmltools::htmlEscape(sonuc_kisaltilmis),
+        htmltools::htmlEscape(sonuc_metni),
         '</pre></div>'
       )
     }
 
     paste0(
       '<div class="cc-tool-block">',
-      '<div class="cc-tool-header">',
+      if (nzchar(sonuc_html)) {
+        '<div class="cc-tool-header" role="button" tabindex="0" aria-expanded="true">'
+      } else '<div class="cc-tool-header">',
       '<i class="fas fa-', ikon, '"></i> ',
       '<span class="cc-tool-title">', htmltools::htmlEscape(baslik), '</span>',
+      if (nzchar(sonuc_html)) '<i class="fas fa-chevron-down cc-tool-toggle-icon"></i>',
       '</div>',
       if (nzchar(icerik)) paste0('<div class="cc-tool-content">', icerik, '</div>') else "",
       sonuc_html,

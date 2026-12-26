@@ -45,6 +45,9 @@ badge: Yeni
 - Sesli Giriş: gönderim hatasında parça sırası kilitlenmiyor; sonraki konuşmalar metin alanına yazılmaya devam eder
 - Aynı yükleme partisinde iki kez seçilen dosya artık yinelenen olarak bildirilir
 - Söyleşi Geçmişi: soru ile yanıtı aynı sırada olan kayıtlar artık listeden düşmüyor
+- Söyleşi Geçmişi, Kayıtlı Söyleşiler, Dosya Yönetimi ve Görsel Galerisi sade liste düzenine geçti; telefonda ve tablette taşma olmadan çalışır
+- Kayıtlı Söyleşiler: bir ayda 25'ten fazla söyleşi olduğunda kalanlar artık gizlenmiyor
+- Dosya Yönetimi: yükleme bitince önceki dosyanın adı yükleme alanında kalmıyor
 - Yanıt bittikten sonra "yazıyor" animasyonu ekranda kalmıyor
 - Bilge Yolaç: görünen model kademesi ile çalıştırılan model her zaman aynı
 - Hata bildirimi eki silinemediğinde ek listeden kaldırılmıyor

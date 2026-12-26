@@ -33,7 +33,6 @@
 # bu liste ve docs/architecture-map.md bilinçli olarak birlikte güncellenmelidir.
 .expected_zone_ids <- c(
   "vendor_codemirror",
-  "vendor_threejs",
   "vendor_ikon_fontlari",
   "tanilama",
   "kimlik_oturum",
@@ -44,7 +43,6 @@
   "akis_markdown_guvenligi",
   "sohbet_girisi_mesajlar",
   "karsilama_intro",
-  "arac_arka_plan",
   "ses_yasam_dongusu",
   "dosya_yonetimi",
   "gorsel_uretim_galeri",
@@ -166,7 +164,7 @@ test_that("seam frontend bölgeleri tek kaynaktan türetilir", {
   frontend_zones <- env$ui_asset_zones_for_seam("frontend_varlik", zones)
 
   expect_true(
-    all(c("vendor_codemirror", "vendor_threejs", "tema", "tanilama") %in% frontend_zones),
+    all(c("vendor_codemirror", "tema", "tanilama") %in% frontend_zones),
     info = "frontend_varlik seam'i vendor/tema/tanılama bölgelerini sahiplenmelidir."
   )
 })

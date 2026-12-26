@@ -131,8 +131,7 @@ testthat::test_that("hazır-olma anahtar kümeleri şerit sözleşmeleriyle hiza
     fast_keys,
     c("connect", "auth_ready", "welcome_client_ready")
   )
-  # Hızlı şerit medya/galeri/dosya indeksini BEKLEMEZ
-  testthat::expect_false("character_media_ready" %in% fast_keys)
+  # Hızlı şerit galeri/dosya indeksini BEKLEMEZ
   testthat::expect_false("file_index_ready" %in% fast_keys)
   testthat::expect_false("saved_chats_preview_ready" %in% fast_keys)
 
@@ -141,7 +140,7 @@ testthat::test_that("hazır-olma anahtar kümeleri şerit sözleşmeleriyle hiza
     sort(rich_keys),
     sort(c(
       "auth_ready", "saved_chats_preview_ready", "file_index_ready",
-      "character_media_ready", "welcome_client_ready", "management_pages_ready"
+      "welcome_client_ready", "management_pages_ready"
     ))
   )
 })

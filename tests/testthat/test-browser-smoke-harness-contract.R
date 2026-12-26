@@ -94,9 +94,7 @@ testthat::test_that("browser UX smoke harness gerçek UI anchor'larıyla hizalı
 		"#chat_content_container",
 		"#user_input",
 		"#send_stop_btn",
-		".modern-welcome-video-container",
-		".modern-welcome-neural-canvas",
-		"#dynamic-greeting-text",
+		".modern-welcome-greeting",
 		".modern-welcome-action-btn",
 		'new URL("../", window.location.href)',
 		"isSsoEnabled",
@@ -138,7 +136,7 @@ testthat::test_that("browser UX smoke harness gerçek UI anchor'larıyla hizalı
 		"Reasoning testi sentetiktir",
 		"prepareFreshAppStorage",
 		"restoreSmokeStorage",
-		"skip_intro",
+		"experience_mode_chosen",
 		"mergen_current_chat",
 		"intro görünürlüğü SSO production smoke'ta atlandı",
 		"ux_smoke_target=",
@@ -151,9 +149,7 @@ testthat::test_that("browser UX smoke harness gerçek UI anchor'larıyla hizalı
   .browser_smoke_expect_all(
     welcome_text,
     c(
-      "modern-welcome-video-container",
-      "modern-welcome-neural-canvas",
-      "dynamic-greeting-text",
+      "modern-welcome-greeting",
       "modern-welcome-action-btn",
       "data-action-model",
       "data-action-id"

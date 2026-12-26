@@ -39,12 +39,12 @@ admin_time_analysis_ui <- function(data, ns, create_metric_card, create_info_but
 
   tagList(
     div(
-      class = "metrics-grid-3",
-      create_metric_card("En Yoğun Saat Dilimleri", peak_hour, "clock", "orange",
+      class = "metrics-grid",
+      create_metric_card("En Yoğun Saat Dilimleri", peak_hour,
         tooltip = "En fazla söyleşi başlatılan saat dilimleri."),
-      create_metric_card("Haftalık Kullanıcı", format_number(weekly_users), "users", "blue",
+      create_metric_card("Haftalık Kullanıcı", format_number(weekly_users),
         tooltip = "Son 7 günde aktif olan benzersiz kullanıcı sayısı."),
-      create_metric_card("Aylık Büyüme", monthly_growth_text, "chart-line", "purple",
+      create_metric_card("Aylık Büyüme", monthly_growth_text,
         tooltip = "Son ayın bir önceki aya göre söyleşi sayısı değişimi (%).")
     ),
     fluidRow(
@@ -54,7 +54,7 @@ admin_time_analysis_ui <- function(data, ns, create_metric_card, create_info_but
           class = "analytics-card",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-line"), " Haftalık Eğilim (Son 24 Hafta)"),
+            h4(class = "card-title", "Haftalık Eğilim (Son 24 Hafta)"),
             create_info_button("Son 24 haftadaki söyleşi sayısı trendi.")
           ),
           highcharter::highchartOutput(ns("weekly_trend_chart"), height = "300px")
@@ -68,7 +68,7 @@ admin_time_analysis_ui <- function(data, ns, create_metric_card, create_info_but
           class = "analytics-card", style = "min-height: 420px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("user-plus"), " Yeni Kullanıcı Aktivasyon Analizi"),
+            h4(class = "card-title", "Yeni Kullanıcı Aktivasyon Analizi"),
             create_info_button("Birden fazla söyleşi başlatan kullanıcıların aktivasyon analizi.")
           ),
           div(class = "table-container", style = "height: 320px; overflow-y: auto;",
@@ -81,7 +81,7 @@ admin_time_analysis_ui <- function(data, ns, create_metric_card, create_info_but
           class = "analytics-card", style = "min-height: 420px;",
           div(
             class = "card-title-row",
-            h4(class = "card-title", icon("chart-bar"), " Aylık Büyüme Grafiği"),
+            h4(class = "card-title", "Aylık Büyüme Grafiği"),
             create_info_button("Son 6 aydaki söyleşi sayısı ve benzersiz kullanıcı sayısı trendi.")
           ),
           highcharter::highchartOutput(ns("monthly_growth_chart"), height = "320px")
@@ -95,7 +95,7 @@ admin_time_analysis_ui <- function(data, ns, create_metric_card, create_info_but
 admin_time_analysis_outputs <- function(output, analytics_data_fn, turkish_dt_language, turkish_months) {
 
   # Haftalık söyleşi trendi (areaspline grafik)
-  output$weekly_trend_chart <- mergen_renderHighchart({
+  output$weekly_trend_chart <- admin_renderHighchart({
     data <- analytics_data_fn()$weekly_trend
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -121,28 +121,23 @@ admin_time_analysis_outputs <- function(output, analytics_data_fn, turkish_dt_la
     })
 
     highcharter::highchart() %>%
-      highcharter::hc_chart(type = "areaspline", backgroundColor = "transparent") %>%
+      highcharter::hc_chart(type = "areaspline") %>%
       highcharter::hc_title(text = NULL) %>%
       highcharter::hc_xAxis(
         categories = data$week_label,
-        labels = list(style = list(color = "#999"), rotation = -45)
+        labels = list(rotation = -45)
       ) %>%
       highcharter::hc_yAxis(
-        title = list(text = "Söyleşi Sayısı", style = list(color = "#999")),
-        labels = list(style = list(color = "#999")), gridLineColor = "#444"
+        title = list(text = "Söyleşi Sayısı")
       ) %>%
       highcharter::hc_plotOptions(
         areaspline = list(marker = list(enabled = TRUE, radius = 3), lineWidth = 2.5)
       ) %>%
       highcharter::hc_add_series(
-        name = "Söyleşi", data = chart_data, color = "#22c55e",
-        fillColor = list(
-          linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-          stops = list(list(0, "rgba(34, 197, 94, 0.3)"), list(1, "rgba(34, 197, 94, 0)"))
-        )
+        name = "Söyleşi", data = chart_data, color = admin_grafik_renk$ana,
+        fillOpacity = 0.12
       ) %>%
       highcharter::hc_tooltip(
-        backgroundColor = "#1a1a1a", borderColor = "#333", style = list(color = "#fff"),
         formatter = JS("function() { return '<b>Hafta ' + this.point.week_num + ' (' + this.point.year_num + ')</b><br/>' + this.point.week_range + '<br/>Söyleşi: ' + this.y; }")
       ) %>%
       highcharter::hc_legend(enabled = FALSE) %>%
@@ -152,7 +147,7 @@ admin_time_analysis_outputs <- function(output, analytics_data_fn, turkish_dt_la
   # Yeni kullanıcı aktivasyon tablosu
   output$new_user_activation_table <- DT::renderDT({
     data <- analytics_data_fn()$new_user_activation
-    if (nrow(data) == 0) return(DT::datatable(data.frame()))
+    if (nrow(data) == 0) return(admin_bos_tablo())
 
     data$row_num <- 1:nrow(data)
     data$first_chat <- format(as.POSIXct(data$first_chat), "%d.%m.%Y")
@@ -179,8 +174,8 @@ admin_time_analysis_outputs <- function(output, analytics_data_fn, turkish_dt_la
     )
   })
 
-  # Aylık büyüme grafiği (çift eksenli: sütun + çizgi)
-  output$monthly_growth_chart <- mergen_renderHighchart({
+  # Aylık büyüme: iki ölçü üst üste iki ayrı panelde (aynı x ekseni, ayrı y ekseni)
+  output$monthly_growth_chart <- admin_renderHighchart({
     data <- analytics_data_fn()$monthly_growth
     if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -188,30 +183,23 @@ admin_time_analysis_outputs <- function(output, analytics_data_fn, turkish_dt_la
     data$month_label <- paste0(turkish_months[data$month_num], " ", data$year_num)
 
     highcharter::highchart() %>%
-      highcharter::hc_chart(type = "column", backgroundColor = "transparent") %>%
+      highcharter::hc_chart(type = "column") %>%
       highcharter::hc_title(text = NULL) %>%
-      highcharter::hc_xAxis(categories = data$month_label, labels = list(style = list(color = "#999"))) %>%
+      highcharter::hc_xAxis(categories = data$month_label) %>%
       mergen_hc_dual_y_axis(
-        list(
-          title = list(text = "Söyleşi Sayısı", style = list(color = "#3b82f6")),
-          labels = list(style = list(color = "#999")), gridLineColor = "#444", min = 0
-        ),
-        list(
-          title = list(text = "Benzersiz Kullanıcı", style = list(color = "#f59e0b")),
-          labels = list(style = list(color = "#999")), opposite = TRUE, gridLineWidth = 0, min = 0
-        )
+        list(title = list(text = "Söyleşi"), min = 0, height = "56%"),
+        list(title = list(text = "Kullanıcı"), min = 0, top = "66%", height = "34%", offset = 0)
       ) %>%
-      highcharter::hc_plotOptions(column = list(borderWidth = 0)) %>%
-      highcharter::hc_add_series(name = "Söyleşi", data = data$chat_count, color = "#3b82f6", yAxis = 0) %>%
+      highcharter::hc_plotOptions(column = list(borderWidth = 0, borderRadius = 4)) %>%
+      highcharter::hc_add_series(name = "Söyleşi", data = data$chat_count, color = admin_grafik_renk$ana, yAxis = 0) %>%
       highcharter::hc_add_series(
-        name = "Benzersiz Kullanıcı", data = data$unique_users, color = "#f59e0b",
-        type = "spline", yAxis = 1, marker = list(enabled = TRUE)
+        name = "Benzersiz Kullanıcı", data = data$unique_users, color = admin_grafik_renk$ana,
+        type = "spline", yAxis = 1, marker = list(enabled = TRUE, radius = 4), lineWidth = 2
       ) %>%
       highcharter::hc_tooltip(
-        backgroundColor = "#1a1a1a", borderColor = "#333",
-        style = list(color = "#fff"), shared = TRUE
+        shared = TRUE
       ) %>%
-      highcharter::hc_legend(itemStyle = list(color = "#999")) %>%
+      highcharter::hc_legend(enabled = FALSE) %>%
       highcharter::hc_credits(enabled = FALSE)
   })
 }

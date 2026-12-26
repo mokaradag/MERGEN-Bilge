@@ -154,18 +154,6 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     yukleme_baslangici <- Sys.time()
     showToast(session, "Söyleşi yükleniyor...", "info")
 
-    # Kaydedilmiş bir sohbet açılırken araç bağlamlı arka plan animasyonu
-    # temizlenir. Animasyonlar yalnızca hızlı eylem tanıtım mesajı görünürken
-    # gösterilmelidir; eski bir sohbeti açmak yeni bir oturum başlangıcı
-    # değildir ve önceki araç ailesi sahnesinde takılı kalmamalıdır.
-    tryCatch(
-      session$sendCustomMessage("setToolBackgroundFamily", list(
-        clear = TRUE,
-        reason = "load_saved_chat"
-      )),
-      error = function(e) invisible(NULL)
-    )
-
     chat_to_load <- values$saved_chats[[chat_id]]
     needs_hydrate <- is.null(chat_to_load)
     
@@ -243,15 +231,6 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     
     # Welcome ekranını temizle ve aşağı kaydır butonunu gizle
     shinyjs::runjs("
-      if(window.WelcomeVideoPlayer && window.WelcomeVideoPlayer.destroy) {
-        window.WelcomeVideoPlayer.destroy();
-      }
-      if(window.WelcomeNeuralNetwork && window.WelcomeNeuralNetwork.destroy) {
-        window.WelcomeNeuralNetwork.destroy();
-      }
-      if(window.WelcomeGreeting && window.WelcomeGreeting.destroy) {
-        window.WelcomeGreeting.destroy();
-      }
       $('#welcome_fullscreen_container').addClass('hidden').empty();
       $('#chat_content_container').show().empty();
       $('#scroll_to_bottom_container').removeClass('show');
@@ -565,21 +544,7 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     values$current_chat_id <- NULL
     values$show_welcome <- TRUE
       
-    # Eski animasyonları temizle
     shinyjs::runjs("
-      if(window.WelcomeVideoPlayer && window.WelcomeVideoPlayer.destroy) {
-        window.WelcomeVideoPlayer.destroy();
-      }
-      if(window.WelcomeNeuralNetwork && window.WelcomeNeuralNetwork.destroy) {
-        window.WelcomeNeuralNetwork.destroy();
-      }
-  		if(window.WelcomeGreeting && window.WelcomeGreeting.destroy) {
-        window.WelcomeGreeting.destroy();
-      }
-      if(window.WelcomePersonalGreeting && window.WelcomePersonalGreeting.destroy) {
-        window.WelcomePersonalGreeting.destroy();
-      }
-    
       // Mevcut sohbet içeriğini temizle
       $('#chat_content_container').empty().hide();
     
@@ -590,10 +555,9 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
     removeUI(selector = "#chat_content_container > *", multiple = TRUE, immediate = TRUE)
     removeUI(selector = "#welcome_fullscreen_container > *", multiple = TRUE, immediate = TRUE)
       
-    # Welcome ekranını yeniden render et ve animasyonları başlat. Her gecikmeli
-    # adım yalnızca bu sıfırlama hâlâ en yenisiyse ve karşılama etkinse uygulanır:
-    # bu arada söyleşi açıldıysa (ya da yeni sıfırlama başladıysa) eski geri çağrı
-    # işaretleme eklemez, animasyon başlatmaz.
+    # Welcome ekranını yeniden render et. Gecikmeli adım yalnızca bu sıfırlama
+    # hâlâ en yenisiyse ve karşılama etkinse uygulanır: bu arada söyleşi açıldıysa
+    # (ya da yeni sıfırlama başladıysa) eski geri çağrı işaretleme eklemez.
     sifirlama_nesli <<- sifirlama_nesli + 1L
     nesil <- sifirlama_nesli
     karsilama_etkin <- function() identical(nesil, sifirlama_nesli) && isTRUE(shiny::isolate(values$show_welcome))
@@ -601,17 +565,9 @@ savedChatsObserversInit <- function(input, output, session, values, settings_dat
       insertUI(
         selector = "#welcome_fullscreen_container",
         where = "beforeEnd",
-        ui = createWelcomeScreen(values$saved_chats),
+        ui = createWelcomeScreen(values$saved_chats, resolve_user_first_name(default = "")),
         immediate = TRUE
       )
-      shinyjs::delay(100, if (karsilama_etkin()) {
-        session$sendCustomMessage("initModernWelcome", list())
-        shinyjs::delay(400, if (karsilama_etkin()) {
-          session$sendCustomMessage("initPersonalGreeting", list(
-            first_name = resolve_user_first_name(default = "")
-          ))
-        })
-      })
     })
   }
   # Görsel Galerisi silinmiş etkin söyleşiyi aynı yoldan sıfırlar.

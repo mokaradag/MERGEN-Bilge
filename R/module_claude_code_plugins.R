@@ -1,64 +1,43 @@
 # ==============================================================================
 # Dosya Yolu: R/module_claude_code_plugins.R
-# Açıklama: Claude Code Plugin yönetim modülü. Bilge Yolaç sidebar'ına
-#           entegre edilen plugin paneli UI ve server mantığını içerir.
+# Açıklama: Claude Code Plugin yönetim modülü. Bilge Yolaç komut kutusundaki
+#           çipten açılan plugin paneli UI ve server mantığını içerir.
 #           Yalnızca yerel gömülü pluginleri (bilge_yolac_plugins/) gösterir.
 #           CLI veya internet bağlantısı gerektirmez.
 # ==============================================================================
 
 # ==============================================================================
 # PLUGIN PANELİ UI
-# Bilge Yolaç sidebar'ına yerleştirilen daraltılabilir/genişletilebilir panel.
+# Komut kutusundaki "Eklentiler" çipiyle açılan panel. Sayaç rozeti çipin
+# içindedir (claudeCodeUI); panel varsayılan olarak kapalıdır.
 # ==============================================================================
 
 #' Plugin paneli UI bileşeni
 #'
 #' @param ns Namespace fonksiyonu (ana modülün ns'i)
-#' @return tagList - Plugin paneli HTML yapısı
+#' @return Plugin açılır paneli HTML yapısı
 claudeCodePluginsUI <- function(ns) {
   div(
-    # Varsayılan olarak daraltılmış başlat (yer tasarrufu)
-    class = "cc-settings-card cc-plugins-card cc-plugins-collapsed",
     id = ns("plugins_wrapper"),
-
-    # Panel Başlığı (tıklanabilir, daraltılabilir)
+    class = "cc-popover cc-plugins-popover",
+    role = "dialog",
+    `aria-label` = "Eklentiler",
     div(
-      class = "cc-card-title cc-plugins-header",
-      onclick = sprintf(
-        "document.getElementById('%s').classList.toggle('cc-plugins-collapsed');",
-        ns("plugins_wrapper")
-      ),
-      icon("puzzle-piece"),
-      span("Eklentiler"),
-      tags$span(
-        id = ns("plugins_count_badge"),
-        class = "cc-plugins-count-badge cc-hidden"
-      ),
-      tags$i(class = "fas fa-chevron-down cc-plugins-toggle-icon")
+      class = "cc-popover-head",
+      div(class = "cc-popover-title", "Yerel Eklentiler"),
+      actionButton(
+        ns("refresh_plugins"),
+        label = NULL,
+        icon = icon("sync"),
+        class = "btn-sm cc-plugins-refresh-btn",
+        title = "Eklenti listesini yenile",
+        `aria-label` = "Eklenti listesini yenile"
+      )
     ),
-
-    # Panel İçeriği
     div(
       id = ns("plugins_panel"),
       class = "cc-plugins-content",
-
-      # Yerel Plugin Listesi
-      div(
-        class = "cc-plugins-list-section",
-        div(
-          class = "cc-plugins-list-header",
-          tags$small(class = "cc-plugins-section-label", "Yerel Eklentiler"),
-          actionButton(
-            ns("refresh_plugins"),
-            label = NULL,
-            icon = icon("sync"),
-            class = "btn-sm cc-plugins-refresh-btn",
-            title = "Eklenti listesini yenile"
-          )
-        ),
-        # Plugin kartları buraya render edilir
-        uiOutput(ns("local_plugins_ui"))
-      )
+      uiOutput(ns("local_plugins_ui"))
     )
   )
 }
@@ -167,9 +146,9 @@ claudeCodePluginsServer <- function(input, output, session, ns, rv) {
             if (nzchar(plugin_surum)) {
               tags$span(class = "cc-plugin-version-badge", plugin_surum)
             },
+            # Durum rengi tema belirtecinden gelir (sabit renk açık temada okunmuyordu).
             tags$span(
-              class = "cc-plugin-status-badge",
-              style = paste0("color:", claude_code_plugin_status$aktif$renk, ";"),
+              class = "cc-plugin-status-badge cc-status-ton-success",
               icon(claude_code_plugin_status$aktif$ikon),
               claude_code_plugin_status$aktif$metin
             )

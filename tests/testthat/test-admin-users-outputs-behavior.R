@@ -105,3 +105,98 @@ testthat::test_that("admin_users_outputs güçlü kullanıcılar tablosunu Türk
     }
   )
 })
+
+testthat::test_that("en aktif kullanıcılar ekseninde oturum kimliği yerine görünen ad yazılır", {
+  env <- .admin_users_env()
+  data_fn <- function() .admin_users_data(empty = FALSE)
+
+  shiny::testServer(
+    function(input, output, session) {
+      env$admin_users_outputs(output, data_fn, list(), c("Pzt"))
+    },
+    {
+      j <- jsonlite::fromJSON(as.character(output$top_users_chart), simplifyVector = FALSE)
+      testthat::expect_identical(unlist(j$x$hc_opts$xAxis$categories),
+                                 c("Veli Vural", "Ali Ak", "Ayşe Yıldız"))
+    }
+  )
+})
+
+testthat::test_that("gün ve saat grafikleri boş dilimi sıfırla doldurur, saatleri 24 sütunda gösterir", {
+  env <- .admin_users_env()
+  gunler <- c("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+  data_fn <- function() {
+    d <- .admin_users_data(empty = FALSE)
+    # SQL Server haftası pazar=1 ile başlar; yalnız pazartesi (2) ve pazar (1) dolu
+    d$usage_by_day <- data.frame(day_num = c(2L, 1L), cnt = c(4L, 1L))
+    d$usage_by_hour <- data.frame(hour_num = c(9L, 14L), cnt = c(3L, 5L))
+    d
+  }
+
+  shiny::testServer(
+    function(input, output, session) {
+      env$admin_users_outputs(output, data_fn, list(), gunler)
+    },
+    {
+      gun <- jsonlite::fromJSON(as.character(output$usage_by_day_chart), simplifyVector = FALSE)$x$hc_opts
+      testthat::expect_identical(unlist(gun$xAxis$categories), gunler)
+      testthat::expect_equal(unlist(gun$series[[1]]$data), c(4, 0, 0, 0, 0, 0, 1))
+
+      saat <- jsonlite::fromJSON(as.character(output$usage_by_hour_chart), simplifyVector = FALSE)$x$hc_opts
+      testthat::expect_identical(saat$chart$type, "column")
+      testthat::expect_length(saat$xAxis$categories, 24L)
+      veri <- unlist(saat$series[[1]]$data)
+      testthat::expect_equal(veri[c(10, 15)], c(3, 5))
+      testthat::expect_equal(sum(veri), 8)
+    }
+  )
+})
+
+testthat::test_that("boş dosya yükleyenler tablosu boş kart yerine sessiz not gösterir", {
+  env <- .admin_users_env()
+  data_fn <- function() .admin_users_data(empty = TRUE)
+
+  shiny::testServer(
+    function(input, output, session) {
+      env$admin_users_outputs(output, data_fn, list(), c("Pzt"))
+    },
+    {
+      tbl <- as.character(output$file_uploaders_table)
+      testthat::expect_true(grepl("admin-bos-tablo", tbl, fixed = TRUE))
+    }
+  )
+})
+
+testthat::test_that("aynı görünen adlar hesapla ayrılır, boş adın yerine kullanıcı adı gelir", {
+  env <- .admin_users_env()
+  veri <- function() {
+    d <- .admin_users_data()
+    d$top_users$full_name <- c("Aynı Ad", "Aynı Ad", "")
+    d
+  }
+  shiny::testServer(function(input, output, session) {
+    env$admin_users_outputs(output, veri, list(), c("Pzt"))
+  }, {
+    opts <- jsonlite::fromJSON(as.character(output$top_users_chart), simplifyVector = FALSE)$x$hc_opts
+    adlar <- c("Aynı Ad (veli)", "Aynı Ad (ali)", "ayse")
+    testthat::expect_identical(unlist(opts$xAxis$categories), adlar)
+    testthat::expect_identical(vapply(opts$series[[1]]$data, function(p) p$full_name, character(1)), adlar)
+  })
+})
+
+testthat::test_that("hesapla genişletilmiş ad başka bir adla çakışınca üç etiket de ayrılır", {
+  env <- .admin_users_env()
+  veri <- function() {
+    d <- .admin_users_data()
+    d$top_users$full_name <- c("Şule", "Şule", "Şule (veli)")
+    d
+  }
+  shiny::testServer(function(input, output, session) {
+    env$admin_users_outputs(output, veri, list(), c("Pzt"))
+  }, {
+    opts <- jsonlite::fromJSON(as.character(output$top_users_chart), simplifyVector = FALSE)$x$hc_opts
+    adlar <- unlist(opts$xAxis$categories)
+    testthat::expect_length(unique(adlar), 3L)
+    testthat::expect_identical(vapply(opts$series[[1]]$data, function(p) p$full_name, character(1)), adlar)
+  })
+})

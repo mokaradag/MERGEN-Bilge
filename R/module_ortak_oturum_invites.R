@@ -81,29 +81,39 @@ ortakOturumInvitesBind <- function(input, output, session, ctx) {
     ctx$yenile()
 
     showModal(modalDialog(
-      title = "Katılımcı Çağır",
+      title = "Katılımcı davet et",
       size = "l",
       easyClose = TRUE,
       div(
         class = "oo-davet-paneli",
-        radioButtons(
-          ns("davet_filtre"),
-          label = NULL,
-          choices = c("Çevrim İçi Kullanıcılar", "Tüm Kullanıcılar", "Davet Edilenler"),
-          selected = "Çevrim İçi Kullanıcılar",
-          inline = TRUE
+        div(
+          class = "oo-davet-arac-satiri",
+          div(
+            class = "mb-segmented",
+            radioButtons(
+              ns("davet_filtre"),
+              label = "Kullanıcı süzgeci",
+              choices = c(
+                "Çevrim içi" = "Çevrim İçi Kullanıcılar",
+                "Tümü" = "Tüm Kullanıcılar",
+                "Davet edilenler" = "Davet Edilenler"
+              ),
+              selected = "Çevrim İçi Kullanıcılar",
+              inline = TRUE
+            )
+          ),
+          selectInput(
+            ns("davet_rol"),
+            label = "Rol",
+            choices = ortak_rol_secenekleri(),
+            selected = "Katılımcı",
+            selectize = FALSE
+          )
         ),
         textInput(
           ns("davet_arama"),
           label = NULL,
-          placeholder = "Ad, kullanıcı adı, e-posta veya departman ara..."
-        ),
-        selectInput(
-          ns("davet_rol"),
-          label = "Atanacak Rol",
-          choices = ortak_rol_secenekleri(),
-          selected = "Katılımcı",
-          selectize = FALSE
+          placeholder = "Ad, kullanıcı adı, e-posta veya departman ara…"
         ),
         div(class = "oo-davet-listesi", uiOutput(ns("davet_kullanici_listesi")))
       ),
@@ -168,7 +178,7 @@ ortakOturumInvitesBind <- function(input, output, session, ctx) {
     if (length(satirlar) == 0L) {
       bos_mesaj <- switch(
         filtre,
-        "Çevrim İçi Kullanıcılar" = "Şu an çevrim içi başka kullanıcı yok. “Tüm Kullanıcılar” sekmesinden davet edebilirsiniz.",
+        "Çevrim İçi Kullanıcılar" = "Şu an çevrim içi başka kullanıcı yok. “Tümü” sekmesinden davet edebilirsiniz.",
         "Davet Edilenler" = "Henüz bekleyen davet yok.",
         "Gösterilecek kullanıcı yok."
       )
@@ -292,7 +302,7 @@ ortakOturumInvitesBind <- function(input, output, session, ctx) {
     ortak_db_olay_ekle(oturum_id, "DavetGönderildi", ctx$current_user_id())
 
     showModal(modalDialog(
-      title = "E-posta Taslağı Hazır",
+      title = "E-posta taslağı hazır",
       p(class = "oo-eposta-notu", paste(
         "Taslak yalnızca davet bilgisini içerir; oturum içeriği, yapay zekâ",
         "yanıtı veya belge bağlantısı e-postaya EKLENMEZ. Gözden geçirip",
@@ -300,14 +310,14 @@ ortakOturumInvitesBind <- function(input, output, session, ctx) {
       )),
       tags$pre(class = "oo-eposta-taslagi", htmltools::htmlEscape(taslak$govde)),
       footer = tagList(
+        modalButton("Kapat"),
         tags$a(
           href = href,
           class = "btn btn-primary oo-btn-eposta-ac",
           target = "_blank",
           rel = "noopener",
-          "E-posta Taslağını Aç"
-        ),
-        modalButton("Kapat")
+          "E-posta taslağını aç"
+        )
       )
     ))
   })

@@ -2,8 +2,8 @@
 # Dosya Yolu: tests/testthat/test-admin-genel-bakis-outputs-behavior.R
 # Açıklama: R/module_admin_genel_bakis.R içindeki admin_overview_outputs()
 #           highcharter render fonksiyonlarının davranışsal testleri.
-#           Günlük trend areaspline ve geri bildirim halka grafiğinin seri adı,
-#           verisi, renk eşlemesi ve boş-veri koruması doğrulanır.
+#           Günlük trend areaspline serisi ile geri bildirim oran çubuğunun
+#           etiket, oran, tema rengi ve boş-veri koruması doğrulanır.
 #           Gerçek DB/tarayıcı yoktur; analytics_data reaktifi stub'lanır.
 # ==============================================================================
 
@@ -14,6 +14,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 }
 
 .gb_env <- new.env(parent = globalenv())
+# Yönetici grafik dili yardımcıları (admin_renderHighchart, admin_grafik_renk,
+# oran çubuğu) üretim sırasıyla modülden önce yüklenir.
+.gb_env$JS <- htmlwidgets::JS
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+       encoding = "UTF-8", local = .gb_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_admin_genel_bakis.R"),
   encoding = "UTF-8",
@@ -63,8 +68,8 @@ test_that("günlük trend grafiği seri adını ve gerçek söyleşi sayıların
     seri <- .gb_series(output$daily_trend_chart)
     expect_identical(seri[[1]]$name, "Söyleşi")
     expect_equal(as.numeric(unlist(seri[[1]]$data)), c(3, 5, 8))
-    # Marka turuncu çizgi rengi korunur.
-    expect_identical(seri[[1]]$color, "#ff6b35")
+    # Tek seri ana marka tonunu tema değişkeninden alır.
+    expect_identical(seri[[1]]$color, "var(--chart-1)")
   })
 })
 
@@ -83,30 +88,26 @@ test_that("günlük trend tarih etiketleri format_turkish_date fonksiyonundan ü
   })
 })
 
-test_that("geri bildirim halka grafiği like/dislike kodlarını Türkçe etikete ve renge çevirir", {
+test_that("geri bildirim oran çubuğu like/dislike kodlarını Türkçe etikete ve tema rengine çevirir", {
   skip_if_not_installed("shiny")
-  skip_if_not_installed("highcharter")
 
   shiny::testServer(.gb_server(.gb_full, function(x) as.character(x)), args = list(id = "gb"), {
-    pts <- .gb_series(output$feedback_donut_chart)[[1]]$data
-    isimler <- vapply(pts, function(p) p$name, character(1))
-    renkler <- vapply(pts, function(p) p$color, character(1))
-
-    expect_identical(isimler, c("Beğeni", "Beğenmeme"))
-    # like -> yeşil (#10b981), dislike -> kırmızı (#ef4444).
-    expect_identical(renkler, c("#10b981", "#ef4444"))
-    # y değerleri kaynaktaki cnt ile eşleşir.
-    expect_equal(vapply(pts, function(p) as.numeric(p$y), numeric(1)), c(7, 2))
+    html <- as.character(output$feedback_donut_chart$html)
+    # Beğeni oranı vurgulanır; parçalar olumlu/olumsuz tema renklerini alır.
+    expect_true(grepl('class="admin-oran-deger">%78<', html, fixed = TRUE))
+    expect_true(grepl('aria-label="Beğeni 7 (%78), Beğenmeme 2 (%22)"', html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 7; background: var(--chart-3);", html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 2; background: var(--chart-2);", html, fixed = TRUE))
   })
 })
 
-test_that("boş veri her iki grafikte de hatasız boş highchart döndürür", {
+test_that("boş veri grafikte boş highchart, oran çubuğunda boş durum metni üretir", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
   shiny::testServer(.gb_server(.gb_empty, function(x) as.character(x)), args = list(id = "gb"), {
     expect_error(force(output$daily_trend_chart), NA)
-    expect_error(force(output$feedback_donut_chart), NA)
+    expect_true(grepl("Henüz veri yok", as.character(output$feedback_donut_chart$html), fixed = TRUE))
     # Boş highchart'ta seri bulunmaz.
     j <- jsonlite::fromJSON(as.character(output$daily_trend_chart), simplifyVector = FALSE)
     expect_true(is.null(j$x$hc_opts$series) || length(j$x$hc_opts$series) == 0)
