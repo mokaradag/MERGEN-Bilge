@@ -1160,8 +1160,8 @@ test_that("kimlik düşünce kuyruktaki çeviri işi sesi STT ucuna göndermez",
   # Worker yardımcısı: iptal işareti varsa dönüştürme/POST yapılmaz; POST'tan
   # hemen önce de yeniden bakılır.
   calisan <- new.env(parent = globalenv())
-  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_stt_transcription.R"),
-             envir = calisan, keep.source = FALSE)
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_stt_transcription.R"),
+         local = calisan, encoding = "UTF-8", keep.source = FALSE)
   post_sayisi <- 0L
   isaret <- withr::local_tempfile()
   testthat::local_mocked_bindings(POST = function(...) { post_sayisi <<- post_sayisi + 1L; NULL },
@@ -1449,7 +1449,8 @@ test_that("ara HTTP veya okuma hatasında son metin korunur ve yeniden onay gere
   skip_if_not_installed("av")
   withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama", LOCAL_STT_ENDPOINT = "http://stt.test/v1")
   calisan <- new.env(parent = globalenv())
-  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_stt_transcription.R"), envir = calisan)
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_stt_transcription.R"),
+         local = calisan, encoding = "UTF-8")
   testthat::local_mocked_bindings(av_audio_convert = function(input, output, ...) {
     writeBin(raw(4000L), output)
   }, .package = "av")

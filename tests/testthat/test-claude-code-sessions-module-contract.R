@@ -722,7 +722,7 @@ test_that("DB oturum katmanı parametreli SQL ve merkez encoding yolunu kullanı
   # Kurulum betiği repoda mevcut ve yıkıcı ifade içermiyor.
   sql_yolu <- .ccs_repo_file("docs", "sql", "2026-07-bilge-yolac-sessions.sql")
   expect_true(file.exists(sql_yolu))
-  sql_metin <- toupper(.ccs_read_file_text(sql_yolu))
+  sql_metin <- chartr("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", .ccs_read_file_text(sql_yolu))
   expect_false(grepl("DROP TABLE", sql_metin, fixed = TRUE))
   expect_false(grepl("TRUNCATE", sql_metin, fixed = TRUE))
   expect_false(grepl("DELETE FROM", sql_metin, fixed = TRUE))

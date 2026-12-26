@@ -173,9 +173,9 @@ test_that("başlatma hatası kullanıcıya ham süreç iletisi ve iç yol göste
   expect_true(grepl("cc_fail_run_preparation(ctx, CC_RUN_START_FAILED_MESSAGE)", kaynak, fixed = TRUE))
 
   env <- new.env(parent = globalenv())
-  sys.source(
+  source(
     file.path(repo_root, "R", "helpers_claude_code_run_dispatch.R"),
-    envir = env, keep.source = FALSE, toplevel.env = env
+    local = env, encoding = "UTF-8", keep.source = FALSE
   )
   expect_match(env$CC_RUN_START_FAILED_MESSAGE, "başlatılamadı", fixed = TRUE)
   expect_false(grepl("[/\\\\]", env$CC_RUN_START_FAILED_MESSAGE))
@@ -500,7 +500,8 @@ test_that("yalnız son dizin kilitliyken aynı yaş ve yetim taraması yeniden d
 test_that("reddedilen devirde tek gecikmeli deneme yalnız ilk sahibin kirasını bırakır", {
   env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
   withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
-  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_run_dispatch.R"), envir = env)
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_run_dispatch.R"),
+         local = env, encoding = "UTF-8")
   deneme <- NULL
   testthat::local_mocked_bindings(later = function(func, delay) {
     expect_null(deneme)
