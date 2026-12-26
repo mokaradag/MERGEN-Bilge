@@ -676,8 +676,8 @@ test_that("yetim runtime geri kazanımı adım adım siler ve kirayı tazeler", 
   metin <- .reviewContractText("R/helpers_claude_code_runtime_lease.R")
 
   expect_true(
-    grepl("cc_runtime_unlink_stepwise(aday, sahip = sahip)", metin, fixed = TRUE),
-    info = "Uzun silme adımlara bölünmelidir (kilit bayatlamamalı)."
+    grepl("cc_runtime_unlink_stepwise(aday, sahip = sahip, yetim = kanit)", metin, fixed = TRUE),
+    info = "Adımlı silme doğrulanmış yetim kirasını son adıma kadar korumalı."
   )
   expect_true(
     grepl("cc_runtime_cleanup_lock_heartbeat()", metin, fixed = TRUE),
