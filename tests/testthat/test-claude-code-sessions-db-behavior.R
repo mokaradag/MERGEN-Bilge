@@ -659,3 +659,22 @@ test_that("tek sorguda sekme sayısı, boş sekme ve kararlı sayfa aynı uygunl
     }
   })
 })
+
+test_that("tamamlanan ve durdurulan sekmeleri arşivi dışarıda tutarak sayfadan önce süzer", {
+  .ccs_with_test_db(function(conn) {
+    veri <- data.frame(UserID = 7L, ClaudeCliSessionID = paste0("k", 1:6),
+      Status = c("completed", "stopped", "completed", "failed", "stopped", "completed"),
+      IsDeleted = c(0L, 0L, 0L, 0L, 1L, 1L), CreatedAt = "2026-12-26 10:00:00")
+    DBI::dbAppendTable(conn, "MB_ClaudeCode_Sessions", veri)
+    for (durum in c("completed", "stopped", "failed", "archived", "resumable")) {
+      sonuc <- cc_db_list_sessions(7L, status = durum, limit = 1L, with_counts = TRUE,
+                                   eligible_session_ids = c(1L, 5L), conn = conn)
+      beklenen <- switch(durum, completed = 3L, stopped = 2L, failed = 4L, archived = 6L, resumable = 1L)
+      expect_equal(sonuc$ClaudeSessionRecordID, beklenen)
+      expect_equal(sonuc$Eslesme, 1L)
+      expect_equal(sonuc$Tumu, 6L)
+      expect_equal(sonuc$Arsiv, 2L)
+      expect_equal(sonuc$DevamEdilebilir, 1L)
+    }
+  })
+})

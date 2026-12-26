@@ -222,12 +222,21 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
     # Önce aynı satır kümesi üzerinde say, sonra seçilen sekmeyi öne al.
     # Boş sekmede de ilk satır sayaçları taşır; eşleşmeyen kartlar gösterilmez.
     devam <- .cc_db_sessions_resumable_clause(eligible_session_ids, sqlite_yolu)
-    uygun <- switch(as.character(status %||% "")[1],
-      resumable = "s.Devam = 1", failed = "s.IsDeleted = 0 AND s.Status = 'failed'",
-      archived = "s.IsDeleted = 1", "1 = 1")
+    durum <- as.character(status %||% "")[1]
+    durum_param <- list()
+    uygun <- if (identical(durum, "resumable")) {
+      "s.Devam = 1"
+    } else if (identical(durum, "archived") || only_deleted) {
+      "s.IsDeleted = 1"
+    } else if (nzchar(durum)) {
+      durum_param <- list(durum)
+      "s.IsDeleted = 0 AND s.Status = ?"
+    } else {
+      "1 = 1"
+    }
     kaynak <- paste("(SELECT s.*, CASE WHEN s.IsDeleted = 0 AND (", devam$sql,
                     ") THEN 1 ELSE 0 END AS Devam FROM", kaynak, ") s")
-    params <- c(devam$params, params)
+    params <- c(durum_param, devam$params, params)
     ek <- paste("s.Devam, CASE WHEN", uygun, "THEN 1 ELSE 0 END AS Eslesme,",
                 "COUNT(*) OVER () AS Tumu, SUM(s.Devam) OVER () AS DevamEdilebilir,",
                 "SUM(CASE WHEN s.IsDeleted = 0 AND s.Status = 'failed' THEN 1 ELSE 0 END) OVER () AS Basarisiz,",
