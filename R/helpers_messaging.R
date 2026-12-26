@@ -106,6 +106,8 @@ mb_mesaj_satirlari <- function(metin) {
   metin <- enc2utf8(metin)
   satir <- stringi::stri_split_regex(metin, ayir)[[1]]
   if (length(satir) == 1L) return(metin)
+  koru <- rep(FALSE, length(satir) - 1L)
+  birlestir <- function(tut) paste0(satir, c(ifelse(tut, "\\n", "\n"), ""), collapse = "")
   belge <- function(x) xml2::read_xml(commonmark::markdown_xml(x, sourcepos = TRUE), options = "NONET")
   # CommonMark sütunları UTF-8 baytlarıdır. Eski çitler tek satırda
   # satır içi kod gibi görünebilir. Onları açılmış belgede değerlendir.
@@ -123,26 +125,25 @@ mb_mesaj_satirlari <- function(metin) {
     if (length(ic)) {
       yer <- head(cumsum(nchar(satir, type = "bytes") + 2L), -1L) - 1L
       koru <- findInterval(yer, bas[ic]) > findInterval(yer, bit[ic] + 1L)
-      satir <- stringi::stri_split_fixed(paste0(satir, c(ifelse(koru, "\\n", "\n"), ""), collapse = ""), "\n")[[1]]
     }
   }
-  if (!grepl("```|~~~|    |\t", metin)) return(paste(satir, collapse = "\n"))
-  agac <- tryCatch(belge(paste(satir, collapse = "\n")), error = function(e) NULL)
+  if (!grepl("```|~~~|    |\t", metin)) return(birlestir(koru))
+  # Dize içindeki kaçış açılırsa girintili kodun devamı düzyazı sanılır.
+  # Önce olası dizeleri koru, sonra yalnız CommonMark kod bloklarında tut.
+  alinti <- r"{("(?:[^"\\]++|\\.)*+"|(?<![\p{L}\p{N}])'(?:[^'\\]++|\\.)*+')(*SKIP)(*F)|\n}"
+  yer <- head(cumsum(nchar(satir) + 1L), -1L)
+  dize <- !yer %in% gregexpr(alinti, paste(satir, collapse = "\n"), perl = TRUE)[[1]]
+  if (!any(dize)) return(birlestir(koru))
+  aday <- koru | dize
+  agac <- tryCatch(belge(birlestir(aday)), error = function(e) NULL)
   if (is.null(agac)) return(metin)
   kod <- xml2::xml_find_all(agac, "//*[local-name()='code_block']")
   konum <- stringi::stri_match_first_regex(xml2::xml_attr(kod, "sourcepos"), "^([0-9]+):[0-9]+-([0-9]+):")
   bas <- as.integer(konum[, 2])
   bit <- as.integer(konum[, 3])
-  tut <- rep(TRUE, length(satir))
-  for (i in which(bit > bas)) {
-    aralik <- bas[i]:bit[i]
-    govde <- paste(satir[aralik], collapse = "\\n")
-    # Sözcük içindeki kesme işareti alıntı başlatmaz.
-    alinti <- r"{("(?:[^"\\]++|\\.)*+"|(?<![\p{L}\p{N}])'(?:[^'\\]++|\\.)*+')(*SKIP)(*F)|(?<!\\)\\n}"
-    satir[bas[i]] <- gsub(alinti, "\n", govde, perl = TRUE)
-    tut[aralik[-1L]] <- FALSE
-  }
-  paste(satir[tut], collapse = "\n")
+  satir_no <- 1L + cumsum(!aday)
+  blokta <- findInterval(satir_no, bas) > findInterval(satir_no, bit + 1L)
+  birlestir(koru | (dize & blokta))
 }
 
 # Çit uzunluğu ve liste girintisi CommonMark'a aittir. Yalnız güvenli

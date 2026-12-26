@@ -198,3 +198,17 @@ test_that("eski yorum kesmeleri komutu gizlemez ve satır içi çift kaçış ko
   expect_identical(xml2::xml_text(xml2::xml_find_first(belge, '//textarea')), kod)
   expect_identical(.msg_env$mb_mesaj_satirlari('Örnek\n\n    x = "A\\nB"'), 'Örnek\n\n    x = "A\\nB"')
 })
+
+test_that("eski girintili kodda dize içindeki kaçışlar bloğu bölmez", {
+  tek <- "Örnek\\n```r\\n'a\\nb'\\n```\\nSonra"
+  expect_identical(.msg_env$mb_mesaj_satirlari(tek), "Örnek\n```r\n'a\\nb'\n```\nSonra")
+  kod <- 'x <- "A\\n\\nB"\nstopifnot(identical(x, "A\\n\\nB"))'
+  eski <- 'Örnek\\n\\n    x <- "A\\n\\nB"\\n    stopifnot(identical(x, "A\\n\\nB"))\\n\\nBitti'
+  for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+    belge <- xml2::read_html(isle(eski)$html, encoding = "UTF-8")
+    kopya <- xml2::xml_text(xml2::xml_find_first(belge, "//textarea"))
+    expect_identical(kopya, kod)
+    expect_length(parse(text = kopya), 2L)
+    expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "(//p)[last()]")), "Bitti")
+  }
+})
