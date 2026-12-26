@@ -20,10 +20,24 @@
     const pano = window.extractMessageTextFromNode(ornek);
     denetle(pano.startsWith('0. Sıfır\n5. Beş') && pano.includes('> Önceki metin\nYanıt'), pano);
     denetle(!pano.includes('dataobj') && pano.includes('Özel') && pano.includes('![Rapor \\] Q4](https://example.org/a%28b%29.png)'), pano);
-    const arac = id => '<div class="cc-tool-block" data-tool-id="' + id + '">' +
-      '<div class="cc-tool-header" role="button"></div><div class="cc-tool-result">önce</div></div>';
-    alan.innerHTML = '<div class="cc-message">' + arac('ortak') + '</div>';
-    const ekle = id => gonder('cc-stream-chunk', { target: alan.id, chunkType: 'tool_use', html: arac(id) });
+    const arac = id => {
+      const blok = document.createElement('div');
+      blok.className = 'cc-tool-block';
+      blok.dataset.toolId = id;
+      const baslik = document.createElement('div');
+      baslik.className = 'cc-tool-header';
+      baslik.setAttribute('role', 'button');
+      const sonuc = document.createElement('div');
+      sonuc.className = 'cc-tool-result';
+      sonuc.textContent = 'önce';
+      blok.append(baslik, sonuc);
+      return blok;
+    };
+    const eski = document.createElement('div');
+    eski.className = 'cc-message';
+    eski.append(arac('ortak'));
+    alan.replaceChildren(eski);
+    const ekle = id => gonder('cc-stream-chunk', { target: alan.id, chunkType: 'tool_use', html: arac(id).outerHTML });
     await ekle('ortak');
     const tumu = alan.querySelector('.cc-tool-toggle-all');
     tumu.click();

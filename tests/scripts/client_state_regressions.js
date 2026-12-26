@@ -319,16 +319,17 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
 }
 
 // Zaman aşımı önceki seçime kalıcı yazma yetkisi vermez.
-{
+function gecikenTercihTesti() {
   const e = modEkrani();
   e.ctx.MergenModEkrani.goster();
   e.tikla(e.basla);
   const kaydet = e.kopruyuYukle();
   e.ctx.sureDoldu();
-  e.tikla(e.modlar[0]);
-  const once = e.storage.get('mergen_settings');
+  const odak = e.modlar.find(dugme => dugme.getAttribute('data-mode') === 'odak');
+  assert.ok(odak);
+  e.tikla(odak);
   kaydet({ experience_mode_chosen: true, experience_mode: 'denge' });
-  assert.equal(e.storage.get('mergen_settings'), once, 'geç yanıt eski seçimi saklamamalı');
+  assert.equal(e.storage.has('mergen_settings'), false, 'geç yanıt eski seçimi saklamamalı');
   e.tikla(e.basla);
   e.ctx.sureDoldu();
   e.ctx.localStorage.setItem = () => { throw Error('kota'); };
@@ -337,22 +338,24 @@ function modEkrani({ shinyHazir = true, kayit = null, tema = 'dark' } = {}) {
 }
 
 // Yeniden denenen aynı modun eski onayı da kalıcı ayara yazılmamalı.
-{
+function yinelenenTercihTesti() {
   const e = modEkrani();
   e.ctx.MergenModEkrani.goster();
   const kaydet = e.kopruyuYukle();
-  const once = e.storage.get('mergen_settings');
   e.tikla(e.basla);
   e.ctx.sureDoldu();
   e.tikla(e.basla);
-  const denemeler = e.sent.filter(x => x.id === 'selected_experience_mode').map(x => x.value.timestamp);
+  const [ilk, son] = e.sent.filter(x => x.id === 'selected_experience_mode').map(x => x.value.timestamp);
+  assert.ok(son > ilk);
   const etkin = { experience_mode_chosen: true, experience_mode: 'denge' };
-  kaydet({ ...etkin, startup_timestamp: denemeler[0] });
-  assert.equal(e.storage.get('mergen_settings'), once);
-  kaydet({ ...etkin, startup_timestamp: denemeler[1] });
+  kaydet({ ...etkin, startup_timestamp: ilk });
+  assert.equal(e.storage.has('mergen_settings'), false);
+  kaydet({ ...etkin, startup_timestamp: son });
   const sonuc = JSON.parse(e.storage.get('mergen_settings'));
   assert.equal(sonuc.experience_mode_chosen, true);
   assert.equal('startup_timestamp' in sonuc, false);
 }
 
+gecikenTercihTesti();
+yinelenenTercihTesti();
 console.log('Client state regressions passed');
