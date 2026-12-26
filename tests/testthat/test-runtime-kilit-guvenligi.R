@@ -148,9 +148,10 @@ test_that("yetim alan temizliği dış dizin bağlantısını izlemez", {
     kok <- withr::local_tempdir()
     dir.create(file.path(kok, alt), recursive = TRUE)
     bag <- file.path(kok, alt, "bağ")
-    skip_if_not(file.symlink(dis, bag))
+    baglandi <- if (.Platform$OS.type == "windows") Sys.junction(dis, bag) else file.symlink(dis, bag)
+    expect_true(isTRUE(baglandi))
     expect_false(env$cc_runtime_unlink_stepwise(kok))
     expect_true(file.exists(hedef))
-    unlink(bag, expand = FALSE)
+    expect_true(dir.exists(bag))
   }
 })
