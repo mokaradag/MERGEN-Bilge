@@ -37,8 +37,10 @@
   margin-left: auto;
 }
 
-html.mb-sidebar-rail:not(.mb-sidebar-peek) .mb-sidebar-user-slot {
-  flex: none;
+@media (width >= 768px) {
+  html.mb-sidebar-rail:not(.mb-sidebar-peek) .mb-sidebar-user-slot {
+    flex: none;
+  }
 }
 
 /* ============================================================

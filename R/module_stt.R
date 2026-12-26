@@ -38,7 +38,7 @@ sttServer <- function(id, parent_session, settings) {
     # daha gönderebilir (henüz dispatch edilmemiş bir segment); bu parçanın
     # kapıda (accept_chunks kapalıyken) sessizce düşmemesi için kısa, sınırlı
     # bir bekleme uygulanır.
-    STT_FINAL_CHUNK_GRACE_MS <- 500
+    STT_FINAL_CHUNK_GRACE_MS <- 5000
 
     rv <- reactiveValues(
       transcription_history = "", # Sunucu otoriter biriktirilmiş metin (issue #3)
@@ -145,6 +145,7 @@ sttServer <- function(id, parent_session, settings) {
       rv$pending_stt_chunks <- 0L
       rv$completed_stt_chunks <- list()
       rv$accept_after_pending <- FALSE
+      rv$onay <- NULL
       rv$expect_final_chunk <- FALSE
       rv$last_pushed_value <- ""
       rv$last_push_time <- NULL
@@ -202,7 +203,17 @@ sttServer <- function(id, parent_session, settings) {
       }
     }
 
-    finish_accept <- function() {
+    finish_accept <- function(hata = FALSE) shiny::withReactiveDomain(session, {
+      if (!isTRUE(isolate(rv$accept_after_pending))) return(invisible(NULL))
+      if (hata) {
+        rv$accept_after_pending <- rv$expect_final_chunk <- FALSE
+        rv$onay <- NULL
+        shinyjs::enable("accept_btn")
+        updateActionButton(session, "accept_btn", label = "Metni gönder", icon = icon("check"))
+        showNotification("Ses tamamlanamadı. Göndermeden önce metni kontrol edin.", type = "error")
+        return(invisible(NULL))
+      }
+      if (!is.null(isolate(rv$onay)) || isolate(rv$pending_stt_chunks) > 0L) return(invisible(NULL))
       # Onay akışında otoriter metin sunucu geçmişidir. Accept anında elle
       # düzenlenmiş metin bu geçmişe yazılır; beklenen STT callback'leri de aynı
       # geçmişe append eder. Böylece textarea round-trip'i gecikse bile beklenen
@@ -216,11 +227,12 @@ sttServer <- function(id, parent_session, settings) {
       if (is.na(text_to_send)) text_to_send <- ""
       rv$accept_after_pending <- FALSE
       stt_modal_acik <<- FALSE
+      set_stt_modal_active_js(FALSE)
       removeModal(session = session)
       if (nzchar(text_to_send)) {
         final_text(text_to_send)
       }
-    }
+    })
 
     start_session <- function(reddedilen = NULL) {
       if (!stt_yetkili()) {
@@ -302,7 +314,7 @@ sttServer <- function(id, parent_session, settings) {
           tags$span(class = "stt-char-name", char_info$display_name),
           tags$span(id = ns("stt_bars"), class = "stt-cubuklar", `aria-hidden` = "true",
                     tags$i(), tags$i(), tags$i(), tags$i(), tags$i()),
-          tags$span(id = ns("stt_status"), class = "stt-status recording", role = "status", "Dinleniyor"),
+          tags$span(id = ns("stt_status"), class = "stt-status recording", role = "status", "Mikrofon açılıyor"),
           tags$span(id = ns("stt_timer"), class = "stt-sure", "00:00")
         ),
 
@@ -342,6 +354,7 @@ sttServer <- function(id, parent_session, settings) {
     # Jeton artırılır ki uçuşta olan (henüz dönmemiş) çeviriler temizlenen metne
     # geri eklenmesin.
     observeEvent(input$clear_btn, {
+      if (isTRUE(rv$accept_after_pending)) return()
       tekrar_jetonu <<- NULL
       rv$transcribe_gen <- isolate(rv$transcribe_gen) + 1L
       reset_stt_queue()
@@ -371,6 +384,7 @@ sttServer <- function(id, parent_session, settings) {
     }
 
     observeEvent(input$toggle_record_btn, {
+      if (isTRUE(rv$accept_after_pending)) return()
       if (rv$is_recording) {
         # --- DURDURMA İŞLEMİ ---
         # Kayıtçının stop() sonrası tetiklenen 'stop' olayı, henüz dispatch
@@ -413,9 +427,9 @@ sttServer <- function(id, parent_session, settings) {
 
         updateActionButton(session, "toggle_record_btn", label = "Durdur", icon = icon("stop"))
         shinyjs::runjs(sprintf("$('#%s').removeClass('paused').addClass('recording');", ns("toggle_record_btn")))
-        shinyjs::runjs(sprintf("window.STT_Client.startRecording('%s');", id))
         shinyjs::runjs(sprintf("$('#%s').text('Dinleniyor').removeClass('paused').addClass('recording');", ns("stt_status")))
         shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').removeClass('paused-mode');"))
+        shinyjs::runjs(sprintf("window.STT_Client.startRecording('%s');", id))
       }
     })
 
@@ -428,12 +442,12 @@ sttServer <- function(id, parent_session, settings) {
         return(NULL)
       }
 
-      # KİLİT KONTROLÜ: Kayıt kapalıyken YENİ paketleri işleme. Tek istisna:
-      # Durdur/Onayla sonrası kayıtçının stop() olayının gönderdiği TEK final
-      # parça (expect_final_chunk bütçesi) kapıdan geçebilir; aksi halde bu
-      # parça henüz dispatch bile edilmeden sessizce kaybolurdu. Bütçe tek
-      # kullanımlıktır ve burada hemen tüketilir.
-	  if (!isTRUE(rv$accept_chunks) && !isTRUE(rv$expect_final_chunk)) return(NULL)
+      # Onaydan önce yola çıkmış tek düz paket, jetonlu son paketi tüketemez.
+      paket <- input$audio_chunk
+      son <- is.list(paket)
+      if (son) {
+        if (!isTRUE(rv$accept_after_pending) || is.null(rv$onay) || !identical(paket$token, rv$onay)) return(NULL)
+      } else if (!isTRUE(rv$accept_chunks) && !isTRUE(rv$expect_final_chunk)) return(NULL)
 
       api_url <- Sys.getenv("LOCAL_STT_ENDPOINT")
       api_model <- Sys.getenv("LOCAL_STT_MODEL")
@@ -443,6 +457,7 @@ sttServer <- function(id, parent_session, settings) {
       }
       if (!is.character(api_key) || length(api_key) != 1L ||
           is.na(api_key) || !nzchar(trimws(api_key))) {
+        finish_accept(hata = TRUE)
         rv$expect_final_chunk <- FALSE
         if (isTRUE(rv$is_recording) && !isTRUE(rv$accept_after_pending)) duraklat()
         showNotification("Sesli giriş için geçerli bir API anahtarı bulunamadı.", type = "warning", duration = 6)
@@ -452,7 +467,7 @@ sttServer <- function(id, parent_session, settings) {
 
       # Çeviri, gönderim anındaki üretim jetonu ile ilişkilendirilir; böylece
       # yeni oturum/temizle sonrası dönen bayat sonuçlar geçmişe eklenmez.
-      chunk_b64 <- input$audio_chunk
+      chunk_b64 <- if (son) paket$veri else paket
 
       # SKALER ZORUNLU: istemci Shiny girdisi üzerinden DİZİ gönderebilir.
       # Boyut denetimi yalnızca ilk öğeyi ölçüyor, worker'a ise TÜM vektör
@@ -503,6 +518,7 @@ sttServer <- function(id, parent_session, settings) {
       # ardından gönderdiği GEÇERLİ final parça reddediliyor ve konuşmanın son
       # bölümü kayboluyordu.
       rv$expect_final_chunk <- FALSE
+      if (son) rv$onay <- NULL
 
       dispatch_gen <- isolate(rv$transcribe_gen)
       is_iptal_dosyasi <- iptal_dosyasi(kimlik_donemi)
@@ -563,12 +579,7 @@ sttServer <- function(id, parent_session, settings) {
         }
 
         rv$pending_stt_chunks <- max(0L, isolate(rv$pending_stt_chunks) - 1L)
-        # Promise dalları gibi: son bekleyen parça düştüğünde onaylama akışı
-        # tamamlanmalı; aksi hâlde "Gönder" kalıcı kilitli kalıyordu.
-        if (isTRUE(isolate(rv$accept_after_pending)) &&
-            isolate(rv$pending_stt_chunks) == 0L) {
-          finish_accept()
-        }
+        finish_accept(hata = TRUE)
         return(NULL)
       }
 
@@ -598,9 +609,8 @@ sttServer <- function(id, parent_session, settings) {
           flush_completed_stt_chunks()
 
           rv$pending_stt_chunks <- max(0L, isolate(rv$pending_stt_chunks) - 1L)
-          if (isTRUE(isolate(rv$accept_after_pending)) && isolate(rv$pending_stt_chunks) == 0L) {
-            finish_accept()
-          }
+          # İşçi dönüştürme veya HTTP hatasında da boş metin döndürebilir.
+          finish_accept(hata = son && !nzchar(trimws(clean_text)))
         }
         invisible(NULL)
       }) %...!% (function(e) {
@@ -612,9 +622,7 @@ sttServer <- function(id, parent_session, settings) {
           flush_completed_stt_chunks()
 
           rv$pending_stt_chunks <- max(0L, isolate(rv$pending_stt_chunks) - 1L)
-          if (isTRUE(isolate(rv$accept_after_pending)) && isolate(rv$pending_stt_chunks) == 0L) {
-            finish_accept()
-          }
+          finish_accept(hata = TRUE)
         }
         invisible(NULL)
       })
@@ -622,16 +630,24 @@ sttServer <- function(id, parent_session, settings) {
       invisible(NULL)
     })
 
+    # Sessizlikte parça gelmez. Yalnız aynı onayın açık bitiş bildirimi geçerlidir.
+    observeEvent(input$audio_final, {
+      sonuc <- input$audio_final
+      if (isTRUE(rv$accept_after_pending) && is.list(sonuc) && !is.null(rv$onay) && identical(sonuc$token, rv$onay)) {
+        rv$onay <- NULL
+        rv$expect_final_chunk <- FALSE
+        finish_accept(hata = !isTRUE(sonuc$ok))
+      }
+    })
+
     observeEvent(input$accept_btn, {
+      if (isTRUE(rv$accept_after_pending)) return()
       # Önceki sahibin kuyruktaki onayı kilitten sonra yeni kimlikle yayınlanmaz.
       if (!stt_yetkili() || isTRUE(stt_kilitli)) {
         stt_kilitle()
         return(invisible(NULL))
       }
-      kabul_jetonu <- stt_acilis_jetonu
-      # STT modalı kapanıyor bilgisini uygulama geneline bildir
-      set_stt_modal_active_js(FALSE)
-
+      kabul_jetonu <- paste(stt_acilis_jetonu, as.integer(input$accept_btn)[1], sep = "-")
       accepted_text <- as.character(isolate(input$transcribed_text) %||% "")[1]
       if (is.na(accepted_text)) accepted_text <- ""
       rv$transcription_history <- accepted_text
@@ -639,40 +655,32 @@ sttServer <- function(id, parent_session, settings) {
       rv$last_push_time <- Sys.time()
       rv$accept_chunks <- FALSE
       rv$accept_after_pending <- TRUE
-      # Kayıtçının stop() sonrası göndermiş olabileceği TEK final parça için
-      # kapı bütçesi açılır (bkz. observeEvent(input$audio_chunk)).
-      rv$expect_final_chunk <- TRUE
-      shinyjs::runjs(sprintf("window.STT_Client.stopAndCleanup('%s');", id))
+      rv$expect_final_chunk <- isTRUE(rv$is_recording) || isTRUE(rv$expect_final_chunk)
+      rv$is_recording <- FALSE
       updateActionButton(session, "accept_btn", label = "Metin hazırlanıyor...", icon = icon("spinner"))
       shinyjs::disable("accept_btn")
-
       flush_completed_stt_chunks()
-
-      # Bu final parçanın sunucuya ulaşıp dispatch edilmesi (pending sayacına
-      # yansıması) için kısa, sınırlı bir bekleme uygulanır; aksi halde bu
-      # segment hiç dispatch edilmeden Onayla anında kaybolur. Parça bu süre
-      # içinde dispatch edilirse normal "pending == 0 olunca tamamla" akışı
-      # zaten devreye girer (bkz. promise %...>%); hiç gelmezse (sessizlik),
-      # süre sonunda pencere kapatılır ve normal şekilde tamamlanır.
-      # accept_after_pending kontrolü, promise çözümünün bu bekleme bitmeden
-      # zaten tamamlamış olabileceği durumda tekrar finish_accept() çağrılmasını
-      # engeller (idempotentlik).
-      shinyjs::delay(STT_FINAL_CHUNK_GRACE_MS, {
-        rv$expect_final_chunk <- FALSE
-        if (identical(kabul_jetonu, stt_acilis_jetonu) &&
-            isTRUE(isolate(rv$accept_after_pending)) && isolate(rv$pending_stt_chunks) == 0L) {
-          finish_accept()
-        }
-      })
+      rv$onay <- if (rv$expect_final_chunk) kabul_jetonu else NULL
+      if (rv$expect_final_chunk) {
+        shinyjs::runjs(sprintf("window.STT_Client.finalize('%s', %s);", id, jsonlite::toJSON(kabul_jetonu, auto_unbox = TRUE)))
+        shinyjs::delay(STT_FINAL_CHUNK_GRACE_MS, {
+          if (identical(kabul_jetonu, isolate(rv$onay)) &&
+              isTRUE(isolate(rv$accept_after_pending))) {
+            shinyjs::runjs(sprintf("window.STT_Client.stopAndCleanup('%s');", id))
+            finish_accept(hata = TRUE)
+          }
+        })
+      } else {
+        shinyjs::runjs(sprintf("window.STT_Client.stopAndCleanup('%s');", id))
+        finish_accept()
+      }
     })
 
     observeEvent(input$dismiss_btn, {
       # İptal bekleyen gecikmeli initSTT'yi de geçersiz kılar.
       stt_acilis_jetonu <<- stt_acilis_jetonu + 1L
       stt_modal_acik <<- FALSE
-      # STT modalı kapanıyor bilgisini uygulama geneline bildir
       set_stt_modal_active_js(FALSE)
-
       rv$transcribe_gen <- isolate(rv$transcribe_gen) + 1L
       reset_stt_queue()
       shinyjs::runjs(sprintf("window.STT_Client.stopAndCleanup('%s');", id))

@@ -261,9 +261,10 @@
     var bekleyen = alan._ooBekleyen;
     if (!bekleyen || bekleyen.duzenlendi) return;
     var son = bekleyen.metin.length;
-    bekleyen.ekleme = alan.selectionStart >= son && alan.value.startsWith(bekleyen.metin) &&
-      (ev.inputType.startsWith('insert') || ev.inputType === 'historyRedo' || ev.inputType === 'historyUndo' ||
-       alan.selectionStart > son || alan.selectionEnd > son || ev.inputType.endsWith('Forward'));
+    var gecmis = ev.inputType === 'historyUndo' || ev.inputType === 'historyRedo';
+    bekleyen.ekleme = alan.value.startsWith(bekleyen.metin) && (gecmis ||
+      (alan.selectionStart >= son && (ev.inputType.startsWith('insert') ||
+       alan.selectionStart > son || alan.selectionEnd > son || ev.inputType.endsWith('Forward'))));
   });
 
   document.addEventListener('input', function(ev) {
@@ -284,7 +285,7 @@
       return;
     }
     window.clearTimeout(bekleyen.sure);
-    if (ev.message.tekrarOnayi) {
+    if (ev.message.tekrarOnayi || (!ev.message.kabul && bekleyen.tekrar)) {
       bekleyen.belirsiz = true;
       ev.preventDefault();
       return;
@@ -597,7 +598,8 @@
       window.showToast?.('Bağlantı yok. İletiniz gönderilmedi.', 'warning');
       return;
     }
-    if (onceki && girdi.value.trim().startsWith(onceki.metin.trim()) &&
+    var tekrar = onceki && girdi.value.trim().startsWith(onceki.metin.trim());
+    if (tekrar &&
         !window.confirm('Önceki iletiniz ulaşmış olabilir. Aynı metni tekrar göndermek istiyor musunuz?')) return;
     // Metin alanının gecikmeli Shiny değeri yerine seçili eylemle tek paket gider.
     var nonce = Math.max(Date.now(), (girdi._ooSonGonderim || 0) + 1);
@@ -606,6 +608,7 @@
     girdi._ooBekleyen = istek;
     try {
       ooSetInput(buton.id, { ...istek });
+      istek.tekrar = !!tekrar;
       istek.sure = window.setTimeout(function () { ooOnayBelirsiz(girdi, istek); }, 30000);
     } catch (hata) {
       ooOnayBelirsiz(girdi, istek);

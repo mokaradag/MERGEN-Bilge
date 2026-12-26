@@ -188,12 +188,7 @@
   // kod/operatör ifadelerini (x**2 vb.) bozmaz.
   function sadeMetin(str) {
     const ham = String(str || '');
-    if (ham.startsWith('|') && window.mergenListe) return window.mergenListe.onizleme(ham);
-    return ham.split(/(`[^`]*`)/).map((parca, i) => i % 2 ? parca.slice(1, -1) : parca
-      .replace(/(^|[\s(])\*\*([^*\n]+?)\*\*(?=$|[\s.,!?:;)])/g, '$1$2')
-      .replace(/(^|[\s(])__([^_\n]+?)__(?=$|[\s.,!?:;)])/g, '$1$2')
-      .replace(/(^|\s)#{1,6}\s+/g, '$1')
-      .replace(/\s{2,}/g, ' ')).join('').trim();
+    return window.mergenListe ? window.mergenListe.onizleme(ham) : ham;
   }
 
   function eslesmeSayisi(metin, terim) {
@@ -261,7 +256,7 @@
             html += '<span class="chat-search-snippet-timestamp">' + escapeHtml(snippet.timestamp) + '</span> ';
           }
           var ham = String(snippet.snippet || '');
-          var sade = sadeMetin(ham);
+          var sade = snippet.kod_belirsiz ? ham : sadeMetin(ham);
           var hamSayi = eslesmeSayisi(ham, term);
           var sadeSayi = eslesmeSayisi(sade, term);
           html += highlightTerm(sadeSayi > 0 && sadeSayi === hamSayi ? sade : ham, term);

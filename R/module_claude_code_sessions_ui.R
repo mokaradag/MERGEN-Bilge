@@ -217,9 +217,9 @@ ccs_session_row <- function(row, ns, resumable = NULL) {
 
   cli_id <- as.character(row$ClaudeCliSessionID %||% "")[1]
   devam_edilebilir <- if (!is.null(resumable)) {
-    isTRUE(resumable) && !silinmis
+    isTRUE(resumable) && !silinmis && !is.na(cli_id) && nzchar(trimws(cli_id))
   } else {
-    !is.na(cli_id) && nzchar(cli_id) && !silinmis
+    !is.na(cli_id) && nzchar(trimws(cli_id)) && !silinmis
   }
 
   rozet <- ccs_status_badge_info(row$Status, devam_edilebilir, silinmis)
@@ -509,7 +509,9 @@ ccs_session_detail_content <- function(record, resume_ok = FALSE, project_ok = F
       div(
         class = "ccs-detail-note ccs-note-warn",
         icon("circle-info"),
-        tags$span(if (isTRUE(project_ok)) {
+        tags$span(if (isTRUE(as.logical(oturum$IsDeleted))) {
+          "Bu oturum arşivde. Yalnızca geçmiş görüntülenebilir."
+        } else if (isTRUE(project_ok)) {
           "Geçmiş yüklenir. Takip soruları yeni bir CLI oturumu başlatır."
         } else {
           "Proje dizini doğrulanamadı. Yalnızca geçmiş görüntülenebilir."

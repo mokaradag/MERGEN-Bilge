@@ -99,7 +99,17 @@
 /* --- Karşılama (Ana Söyleşi "Sade" düzeni) ---
    Yedigen konturu çalışma alanının sağ üst köşesine sabitlenir; karşılama
    kutusu konumlandırılmaz ki kontur kaydırmayla oynamasın. */
-.cc-welcome-screen { display: none; }
+.cc-welcome-screen:not(.cc-welcome-active) > .cc-welcome-motif,
+.cc-welcome-screen:not(.cc-welcome-active) .cc-welcome-inner > :not(details) { display: none; }
+
+.cc-welcome-screen:not(.cc-welcome-active) .cc-welcome-inner {
+  margin: 0 auto 16px;
+  padding-top: 0;
+  animation: none;
+}
+
+.cc-welcome-screen:not(.cc-welcome-active) .cc-welcome-label { margin-top: 0; }
+summary.cc-welcome-label { cursor: pointer; }
 
 .cc-welcome-screen.cc-welcome-active {
   display: flex;

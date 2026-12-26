@@ -269,7 +269,8 @@ claudeCodeUI <- function(id) {
                   "Proje klasörünüzdeki dosyalarla çalışan yapay zekâ ajanı. ",
                   "Çıktılar klasörünüzdeki output/ alanına yazılır."
                 ),
-                tags$h3(class = "cc-welcome-label", "Hazır senaryolar"),
+                tags$details(open = NA,
+                  tags$summary(class = "cc-welcome-label", "Hazır senaryolar"),
                 div(
                   class = "cc-scenario-list",
                   lapply(claude_code_scenarios, function(senaryo) {
@@ -286,7 +287,7 @@ claudeCodeUI <- function(id) {
                       class = "cc-scenario-btn"
                     )
                   })
-                )
+                ))
               )
             ),
             div(

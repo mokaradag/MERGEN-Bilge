@@ -442,7 +442,9 @@ cc_prepare_run_workspace <- function(request) {
       user_id = request$user_id,
       request_id = request$request_id,
       explicit_files = request$explicit_files,
-      support_base_dir = if (is.list(layout)) layout$document_support else NULL,
+      # Doğrudan projede de belgeler CLI bitene kadar aynı kira altında kalır.
+      support_base_dir = if (is.list(layout)) layout$document_support else if (nzchar(runtime_lease))
+        file.path(dirname(dirname(runtime_lease)), "document_support") else NULL,
       limits = limits
     ),
     error = function(e) {
@@ -503,7 +505,7 @@ cc_prepare_run_workspace <- function(request) {
                  .cc_scan_key(.cc_scan_norm(runtime_workdir))))) {
     stop("Hazırlanan çalışma alanı kirayla eşleşmiyor.", call. = FALSE)
   }
-  if (!mirrored && nzchar(runtime_lease)) {
+  if (!mirrored && nzchar(runtime_lease) && !isTRUE(dokuman_baglami$text_sidecars_ready)) {
     unlink(runtime_lease, force = TRUE)
     if (yeni) cc_discard_unadopted_runtime(dirname(dirname(runtime_lease)), request$request_id)
     runtime_lease <- ""

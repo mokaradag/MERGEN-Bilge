@@ -100,28 +100,33 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
 # Yolları SQL karşılaştırmaz. Sahipliği doğrulanmış kayıt kimlikleri tek
 # parametrede taşınır; küçük kümelerde de parametre sayısı sabittir.
 .cc_db_sessions_resumable_clause <- function(eligible_session_ids = NULL, sqlite_yolu = FALSE) {
-  cli <- "s.ClaudeCliSessionID IS NOT NULL AND s.ClaudeCliSessionID <> ''"
+  cli <- "s.ClaudeCliSessionID IS NOT NULL AND LTRIM(RTRIM(s.ClaudeCliSessionID)) <> ''"
   if (is.null(eligible_session_ids)) return(list(sql = cli, params = list()))
   ids <- unique(as.character(eligible_session_ids))
   if (!length(ids)) return(list(sql = "1 = 0", params = list()))
   stopifnot(!anyNA(ids), all(grepl("^[1-9][0-9]*$", ids)))
-  kaynak <- if (sqlite_yolu) "SELECT value FROM json_each(?)" else
-    "SELECT id FROM OPENJSON(CAST(? AS nvarchar(max))) WITH (id bigint '$')"
-  list(sql = paste0(cli, " AND s.ClaudeSessionRecordID IN (", kaynak, ")"),
-       params = list(as.character(jsonlite::toJSON(ids))))
+  # SQL Server 120 düzeyinde de çalışan, yalnız ondalık kimlik içeren tek parametre.
+  if (sqlite_yolu) {
+    kaynak <- "SELECT value FROM json_each(?)"
+    veri <- as.character(jsonlite::toJSON(ids))
+  } else {
+    kaynak <- paste("SELECT n.i.value('(text())[1]', 'bigint')",
+      "FROM (SELECT CAST(CAST(? AS nvarchar(max)) AS xml) AS belge) x",
+      "CROSS APPLY x.belge.nodes('/r/i') AS n(i)")
+    veri <- paste0("<r>", paste0("<i>", ids, "</i>", collapse = ""), "</r>")
+  }
+  list(sql = paste0(cli, " AND s.ClaudeSessionRecordID IN (", kaynak, ")"), params = list(veri))
 }
 
-# CLI adayları ve yeni komut için ağ projesi doğrulanacak kayıtlar seçilir.
-.cc_db_session_candidates_query <- function(uid, query, model) {
+# Sayaç için yalnız aramayla eşleşen, arşiv dışındaki CLI adaylarını oku.
+.cc_db_session_candidates_query <- function(uid, query, model, sabitle = FALSE) {
   arama <- .cc_db_sessions_search_where(query, model)
-  kaynak <- "COALESCE(NULLIF(s.SourceWorkdir, ''), s.Workdir)"
-  ag <- if (.Platform$OS.type == "windows") c("LIKE '/%'", "LIKE '\\%'") else c("LIKE '//%'", "LIKE '\\\\%'")
-  aday <- paste("(", .cc_db_sessions_resumable_clause()$sql,
-                "OR", kaynak, ag[1], "OR", kaynak, ag[2], ")")
-  kosul <- c("s.UserID = ?", "s.IsDeleted = 0", aday, arama$where)
+  kosul <- c("s.UserID = ?", "s.IsDeleted = 0", .cc_db_sessions_resumable_clause()$sql, arama$where)
   list(sql = paste(
-    "SELECT s.ClaudeSessionRecordID, s.SourceWorkdir, s.Workdir, s.RuntimeWorkdir",
-    "FROM MB_ClaudeCode_Sessions s WHERE", paste(kosul, collapse = " AND ")
+    "SELECT CAST(s.ClaudeSessionRecordID AS varchar(20)) AS ClaudeSessionRecordID,",
+    "s.ClaudeCliSessionID, s.SourceWorkdir, s.Workdir, s.RuntimeWorkdir",
+    "FROM MB_ClaudeCode_Sessions s", if (sabitle) "WITH (REPEATABLEREAD)" else "",
+    "WHERE", paste(kosul, collapse = " AND "), "ORDER BY s.ClaudeSessionRecordID"
   ), params = c(list(uid), arama$params))
 }
 
@@ -242,6 +247,12 @@ cc_db_truncate_raw_stream <- function(raw_text, max_chars = NULL) {
                 "SUM(CASE WHEN s.IsDeleted = 0 AND s.Status = 'failed' THEN 1 ELSE 0 END) OVER () AS Basarisiz,",
                 "SUM(CASE WHEN s.IsDeleted = 1 THEN 1 ELSE 0 END) OVER () AS Arsiv,")
     order_by <- paste("Eslesme DESC,", order_by)
+  }
+  if (!with_counts && !is.null(eligible_session_ids)) {
+    # Sayım hatasında da aynı arşiv ve CLI koşulları geçerli.
+    devam <- .cc_db_sessions_resumable_clause(eligible_session_ids, sqlite_yolu)
+    ek <- paste("CASE WHEN s.IsDeleted = 0 AND (", devam$sql, ") THEN 1 ELSE 0 END AS Devam,")
+    params <- c(devam$params, params)
   }
   limit_sql <- if (isTRUE(sqlite_yolu)) {
     "LIMIT ?"

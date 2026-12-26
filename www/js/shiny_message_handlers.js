@@ -257,7 +257,7 @@ $(document).ready(function() {
 		container.className = 'followup-suggestions-box';
 		container.setAttribute('data-has-items', 'true');
 
-		aiMessage.appendChild(container);
+		aiMessage.insertBefore(container, aiMessage.querySelector(':scope > .message-actions'));
 	  }
 
 	  container.innerHTML = '';

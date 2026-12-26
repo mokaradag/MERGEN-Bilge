@@ -251,6 +251,17 @@ window.writeTextToClipboard = function(text) {
 window.extractMessageTextFromNode = function(node) {
   if (!node) return '';
 
+  // Yalnız görünür kod içeren, kaynak/bağlantı ve gizli bölüm taşımayan
+  // tamamlanmış mesajın özgün metnini kullan.
+  const blok = node.querySelector?.('pre');
+  if (blok && node.dataset?.streaming !== 'true' &&
+      !node.querySelector('a, img, [hidden], .reasoning-block, .reasoning-panel-wrapper, .rp-live')) {
+    const ham = window.decodeCopyBase64(node.getAttribute?.('data-copy-b64'));
+    const kod = /^(`{3,}|~{3,})[\w.+-]*\r?\n([\s\S]*?)\r?\n\1\s*$/.exec(ham);
+    if (kod && kod[2].replace(/\r\n/g, '\n') === blok.textContent.replace(/\n$/, '') &&
+        !/session\/[^/]+\/dataobj\/|https?:|data:|javascript:/i.test(ham)) return ham;
+  }
+
   var clone = node.cloneNode(true);
 
   clone.querySelectorAll(
@@ -309,7 +320,8 @@ window.extractMessageTextFromNode = function(node) {
     if (!adres || ozelGorsel.test(adres) || /[\r\n]/.test(adres)) return;
     var httpMi = /^https?:\/\//i.test(adres) && !!el.hostname;
     var mailtoMi = /^mailto:[^\s]+$/i.test(adres);
-    var goreliMi = /^(\/|\.\.?\/|#)/.test(adres) && !/^\/\//.test(adres) && !/^[a-z][a-z0-9+.-]*:/i.test(adres);
+    var goreliMi = !/^[a-z][a-z0-9+.-]*:|^\/\/|[\\\x00-\x1f]/i.test(adres) &&
+      /^(?:[/?#.]|[^:/?#\s]+(?:[/?#]|$))/.test(adres);
     if (!httpMi && !mailtoMi && !goreliMi) return;
     var etiket = el.textContent.trim();
     if (etiket === adres || (mailtoMi && etiket.toLowerCase() === adres.slice(7).toLowerCase())) return;
@@ -328,6 +340,9 @@ window.extractMessageTextFromNode = function(node) {
     }
     var girinti = '  '.repeat(derinlik);
     var satirlar = Array.from(liste.children).filter(function(el) { return el.tagName === 'LI'; });
+    satirlar.forEach(function(satir) {
+      while (satir.firstChild?.nodeType === 3 && !satir.firstChild.data.trim()) satir.firstChild.remove();
+    });
     if (liste.tagName === 'OL') {
       var sira = liste.reversed && !liste.hasAttribute('start') ? satirlar.length : liste.start;
       satirlar.forEach(function(satir) {
@@ -337,9 +352,7 @@ window.extractMessageTextFromNode = function(node) {
       });
     } else {
       satirlar.forEach(function(satir) {
-        var ilkMetin = (satir.textContent || '').trimStart();
-        var gorevMi = ilkMetin.startsWith('[x] ') || ilkMetin.startsWith('[ ] ');
-        satir.prepend(gorevMi ? girinti : girinti + '- ');
+        satir.prepend(girinti + '- ');
       });
     }
     if (liste.parentElement && liste.parentElement.closest('li')) liste.prepend('\n');
@@ -347,9 +360,15 @@ window.extractMessageTextFromNode = function(node) {
   clone.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6').forEach(function(el) {
     el.appendChild(document.createTextNode('\n'));
   });
+  clone.querySelectorAll('blockquote pre').forEach(function(kod) {
+    kod.before('\n');
+    kod.after('\n');
+  });
   clone.querySelectorAll('table').forEach(function(table) {
     table.textContent = Array.from(table.rows, function(row) {
-      return Array.from(row.cells, function(cell) { return cell.textContent.trim(); }).join('\t');
+      return Array.from(row.cells, function(cell) { const metin = cell.textContent.trim();
+        return /[\t\r\n"]/.test(metin) ? '"' + metin.replace(/"/g, '""') + '"' : metin;
+       }).join('\t');
     }).join('\n') + '\n';
   });
   Array.from(clone.querySelectorAll('blockquote')).reverse().forEach(function(alinti) {
@@ -371,8 +390,7 @@ window.extractMessageTextFromNode = function(node) {
   var son = parcalar.length - 1;
   parcalar[son] = parcalar[son].replace(/[ \n]+$/, '');
   return parcalar.map(function(metin, i) {
-    metin = metin.replace(/\r\n/g, '\n');
-    return i % 2 ? metin : metin.replace(/\n{3,}/g, '\n\n');
+    return i % 2 ? metin : metin.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n');
   }).join('');
 };
 

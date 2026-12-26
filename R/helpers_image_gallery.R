@@ -51,6 +51,7 @@ scan_user_images <- function(user_id) {
 
   records <- lapply(image_files, function(fp) {
     fi <- file.info(fp)
+    if (is.na(fi$mtime) || !isFALSE(fi$isdir)) return(NULL)
     fname <- basename(fp)
 
     # Dosya yolundan chat_id çıkar: base_dir/chat_id/dosya.png
@@ -89,6 +90,7 @@ scan_user_images <- function(user_id) {
   })
 
   result <- do.call(rbind, records)
+  if (is.null(result)) return(empty_df)
   result <- result[order(result$created_at, decreasing = TRUE), , drop = FALSE]
   rownames(result) <- NULL
   eksik <- c(description = isTRUE(attr(descriptions_map, "okuma_hatasi")),

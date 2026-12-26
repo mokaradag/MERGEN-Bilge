@@ -45,6 +45,18 @@ window.STT_Client = (function() {
     let restartTimer = null;
 
     let lifecycleToken = 0;
+
+    function microphoneOff() {
+        if (!barsElement) return;
+        const modal = barsElement.closest('.modal');
+        const status = modal?.querySelector('.stt-status');
+        if (status) {
+            status.textContent = 'Mikrofon kapalı';
+            status.classList.remove('recording');
+        }
+        const button = modal?.querySelector('.btn-stt-record');
+        if (button) button.disabled = true;
+    }
 	
     let modalCleanupElement = null;
 
@@ -147,6 +159,11 @@ window.STT_Client = (function() {
                 }
 
                 stream = audioStream;
+                stream.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
+                    if (token === lifecycleToken) stopAndCleanup(nsPrefix);
+                }, { once: true }));
+                const status = barsElement.closest('.modal')?.querySelector('.stt-status');
+                if (status) status.textContent = 'Dinleniyor';
                 startVisualizer(stream);
                 
                 isRecordingActive = true;
@@ -163,9 +180,7 @@ window.STT_Client = (function() {
                 if (token !== lifecycleToken) return;
 
                 console.warn("[STT] Mikrofon erişimi başlatılamadı:", err);
-                isRecordingActive = false;
-                currentMode = MODES.IDLE;
-                restoreMusicAfterSTT();
+                stopAndCleanup(nsPrefix);
                 alert("Mikrofona erişilemedi. Lütfen tarayıcı izinlerini kontrol edin.");
             });
     }
@@ -257,24 +272,34 @@ window.STT_Client = (function() {
             if (event.data.size > 0) audioChunks.push(event.data);
         });
 
-        kayit.addEventListener('stop', () => {
-            if (beklemeJetonu !== lifecycleToken) return;
-            if (kayit.maxRMS >= SILENCE_THRESHOLD && audioChunks.length > 0) {
-                const blob = new Blob(audioChunks, { type: 'audio/webm' });
-                if (blob.size > 0) {
-                    sendChunkToShiny(blob, nsPrefix, beklemeJetonu);
-                }
-            }
-            if (isRecordingActive && kayit === mediaRecorder) {
-                if (restartTimer) clearTimeout(restartTimer);
+        // Kayıtçı, son okuma bitene kadar bu döngünün tek sahibidir.
+        function tamamla(veri) {
+            if (beklemeJetonu !== lifecycleToken || kayit !== mediaRecorder) return;
+            mediaRecorder = null;
+            if (veri) Shiny.setInputValue(nsPrefix + "-audio_chunk",
+                kayit.onay == null ? veri : { token: kayit.onay, veri }, { priority: "event" });
+            if (kayit.onay != null || veri === false) {
+                stopAndCleanup(nsPrefix);
+                if (!veri && kayit.onay != null) Shiny.setInputValue(nsPrefix + "-audio_final",
+                    { token: kayit.onay, ok: veri !== false }, { priority: "event" });
+            } else if (isRecordingActive) {
                 restartTimer = setTimeout(() => {
                     restartTimer = null;
-                    if (!isRecordingActive || beklemeJetonu !== lifecycleToken || kayit !== mediaRecorder || !stream) return;
+                    if (!isRecordingActive || beklemeJetonu !== lifecycleToken || mediaRecorder || !stream) return;
                     startRecordingLoop(stream, nsPrefix);
                 }, 50);
             }
+        }
+        kayit.addEventListener('error', () => tamamla(false));
+        kayit.addEventListener('stop', () => {
+            if (beklemeJetonu !== lifecycleToken || kayit !== mediaRecorder || kayit.okunuyor) return;
+            kayit.okunuyor = true;
+            if (kayit.maxRMS < SILENCE_THRESHOLD) return tamamla(null);
+            if (!audioChunks.length) return tamamla(false);
+            const reader = new FileReader();
+            reader.onloadend = () => tamamla(reader.result?.split(',')[1] || false);
+            reader.readAsDataURL(new Blob(audioChunks, { type: 'audio/webm' }));
         });
-
         mediaRecorder.start();
 
         chunkTimer = setTimeout(() => {
@@ -284,16 +309,22 @@ window.STT_Client = (function() {
         }, CHUNK_INTERVAL_MS);
     }
     
-    function sendChunkToShiny(blob, nsPrefix, jeton) {
-        const reader = new FileReader();
-        reader.readAsDataURL(blob);
-        reader.onloadend = function() {
-            if (jeton !== lifecycleToken) return;
-            const base64data = reader.result.split(',')[1];
-            Shiny.setInputValue(nsPrefix + "-audio_chunk", base64data, { priority: "event" });
-        };
+    function finalize(nsPrefix, token) {
+        if (!stream) {
+            stopAndCleanup(nsPrefix);
+            Shiny.setInputValue(nsPrefix + "-audio_final", { token, ok: false }, { priority: "event" });
+            return;
+        }
+        if (mediaRecorder) mediaRecorder.onay = token;
+        stopRecording(nsPrefix);
+        microphoneOff();
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        if (!mediaRecorder) {
+            stopAndCleanup(nsPrefix);
+            Shiny.setInputValue(nsPrefix + "-audio_final", { token, ok: true }, { priority: "event" });
+        }
     }
-    
+
     function stopRecording(nsPrefix) {
         isRecordingActive = false;
         currentMode = MODES.IDLE;
@@ -311,14 +342,16 @@ window.STT_Client = (function() {
     }
     
     function startRecording(nsPrefix) {
-        if (!isRecordingActive && stream) {
+        if (!stream) return microphoneOff();
+        if (!isRecordingActive && stream && mediaRecorder?.onay == null) {
             isRecordingActive = true;
             currentMode = MODES.LISTENING;
-            startRecordingLoop(stream, nsPrefix);
+            if (!mediaRecorder) startRecordingLoop(stream, nsPrefix);
         }
     }
     
 		function stopAndCleanup(nsPrefix) {
+            microphoneOff();
 			unbindModalHiddenCleanup();
 
 			lifecycleToken++;
@@ -353,6 +386,7 @@ window.STT_Client = (function() {
     
     return {
         init: init,
+        finalize: finalize,
         startRecording: startRecording,
         stopRecording: stopRecording,
         stopAndCleanup: stopAndCleanup

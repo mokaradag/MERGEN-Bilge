@@ -276,3 +276,23 @@ test_that("kilit yardımcıları yüklenmemiş işçi ortak çalışma alanını
   expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
   expect_true(dir.exists(kok))
 })
+
+test_that("doğrudan projenin belge desteği tüketici bırakana kadar korunur", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "alan"))
+  istek <- env$cc_build_run_prepare_request("oku", withr::local_tempdir(), 7L, "belge")
+  env$prepare_claude_runtime_workdir <- function(workdir, ...) list(mirrored = FALSE, runtime_workdir = workdir)
+  env$prepare_claude_code_document_context <- function(support_base_dir, ...) {
+    hedef <- file.path(support_base_dir, "belge")
+    dir.create(hedef, recursive = TRUE)
+    writeLines("içerik", file.path(hedef, "metin.txt"))
+    list(text_sidecars_ready = TRUE, effective_workdir = hedef, support_dir = hedef)
+  }
+  env$cc_snapshot_run_output_area <- function(...) character()
+  sonuc <- env$cc_prepare_run_workspace(istek)
+  expect_true(file.exists(sonuc$runtime_lease))
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 0L)
+  expect_true(file.exists(file.path(sonuc$effective_workdir, "metin.txt")))
+  env$cc_release_runtime_lease(sonuc$runtime_lease)
+  expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, 0), 1L)
+})

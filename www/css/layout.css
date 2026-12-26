@@ -362,7 +362,11 @@ body {
 .main-header .mb-topbar-tool-menu > li > a:focus-visible {
   color: var(--color-text);
   background: var(--color-hover);
-  outline: none;
+}
+
+.main-header .mb-topbar-tool-menu > li > a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 
 .main-header .mb-topbar-tool-menu > li > a[aria-current="page"] {

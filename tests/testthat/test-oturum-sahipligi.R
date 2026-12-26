@@ -22,9 +22,10 @@ test_that("salt okunur oturum sayaç sorgusu HOLDLOCK kullanmaz ve devam filtres
     eligible_session_ids = seq_len(3000L)
   )
   expect_false(grepl("HOLDLOCK", sorgu$sql, ignore.case = TRUE))
-  expect_true(grepl("OPENJSON", sorgu$sql, fixed = TRUE))
+  expect_false(grepl("OPENJSON", sorgu$sql, fixed = TRUE))
+  expect_true(grepl("CROSS APPLY", sorgu$sql, fixed = TRUE))
   expect_length(sorgu$params, 2L)
-  expect_identical(jsonlite::fromJSON(sorgu$params[[1]]), as.character(seq_len(3000L)))
+  expect_identical(xml2::xml_text(xml2::xml_children(xml2::read_xml(sorgu$params[[1]]))), as.character(seq_len(3000L)))
 
   bos <- env$.cc_db_sessions_count_query(
     user_id = 7L,
@@ -64,7 +65,7 @@ test_that("oturum devam edilebilirliği başka sürece ait runtime ve arşivli k
   satir_arsiv <- list(IsDeleted = 1L, ClaudeCliSessionID = "cli-3", SourceWorkdir = proje, Workdir = proje, RuntimeWorkdir = gecerli_rt)
   satir_eksik <- list(IsDeleted = 0L, ClaudeCliSessionID = "cli-4", SourceWorkdir = file.path(proje, "yok"), Workdir = "", RuntimeWorkdir = gecerli_rt)
 
-  expect_true(env$cc_session_row_resumable(satir_aktif, user_id = 11L))
+  expect_true(env$cc_session_row_resumable(satir_aktif, user_id = 11L, dir_exists_fn = dir.exists))
   expect_false(env$cc_session_row_resumable(satir_yabanci, user_id = 11L))
   expect_false(env$cc_session_row_resumable(satir_arsiv, user_id = 11L))
   expect_false(env$cc_session_row_resumable(satir_eksik, user_id = 11L))
@@ -125,11 +126,11 @@ test_that("ana döngüde yalnız küçük yerel proje kümesi tek çağrıyla do
     okunan[[length(okunan) + 1L]] <<- yollar
     yollar == "C:/İşler"
   }
-  aday <- data.frame(ClaudeSessionRecordID = 1:3000, RuntimeWorkdir = "",
+  aday <- data.frame(ClaudeSessionRecordID = 1:3000, ClaudeCliSessionID = "abc", RuntimeWorkdir = "",
                      SourceWorkdir = NA_character_, Workdir = "C:/İşler")
   aday$SourceWorkdir[1] <- "C:/Silinen"
   sonuc <- ortam$cc_session_eligible_ids(aday, 7L, NULL)
-  expect_identical(sonuc$ids, 2:3000)
+  if (.Platform$OS.type == "windows") expect_null(sonuc) else expect_identical(sonuc$ids, 2:3000)
   for (yol in c("//paylasim/alan", "\\\\paylasim\\alan", "C:/Üçüncü")) {
     aday$SourceWorkdir[1:2] <- c("C:/Silinen", yol)
     expect_null(ortam$cc_session_eligible_ids(aday, 7L, NULL))
@@ -139,5 +140,32 @@ test_that("ana döngüde yalnız küçük yerel proje kümesi tek çağrıyla do
   aday$SourceWorkdir <- ""
   aday$RuntimeWorkdir[1] <- "C:/alan"
   expect_null(ortam$cc_session_eligible_ids(aday, 7L, NULL))
-  expect_identical(okunan, list(c("C:/Silinen", "C:/İşler")))
+  if (.Platform$OS.type == "windows") expect_length(okunan, 0L) else
+    expect_identical(okunan, list(c("C:/Silinen", "C:/İşler")))
+  ortam$.Platform <- list(OS.type = "windows")
+  aday$RuntimeWorkdir <- ""
+  aday$SourceWorkdir <- "Z:/Paylaşım"
+  ortam$dir.exists <- function(...) stop("Ana döngüde ağ erişimi")
+  expect_null(ortam$cc_session_eligible_ids(aday, 7L, NULL))
+})
+
+test_that("filtre değişince ayrıntı yalnız doğrulanan kaydın aynı sürümünü sürdürebilir", {
+  ortam <- new.env(parent = globalenv())
+  ortam$`%||%` <- function(a, b) if (is.null(a)) b else a
+  sys.source(file.path(.repo_koku(), "R", "helpers_claude_code_session_persistence.R"), envir = ortam)
+  kayit <- list(ClaudeSessionRecordID = "9007199254740993", ClaudeCliSessionID = "abc",
+                SourceWorkdir = "Z:/İş", RuntimeWorkdir = "", IsDeleted = 0L)
+  kanit <- data.frame(kayit, kaynak = kayit$SourceWorkdir)
+  dene <- function(satir, ag = kanit) ortam$cc_session_hydration_plan(
+    list(session = satir), user_id = 7L, verified_network = ag,
+    dir_exists_fn = function(...) stop("Ana döngüde ağ erişimi"))$resume$ok
+  expect_true(dene(kayit))
+  expect_false(dene(kayit, data.frame()))
+  for (alan in c("ClaudeCliSessionID", "SourceWorkdir", "RuntimeWorkdir", "ClaudeSessionRecordID")) {
+    yeni <- kayit
+    yeni[[alan]] <- "değişti"
+    expect_false(dene(yeni))
+  }
+  kayit$IsDeleted <- 1L
+  expect_false(dene(kayit))
 })

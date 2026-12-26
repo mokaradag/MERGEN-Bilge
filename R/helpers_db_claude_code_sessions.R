@@ -461,10 +461,10 @@ cc_db_save_run <- function(session_record_id,
 }
 
 # İşçiye yalnız kullanıcının süzülmüş aday dizinlerini gönder.
-.cc_db_session_candidates <- function(conn, user_id, query, model) {
+.cc_db_session_candidates <- function(conn, user_id, query, model, sabitle = FALSE) {
   uid <- mergen_canonical_user_id(user_id)
   if (!uid) stop("Geçersiz oturum sahibi.")
-  plan <- .cc_db_session_candidates_query(uid, query, model)
+  plan <- .cc_db_session_candidates_query(uid, query, model, sabitle && !.cc_db_sessions_is_sqlite(conn))
   DBI::dbGetQuery(conn, plan$sql, params = normalize_db_params(plan$params))
 }
 

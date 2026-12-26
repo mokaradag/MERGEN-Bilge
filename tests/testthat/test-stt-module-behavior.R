@@ -417,8 +417,17 @@ test_that("Onayla sonrası kayıtçının gönderdiği TEK final parça beklenip
       expect_true(isolate(rv$expect_final_chunk))
       expect_identical(session$returned$final_text(), "")
 
-      # Kayıtçının final parçası (Onayla sonrası) gelir.
-      session$setInputs(audio_chunk = "ZHVtbXk=")
+      # Yoldaki önceki parça onayı bitirmemeli.
+      session$setInputs(audio_chunk = "YQ==")
+      resolve_fn("ara")
+      for (i in seq_len(50)) later::run_now(timeout = 0)
+      session$flushReact()
+      expect_identical(session$returned$final_text(), "")
+      session$setInputs(audio_chunk = list(token = "eski", veri = "Yg=="))
+      expect_identical(isolate(rv$pending_stt_chunks), 0L)
+      son <- list(token = rv$onay, veri = "ZHVtbXk=")
+      session$setInputs(audio_chunk = son)
+      session$setInputs(audio_chunk = son)
       expect_identical(isolate(rv$pending_stt_chunks), 1L)
 
       # Final parça çözülür; artık bekleyen kalmadığı için tamamlanmalı.
@@ -429,7 +438,7 @@ test_that("Onayla sonrası kayıtçının gönderdiği TEK final parça beklenip
       }
       session$flushReact()
 
-      expect_identical(session$returned$final_text(), "önceki metin son parça")
+      expect_identical(session$returned$final_text(), "önceki metin ara son parça")
     }
   )
 })
@@ -1046,7 +1055,7 @@ test_that("kimlik değişiminden sonra kuyruktaki eski onay yeni kimlikle yayın
     .stt_env$sttServer,
     args = list(id = "stt", parent_session = ebeveyn, settings = .stt_settings()),
     {
-      testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(ms, expr) expr,
+      testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(ms, expr) NULL,
                                       .package = "shinyjs")
       testthat::local_mocked_bindings(showModal = function(...) NULL, removeModal = function(...) NULL,
                                       showNotification = function(...) NULL, .package = "shiny")
@@ -1054,6 +1063,7 @@ test_that("kimlik değişiminden sonra kuyruktaki eski onay yeni kimlikle yayın
       session$returned$start_session()
       session$setInputs(transcribed_text = "merhaba")
       session$setInputs(accept_btn = 1)
+      session$setInputs(audio_final = list(token = rv$onay, ok = TRUE))
       expect_identical(session$returned$final_text(), "merhaba")
 
       jeton <- session$returned$oturum_jetonu()
@@ -1065,6 +1075,7 @@ test_that("kimlik değişiminden sonra kuyruktaki eski onay yeni kimlikle yayın
       expect_identical(session$returned$oturum_jetonu(), jeton)
       session$setInputs(transcribed_text = "merhaba")
       session$setInputs(accept_btn = 4)
+      session$setInputs(audio_final = list(token = rv$onay, ok = TRUE))
       expect_identical(session$returned$final_text(), "merhaba")
 
       # A modalı yeniden açar, metin yazar; onay işlenmeden kimlik B'ye geçer.
@@ -1083,6 +1094,7 @@ test_that("kimlik değişiminden sonra kuyruktaki eski onay yeni kimlikle yayın
       session$returned$start_session()
       session$setInputs(transcribed_text = "merhaba")
       session$setInputs(accept_btn = 3)
+      session$setInputs(audio_final = list(token = rv$onay, ok = TRUE))
       expect_identical(session$returned$final_text(), "merhaba")
     }
   )
@@ -1323,4 +1335,33 @@ test_that("kilitten sonra gelen geç 'Devam Et' kayıt kabulünü yeni açılı�
       expect_identical(sayac$n, 1L)
     }
   )
+})
+
+test_that("ses onayı zaman aşımında veya eski bitiş bildirimiyle metin yayımlamaz", {
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    kayit <- new.env()
+    testthat::local_mocked_bindings(runjs = function(...) NULL, delay = .stt_gecikme_biriktir(kayit),
+                                    .package = "shinyjs")
+    testthat::local_mocked_bindings(showNotification = function(...) NULL, .package = "shiny")
+    rv$is_recording <- TRUE
+    session$setInputs(transcribed_text = "yarım")
+    session$setInputs(accept_btn = 1L)
+    session$setInputs(audio_final = list(token = "eski", ok = TRUE))
+    expect_true(rv$accept_after_pending)
+    for (geri in kayit$fns) geri()
+    expect_false(rv$accept_after_pending)
+    expect_identical(session$returned$final_text(), "")
+    expect_identical(rv$transcription_history, "yarım")
+    .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
+    .stt_askida_gonderim()
+    .stt_env$tracked_future_promise <- function(...) promises::promise_resolve("")
+    rv$is_recording <- TRUE
+    session$setInputs(accept_btn = 2L)
+    session$setInputs(audio_chunk = list(token = rv$onay, veri = "YQ=="))
+    for (i in 1:20) later::run_now(timeout = 0)
+    expect_false(rv$accept_after_pending)
+    expect_identical(session$returned$final_text(), "")
+    expect_identical(rv$transcription_history, "yarım")
+  })
 })

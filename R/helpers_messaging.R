@@ -188,7 +188,8 @@ process_message_content <- function(content, type = "user") {
   }
   # --------------------------
 
-  content <- gsub("\\\\n", "\n", content)
+  # Kod içindeki kaçış dizileri satır sonu değildir.
+  if (!grepl("[`]|~~~", content)) content <- gsub("\\\\n", "\n", content)
   content <- trimws(content)
 
   # Yapay zekâ mesajının SONUNDAKİ Kaynakça işaretleyici bloğu ("[KAYNAK n] ...")

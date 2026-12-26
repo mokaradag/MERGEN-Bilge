@@ -13,8 +13,10 @@ fm_sirali_dosyalar <- function(dat, secim, icerik = list()) {
     }, numeric(1))
     sira <- sira[order(bayt, decreasing = identical(secim, "buyuk"))]
   }
-  if (identical(secim, "az") || identical(secim, "za")) {
-    adlar <- stringi::stri_order(dat$Dosya_Adi[sira], locale = "tr", decreasing = identical(secim, "za"))
+  if (length(secim) && secim %in% c("az", "za", "tur_az", "tur_za")) {
+    alan <- dat$Dosya_Adi[sira]
+    if (startsWith(secim, "tur_")) alan <- toupper(tools::file_ext(alan))
+    adlar <- stringi::stri_order(alan, locale = "tr", decreasing = endsWith(secim, "za"))
     sira <- sira[adlar]
   }
   dat[sira, , drop = FALSE]

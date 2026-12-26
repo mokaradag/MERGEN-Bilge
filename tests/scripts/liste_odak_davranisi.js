@@ -20,6 +20,20 @@
     const pano = window.extractMessageTextFromNode(ornek);
     denetle(pano.startsWith('0. Sıfır\n5. Beş') && pano.includes('> Önceki metin\nYanıt'), pano);
     denetle(!pano.includes('dataobj') && pano.includes('Özel') && pano.includes('![Rapor \\] Q4](https://example.org/a%28b%29.png)'), pano);
+    ornek.innerHTML = '<ol><li>\n<p>İlk</p></li><li>\n<p>İkinci</p></li></ol><ul><li>[x] Hazır</li></ul>' +
+      '<blockquote><pre>oku()</pre><p>Açıklama</p></blockquote><a href="docs/kurulum.md">Belge</a>' +
+      '<a href="?sayfa=2">Devam</a><a href="javascript:yanlis">Yasak</a>' +
+      '<table><tr><td>12&#9;34</td><td>56</td></tr></table>';
+    const sonucMetni = window.extractMessageTextFromNode(ornek);
+    for (const beklenen of ['1. İlk', '2. İkinci', '- [x] Hazır', 'oku()\n> Açıklama',
+      '(docs/kurulum.md)', '(?sayfa=2)', '"12\t34"\t56']) denetle(sonucMetni.includes(beklenen), sonucMetni);
+    denetle(!sonucMetni.includes('javascript:'), 'Güvensiz adres kopyalandı.');
+    const kod = '```python\nprint("\\n")\n```';
+    ornek.innerHTML = '<pre>örnek</pre>';
+    ornek.dataset.copyB64 = btoa(kod);
+    denetle(!window.extractMessageTextFromNode(ornek).includes('print'), 'Görünmeyen kaynak kopyalandı.');
+    ornek.querySelector('pre').textContent = 'print("\\n")';
+    denetle(window.extractMessageTextFromNode(ornek) === kod, 'Özgün kod bozuldu.');
     const arac = id => {
       const blok = document.createElement('div');
       blok.className = 'cc-tool-block';

@@ -678,3 +678,19 @@ test_that("tamamlanan ve durdurulan sekmeleri arşivi dışarıda tutarak sayfad
     }
   })
 })
+
+test_that("sayaçsız kurtarma boş CLI ve arşivi reddeder, büyük kimlik işçiye metin gider", {
+  .ccs_with_test_db(function(conn) {
+    DBI::dbAppendTable(conn, "MB_ClaudeCode_Sessions",
+      data.frame(UserID = 7L, ClaudeCliSessionID = c(NA, "", "   ", "var", "var"),
+        IsDeleted = c(0L, 0L, 0L, 1L, 0L), CreatedAt = "2026-01-01"))
+    DBI::dbExecute(conn, "UPDATE MB_ClaudeCode_Sessions SET ClaudeSessionRecordID = 9007199254740993 WHERE ClaudeSessionRecordID = 5")
+    aday <- .cc_db_session_candidates(conn, 7L, NULL, NULL, TRUE)
+    expect_identical(aday$ClaudeSessionRecordID, "9007199254740993")
+    for (say in c(FALSE, TRUE)) {
+      sonuc <- cc_db_list_sessions(7L, include_deleted = TRUE, conn = conn,
+        with_counts = say, eligible_session_ids = c(as.character(1:4), aday$ClaudeSessionRecordID))
+      expect_equal(sonuc$Devam, c(1, 0, 0, 0, 0))
+    }
+  })
+})

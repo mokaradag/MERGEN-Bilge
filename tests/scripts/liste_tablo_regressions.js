@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 process.chdir(`${__dirname}/../..`);
 
-const SIMDI = new Date(2026, 11, 22, 15, 0, 0);
+const SIMDI = new Date('2026-12-22T15:00:00+03:00');
 class SabitTarih extends Date {
   constructor(...arg) {
     super(...(arg.length ? arg : [SIMDI.getTime()]));
@@ -60,3 +60,10 @@ assert.equal(boyut('0,17 KB'), '0,17 KB');
 assert.equal(onizleme('| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |'), 'A · B · 1 · 2 · 3 · 4');
 assert.equal(onizleme('Python: `a ** b ** c`'), 'Python: a ** b ** c');
 assert.equal(onizleme('Kod: `**x** | y || z`'), 'Kod: **x** | y || z');
+
+assert.equal(onizleme('``df$`Ad Soyad` ``'), 'df$`Ad Soyad` ');
+assert.equal(onizleme('``kapanmayan `kod'), '``kapanmayan `kod');
+assert.equal(onizleme('(**İş**):\n## Özet'), '(İş):\nÖzet');
+assert.equal(onizleme('... if __name__ == "__main__":'), '... if __name__ == "__main__":');
+assert.equal(onizleme('...iller:\n\n| İl | Nüfus |\n|---|---|\n| Ankara | 5,8 milyon |...'), '...iller:\n\nİl · Nüfus · Ankara · 5,8 milyon...');
+assert.equal(onizleme('...önce\n| A | B |\n|---|---|\n| 1 | 2 |\n\nAçıklama'), '...önce\nA · B · 1 · 2\n\nAçıklama');

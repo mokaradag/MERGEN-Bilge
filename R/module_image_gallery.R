@@ -414,7 +414,7 @@ imageGalleryServer <- function(id, current_user_id) {
       tagList(lapply(unique(imgs$month_key), function(ay) {
         sira <- which(imgs$month_key == ay)
         tagList(
-          mb_liste_grup_basligi(imgs$month_label[sira[1]], paste(sum(tum_aylar == ay), "görsel")),
+          mb_liste_grup_basligi(imgs$month_label[sira[1]], paste(sum(tum_aylar == ay, na.rm = TRUE), "görsel")),
           tags$ul(class = "gallery-grid", lapply(sira, function(i) gorsel_karosu(imgs[i, ])))
         )
       }))

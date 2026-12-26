@@ -202,34 +202,26 @@ cc_runtime_cleanup_lock_heartbeat <- function() {
 #' `metadata/` dizini ve aktif lease oluşturabiliyordu. Süren silme bu yeni
 #' girdileri de silip çalıştırmayı EKSİK bir çalışma alanıyla başlatıyordu.
 #' Sahiplik kaybedilirse yıkıcı işlem DURDURULUR ve `FALSE` döner.
-cc_runtime_unlink_stepwise <- function(dizin, derinlik = 3L) {
+cc_runtime_unlink_stepwise <- function(dizin, derinlik = 32L) {
   yol <- as.character(dizin %||% "")[1]
-  if (is.na(yol) || !nzchar(yol)) return(invisible(FALSE))
-  if (!isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
-  if (!dir.exists(yol)) return(invisible(!isTRUE(file.exists(yol))))
-
-  cocuklar <- tryCatch(
-    list.files(yol, full.names = TRUE, all.files = TRUE, no.. = TRUE,
-               include.dirs = TRUE),
-    error = function(e) character(0)
-  )
-
+  if (.Platform$OS.type == "windows" || is.na(yol) || !nzchar(yol) || derinlik < 1L ||
+      !isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
+  # Bağlantı veya belirsiz tür üzerinden alt yola inilmez. Derinlik sınırı
+  # dolduğunda kalan ağacı topluca silmek de güvenli değildir.
+  tur <- fs::file_info(yol, follow = FALSE, fail = FALSE)$type
+  if (is.na(tur) || tur != "directory") return(invisible(FALSE))
+  cocuklar <- list.files(yol, full.names = TRUE, all.files = TRUE, no.. = TRUE)
   for (cocuk in cocuklar) {
     if (!isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
-    # Derin alt ağaçlar bütçe kadar parçalanır; bütçe bitince tek `unlink`
-    # çağrısıyla silinir (o alt ağaç artık küçüktür).
-    if (derinlik > 1L && dir.exists(cocuk)) {
-      if (!isTRUE(cc_runtime_unlink_stepwise(cocuk, derinlik - 1L))) {
-        return(invisible(FALSE))
-      }
-      next
-    }
-    try(unlink(cocuk, recursive = TRUE, force = TRUE), silent = TRUE)
+    tur <- fs::file_info(cocuk, follow = FALSE, fail = FALSE)$type
+    if (is.na(tur)) return(invisible(FALSE))
+    if (tur == "directory") {
+      if (!isTRUE(cc_runtime_unlink_stepwise(cocuk, derinlik - 1L))) return(invisible(FALSE))
+    } else if (tur != "file" || unlink(cocuk, expand = FALSE) != 0L) return(invisible(FALSE))
   }
-
-  if (!isTRUE(cc_runtime_cleanup_lock_heartbeat())) return(invisible(FALSE))
-  try(unlink(yol, recursive = TRUE, force = TRUE), silent = TRUE)
-  invisible(!isTRUE(dir.exists(yol)))
+  if (!isTRUE(cc_runtime_cleanup_lock_heartbeat()) ||
+      length(list.files(yol, all.files = TRUE, no.. = TRUE))) return(invisible(FALSE))
+  invisible(isTRUE(file.remove(yol)))
 }
 
 #' Temizlik/lease kritik bölümünü TEK kilit altında çalıştır
@@ -281,6 +273,8 @@ cc_with_runtime_cleanup_lock <- function(runtime_dir, expr, fallback = NULL,
 #' @return Geri kazanılan çalışma alanı sayısı
 cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
                                              keep_paths = character(0)) {
+  # Windows bağlantı türlerinin tamamı taşınabilir lstat ile ayırt edilemez.
+  if (.Platform$OS.type == "windows") return(invisible(0L))
   kullanici_dizin <- cc_runtime_user_dir(user_id)
   if (!dir.exists(kullanici_dizin)) return(invisible(0L))
 
@@ -313,7 +307,7 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
   geri_kazanilan <- 0L
 
   for (aday in adaylar) {
-    if (identical(basename(aday), kilit_klasoru)) next
+    if (identical(basename(aday), kilit_klasoru) || !cc_runtime_handoff_eligible(aday, user_id)) next
     if (.cc_scan_key(.cc_scan_norm(aday)) %in% koru) next
 
     ok <- cc_with_runtime_cleanup_lock(aday, fallback = FALSE, {
@@ -325,7 +319,10 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
         error = function(e) character(0)
       )
 
-      if (!length(leases)) {
+      sahip <- suppressWarnings(tryCatch(readLines(cc_runtime_owner_file(aday), n = 1L, warn = FALSE), error = function(e) character()))
+      if (!length(leases) || length(sahip) != 1L || !nzchar(sahip) ||
+          !cc_runtime_request_lease(aday, sahip) %in% leases ||
+          any(fs::file_info(leases, follow = FALSE)$type != "file")) {
         FALSE
       } else {
         lease_mtime <- tryCatch(file.info(leases)$mtime, error = function(e) rep(NA, length(leases)))
@@ -347,7 +344,7 @@ cc_reclaim_orphaned_runtime_dirs <- function(user_id = NULL,
         } else {
           try(log_warn(paste(
             CLAUDE_CODE_LOG_PREFIX,
-            "Yetim runtime çalışma alanı geri kazanıldı:", basename(aday)
+            "Yetim runtime çalışma alanı temizliği başlıyor:", basename(aday)
           )), silent = TRUE)
           # ADIM ADIM SİLME: tek `unlink(recursive = TRUE)` çağrısı büyük/yavaş
           # bir çalışma alanında kilidi bayatlatabiliyor ve kilidi devralan yeni

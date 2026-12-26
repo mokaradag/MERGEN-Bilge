@@ -545,6 +545,32 @@ test_that("Oturumlar sunucu modülü stub DB ile liste ve sekme sayılarını re
       session$returned$refresh("test")
       session$flushReact()
       testthat::expect_identical(output$count_all, "1")
+      # İşçi beklerken önceki sekmenin satırı kalmaz. Eski işçinin yanıtı
+      # veya son işin kesilmesi yeni sayfanın geçmişini değiştiremez.
+      test_env$.cc_db_session_candidates <- function(...) data.frame(
+        ClaudeSessionRecordID = "1", SourceWorkdir = "//sunucu/dizin",
+        ClaudeCliSessionID = "cli-1", Workdir = "", RuntimeWorkdir = "")
+      test_env$cc_runtime_limit <- function(...) 5
+      test_env$cc_session_eligible_ids <- function(...) NULL
+      test_env$cc_db_list_sessions <- function(with_counts, ...) {
+        if (with_counts) stop("Eski sorgu tamamlanmamalı")
+        data.frame(ClaudeSessionRecordID = 9L, Devam = 0L, ModelUsed = "m1")
+      }
+      isler <- list()
+      test_env$tracked_future_promise <- function(...) promises::promise(function(resolve, reject) {
+        isler[[length(isler) + 1L]] <<- list(bitir = resolve, durdur = reject)
+      })
+      session$returned$refresh("test")
+      expect_identical(rv$sessions$ClaudeSessionRecordID, 9L)
+      session$returned$refresh("test")
+      isler[[1]]$bitir(list(ids = "1", ag = data.frame(ClaudeSessionRecordID = "1")))
+      for (i in 1:5) later::run_now(0)
+      expect_true(rv$checking)
+      isler[[2]]$durdur(simpleError("Süre aşıldı"))
+      for (i in 1:5) later::run_now(0)
+      expect_false(rv$checking)
+      expect_identical(rv$sessions$Devam, 0L)
+      expect_equal(nrow(rv$verified_network), 0L)
       test_env$kimlik <- list(ok = FALSE)
       session$returned$refresh("test")
       session$flushReact()

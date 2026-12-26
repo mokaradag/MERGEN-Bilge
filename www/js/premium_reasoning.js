@@ -554,18 +554,20 @@
   function fadeOutAndRemove(panel) {
     if (!panel || panel.classList.contains("rp-fading")) return;
     var baloncuk = panel.closest ? panel.closest(".ai-message, .message-bubble") : null;
-    if (panel.contains(document.activeElement)) {
-      var hedef = (baloncuk && baloncuk.querySelector(".message-actions button, .copy-btn")) ||
-        document.getElementById("user_input");
-      if (hedef && typeof hedef.focus === "function") hedef.focus();
+    function odagiTasi() {
+      if (!panel.contains(document.activeElement)) return;
+      const hedefler = Array.from(baloncuk?.querySelectorAll(".message-actions button, .copy-btn") || []);
+      hedefler.push(document.getElementById("user_input"));
+      for (const hedef of hedefler) {
+        if (!hedef || hedef.disabled || !hedef.getClientRects().length) continue;
+        hedef.focus();
+        if (document.activeElement === hedef) break;
+      }
     }
+    odagiTasi();
     panel.classList.add("rp-fading");
     setTimeout(function () {
-      if (panel.contains(document.activeElement)) {
-        var gecHedef = (baloncuk && baloncuk.querySelector(".message-actions button, .copy-btn")) ||
-          document.getElementById("user_input");
-        if (gecHedef && typeof gecHedef.focus === "function") gecHedef.focus();
-      }
+      odagiTasi();
       if (panel && panel.parentNode) {
         panel.parentNode.removeChild(panel);
       }

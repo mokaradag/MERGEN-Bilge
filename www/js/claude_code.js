@@ -139,7 +139,10 @@
     // Karşılama ekranını gizle ve animasyonu durdur
     if (data.welcomeId) {
       var welcome = document.getElementById(data.welcomeId);
-      if (welcome) welcome.classList.remove('cc-welcome-active');
+      if (welcome?.classList.contains('cc-welcome-active')) {
+        welcome.querySelector('details')?.removeAttribute('open');
+        welcome.classList.remove('cc-welcome-active');
+      }
     }
 
     var msgDiv = document.createElement('div');
@@ -309,6 +312,7 @@
       var welcome = document.getElementById(data.welcomeId);
       if (welcome) {
         welcome.classList.add('cc-welcome-active');
+        welcome.querySelector('details')?.setAttribute('open', '');
       }
     }
   });

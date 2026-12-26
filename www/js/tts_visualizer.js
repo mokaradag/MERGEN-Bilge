@@ -74,7 +74,9 @@ $(document).ready(function() {
     if (!el) return;
     if (!acik && !duraklatildi && el.contains(document.activeElement)) {
       var acikOda = el.closest && el.closest('.oo-oda-acik');
-      var hedef = acikOda && acikOda.querySelector('.oo-composer-girdi, .oo-btn-kapat, .oo-oda-baslik-metin');
+      var hedef = acikOda && ['.oo-composer-girdi', '.oo-btn-kapat', '.oo-oda-baslik-metin']
+        .map(secici => acikOda.querySelector(secici))
+        .find(aday => aday && !aday.disabled && aday.getClientRects().length && getComputedStyle(aday).visibility === 'visible');
       if (hedef) {
         if (hedef.tabIndex < 0 && hedef.matches('.oo-oda-baslik-metin')) hedef.tabIndex = -1;
         hedef.focus();

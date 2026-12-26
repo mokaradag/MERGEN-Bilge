@@ -113,3 +113,24 @@ testthat::test_that("geçmişte yalnız gerçekten kesilen yanıta üç nokta ek
   expect_identical(tablo$Cevap, c(veri$Cevap[1:2], paste0(strrep("Ş", 100), "\u2026")))
   expect_identical(nrow(mb_gecmis_tablosu(veri[0, ])), 0L)
 })
+
+test_that("dosya türü sıralaması uzantıya göre iki yönde çalışır", {
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_file_manager_table_runtime.R"), envir = env)
+  veri <- data.frame(Dosya_Adi = c("a.txt", "z.PDF", "b.xlsx"), Yuklenme_Tarihi = 1:3)
+  expect_identical(env$fm_sirali_dosyalar(veri, "tur_az")$Dosya_Adi, veri$Dosya_Adi[c(2, 1, 3)])
+  expect_identical(env$fm_sirali_dosyalar(veri, "tur_za")$Dosya_Adi, veri$Dosya_Adi[c(3, 1, 2)])
+})
+
+test_that("tarama sırasında kaybolan görsel ay grubunu bozmaz", {
+  env <- new.env(parent = globalenv())
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_image_gallery.R"), envir = env)
+  env$dir.exists <- function(...) TRUE
+  env$list.files <- function(...) c("yok.png", "var.png")
+  env$load_image_descriptions_for_user <- env$load_image_chat_titles_for_user <- function(...) list()
+  env$file.info <- function(fp) data.frame(mtime = as.POSIXct(if (fp == "yok.png") NA_character_ else "2026-12-21"),
+                                          isdir = FALSE, size = 1)
+  expect_identical(env$scan_user_images(7L)$filename, "var.png")
+  env$list.files <- function(...) "yok.png"
+  expect_equal(nrow(env$scan_user_images(7L)), 0L)
+})

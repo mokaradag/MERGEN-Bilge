@@ -67,23 +67,46 @@
   // Kesme sunucuda, HTML kaçışından önce yapılır. Boş hücreli tablolarda ham düzen korunur.
   function onizleme(metin) {
     const ham = String(metin ?? '');
-    const sade = ham.split(/(`[^`]*`)/).map((parca, i) => i % 2 ? parca.slice(1, -1) :
-      parca.replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
-        .replace(/^#{1,6}\s+/, '').replace(/(^|\s)\*\*([^*]+)\*\*(?=$|[\s.,!?])/g, '$1$2')
-    ).join('');
+    if (/^\s*(?:`{3,}|~~~)/m.test(ham)) return ham;
+    // Satır sınırını tablo ayracından önce koru. Başlık ve düzyazı ayrı kalır.
+    if (ham.includes('\n') && ham.includes('|')) {
+      const satir = ham.split(/\r?\n/);
+      const ayrac = satir.findIndex(x => /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(x));
+      if (ayrac > 0 && satir[ayrac - 1].trim().startsWith('|')) {
+        let son = ayrac + 1;
+        while (son < satir.length && satir[son].trim().startsWith('|')) son++;
+        const tablo = satir.slice(ayrac - 1, son).join(' ').trim();
+        const kesik = tablo.endsWith('|...');
+        satir.splice(ayrac - 1, son - ayrac + 1, kesik ? onizleme(tablo.slice(0, -3)) + '...' : onizleme(tablo));
+        return satir.join('\n');
+      }
+    }
+    const sade = ham.split(/((?<!`)`+(?!`))/).reduce((durum, parca, i) => {
+      if (i % 2) {
+        if (!durum.acik) durum.acik = parca;
+        else if (durum.acik === parca) durum.acik = '';
+        else durum.metin += parca;
+      } else {
+        durum.metin += durum.acik ? parca : parca.replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
+          .replace(/^#{1,6}[ \t]+/gm, '').replace(/(^|[\s(])\*\*([^*\n]+)\*\*(?=$|[\s.,!?:;)'’])/g, '$1$2');
+      }
+      return durum;
+    }, { acik: '', metin: '' });
+    if (sade.acik) return ham;
+    const temiz = sade.metin;
     const ayirac = /\|\s+\|(?:\s*:?-{3,}:?\s*\|)+\s+\|/;
-    if (!sade.startsWith('|') || !ayirac.test(sade) || ham.includes('`') || sade.includes('\\|') || sade.includes('||')) return sade;
-    const [baslik, govde] = sade.replace(/\r?\n/g, ' ').replace(ayirac, '|\n|').split('\n');
+    if (!temiz.startsWith('|') || !ayirac.test(temiz) || ham.includes('`') || temiz.includes('\\|') || temiz.includes('||')) return temiz;
+    const [baslik, govde] = temiz.replace(/\r?\n/g, ' ').replace(ayirac, '|\n|').split('\n');
     const baslikHucre = baslik.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(h => h.trim());
     const veriHucre = (govde || '').trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(h => h.trim());
-    if (!baslikHucre.length || baslikHucre.some(h => !h) || !veriHucre.length) return sade;
+    if (!baslikHucre.length || baslikHucre.some(h => !h) || !veriHucre.length) return temiz;
     const sutun = baslikHucre.length;
     const temizVeri = [];
     for (let i = 0; i < veriHucre.length; i++) {
       if (!veriHucre[i]) {
         const satirSiniri = (i + 1) % (sutun + 1) === 0 && i + 1 < veriHucre.length &&
           (veriHucre.length + 1) % (sutun + 1) === 0;
-        if (!satirSiniri) return sade;
+        if (!satirSiniri) return temiz;
       } else {
         temizVeri.push(veriHucre[i]);
       }
@@ -135,7 +158,7 @@
     tablo.querySelectorAll('tr').forEach(el => el.setAttribute('role', 'row'));
     tablo.querySelectorAll('th').forEach(el => {
       el.setAttribute('role', 'columnheader');
-      el.removeAttribute('tabindex');
+      if (el.matches('.sorting_disabled, .dt-orderable-none')) el.removeAttribute('tabindex');
     });
     tablo.querySelectorAll('td').forEach(el => el.setAttribute('role', 'cell'));
   }

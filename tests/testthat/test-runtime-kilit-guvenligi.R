@@ -137,3 +137,20 @@ test_that("belge desteği temizliği etkin çıkarma kirasına sahip klasörü a
   expect_false(dir.exists(eski_klasor))
   expect_gte(silinen, 1L)
 })
+
+test_that("yetim alan temizliği dış dizin bağlantısını izlemez", {
+  env <- .yukle_kilit_ortami()
+  env$.CC_RUNTIME_LOCK_STATE$heartbeat <- function() TRUE
+  dis <- withr::local_tempdir()
+  hedef <- file.path(dis, "koru.txt")
+  writeLines("korunmalı", hedef)
+  for (alt in c("output", "output/a/b/c")) {
+    kok <- withr::local_tempdir()
+    dir.create(file.path(kok, alt), recursive = TRUE)
+    bag <- file.path(kok, alt, "bağ")
+    skip_if_not(file.symlink(dis, bag))
+    expect_false(env$cc_runtime_unlink_stepwise(kok))
+    expect_true(file.exists(hedef))
+    unlink(bag, expand = FALSE)
+  }
+})

@@ -175,6 +175,7 @@ chatSearchInit <- function(input, session, current_user_id, load_chat_callback) 
 
         list(
           snippet = snippet,
+          kod_belirsiz = match_pos > 81L && grepl("(?m)^[ \t]*(```|~~~)", content, perl = TRUE),
           type = row$message_type,
           timestamp = ts_formatted
         )
