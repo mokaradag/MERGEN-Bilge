@@ -244,6 +244,7 @@ test_that("oda composer çıktıları yetkili rolde boş değildir ve temizle ba
   source(file.path(repo_root, "R", "helpers_ortak_oturum_permissions.R"), encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "helpers_ortak_oturum_sunum.R"), encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "helpers_ortak_oturum_arac.R"), encoding = "UTF-8", local = globalenv())
+  source(file.path(repo_root, "R", "helpers_model_gorunumu.R"), encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "module_ortak_oturum_room_ui.R"), encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "module_ortak_oturum_arac.R"), encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "module_ortak_oturum_belge_paneli.R"), encoding = "UTF-8", local = globalenv())

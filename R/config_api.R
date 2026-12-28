@@ -109,15 +109,12 @@ api_config <- list(
     "technical name 6" = "256K",
 	"technical name 7" = "128K"
   ),
-  # Dropdown'da model adlarının yanında gösterilecek Unicode ikonlar
-  local_model_icons = list(
-    "technical name 1" = "\U0001F4A1",
-    "technical name 2" = "\U0001F680",
-    "technical name 3" = "\U0001F9E0",
-    "technical name 4" = "\U0001F50D",
-	"technical name 5" = "\U0001F50D",
-    "technical name 6" = "\U0001F310",
-    "technical name 7" = "\U00002699"
+  # Model listelerindeki tür simgesi (isteğe bağlı): "dusunen", "kod", "arac",
+  # "gorsel" veya "hizli". Yazılmayan modelin türü yeteneklerinden çözülür
+  # (bkz. R/helpers_model_gorunumu.R).
+  local_model_types = list(
+    "technical name 5" = "kod",
+    "technical name 7" = "arac"
   ),
   # Her teknik model kimliğini bir uç nokta anahtarına eşle.
   # Derin Düşünme modelleri yalnızca temel haritada bulunmuyorsa eklenir.

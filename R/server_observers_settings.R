@@ -17,6 +17,15 @@ settingsObserversInit <- function(input, session, values, settings_data) {
     session$sendCustomMessage("toggleAllTimestamps", list(enabled = settings_data$enable_timestamps))
   }, ignoreNULL = FALSE)
   
+  # Persona görseli kapalıysa yanıt başlıklarında marka işareti görünür
+  observeEvent(settings_data$enable_persona_avatar, {
+    shinyjs::toggleClass(
+      selector = "body",
+      class = "persona-gorseli-kapali",
+      condition = !isTRUE(settings_data$enable_persona_avatar)
+    )
+  }, ignoreNULL = FALSE)
+
   # Yazı boyutu değiştiğinde
   observeEvent(settings_data$font_size, {
     values$current_font_size <- settings_data$font_size

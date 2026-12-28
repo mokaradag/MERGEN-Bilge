@@ -49,6 +49,7 @@ test_that("settings reset syncs visible inputs to defaults", {
     "claude_code_timeout",
     "music_volume",
     "enable_timestamps",
+    "enable_persona_avatar",
     "enable_typing_indicator",
     "enable_animations",
     "enable_widescreen",

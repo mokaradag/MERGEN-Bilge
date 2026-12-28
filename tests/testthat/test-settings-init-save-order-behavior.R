@@ -231,3 +231,24 @@ testthat::test_that("geri yüklenen uzman, ses ve araç seçimleri ilgisiz kayı
     testthat::expect_equal(rec$kutular[[paste0("settings_yapilandirma_module-", ad)]], kayit[[ad]], info = ad)
   }
 })
+
+testthat::test_that("persona görseli tercihi geri yüklenir ve kaydedilir", {
+  env <- .source_settings_init_for_test()
+  rec <- .run_settings_init(env, function(session, rec) {
+    rec$kutular <- list()
+    session$sendInputMessage <- function(inputId, message) rec$kutular[[inputId]] <- message$value
+    session$setInputs(`settings_kisisel_module-save_settings` = 0)
+    session$setInputs(loaded_settings = list(enable_persona_avatar = FALSE))
+    session$setInputs(`settings_kisisel_module-save_settings` = 1)
+  })
+  testthat::expect_false(.last_msg_of_type(rec, "saveSettings")$enable_persona_avatar)
+  testthat::expect_false(rec$kutular[["settings_yapilandirma_module-enable_persona_avatar"]])
+
+  # Eski kayıtta alan yoksa ya da bozuksa persona görseli açık kalır.
+  rec <- .run_settings_init(env, function(session, rec) {
+    session$setInputs(`settings_kisisel_module-save_settings` = 0)
+    session$setInputs(loaded_settings = list(enable_persona_avatar = "hayır"))
+    session$setInputs(`settings_kisisel_module-save_settings` = 1)
+  })
+  testthat::expect_true(.last_msg_of_type(rec, "saveSettings")$enable_persona_avatar)
+})

@@ -205,7 +205,7 @@
   border-radius: 50% !important;
 }
 
-.ai-avatar:has(img),
+body:not(.persona-gorseli-kapali) .ai-avatar:has(img),
 .user-avatar:has(img) {
   background: transparent !important;
 }
@@ -225,7 +225,11 @@
 .ai-avatar-mark .mb-brand-mark-svg { width: 20px; height: 20px; }
 
 .user-avatar:has(img) .user-avatar-initials,
-.ai-avatar:has(img) .ai-avatar-mark { display: none; }
+body:not(.persona-gorseli-kapali) .ai-avatar:has(img) .ai-avatar-mark { display: none; }
+
+/* Ayarlar > Persona görseli kapalı: yanıt başlığında marka işareti durur. */
+body.persona-gorseli-kapali .ai-avatar img,
+body.persona-gorseli-kapali .oo-mesaj-avatar-yz .oo-mesaj-avatar-img { display: none; }
 
 .message-info {
   flex-grow: 1;

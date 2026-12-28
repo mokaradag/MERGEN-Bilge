@@ -100,7 +100,9 @@
   # config_file_store.R 25 fonksiyon tavanında kalmaya devam eder. İndeks
   # kilidinden SONRA yüklenir (fiziksel silme + indeks tek kilit altında).
   config_app_core = list(first = "R/config_sso.R", last = "R/config_version_history.R", n = 9L),
-  config_api_model_keys = list(first = "R/helpers_vision_model_capabilities.R", last = "R/helpers_api_key_password_toggle.R", n = 9L),
+  # Bilinçli güncelleme: R/helpers_model_gorunumu.R (model türü simgesi ve
+  # açıklaması; söyleşi, ortak oturum ve Ayarlar listelerinin ortak öğesi). 9 -> 10.
+  config_api_model_keys = list(first = "R/helpers_vision_model_capabilities.R", last = "R/helpers_api_key_password_toggle.R", n = 10L),
   config_claude_code = list(first = "R/config_claude_code.R", last = "R/config_claude_code_plugins.R", n = 2L),
   # Bilinçli güncelleme: bölge VERİSİ (config_ui_asset_zones.R) ile bölge
   # DOĞRULAYICI API'si (config_ui_asset_zone_validators.R) ayrı dosyalara
@@ -805,7 +807,8 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # 523L -> 526L: R/helpers_llm_structured_output.R,
   # R/helpers_pk_query_selection_policy.R ve R/helpers_pk_packet_highlights.R.
   # 526L -> 528L: R/helpers_pk_filter_focus.R ve R/helpers_pk_export_workbook.R.
-  expect_equal(length(runtime), 528L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  # 528L -> 529L: R/helpers_model_gorunumu.R (model listelerinin ortak öğesi).
+  expect_equal(length(runtime), 529L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

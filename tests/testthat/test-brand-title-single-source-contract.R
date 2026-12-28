@@ -133,6 +133,17 @@ test_that("iki canli marka yuzeyi paylasilan font-stack tokenini tuketir", {
   )
 })
 
+test_that("Bilge yazısının boya kutusu harf alt uzantısını kapsar", {
+  # Metne kırpılan boya öğenin kutusuyla sınırlıdır; Segoe UI'da "g" harfinin
+  # altı kesiliyordu. Boşluk eklenir, eşit negatif kenar yerleşimi korur.
+  txt <- .read_brand_title_file("www/css/brand_title.css")
+  kural <- strsplit(txt, ".brand-text-secondary {", fixed = TRUE, useBytes = TRUE)[[1]][2]
+  kural <- strsplit(kural, "}", fixed = TRUE, useBytes = TRUE)[[1]][1]
+  for (parca in c("background-clip: text", "padding-bottom: 0.3em;", "margin-bottom: -0.3em;")) {
+    expect_true(grepl(parca, kural, fixed = TRUE, useBytes = TRUE), info = parca)
+  }
+})
+
 test_that("config_ui_assets.R brand_title.css'i manifeste dahil eder", {
   txt <- .read_brand_title_file("R/config_ui_assets.R")
   expect_true(nzchar(txt), info = "R/config_ui_assets.R okunamadi.")

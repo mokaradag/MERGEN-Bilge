@@ -42,6 +42,15 @@ MERGEN Bilge değişiklik notları; yapay zekâ söyleşi deneyimi, dosya yönet
   açılınca blok aynı yerde, kapalı ve aynı içerikle durur.
 - Hata ve netleştirme metinleri sade cümlelere çevrildi, seçenekler tıklanabilir bir
   listeye dönüştü; açık temadaki düşük kontrastlı metinler düzeltildi.
+- **Model seçimi:** Söyleşi ve ortak oturumdaki model penceresi genişledi; her model
+  tür simgesi, özellikleri ve açıklamasıyla görünür. Ayarlar'daki liste aynı öğeyi
+  kullanır. Simge, tanımlı model yeteneklerinden seçilir; kod ve araç modelleri
+  `api_config$local_model_types` ile (`kod`, `arac`) belirtilir. Emoji taşıyan
+  `local_model_icons` kaldırıldı.
+- **Persona görseli:** Ayarlar > Arayüz > "Persona görseli" yanıtların başında persona
+  fotoğrafını ya da MERGEN Bilge işaretini gösterir. Fotoğraf
+  `www/characters/avatar/<persona>/avatar.png` yolundan gelir; dosya yoksa işaret görünür.
+- **Üst çubuk:** "MERGEN Bilge" yazısında "g" harfinin altı artık kesilmez.
 - Gerçek model uç noktası, SQL Server ve Windows VM üzerinde ayrıca doğrulanmalıdır.
 
 ### (Yayınlanmadı) 2026-12-12 Windows VM evidence gate yeniden doğrulaması

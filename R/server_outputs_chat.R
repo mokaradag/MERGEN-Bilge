@@ -116,7 +116,6 @@ chatOutputsInit <- function(output, settings_data) {
   output$chat_model_selector_ui <- renderUI({
     current_val <- settings_data$model_selection
     models <- api_config$local_models
-    descriptions <- api_config$local_model_descriptions %||% list()
     
     if (is.null(names(models))) names(models) <- models
     
@@ -124,7 +123,6 @@ chatOutputsInit <- function(output, settings_data) {
       m_name <- names(models)[i]
       m_id   <- models[[i]]
       is_active <- identical(as.character(m_id), as.character(current_val))
-      desc <- descriptions[[m_id]] %||% m_name
       
       tags$li(
         tags$a(
@@ -132,16 +130,7 @@ chatOutputsInit <- function(output, settings_data) {
           href = "#",
           `aria-current` = if (is_active) "true" else NULL,
           onclick = sprintf("Shiny.setInputValue('quick_action_model_change', '%s', {priority: 'event'}); return false;", m_id),
-          div(
-            class = "model-item-content",
-            # Ad ve kısa açıklama alt alta; açıklama addan farklıysa gösterilir.
-            span(
-              class = "model-item-text",
-              span(class = "model-name", m_name),
-              if (nzchar(desc) && !identical(desc, m_name)) span(class = "model-desc", desc)
-            ),
-            if(is_active) icon("check", class = "selected-icon") else NULL
-          )
+          mb_model_oge_icerigi(m_name, mb_model_gorunumu(m_id, api_config), onay = is_active)
         )
       )
     })
@@ -155,7 +144,8 @@ chatOutputsInit <- function(output, settings_data) {
         status = "default",  
         right = TRUE,        
         up = TRUE,           
-        width = "250px",     
+        # Birkaç cümlelik açıklamalar az satırda okunur; dar ekranda taşmaz.
+        width = "calc(min(540px, 100vw - 32px))",
         
         div(class = "dropdown-menu-header", "Model"),
         tags$ul(class = "dropdown-menu-custom-list", menu_items)

@@ -368,7 +368,7 @@ AI Uzman bu sayfayı açıklarken, persona seçiminin yalnızca kozmetik bir se�
 Yapılandırma, Ayarlar sayfasındaki Persona dışındaki bölümlerdir ve teknik ve işlevsel tercihlerin merkezidir. Kullanıcı burada:
 - model seçebilir,
 - belirli analiz araçlarını etkinleştirebilir,
-- yazı boyutu ve animasyon gibi arayüz tercihlerini ayarlayabilir,
+- yazı boyutu, animasyon ve yanıtların başında persona fotoğrafı ya da MERGEN Bilge işareti gösterilmesi gibi arayüz tercihlerini ayarlayabilir,
 - ses seçeneklerini yönetebilir,
 - Bilge Yolaç ile ilişkili bazı yapılandırmaları görebilir.
 

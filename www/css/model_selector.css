@@ -82,6 +82,24 @@
   padding: 6px !important;
 }
 
+/* Dar ekranda panel düğmeye değil yazma alanına hizalanır; kenardan taşmaz. */
+@media (max-width: 640px) {
+  #sw-drop-chat_model_dropdown_container {
+    position: static;
+  }
+
+  #sw-content-chat_model_dropdown_container {
+    right: 0;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: auto !important;
+  }
+
+  #sw-content-chat_model_dropdown_container .dropdown-menu-custom-list {
+    max-height: max(56px, calc(100vh - var(--mb-composer-height, 176px) - 116px)) !important;
+  }
+}
+
 /* shinyWidgets'in iç sarmalayıcısı varsayılan olarak `background-color: #FFF`
  * verir — koyu temada panelin "çirkin beyaz arka planının" asıl kaynağı budur.
  * Şeffaflaştırıp boşluklarını sıfırlayarak panel yüzeyini tema yönetir. */
@@ -101,7 +119,7 @@
   border-bottom: 1px solid var(--color-border) !important;
 }
 
-/* Özel liste sınıfı */
+/* Liste, yazma alanının üstündeki boşluğu aşmaz */
 #sw-content-chat_model_dropdown_container .dropdown-menu-custom-list {
   max-height: max(56px, calc(100vh - var(--mb-composer-height, 176px) - 64px));
   overflow-y: auto;
@@ -111,38 +129,18 @@
   margin: 0 !important;
 }
 
-/* Liste elemanları (model seçenekleri) — seçilmemiş ad okunaklı kalır */
+/* Liste elemanları (model seçenekleri) */
 #sw-content-chat_model_dropdown_container .dropdown-item.model-option {
-  color: var(--color-text-soft) !important;
+  color: var(--color-text) !important;
   background-color: transparent !important;
-  padding: 8px 10px !important;
-  border-radius: 7px !important;
+  padding: 10px !important;
+  border-radius: 8px !important;
+  white-space: normal;
   cursor: pointer !important;
   text-decoration: none !important;
   display: block;
   font-size: 14px !important;
   transition: background-color 0.18s ease, color 0.18s ease;
-}
-
-#sw-content-chat_model_dropdown_container .dropdown-item.model-option .model-name {
-  color: inherit !important;
-  font-size: 13.5px;
-  font-weight: 500;
-}
-
-/* Ad altındaki kısa açıklama */
-.model-item-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-#sw-content-chat_model_dropdown_container .model-desc {
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.35;
-  color: var(--color-text-dim);
 }
 
 /* Üzerine gelme / odak */
@@ -164,18 +162,77 @@
   color: var(--color-text) !important;
 }
 
-/* Liste içeriği düzeni */
+/* --------------------------------------------------------------------------
+ * Model öğesi: tür simgesi, ad + özellikler, altında açıklama. Söyleşi, ortak
+ * oturum ve Ayarlar listeleri aynı işaretlemeyi kullanır
+ * (R/helpers_model_gorunumu.R).
+ * -------------------------------------------------------------------------- */
 .model-item-content {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
   width: 100%;
+}
+
+.model-item-icon {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface-2);
+  color: var(--color-text-soft);
+  font-size: 13.5px;
+}
+
+.model-option.active .model-item-icon,
+[aria-selected="true"] .model-item-icon {
+  border-color: var(--color-selection-line);
+  background: var(--color-selection-soft);
+  color: var(--color-selection-ink);
+}
+
+.model-item-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.model-item-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+
+.model-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.model-item-meta {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--color-text-dim);
+}
+
+.model-desc {
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-muted);
 }
 
 /* Seçili olduğunu gösteren ikon */
 .selected-icon {
   flex: 0 0 auto;
+  margin-top: 9px;
   color: var(--color-selection-ink) !important;
   font-size: 13px;
 }

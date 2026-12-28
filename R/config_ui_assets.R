@@ -222,6 +222,7 @@ ui_asset_js_groups <- list(
       "js/settings_bolumler.js",
       "js/settings_tools.js",
       "js/settings_model_info.js",
+      "js/settings_model_listesi.js",
       "js/analysis_tools.js",
       "js/excel_coding_deep_thinking.js",
       "js/tools_model_lock.js",

@@ -76,6 +76,7 @@ source_manifest_sections <- list(
     "R/helpers_deep_thinking_model_capabilities.R",
     "R/config_api.R",
     "R/helpers_api_model_config.R",
+    "R/helpers_model_gorunumu.R",
     "R/helpers_api_model_tool_runtime.R",
     "R/helpers_api_key_crypto.R",
     "R/helpers_api_key_identity.R",

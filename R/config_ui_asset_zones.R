@@ -346,6 +346,7 @@ ui_asset_ownership_zones <- list(
       "js/settings_bolumler.js",
       "js/settings_tools.js",
       "js/settings_model_info.js",
+      "js/settings_model_listesi.js",
       "js/api_key_choice_modal.js"
     ),
     guard_tests = c("tests/testthat/test-api-key-choice-modal-contract.R")

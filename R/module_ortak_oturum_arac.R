@@ -566,11 +566,6 @@ ortakOturumAracBind <- function(input, output, session, ctx, motor) {
       character(0)
     }
     adlar <- if (exists("api_config", inherits = TRUE)) names(api_config$local_models) else NULL
-    aciklamalar <- if (exists("api_config", inherits = TRUE)) {
-      api_config$local_model_descriptions %||% list()
-    } else {
-      list()
-    }
 
     gecerli <- nzchar(modeller)
     modeller <- modeller[gecerli]
@@ -586,7 +581,7 @@ ortakOturumAracBind <- function(input, output, session, ctx, motor) {
     }
 
     oo_model_secici_html(
-      modeller, adlar, aciklamalar, secili,
+      modeller, adlar, lapply(modeller, mb_model_gorunumu), secili,
       dropdown_id = ns("oda_model_dropdown"),
       secim_input_id = ns("oda_model_secimi")
     )
