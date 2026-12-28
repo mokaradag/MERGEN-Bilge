@@ -266,24 +266,32 @@ cc_runtime_unlink_stepwise <- function(dizin, derinlik = 32L, sahip = NULL, yeti
   if (is.na(tur) || tur != "directory" || (windows && cc_path_is_reparse_link(yol))) return(invisible(FALSE))
   # libuv dizin girdisinde tüm reparse türlerini bağlantı sayar. Tek başına
   # lstat bilinmeyen reparse türünü normal dosya olarak bildirebilir.
+  if (windows) {
+    # libuv adları UTF-8 verir. dir_ls() işaretsiz baytları CP1254 sanıp
+    # yeniden kodlamadan önce dir_map() ile al ve kodlamayı açıkça belirt.
+    normal_adlar <- function(ust, tur) {
+      yollar <- as.character(fs::dir_map(ust, identity, all = TRUE, type = tur))
+      Encoding(yollar) <- "UTF-8"
+      basename(yollar)
+    }
+  }
   if (windows && derinlik == 32L) {
     if (numeric_version(getNamespaceVersion("fs")) < "1.6.5") return(invisible(FALSE))
     metadata <- file.path(yol, "metadata")
     for (kok in c(dirname(dirname(yol)), dirname(yol), yol, metadata)) {
-      if (!basename(kok) %in% basename(fs::dir_ls(dirname(kok), all = TRUE, type = "directory")))
+      if (!basename(kok) %in% normal_adlar(dirname(kok), "directory"))
         return(invisible(FALSE))
     }
     # Veri silinmeden önce sahiplik ve kira dosyaları da doğrulanmalıdır.
     kanit <- list.files(metadata, all.files = TRUE, pattern = "^(runtime-owner|active-run-.*[.]lease([.]rds)?)$")
-    dosyalar <- basename(fs::dir_ls(metadata, all = TRUE, type = "file"))
+    dosyalar <- normal_adlar(metadata, "file")
     if (!"runtime-owner" %in% kanit || !all(kanit %in% dosyalar)) return(invisible(FALSE))
   }
   adlar <- list.files(yol, all.files = TRUE)
   if (!"." %in% adlar) return(invisible(FALSE))
   adlar <- setdiff(adlar, c(".", ".."))
   if (windows) {
-    normal <- fs::dir_ls(yol, all = TRUE, type = c("file", "directory"))
-    if (!setequal(adlar, basename(normal))) return(invisible(FALSE))
+    if (!setequal(adlar, normal_adlar(yol, c("file", "directory")))) return(invisible(FALSE))
   }
   # Önce veri, sonra kira, en son sahiplik. Yarım kalan veri yeniden sınanabilir.
   sira <- if (derinlik == 32L) order(adlar == "metadata") else

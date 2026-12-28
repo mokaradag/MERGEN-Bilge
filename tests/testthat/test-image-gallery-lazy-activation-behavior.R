@@ -167,6 +167,8 @@ testthat::test_that("oturum sahibi değişince önceki sahibin galeri satırlar�
       session$flushReact()
       session$setInputs(refresh_gallery = as.numeric(Sys.time()))
       tara(1L)
+      # Tarama flushReact() sonunda bitebilir. Kartları okumadan önce çizimi tamamla.
+      session$flushReact()
       testthat::expect_identical(nrow(filtered_images()), 1L)
       # Yetkili çıktı gerçekten çizilir ve A'nın kartını içerir.
       testthat::expect_true(grepl("dataobj/7_a.png", output$gallery_content$html, fixed = TRUE))
@@ -235,6 +237,7 @@ testthat::test_that("oturum kimliği galeri çizildikten sonra yayımlanınca ka
         session$flushReact()
         if (scan_recorder$count >= 1L && !isTRUE(gallery_loading())) break
       }
+      session$flushReact()
       ilk <- output$gallery_content
       testthat::expect_true(grepl("mergen_img_", ilk$html, fixed = TRUE))
       # Oturum kimliği henüz yayımlanmadı: kayıt sahipsiz (sunucu 403 döner).
