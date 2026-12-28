@@ -3,40 +3,64 @@
 #            CodeMirror uyumlu bileşenler halinde hazırlayan ve kullanıcı/AI/
 #            sistem mesaj balonlarını render eden yardımcı fonksiyonlar.
 
-# Düşünen modellerin akıl yürütme metnini, yanıt balonunun üstünde
-# daraltılabilir bir "Düşünce Akışı" paneli olarak render eder.
-# Mesaj DB'ye kaydedildiğinde panel de birlikte kalır; geçmişten
-# açıldığında kullanıcı <details> denetimiyle açıp kapatabilir.
+# Düşünen modellerin akıl yürütme metnini, yanıtın üstünde kapalı duran bir
+# "Düşünce Akışı" satırı olarak çizer. Canlı akış aynı işaretlemeyi üretir
+# (www/js/premium_reasoning.js); akış bitince ve geçmişten açılınca görünüm aynıdır.
 build_reasoning_details_block <- function(reasoning_text,
                                           title = "Düşünce Akışı") {
   if (is.null(reasoning_text) || !nzchar(trimws(as.character(reasoning_text)[1]))) {
     return("")
   }
 
-  text_utf8 <- enc2utf8(as.character(reasoning_text)[1])
+  text_utf8 <- trimws(enc2utf8(as.character(reasoning_text)[1]))
   escaped <- gsub("&", "&amp;", text_utf8, fixed = TRUE)
   escaped <- gsub("<", "&lt;", escaped, fixed = TRUE)
   escaped <- gsub(">", "&gt;", escaped, fixed = TRUE)
 
-  char_count <- nchar(text_utf8)
-  meta <- if (char_count > 0) {
-    sprintf("<span class=\"reasoning-meta\">%d karakter</span>", char_count)
-  } else {
-    ""
-  }
-
   paste0(
-    '<details class="reasoning-block" data-role="reasoning-archive">',
+    '<details class="reasoning-block">',
       '<summary class="reasoning-summary">',
-        '<span class="reasoning-summary-dot"></span>',
         '<span class="reasoning-summary-text">', title, '</span>',
-        meta,
-        '<span class="reasoning-summary-caret" aria-hidden="true">\u25BE</span>',
+        '<span class="reasoning-summary-caret" aria-hidden="true"></span>',
       '</summary>',
       '<div class="reasoning-archive-body">',
-        '<pre class="reasoning-archive-text">', escaped, '</pre>',
+        '<div class="reasoning-archive-text">', escaped, '</div>',
       '</div>',
     '</details>'
+  )
+}
+
+#' Yapay zekâ yanıtının başlığı: avatar, yazar adı ve ek bilgi
+#'
+#' Yanıt beklenirken de aynı başlık çizilir; yanıt gelince hiçbir şey kaymaz.
+#'
+#' @param detail Yazar adının yanında duran içerik (saat ya da bekleme durumu).
+build_ai_message_header <- function(character_data, detail = NULL) {
+  div(
+    class = "message-header",
+    # Karakter görseli; yoksa ya da yüklenemezse statik marka işareti.
+    div(
+      class = "ai-avatar",
+      `aria-hidden` = "true",
+      if (nzchar(character_data$avatar %||% "")) {
+        tags$img(src = character_data$avatar, alt = "", onerror = "this.remove();")
+      },
+      if (exists("mb_brand_mark_svg", mode = "function")) {
+        span(class = "ai-avatar-mark", mb_brand_mark_svg())
+      }
+    ),
+    div(
+      class = "message-info",
+      div(
+        class = "message-author",
+        if (!is.null(character_data)) {
+          span(character_data$display_name, class = "message-author-name")
+        } else {
+          tagList(span("MERGEN", class = "brand-text-primary"), span("Bilge"))
+        }
+      ),
+      detail
+    )
   )
 }
 
@@ -152,6 +176,18 @@ mb_mesaj_satirlari <- function(metin) {
   birlestir(koru | (dize & blokta))
 }
 
+# R'nin cevabın SONUNA eklediği analiz künyesini gövdeden ayırır. Sınır, alt bilgi
+# kurucusunun yazdığı sabit metindir; gövde aynı metni alıntılarsa SON geçiş alınır.
+mb_analiz_kunyesi_ayir <- function(content) {
+  parcalar <- strsplit(content, "\n\n---\n**Analiz Kaynağı", fixed = TRUE)[[1]]
+  if (length(parcalar) < 2L) return(NULL)
+  son <- length(parcalar)
+  list(
+    govde = paste(parcalar[-son], collapse = "\n\n---\n**Analiz Kaynağı"),
+    kunye = paste0("**Analiz Kaynağı", parcalar[son])
+  )
+}
+
 # Çit uzunluğu ve liste girintisi CommonMark'a aittir. Yalnız güvenli
 # çıktının kod bloklarını düzenleyiciye dönüştür, çevresindeki yapıyı koru.
 mb_kodlu_markdown <- function(content) {
@@ -222,6 +258,19 @@ process_message_content <- function(content, type = "user") {
       return(list(
         html = paste0(base_processed$html, kaynak_html),
         has_code = base_processed$has_code
+      ))
+    }
+  }
+
+  # Analiz kaynağı künyesi gövdeden ayrı, sessiz bir blokta gösterilir.
+  if (type %in% c("ai", "assistant")) {
+    kunye <- mb_analiz_kunyesi_ayir(content)
+    if (!is.null(kunye)) {
+      govde <- mb_kodlu_markdown(kunye$govde)
+      return(list(
+        html = paste0(govde$html, "<div class=\"analiz-kaynagi\">",
+                      render_safe_markdown_html(kunye$kunye), "</div>"),
+        has_code = govde$has_code
       ))
     }
   }
@@ -384,10 +433,8 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
         audio_block <- build_tts_audio_ui(msg$id, msg$audio_src, msg$audio_voice %||% NULL)
       }
 
-      # Akış bitmişse ve akıl yürütme metni saklanmışsa, geçmişten açıldığında
-      # veya kayıtlı sohbet cache'inden yeniden render edildiğinde yanıtın
-      # başına daraltılabilir <details class="reasoning-block"> arşivi eklenir.
-      # Aynı html_content içinde zaten mevcutsa çifte eklenmez.
+      # Akış bitmişse saklanan düşünce metni yanıt gövdesinin hemen üstünde,
+      # canlı akışın bıraktığı yerde ve biçimde çizilir.
       reasoning_archive_html <- ""
       reasoning_text_for_archive <- msg$reasoning_content %||% msg$reasoning_trace %||% NULL
       if (!is_streaming &&
@@ -395,46 +442,18 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
           length(reasoning_text_for_archive) == 1 &&
           !is.na(reasoning_text_for_archive) &&
           nzchar(trimws(as.character(reasoning_text_for_archive)))) {
-        already_has_archive <- grepl(
-          "class=\"reasoning-block\"",
-          msg$html_content %||% "",
-          fixed = TRUE
-        )
-        if (!already_has_archive && exists("build_reasoning_details_block", mode = "function")) {
-          reasoning_archive_html <- build_reasoning_details_block(reasoning_text_for_archive)
-        }
+        reasoning_archive_html <- build_reasoning_details_block(reasoning_text_for_archive)
       }
 	  
       div(
         class = "message-bubble animate-fadeIn",
         div(
           class = if(is_streaming) "ai-message streaming-message" else "ai-message",
-          div(
-            class = "message-header",
-            # Karakter görseli; yoksa ya da yüklenemezse statik marka işareti.
-            div(
-              class = "ai-avatar",
-              `aria-hidden` = "true",
-              if (nzchar(character_data$avatar %||% "")) {
-                tags$img(src = character_data$avatar, alt = "", onerror = "this.remove();")
-              },
-              if (exists("mb_brand_mark_svg", mode = "function")) {
-                span(class = "ai-avatar-mark", mb_brand_mark_svg())
-              }
-            ),
-            div(
-              class = "message-info",
-              div(
-                class = "message-author",
-                if (!is.null(character_data)) {
-                  span(character_data$display_name, class = "message-author-name")
-                } else {
-                  tagList(span("MERGEN", class = "brand-text-primary"), span("Bilge"))
-                }
-              ),
-              div(class = paste("message-time", if (isTRUE(settings$enable_timestamps)) "" else "hidden"), msg$timestamp)
-            )
+          build_ai_message_header(
+            character_data,
+            div(class = paste("message-time", if (isTRUE(settings$enable_timestamps)) "" else "hidden"), msg$timestamp)
           ),
+          if (nzchar(reasoning_archive_html)) HTML(reasoning_archive_html),
           div(
             class = "message-content",
             id = msg$id,
@@ -442,7 +461,7 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
               charToRaw(enc2utf8(as.character(msg$content %||% "")[1]))
             ),
             `data-streaming` = if(is_streaming) "true" else "false",
-            HTML(paste0(reasoning_archive_html, msg$html_content))
+            HTML(msg$html_content)
           ),
           if (!is.null(audio_block)) audio_block,
           build_followup_container(

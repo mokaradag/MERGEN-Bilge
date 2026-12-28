@@ -1,0 +1,161 @@
+// Düşünce akışı davranışı: gerçek www/js/premium_reasoning.js küçük bir sahte DOM
+// üzerinde çalıştırılır. Doğrulananlar: bekleme satırının aşamaları, gerçek metin
+// gelince bloğa geçiş, yanıt başlarken bloğun yanıtın üstünde kapalı kalması,
+// kullanıcının açtığı bloğun açık kalması, akışsız yanıtta ikinci blok eklenmemesi,
+// bayat isteklerin yok sayılması ve yanıtsız biten isteğin iz bırakmaması.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const kaynak = fs.readFileSync(path.resolve(__dirname, '../../www/js/premium_reasoning.js'), 'utf8');
+
+// --- Küçük sahte DOM: yalnız .sinif ve #kimlik seçicileri ----------------------
+class Dugum {
+  constructor(ad) {
+    Object.assign(this, { ad, children: [], parentNode: null, nitelik: {}, className: '', id: '', metin: '', dinleyici: {},
+      open: false, scrollTop: 0, scrollHeight: 0, clientHeight: 0 });
+  }
+  get isConnected() { let d = this; while (d.parentNode) d = d.parentNode; return d === belge.body; }
+  get textContent() { return this.metin + this.children.map(c => c.textContent).join(''); }
+  set textContent(v) { this.children.forEach(c => { c.parentNode = null; }); this.children = []; this.metin = String(v); }
+  appendChild(c) { return this.insertBefore(c, null); }
+  insertBefore(c, once) {
+    if (c.parentNode) c.parentNode.removeChild(c);
+    this.children.splice(once ? this.children.indexOf(once) : this.children.length, 0, c);
+    c.parentNode = this;
+    return c;
+  }
+  removeChild(c) { this.children.splice(this.children.indexOf(c), 1); c.parentNode = null; return c; }
+  contains(d) { while (d) { if (d === this) return true; d = d.parentNode; } return false; }
+  setAttribute(k, v) { this.nitelik[k] = String(v); }
+  removeAttribute(k) { delete this.nitelik[k]; }
+  addEventListener(ad, f) { this.dinleyici[ad] = f; }
+  focus() { belge.activeElement = this; }
+  uyar(s) { return s[0] === '#' ? this.id === s.slice(1) : this.className.split(' ').includes(s.slice(1)); }
+  tumu(s) { return this.children.flatMap(c => (c.uyar(s) ? [c] : []).concat(c.tumu(s))); }
+  querySelector(s) { return this.tumu(s)[0] || null; }
+}
+let belge, isleyici, saat, zamanlayici, api;
+
+function dugum(ad, ozellik, cocuklar) {
+  const d = Object.assign(new Dugum(ad), ozellik);
+  (cocuklar || []).forEach(c => d.appendChild(c));
+  return d;
+}
+
+// Zamanı elle ilerlet: süreli işler gerçek bekleme olmadan çalışır.
+function ilerlet(ms) {
+  const bitis = saat + ms;
+  for (;;) {
+    const sirada = [...zamanlayici.values()].filter(z => z.an <= bitis).sort((a, b) => a.an - b.an)[0];
+    if (!sirada) break;
+    saat = sirada.an;
+    if (sirada.tekrar) sirada.an += sirada.sure; else zamanlayici.delete(sirada.no);
+    sirada.is();
+  }
+  saat = bitis;
+}
+
+function kur() {
+  saat = 1000; zamanlayici = new Map(); isleyici = {};
+  let no = 0;
+  const ekle = tekrar => (is, sure) => { no += 1; zamanlayici.set(no, { no, is, sure, tekrar, an: saat + sure }); return no; };
+  const sil = n => zamanlayici.delete(n);
+  belge = { body: new Dugum('body'), activeElement: null, createElement: ad => new Dugum(ad),
+    createTextNode: v => dugum('#text', { metin: v }), getElementById: id => belge.body.querySelector('#' + id) };
+  belge.body.appendChild(dugum('textarea', { id: 'user_input' }));
+  const window = {};
+  vm.runInNewContext(kaynak, { window, document: belge, console, Date: { now: () => saat },
+    Shiny: { addCustomMessageHandler: (ad, f) => { isleyici[ad] = f; } },
+    setTimeout: ekle(false), setInterval: ekle(true), clearTimeout: sil, clearInterval: sil });
+  api = window.PremiumReasoning;
+}
+
+// Sunucunun çizdiği iki parça: bekleme kabuğu ve yanıt balonu.
+function kabukEkle() {
+  return belge.body.appendChild(dugum('div', { id: 'typing-animation-wrapper' }, [
+    dugum('div', { className: 'ai-message' }, [
+      dugum('div', { className: 'message-header' }, [dugum('div', { className: 'message-info' })])
+    ])
+  ]));
+}
+function balonEkle(kimlik, arsiv) {
+  const kabuk = belge.getElementById('typing-animation-wrapper');
+  if (kabuk) belge.body.removeChild(kabuk);
+  const ic = [dugum('div', { className: 'message-header' })];
+  if (arsiv) ic.push(dugum('details', { className: 'reasoning-block' }, [dugum('div', { className: 'reasoning-archive-text', metin: arsiv })]));
+  ic.push(dugum('div', { className: 'message-content', id: kimlik }));
+  return belge.body.appendChild(dugum('div', { id: 'message_wrapper_' + kimlik }, [dugum('div', { className: 'ai-message' }, ic)]));
+}
+const durum = () => belge.body.querySelector('.reasoning-status-text')?.textContent;
+const bloklar = () => belge.body.tumu('.reasoning-block');
+const metin = b => b.querySelector('.reasoning-archive-text').textContent;
+const baslik = b => b.querySelector('.reasoning-summary-text').textContent;
+const basla = (istek, simulated) => isleyici.premiumReasoningStart({ requestId: istek, simulated });
+const dusun = (istek, delta) => isleyici.streamingReasoningDelta({ requestId: istek, delta });
+const yanitla = (istek, id) => isleyici.premiumReasoningStreamStart({ requestId: istek, id });
+
+// 1) Aşamalar başlıkta ilerler, son aşamada kalır; süre görünür.
+kur(); kabukEkle(); basla('r1', true);
+assert.equal(durum(), 'Soru çözümleniyor');
+assert.equal(belge.body.querySelector('.reasoning-status').parentNode.className, 'message-info');
+ilerlet(1900); assert.equal(durum(), 'Bağlam toplanıyor');
+ilerlet(60000); assert.equal(durum(), 'Yanıt hazırlanıyor');
+assert.equal(belge.body.querySelector('.reasoning-time').textContent, '1 dk 1 sn');
+yanitla('r1', 'm1'); balonEkle('m1'); ilerlet(100);
+assert.equal(bloklar().length, 0, 'düşünce metni olmayan yanıtta blok kalmaz');
+api.onResetChatState(); assert.equal(api.getState(), 'idle'); assert.equal(zamanlayici.size, 0, 'sayaç açıkta kalmaz');
+
+// 2) Aşamalı başlayan istekte gerçek metin gelirse blok kalıcıdır (yeniden açılınca görülenle aynı).
+kur(); kabukEkle(); basla('r2', true);
+dusun('r2', '\n'); assert.equal(bloklar().length, 0, 'boş metin blok açmaz');
+dusun('r2', '\nİlk adım. '); dusun('r2', 'İkinci adım.\n');
+assert.equal(durum(), undefined);
+assert.equal(bloklar().length, 1);
+assert.deepEqual([bloklar()[0].open, baslik(bloklar()[0]), metin(bloklar()[0])], [true, 'Düşünüyor', 'İlk adım. İkinci adım.\n']);
+ilerlet(5000); assert.equal(baslik(bloklar()[0]), 'Düşünüyor', 'aşamalar durmuştur');
+let balon = balonEkle('m2'); yanitla('r2', 'm2');
+const siniflar = () => balon.querySelector('.ai-message').children.map(c => c.className);
+assert.deepEqual(siniflar(), ['message-header', 'reasoning-block', 'message-content']);
+assert.deepEqual([bloklar().length, bloklar()[0].open, baslik(bloklar()[0])], [1, false, 'Düşünce Akışı']);
+dusun('r2', 'Son not.\n\n'); api.onResetChatState();
+assert.equal(metin(bloklar()[0]), 'İlk adım. İkinci adım.\nSon not.');
+assert.deepEqual(bloklar()[0].nitelik, {}, 'canlı işaret kalmaz');
+assert.equal(bloklar()[0].querySelector('.reasoning-time'), null);
+dusun('r2', 'geç kalan'); assert.equal(metin(bloklar()[0]).includes('geç kalan'), false);
+assert.equal(api.getState(), 'idle');
+
+// 3) Kullanıcının açık bıraktığı blok yanıt başlayınca kapanmaz.
+kur(); kabukEkle(); basla('r3', false); assert.equal(durum(), 'Düşünüyor');
+dusun('r3', 'Metin');
+const tikla = b => { b.querySelector('.reasoning-summary').dinleyici.click(); b.open = !b.open; };
+tikla(bloklar()[0]); tikla(bloklar()[0]);
+balonEkle('m3'); yanitla('r3', 'm3');
+assert.equal(bloklar()[0].open, true);
+
+// 4) Akışsız yanıtta arşivi sunucu çizer; ikinci blok eklenmez.
+kur(); kabukEkle(); basla('r4', false); dusun('r4', 'Metin');
+balonEkle('m4', 'Metin'); yanitla('r4', 'm4'); dusun('r4', ' fazlası');
+assert.deepEqual([bloklar().length, metin(bloklar()[0]), api.getState()], [1, 'Metin', 'idle']);
+
+// 5) Balon geç çizilirse blok kısa süre sonra yerine oturur.
+kur(); kabukEkle(); basla('r5', true); dusun('r5', 'Metin'); belge.body.removeChild(belge.getElementById('typing-animation-wrapper'));
+yanitla('r5', 'm5'); assert.equal(bloklar().length, 0); balonEkle('m5'); ilerlet(50);
+assert.equal(bloklar().length, 1);
+
+// 6) Başka isteğin metni karışmaz; bekleme satırı hiç açılmamış istekte de blok oluşur.
+kur(); kabukEkle(); basla('yeni', false); dusun('eski', 'sızan'); yanitla('eski', 'mx');
+assert.deepEqual([bloklar().length, api.getState()], [0, 'preparing']);
+kur(); dusun('r6', 'Metin'); balonEkle('m6'); yanitla('r6', 'm6');
+assert.equal(metin(bloklar()[0]), 'Metin');
+
+// 7) Yanıtsız durdurulan istek iz bırakmaz; odak yazma alanına döner.
+kur(); kabukEkle(); basla('r7', false); dusun('r7', 'Metin');
+bloklar()[0].querySelector('.reasoning-summary').focus(); api.onResetChatState();
+assert.deepEqual([bloklar().length, belge.activeElement.id, zamanlayici.size], [0, 'user_input', 0]);
+
+// 8) Kabuk hiç gelmezse deneme sonsuza kadar sürmez.
+kur(); basla('r8', true); ilerlet(60000);
+assert.ok(zamanlayici.size <= 1, 'yalnız süre sayacı kalabilir');
+
+console.log('dusunce_akisi_davranisi: OK');

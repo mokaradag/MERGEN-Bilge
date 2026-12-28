@@ -42,7 +42,6 @@
 
     if (activeLabels.length === 0) {
       wrapper.classList.remove("tool-mode-locked", "model-selector-locked");
-      wrapper.style.opacity = "1";
       wrapper.style.pointerEvents = "auto";
       wrapper.removeAttribute("data-tool-lock-tooltip");
       wrapper.setAttribute("title", "Model Değiştir");
@@ -51,7 +50,6 @@
 
     var reason = activeLabels[0] + " aracı aktif iken model değiştirilemez. Bu araç yalnızca kendi özel modeli ile çalışır.";
     wrapper.classList.add("tool-mode-locked", "model-selector-locked");
-    wrapper.style.opacity = "0.55";
     wrapper.style.pointerEvents = "none";
     wrapper.setAttribute("title", reason);
     wrapper.setAttribute("data-tool-lock-tooltip", reason);

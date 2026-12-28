@@ -161,7 +161,7 @@ test_that("premium reasoning client ignores stale request callbacks", {
       "payloadMatchesActiveRequest",
       "requestId = sanitizeRequestId(config && config.requestId)",
       "if (!payload || !payloadMatchesActiveRequest(payload)) return;",
-      "if (!payloadMatchesActiveRequest(payload)) return;",
+      "if (!payload || !payload.id || !payloadMatchesActiveRequest(payload)) return;",
       "requestId = null;"
     ),
     "premium_reasoning.js request-id stale callback sozlesmesi eksik:"

@@ -68,43 +68,43 @@ chatOutputsInit <- function(output, settings_data) {
     
     if (coding_active) {
       div(
-        class = "mcp-indicator coding-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-code"),
         span("Kod Uzmanı")
       )
     } else if (process_active) {
       div(
-        class = "mcp-indicator process-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-briefcase"),
         span("Süreç Yönetimi")
       )
     } else if (app_expert_active) {
       div(
-        class = "mcp-indicator app-expert-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-window-maximize"),
         span("Uygulama Uzmanı")
       )
     } else if (image_active) {
       div(
-        class = "mcp-indicator image-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-image"),
         span("Görsel Uzmanı")
       )
     } else if (summarization_active) {
       div(
-        class = "mcp-indicator summarization-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-file-alt"),
         span("Dosya Özetleme")
       )
     } else if (excel_active) {
       div(
-        class = "mcp-indicator excel-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-file-excel"),
         span("Excel Analizi")
       )
     } else if (rdata_active) {
       div(
-        class = "mcp-indicator rdata-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-chart-bar"),
         span("Proje ve Kaynak Analizi")
       )

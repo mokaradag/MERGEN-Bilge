@@ -73,9 +73,34 @@ mergen_build_thinking_panel_plan <- function(tool_family,
   )
 }
 
+#' Yanıt beklenirken görünen kabuk
+#'
+#' Yanıtın başlığını taşır; durum satırını ve düşünce metnini istemci ekler.
+#' @param status_text Sabit durum metni; istemcinin yönetmediği beklemeler için.
+mergen_thinking_shell_ui <- function(settings_data = NULL, status_text = NULL) {
+  character_data <- tryCatch(
+    get_character_record(normalize_character_id(shiny::isolate(settings_data$selected_character))),
+    error = function(e) NULL
+  )
+
+  div(
+    id = "typing-animation-wrapper",
+    div(
+      class = "ai-message",
+      build_ai_message_header(
+        character_data,
+        if (!is.null(status_text)) {
+          div(class = "reasoning-status", role = "status", span(class = "reasoning-status-text", status_text))
+        }
+      )
+    )
+  )
+}
+
 mergen_show_send_message_thinking_wrapper <- function(session,
                                                       panel_plan,
-                                                      request_id = NULL) {
+                                                      request_id = NULL,
+                                                      settings_data = NULL) {
   if (!isTRUE(panel_plan$show_thinking_wrapper)) {
     return(invisible(FALSE))
   }
@@ -85,25 +110,11 @@ mergen_show_send_message_thinking_wrapper <- function(session,
   insertUI(
     selector = "#chat_content_container",
     where = "beforeEnd",
-    ui = div(
-      id = "typing-animation-wrapper",
-      class = "message-bubble",
-      `data-panel-takeover` = "true",
-      style = "display: flex; justify-content: center; padding: 20px;"
-    ),
+    ui = mergen_thinking_shell_ui(settings_data),
     immediate = TRUE
   )
 
-  shinyjs::runjs("
-    setTimeout(() => {
-      window.smartScrollToBottom();
-      $('#typing-animation-wrapper').show();
-    }, 10);
-  ")
-
   session$sendCustomMessage("premiumReasoningStart", list(
-    model = panel_plan$panel_model_id,
-    classicFallback = panel_plan$classic_indicator_requested,
     simulated = panel_plan$panel_simulated,
     requestId = request_id
   ))

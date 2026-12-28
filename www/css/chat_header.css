@@ -234,8 +234,7 @@ html[data-theme="light"] .settings-header-fixed .page-title {
 }
 
 /* Rozetleri kompakt tut: Bağlı rozeti 50px line-height mirası almaz. */
-html[data-theme="light"] .chat-header .cc-status-badge,
-html[data-theme="light"] .chat-header .header-stat-item {
+html[data-theme="light"] .chat-header .cc-status-badge {
   line-height: 1.2 !important;
   height: auto !important;
   min-height: 0 !important;

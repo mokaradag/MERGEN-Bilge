@@ -269,19 +269,24 @@ $(document).ready(function() {
 		container.classList.remove('pending');
 	  }
 
-	  // Baslik cagiran tarafindan degistirilebilir: ayni kanal netlestirme
-	  // secenekleri icin de kullaniliyor ve onlar takip sorusu degildir.
-	  // Metin `textContent` ile yazilir; sunucudan gelen baslik HTML olamaz.
-	  var titleDiv = document.createElement('div');
-	  titleDiv.className = 'followup-suggestions-title';
-	  var titleIcon = document.createElement('i');
-	  titleIcon.className = 'fas fa-lightbulb';
-	  var titleText = document.createElement('span');
-	  titleText.textContent = normalizeMessageText(data.title || '').trim() ||
-		'Önerilen Takip Soruları';
-	  titleDiv.appendChild(titleIcon);
-	  titleDiv.appendChild(titleText);
-	  container.appendChild(titleDiv);
+	  // Aynı kanal netleştirme seçeneklerini de taşır: onlar başlıksızdır ve
+	  // mesajdaki numaralı listenin tıklanabilir hâlidir (liste CSS ile gizlenir).
+	  var secenekMi = data.kind === 'secenek';
+	  container.classList.toggle('secenek-listesi', secenekMi);
+	  var mesaj = container.closest('.ai-message');
+	  if (mesaj) mesaj.classList.toggle('secenekleri-var', secenekMi);
+
+	  if (!secenekMi) {
+		var titleDiv = document.createElement('div');
+		titleDiv.className = 'followup-suggestions-title';
+		var titleIcon = document.createElement('i');
+		titleIcon.className = 'fas fa-lightbulb';
+		var titleText = document.createElement('span');
+		titleText.textContent = 'Önerilen Takip Soruları';
+		titleDiv.appendChild(titleIcon);
+		titleDiv.appendChild(titleText);
+		container.appendChild(titleDiv);
+	  }
 
 	  var listDiv = document.createElement('div');
 	  listDiv.className = 'followup-suggestions-list';
@@ -297,7 +302,8 @@ $(document).ready(function() {
 		btn.appendChild(textSpan);
 
 		var icon = document.createElement('i');
-		icon.className = 'fas fa-arrow-up-right-from-square';
+		icon.className = secenekMi ? 'fas fa-chevron-right' : 'fas fa-arrow-up-right-from-square';
+		icon.setAttribute('aria-hidden', 'true');
 		btn.appendChild(icon);
 
 		listDiv.appendChild(btn);

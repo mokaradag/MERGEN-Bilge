@@ -255,7 +255,7 @@ window.extractMessageTextFromNode = function(node) {
   // tamamlanmış mesajın özgün metnini kullan.
   const blok = node.hasAttribute?.('data-copy-b64') && node.querySelector('pre');
   if (blok && node.dataset?.streaming !== 'true' &&
-      !node.querySelector('a, img, [hidden], .reasoning-block, .reasoning-panel-wrapper, .rp-live')) {
+      !node.querySelector('a, img, [hidden], .reasoning-block')) {
     const ham = window.decodeCopyBase64(node.getAttribute?.('data-copy-b64'));
     const kod = /^(`{3,}|~{3,})[\w.+-]*\r?\n([\s\S]*?)\r?\n\1\s*$/.exec(ham);
     if (kod && kod[2].replace(/\r\n/g, '\n') === blok.textContent.replace(/\n$/, '') &&
@@ -265,7 +265,7 @@ window.extractMessageTextFromNode = function(node) {
   var clone = node.cloneNode(true);
 
   clone.querySelectorAll(
-    '.message-actions, .followup-suggestions-box, .tts-audio-player, .tts-audio-container, .image-actions, .image-watermark, .cc-generated-files, .cc-tool-warning, .reasoning-block, .reasoning-panel-wrapper, .rp-live'
+    '.message-actions, .followup-suggestions-box, .tts-audio-player, .tts-audio-container, .image-actions, .image-watermark, .cc-generated-files, .cc-tool-warning, .reasoning-block'
   ).forEach(function(el) {
     el.remove();
   });

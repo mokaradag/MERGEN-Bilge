@@ -2,17 +2,9 @@
  * Başlık: Açık Tema — Sayfa Yüzeyleri
  * Dosya: www/css/theme_light_pages.css
  * Katman: tema 7/7
- * Açıklama: Özetleme seçicileri ve yönetici paneli zemini. Liste sayfaları
- *           ile Destek sayfaları tema belirteçlerini doğrudan kullanır; açık
- *           tema için ayrı kural gerekmez.
+ * Açıklama: Yönetici paneli zemini. Liste sayfaları ile Destek sayfaları tema
+ *           belirteçlerini doğrudan kullanır; ayrı kural gerekmez.
  * ============================================================ */
-
-html[data-theme="light"] .summary-detail-select,
-html[data-theme="light"] .summary-focus-select {
-  background: #ffffff !important;
-  color: var(--color-text, #0f1c33) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-}
 
 html[data-theme="light"] .admin-analytics-container,
 html[data-theme="light"] .admin-scrollable-content {

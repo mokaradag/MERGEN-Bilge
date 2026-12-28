@@ -1,55 +1,9 @@
 /* ==============================================================================
  * www/css/image_tools.css
  * Görsel oluşturma araçları için stiller
- * Kalite switch, boyut dropdown ve oluşturulan görsel stilleri
+ * HD kalite anahtarı ve oluşturulan görsel stilleri; panel satırı ile boyut
+ * seçicisi analysis_tools.css içindedir.
  * ============================================================================== */
-
-/* ------------------------------------------------------------------------------
- * SOHBET İÇİ GÖRSEL KONTROLLERİ
- * ------------------------------------------------------------------------------ */
-
-.image-chat-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  background: rgba(236, 72, 153, 0.1);
-  border-radius: 8px;
-  border: 1px solid rgba(236, 72, 153, 0.3);
-  margin-right: 8px;
-  transition: all 0.3s ease;
-}
-
-.image-chat-controls.hidden {
-  display: none !important;
-}
-
-.image-control-item {
-  display: flex;
-  align-items: center;
-}
-
-/* Boyut Dropdown */
-.image-size-select {
-  background: var(--bg-tertiary, #1e293b);
-  color: var(--text-primary, #f1f5f9);
-  border: 1px solid var(--border-color, #334155);
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 12px;
-  cursor: pointer;
-  outline: none;
-  min-width: 80px;
-}
-
-.image-size-select:hover {
-  border-color: #ec4899;
-}
-
-.image-size-select:focus {
-  border-color: #ec4899;
-  box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.2);
-}
 
 /* Mini Kalite Switch */
 .quality-mini-switch {
@@ -71,44 +25,49 @@
 .quality-mini-slider {
   width: 32px;
   height: 18px;
-  background: var(--bg-tertiary, #1e293b);
+  background: var(--color-surface-3);
   border-radius: 9px;
   position: relative;
-  transition: background 0.3s ease;
-  border: 1px solid var(--border-color, #334155);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  border: 1px solid var(--color-control-border);
 }
 
 .quality-mini-slider::after {
   content: '';
   position: absolute;
-  width: 14px;
-  height: 14px;
-  background: #94a3b8;
+  width: 12px;
+  height: 12px;
+  background: var(--color-text-dim);
   border-radius: 50%;
-  top: 1px;
-  left: 1px;
-  transition: all 0.3s ease;
+  top: 2px;
+  left: 2px;
+  transition: transform 0.2s ease, background-color 0.2s ease;
 }
 
 .quality-mini-input:checked + .quality-mini-slider {
-  background: linear-gradient(135deg, #ec4899, #8b5cf6);
-  border-color: #ec4899;
+  background: var(--color-selection-fill);
+  border-color: var(--color-selection-fill);
 }
 
 .quality-mini-input:checked + .quality-mini-slider::after {
   transform: translateX(14px);
-  background: white;
+  background: var(--color-selection-fg);
+}
+
+.quality-mini-input:focus-visible + .quality-mini-slider {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .quality-mini-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  color: #94a3b8;
-  transition: color 0.3s ease;
+  color: var(--color-text-dim);
+  transition: color 0.2s ease;
 }
 
 .quality-mini-input:checked ~ .quality-mini-label {
-  color: #ec4899;
+  color: var(--color-selection-ink);
 }
 
 /* ------------------------------------------------------------------------------
@@ -267,42 +226,6 @@
   text-align: center;
 }
 
-/* ------------------------------------------------------------------------------
- * GÖRSEL YÜKLEME ANİMASYONU
- * ------------------------------------------------------------------------------ */
-
-.image-generating {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 40px;
-  background: linear-gradient(135deg, rgba(236, 72, 153, 0.1), rgba(139, 92, 246, 0.1));
-  border-radius: 16px;
-  border: 1px solid rgba(236, 72, 153, 0.3);
-}
-
-.image-generating-spinner {
-  width: 60px;
-  height: 60px;
-  border: 3px solid rgba(236, 72, 153, 0.2);
-  border-top-color: #ec4899;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-.image-generating-text {
-  margin-top: 16px;
-  font-size: 14px;
-  color: #ec4899;
-  font-weight: 500;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 html[data-theme="light"] .generated-image-container {
   background: var(--color-surface, #ffffff);
   border-color: var(--color-border, #d8dde7);
@@ -333,11 +256,6 @@ html[data-theme="light"] .image-action-btn-modern:hover {
  * ------------------------------------------------------------------------------ */
 
 @media (width <= 768px) {
-  .image-chat-controls {
-    flex-wrap: wrap;
-    padding: 6px;
-  }
-  
   .generated-image {
     max-height: 400px;
   }

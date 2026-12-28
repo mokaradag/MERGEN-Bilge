@@ -465,6 +465,11 @@
   z-index: 1;
 }
 
+/* Akış sırasında boş satır: biten yanıttaki paragraf aralığıyla aynı */
+.streaming-paragraph-gap { height: 12px; }
+.streaming-paragraph-gap + .streaming-paragraph-gap,
+.streaming-paragraph-gap:last-child { display: none; }
+
 .streaming-content h1,
 .streaming-content h2,
 .streaming-content h3 {
@@ -531,7 +536,7 @@
     var(--color-selection-line) 30%,
     var(--color-selection-line) 70%,
     transparent 100%);
-  animation: slideProgress 2s ease-in-out infinite;
+  animation: mb-dusunme-metin 2.4s ease-in-out infinite;
 }
 
 .message-content[data-streaming="true"] {
@@ -617,6 +622,108 @@
 .followup-option i {
   font-size: 0.85rem;
   color: var(--color-selection-ink);
+}
+
+/* Netleştirme seçenekleri: mesajdaki numaralı listenin tıklanabilir hâli. İnce
+   çizgili sade satırlar; aynı seçenekler iki kez görünmez. */
+.secenekleri-var .message-content > ol { display: none; }
+
+.followup-suggestions-box.secenek-listesi {
+  padding: 0;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.secenek-listesi .followup-suggestions-list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+  counter-reset: secenek;
+}
+
+.secenek-listesi .followup-option {
+  counter-increment: secenek;
+  width: 100%;
+  padding: 11px 14px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  font-size: 14px;
+}
+
+.secenek-listesi .followup-option:first-child { border-top: 0; }
+.secenek-listesi .followup-option:hover { background: var(--color-selection-soft); }
+.secenek-listesi .followup-option:focus-visible { outline-offset: -2px; }
+
+.secenek-listesi .followup-option::before {
+  content: counter(secenek);
+  min-width: 14px;
+  color: var(--color-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.secenek-listesi .followup-option span { flex: 1; }
+.secenek-listesi .followup-option i { font-size: 11px; color: var(--color-text-dim); }
+
+/* Analiz kaynağı: cevabın altında sessiz bir künye. */
+.analiz-kaynagi {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-dim);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.analiz-kaynagi p { margin: 0; }
+.analiz-kaynagi strong { color: var(--color-text-soft); font-weight: 600; }
+
+/* Tablonun altındaki kapsam notu (ek kartından ya da künyeden hemen önce) */
+.message-table-wrapper + p:has(+ p > a[href*="dataobj/pk_export_"]) > em:only-child,
+.message-table-wrapper + p:has(+ .analiz-kaynagi) > em:only-child {
+  color: var(--color-text-dim);
+  font-size: 13px;
+  font-style: normal;
+}
+
+/* Analiz eki: dosya simgesi, adı ve boyutuyla tek satırlık indirme bağlantısı. */
+.message-content a[href*="dataobj/pk_export_"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-dim);
+  font-size: 12.5px;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.message-content a[href*="dataobj/pk_export_"]:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-hover);
+  color: var(--color-text-soft);
+  text-decoration: none;
+}
+
+.message-content a[href*="dataobj/pk_export_"]::before {
+  content: "\f1c3";
+  color: var(--color-success-ink);
+  font-family: "Font Awesome 6 Free", "Font Awesome 5 Free", FontAwesome;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.message-content a[href*="dataobj/pk_export_"] strong {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Sesli okuma oynatıcısı */

@@ -227,3 +227,41 @@ test_that("eski ayırıcılar satır içi kodu ve kapanış çitini bozmaz", {
     expect_identical(satirlar(paste(satir, collapse = "\\n")), paste(satir, collapse = "\n"))
   }
 })
+
+# -----------------------------------------------------------------------------
+# Analiz künyesi
+# -----------------------------------------------------------------------------
+
+test_that("analiz künyesi gövdeden ayrı, kaçışlı bir blokta gösterilir", {
+  skip_if_not_installed("commonmark")
+
+  metin <- paste0(
+    "Toplam **12** kayıt var.",
+    "\n\n---\n**Analiz Kaynağı**\nGeciken <b>İşler</b> · 12 kayıt\nFiltre uygulanmadı.\n"
+  )
+  html <- .sessiz(.msg_env$process_message_content(metin, "ai"))$html
+
+  expect_true(grepl("<div class=\"analiz-kaynagi\">", html, fixed = TRUE))
+  expect_true(startsWith(html, "<p>Toplam <strong>12</strong> kayıt var.</p>"))
+  expect_false(grepl("<hr", html, fixed = TRUE))
+  # Veri kaynaklı ad ham HTML üretemez.
+  expect_true(grepl("&lt;b&gt;İşler&lt;/b&gt;", html, fixed = TRUE))
+
+  # Kullanıcı mesajı ve künyesiz cevap olduğu gibi kalır.
+  for (tur in c("user", "ai")) {
+    ornek <- if (identical(tur, "user")) metin else "Bölüm\n\n---\n\nDevam"
+    html <- .sessiz(.msg_env$process_message_content(ornek, tur))$html
+    expect_false(grepl("analiz-kaynagi", html, fixed = TRUE), info = tur)
+  }
+})
+
+test_that("cevap künye başlığını alıntılarsa yalnızca son blok künye sayılır", {
+  sinir <- "\n\n---\n**Analiz Kaynağı"
+  parca <- .msg_env$mb_analiz_kunyesi_ayir(
+    paste0("Alıntı:", sinir, "** eski\nDevam metni", sinir, "**\nYeni · 3 kayıt\n")
+  )
+  expect_identical(parca$govde, paste0("Alıntı:", sinir, "** eski\nDevam metni"))
+  expect_identical(parca$kunye, "**Analiz Kaynağı**\nYeni · 3 kayıt\n")
+  expect_null(.msg_env$mb_analiz_kunyesi_ayir("Künye yok"))
+  expect_null(.msg_env$mb_analiz_kunyesi_ayir(""))
+})

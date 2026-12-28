@@ -15,7 +15,7 @@ test_that("geç SSE sonucu yeni isteği, sohbeti veya sahibi değiştirmez", {
   for (change in c("request", "chat", "owner")) {
     env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
                             "helpers_streaming_poll_lifecycle.R", "helpers_llm_true_streaming_task.R",
-                            "server_handler_true_streaming.R"))
+                            "helpers_pk_stream_slot_guard.R", "server_handler_true_streaming.R"))
     env$normalize_character_id <- identity
     env$get_characters_data <- function() NULL
     env$format_timestamp <- function() "zaman"
@@ -443,7 +443,7 @@ test_that("durdurulan SSE kısmi yanıtı geçerlidir fakat yeni istek bayat son
 test_that("SSE açık Stop kısmi yanıtı saklar ve gönderim kaynaklarını bırakır", {
   env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
     "helpers_streaming_poll_lifecycle.R", "helpers_streaming_abort_lifecycle.R",
-    "server_handler_true_streaming.R"))
+    "helpers_pk_stream_slot_guard.R", "server_handler_true_streaming.R"))
   .akis_kayit_iscisi(env)
   env$normalize_character_id <- env$normalize_llm_scalar_content <- identity
   env$get_characters_data <- function() NULL
@@ -509,7 +509,7 @@ test_that("Stop'tan önce biten SSE işçisi sonradan yoklansa da tam yanıtı y
   for (change in c("stop", "none")) {
     env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
       "helpers_streaming_poll_lifecycle.R", "helpers_streaming_abort_lifecycle.R",
-      "server_handler_true_streaming.R"))
+      "helpers_pk_stream_slot_guard.R", "server_handler_true_streaming.R"))
     .akis_kayit_iscisi(env)
     env$normalize_character_id <- env$normalize_llm_scalar_content <- env$strip_planner_text <- identity
     env$append_clickable_sources <- function(text, ...) text
@@ -886,7 +886,7 @@ test_that("65 saniyelik model tek veya iki yuvada kendi istemini zaman aşımın
   for (yuva in 1:2) {
     withr::local_options(list(mergen.cancellable_workers = yuva))
     env <- .lifecycle_env(c("helpers_async_result_guard.R", "helpers_streaming_io.R",
-      "helpers_streaming_poll_lifecycle.R", "helpers_worker_cancellation.R", "server_handler_true_streaming.R"))
+      "helpers_streaming_poll_lifecycle.R", "helpers_worker_cancellation.R", "helpers_pk_stream_slot_guard.R", "server_handler_true_streaming.R"))
     .akis_kayit_iscisi(env)
     env$normalize_character_id <- identity
     env$get_characters_data <- function() NULL

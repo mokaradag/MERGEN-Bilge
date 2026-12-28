@@ -286,8 +286,6 @@ ui_asset_ownership_zones <- list(
     css_groups = character(0),
     js_groups = character(0),
     css = c(
-      "css/summarization_tools.css",
-      "css/process_tools.css",
       "css/analysis_tools.css",
       "css/tools_model_lock.css",
       "css/mcp_indicator.css"

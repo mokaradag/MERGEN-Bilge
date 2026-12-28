@@ -1,154 +1,34 @@
 /* www/css/mcp_indicator.css */
-/* MCP Modu Göstergesi Stilleri */
+/* Etkin araç etiketi: bütün araçlarda aynı, iki temada belirteçlerle renklenir. */
 
-/* MCP gösterge temel stil */
 .mcp-indicator {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 500;
-  margin-left: 12px;
-  margin-right: 12px;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  border: 1px solid transparent;
+  gap: 6px;
+  height: 26px;
+  margin: 0 12px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-selection-soft);
+  color: var(--color-selection-ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: default;
-  opacity: 0.85;
-  height: 28px;
 }
 
-/* Excel MCP aktif - ince yeşil rozet */
-.mcp-indicator.excel-active {
-  background: rgba(34, 197, 94, 0.15);
-  color: #86efac;
-  border-color: rgba(34, 197, 94, 0.25);
-}
-
-.mcp-indicator.excel-active i {
-  color: #4ade80;
-  font-size: 12px;
-}
-
-.mcp-indicator.excel-active:hover {
-  opacity: 1;
-  box-shadow: 0 1px 4px rgba(34, 197, 94, 0.4);
-}
-
-/* RData MCP aktif - ince mavi rozet */
-.mcp-indicator.rdata-active {
-  background: rgba(59, 130, 246, 0.15);
-  color: #93c5fd;
-  border-color: rgba(59, 130, 246, 0.25);
-}
-
-.mcp-indicator.rdata-active i {
-  color: #60a5fa;
-  font-size: 12px;
-}
-
-.mcp-indicator.rdata-active:hover {
-  opacity: 1;
-  box-shadow: 0 1px 4px rgba(59, 130, 246, 0.4);
-}
-
-/* İkon animasyonu */
 .mcp-indicator i {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
-/* Dosya Özetleme aktif - ince mor/turuncu rozet */
-.mcp-indicator.summarization-active {
-  background: rgba(168, 85, 247, 0.15);
-  color: #d8b4fe;
-  border-color: rgba(168, 85, 247, 0.25);
-}
-
-.mcp-indicator.summarization-active i {
-  color: #c084fc;
   font-size: 12px;
 }
 
-.mcp-indicator.summarization-active:hover {
-  opacity: 1;
-  box-shadow: 0 1px 4px rgba(168, 85, 247, 0.4);
-}
-
-
-.mcp-indicator.coding-active {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fcd34d;
-  border-color: rgba(245, 158, 11, 0.25);
-}
-
-.mcp-indicator.coding-active i {
-  color: #fbbf24;
-  font-size: 12px;
-}
-
-.mcp-indicator.coding-active:hover {
-  opacity: 1;
-  box-shadow: 0 1px 4px rgba(245, 158, 11, 0.4);
-}
-
-.mcp-indicator.process-active {
-  background: rgba(59, 130, 246, 0.15);
-  color: #93c5fd;
-  border-color: rgba(59, 130, 246, 0.25);
-}
-
-.mcp-indicator.process-active i {
-  color: #60a5fa;
-  font-size: 12px;
-}
-
-.mcp-indicator.process-active:hover {
-  opacity: 1;
-  box-shadow: 0 1px 4px rgba(59, 130, 246, 0.4);
-}
-
-.mcp-indicator.app-expert-active {
-  background: rgba(139, 92, 246, 0.15);
-  color: #c4b5fd;
-  border-color: rgba(139, 92, 246, 0.25);
-}
-
-.mcp-indicator.app-expert-active i {
-  color: #a78bfa;
-  font-size: 12px;
-}
-
-.mcp-indicator.app-expert-active:hover {
-  opacity: 1;
-  box-shadow: 0 1px 4px rgba(139, 92, 246, 0.4);
-}
-
-.mcp-indicator.image-active {
-  background: rgba(236, 72, 153, 0.15);
-  color: #f9a8d4;
-  border-color: rgba(236, 72, 153, 0.25);
-}
-
-.mcp-indicator.image-active i {
-  color: #f472b6;
-  font-size: 12px;
-}
-
-.mcp-indicator.image-active:hover {
-  opacity: 1;
-  box-shadow: 0 1px 4px rgba(236, 72, 153, 0.4);
-}
-
-/* Responsive: Mobil ekranlarda sadece ikon göster */
+/* Dar ekranda yalnızca simge görünür. */
 @media (max-width: 768px) {
+  .mcp-indicator {
+    margin-right: 8px;
+  }
+
   .mcp-indicator span {
     display: none;
-  }
-  
-  .mcp-indicator {
-    padding: 6px 10px;
-    margin-right: 8px;
   }
 }

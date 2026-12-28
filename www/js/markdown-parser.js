@@ -197,6 +197,14 @@
       }
 
       closeList();
+
+      // Boş satır, biten yanıttaki paragraf aralığı kadar yer tutar; baştaki
+      // boş satırlar çizilmez. Böylece akış bitince metin yerinden oynamaz.
+      if (!line.trim()) {
+        if (htmlParts.length) htmlParts.push('<div class="streaming-paragraph-gap"></div>');
+        return;
+      }
+
       htmlParts.push(parseInlineMarkdown(line));
 
       if (index < lines.length - 1) {

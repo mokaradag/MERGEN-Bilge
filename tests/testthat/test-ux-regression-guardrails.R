@@ -492,8 +492,7 @@ testthat::test_that("reasoning panel ve chat scroll davranışı korunur", {
       "streamingReasoningDelta",
       "premiumReasoningStreamStart",
       "window.isNearBottom !== false",
-      "autoScrollPanel(panel)",
-      "fadeOutAndRemove(panel)",
+      "autoScrollPanel(block)",
       "onResetChatState"
     ),
     "Reasoning panel lifecycle/scroll sözleşmesi eksik:"

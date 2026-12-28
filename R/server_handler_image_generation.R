@@ -67,14 +67,9 @@ handle_image_generation_mode <- function(ctx) {
   insertUI(
     selector = "#chat_content_container",
     where = "beforeEnd",
-    ui = div(
-      id = "typing-animation-wrapper",
-      class = "message-bubble",
-      style = "display: flex; justify-content: center; padding: 20px;",
-      div(class = "image-generating",
-        div(class = "image-generating-spinner"),
-        div(class = "image-generating-text", "Görsel oluşturuluyor... Bu işlem 30 saniye ile 2 dakika arasında sürebilir.")
-      )
+    ui = mergen_thinking_shell_ui(
+      ctx$settings_data,
+      "Görsel oluşturuluyor. Bu işlem 30 saniye ile 2 dakika arasında sürebilir."
     ),
     immediate = TRUE
   )

@@ -226,7 +226,7 @@ sendMessageInit <- function(
       reasoning_will_stream_override = if (isTRUE(mcp_reasoning_stream_on)) TRUE else NULL,
       force_simulated_panel = is_langflow_tool_family(tool_family, api_config, require_config = FALSE)
     )
-    mergen_show_send_message_thinking_wrapper(session, thinking_panel_plan, request_id = req_id)
+    mergen_show_send_message_thinking_wrapper(session, thinking_panel_plan, request_id = req_id, settings_data = settings_data)
 
     shinyjs::runjs("$('#send_stop_btn i').attr('class', 'fa-solid fa-stop');")
     shinyjs::runjs("$('#send_stop_btn').addClass('stop-mode');")

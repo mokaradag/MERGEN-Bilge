@@ -47,7 +47,6 @@ window.setDeepThinkingState = function(active) {
   var detailSelect = document.getElementById('chat_analysis_detail');
   if (detailSelect) {
     detailSelect.disabled = !active;
-    detailSelect.style.opacity = active ? '1' : '0.4';
   }
 };
 

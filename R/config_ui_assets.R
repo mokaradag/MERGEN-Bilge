@@ -104,8 +104,6 @@ ui_asset_css_groups <- list(
       "css/api_key_password_toggle.css",
       "css/image_tools.css",
       "css/image_gallery.css",
-      "css/summarization_tools.css",
-      "css/process_tools.css",
       "css/code_collapse.css",
       "css/chat_search_modal.css",
       "css/settings_tools.css",

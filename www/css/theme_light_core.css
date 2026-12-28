@@ -78,7 +78,7 @@ html[data-theme="light"] .fab-button:hover {
 
 html[data-theme="light"] .form-control,
 html[data-theme="light"] .form-select,
-html[data-theme="light"] select,
+html[data-theme="light"] select:not(:where(.input-actions *)),
 html[data-theme="light"] textarea,
 html[data-theme="light"] input[type="text"],
 html[data-theme="light"] input[type="email"],
@@ -91,17 +91,11 @@ html[data-theme="light"] input[type="search"] {
 }
 
 html[data-theme="light"] .form-control:focus,
-html[data-theme="light"] select:focus,
+html[data-theme="light"] select:focus:not(:where(.input-actions *)),
 html[data-theme="light"] textarea:focus {
   border-color: var(--color-selection-line) !important;
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-selection-line) 22%, transparent) !important;
   outline: none;
-}
-
-html[data-theme="light"] .image-size-select {
-  background: var(--color-surface) !important;
-  color: var(--color-text) !important;
-  border: 1px solid var(--color-border) !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -306,17 +300,6 @@ html[data-theme="light"] .panel-card {
   background: #ffffff !important;
   color: var(--color-text, #0f1c33) !important;
   border: 1px solid rgba(0, 48, 135, 0.10) !important;
-}
-
-html[data-theme="light"] .analysis-detail-select {
-  background: #ffffff !important;
-  color: var(--color-text, #0f1c33) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-}
-
-html[data-theme="light"] .analysis-detail-select:disabled {
-  background: #eef1f7 !important;
-  color: var(--color-muted, #5b6577) !important;
 }
 
 /* Kod başlığı simgeleri: `.message-content i` (markdown italik rengi #c7d2fe)

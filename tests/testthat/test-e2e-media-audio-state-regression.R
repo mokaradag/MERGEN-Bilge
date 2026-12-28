@@ -119,7 +119,6 @@ test_that("media JS contracts expose offline-safe audio state hooks", {
 
   expect_true(has_regex(reasoning_js, "PremiumReasoning"))
   expect_true(has_regex(reasoning_js, "simulatedMode"))
-  expect_true(has_regex(reasoning_js, "fadeOutAndRemove\\s*\\(\\s*panel\\s*\\)"))
 })
 
 test_that("music playlist URLs encode Turkish filenames as UTF-8 percent-encoding", {
