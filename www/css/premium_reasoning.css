@@ -1,43 +1,68 @@
 /* =============================================================
  * premium_reasoning.css
  * Yanıt beklenirken görünen durum satırı ve "Düşünce Akışı" bloğu.
- * Blok; akarken, akış bitince ve geçmişten açılınca aynı satırdır.
+ * Blok; akarken, akış bitince ve geçmişten açılınca aynı yerdedir.
+ * Görünüm Ayarlar > Arayüz'den seçilir: varsayılan sade satır,
+ * body.dusunme-kart (ince kart), body.dusunme-tek-satir (canlı tek satır).
  * Renkler tema belirteçlerinden gelir; ayrı açık tema kuralı yoktur.
  * ============================================================= */
 
-/* --- Bekleme kabuğu: yanıt başlığının aynısı --- */
+/* --- Bekleme kabuğu: yanıt başlığının aynısı (sütunu layout_overrides.css) --- */
 #typing-animation-wrapper {
-  margin: 0 3px 6px;
+  margin: 0 0 6px;
   padding-bottom: 8px;
 }
 
+/* --- Canlılık işareti: marka yıldızı --- */
+.reasoning-status::before,
+.reasoning-summary::before,
+.streaming-message .streaming-content::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  background: var(--color-selection-ink);
+  clip-path: path("M7 0c.79 4.03 2.98 6.21 7 7-4.02.79-6.21 2.97-7 7-.79-4.03-2.98-6.21-7-7 4.02-.79 6.21-2.97 7-7Z");
+}
+
+/* Yanıt yazılırken yıldız son sözcüğün yanındadır. */
+.streaming-message .streaming-content::after {
+  display: inline-block;
+  margin-left: 5px;
+  vertical-align: -1px;
+}
+
+/* --- Durum satırı --- */
 .reasoning-status {
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 0;
   font-size: 13.5px;
   line-height: 1.4;
   color: var(--color-muted);
 }
 
 .reasoning-time {
+  flex: 0 0 auto;
   font-size: 12px;
   color: var(--color-text-dim);
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Düşünce bloğu: sakin, açılır tek satır --- */
+/* --- Düşünce bloğu: açılır tek satır --- */
 .ai-message details.reasoning-block {
   min-width: 0;
   margin: 0;
 }
 
 .reasoning-summary {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
+  width: fit-content;
   max-width: 100%;
   padding: 3px 6px 3px 0;
   border-radius: var(--radius-sm);
@@ -58,6 +83,10 @@
   outline-offset: 2px;
 }
 
+/* Biten blokta yıldız kalkar; canlı satır yalnız kendi görünümünde vardır. */
+.reasoning-block:not([data-live]) > .reasoning-summary::before,
+.reasoning-live-line { display: none; }
+
 /* İnce ok: kapalıyken sağa, açıkken aşağı bakar. */
 .reasoning-summary-caret {
   flex: 0 0 auto;
@@ -76,14 +105,17 @@
 
 .reasoning-archive-body {
   max-height: 260px;
-  margin: 4px 0 6px;
-  padding: 2px 12px 2px 14px;
+  margin: 4px 0 8px;
+  padding: 1px 12px 1px 15px;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  border-left: 2px solid var(--color-border);
+  border-left: 1px solid var(--color-border-strong);
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-strong) transparent;
 }
+
+/* Çizgi yıldızın ortasından iner, metin başlıkla hizalanır. */
+.reasoning-block[data-live] > .reasoning-archive-body { margin-left: 6px; }
 
 .reasoning-archive-text {
   font-size: 13.5px;
@@ -93,9 +125,75 @@
   color: var(--color-muted);
 }
 
-/* --- Canlılık: marka yıldızı parlar, metin hafifçe soluklanır --- */
+/* --- Seçenek: ince kart --- */
+body.dusunme-kart .reasoning-status,
+body.dusunme-kart .ai-message details.reasoning-block {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
+body.dusunme-kart .reasoning-status { padding: 4px 14px 4px 11px; }
+
+body.dusunme-kart .ai-message details.reasoning-block {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 8px;
+}
+
+body.dusunme-kart .ai-message details.reasoning-block[open] {
+  width: auto;
+  border-radius: var(--radius-lg);
+}
+
+body.dusunme-kart .reasoning-summary {
+  width: auto;
+  padding: 4px 13px 4px 11px;
+  border-radius: inherit;
+}
+
+body.dusunme-kart .reasoning-block > .reasoning-summary::before { display: block; }
+
+body.dusunme-kart .reasoning-block[open] > .reasoning-summary {
+  padding: 8px 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+body.dusunme-kart .reasoning-block[open] .reasoning-summary-text { margin-right: auto; }
+body.dusunme-kart .reasoning-time { font-weight: 400; }
+
+body.dusunme-kart .reasoning-block > .reasoning-archive-body {
+  margin: 0;
+  padding: 11px 14px 13px 36px;
+  border-top: 1px solid var(--color-border);
+  border-left: 0;
+}
+
+/* --- Seçenek: canlı tek satır --- */
+body.dusunme-tek-satir .reasoning-block[data-live]:not([open]) > .reasoning-summary { width: auto; }
+
+body.dusunme-tek-satir .reasoning-block[data-live]:not([open]) .reasoning-live-line {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 0;
+  padding-left: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--color-text-dim);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px);
+  mask-image: linear-gradient(90deg, transparent, #000 28px);
+}
+
+/* Satıra sığan metin soldan başlar; uzayınca sonu görünür kalır. */
+.reasoning-live-text { margin-right: auto; }
+
+/* --- Hareket: yıldız parlar, metin hafifçe soluklanır --- */
 @media (prefers-reduced-motion: no-preference) {
-  #typing-animation-wrapper .mb-bm-star {
+  .reasoning-status::before,
+  .reasoning-block[data-live] > .reasoning-summary::before,
+  .streaming-message .streaming-content::after {
     animation: mb-dusunme-yildiz 2.4s ease-in-out infinite;
   }
 
@@ -112,8 +210,8 @@
 
 @keyframes mb-dusunme-yildiz {
   0%, 12% { transform: scale(1) rotate(0deg); }
-  34% { transform: scale(0.5) rotate(45deg); }
-  56% { transform: scale(1.18) rotate(90deg); }
+  34% { transform: scale(0.72) rotate(45deg); }
+  56% { transform: scale(1.12) rotate(90deg); }
   74%, 100% { transform: scale(1) rotate(90deg); }
 }
 

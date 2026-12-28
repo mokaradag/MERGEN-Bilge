@@ -252,3 +252,23 @@ testthat::test_that("persona görseli tercihi geri yüklenir ve kaydedilir", {
   })
   testthat::expect_true(.last_msg_of_type(rec, "saveSettings")$enable_persona_avatar)
 })
+
+testthat::test_that("düşünme görünümü tercihi geri yüklenir; tanınmayan değer varsayılanda kalır", {
+  env <- .source_settings_init_for_test()
+  kaydet <- function(deger) {
+    rec <- .run_settings_init(env, function(session, rec) {
+      rec$kutular <- list()
+      session$sendInputMessage <- function(inputId, message) rec$kutular[[inputId]] <- message$value
+      session$setInputs(`settings_kisisel_module-save_settings` = 0)
+      session$setInputs(loaded_settings = list(thinking_view = deger))
+      session$setInputs(`settings_kisisel_module-save_settings` = 1)
+    })
+    list(kayit = .last_msg_of_type(rec, "saveSettings")$thinking_view,
+         kutu = rec$kutular[["settings_yapilandirma_module-thinking_view"]])
+  }
+  for (deger in c("satir", "kart", "tek_satir")) {
+    testthat::expect_identical(kaydet(deger), list(kayit = deger, kutu = deger))
+  }
+  testthat::expect_identical(kaydet("bilinmeyen"), list(kayit = "satir", kutu = "satir"))
+  testthat::expect_identical(kaydet(NULL)$kayit, "satir")
+})

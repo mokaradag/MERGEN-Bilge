@@ -34,7 +34,7 @@ build_reasoning_details_block <- function(reasoning_text,
 #'
 #' Yanıt beklenirken de aynı başlık çizilir; yanıt gelince hiçbir şey kaymaz.
 #'
-#' @param detail Yazar adının yanında duran içerik (saat ya da bekleme durumu).
+#' @param detail Yazar adının yanında duran içerik (saat).
 build_ai_message_header <- function(character_data, detail = NULL) {
   div(
     class = "message-header",

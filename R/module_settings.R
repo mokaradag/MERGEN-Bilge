@@ -28,6 +28,7 @@ settingsInit <- function(session, parent_session = NULL) {
     enable_timestamps       = TRUE,
     enable_persona_avatar   = TRUE,
     enable_typing_indicator = TRUE,
+    thinking_view           = "satir",
     enable_streaming        = TRUE,
     enable_widescreen       = TRUE,
     enable_tts_audio        = FALSE,
@@ -166,7 +167,10 @@ settingsInit <- function(session, parent_session = NULL) {
     if (!is.null(loaded$ai_expert_talk_style) && loaded$ai_expert_talk_style %in% c("profesyonel", "samimi", "motivasyonel", "bilimsel")) {
       settings$ai_expert_talk_style <- loaded$ai_expert_talk_style
     }
-    for (ad in c("ai_expert_talk_length", "ai_expert_talk_frequency", "ai_expert_talk_style")) {
+    if (isTRUE(loaded$thinking_view %in% c("satir", "kart", "tek_satir"))) {
+      settings$thinking_view <- loaded$thinking_view
+    }
+    for (ad in c("ai_expert_talk_length", "ai_expert_talk_frequency", "ai_expert_talk_style", "thinking_view")) {
       if (!is.null(loaded[[ad]])) updateSelectInput(session, paste0(ycfg_ns, ad), selected = settings[[ad]])
     }
     ses <- loaded$music_volume
@@ -456,6 +460,7 @@ settingsInit <- function(session, parent_session = NULL) {
     settings$enable_timestamps        <- TRUE
     settings$enable_persona_avatar    <- TRUE
     settings$enable_typing_indicator  <- TRUE
+    settings$thinking_view            <- "satir"
     settings$enable_streaming         <- TRUE
     settings$enable_widescreen        <- TRUE
     # Varsayılan: Yanıtları Seslendir KAPALI olmalı. Aksi halde sıfırlamada
@@ -539,6 +544,7 @@ settingsInit <- function(session, parent_session = NULL) {
     ycfg_ns <- "settings_yapilandirma_module-"
     updateSelectInput(session, paste0(ycfg_ns, "model_selection"), selected = unname(default_model))
     updateSelectInput(session, paste0(ycfg_ns, "font_size"), selected = "medium")
+    updateSelectInput(session, paste0(ycfg_ns, "thinking_view"), selected = "satir")
     updateSelectInput(session, paste0(ycfg_ns, "ai_expert_talk_length"), selected = "orta")
     updateSelectInput(session, paste0(ycfg_ns, "ai_expert_talk_frequency"), selected = "orta")
     updateSelectInput(session, paste0(ycfg_ns, "ai_expert_talk_style"), selected = "profesyonel")

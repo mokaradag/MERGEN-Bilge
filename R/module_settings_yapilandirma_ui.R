@@ -217,6 +217,18 @@ settingsYapilandirmaUIImpl <- function(id) {
         mb_ayar_anahtar(ns("enable_typing_indicator"), "Yazma göstergesi", TRUE)
       ),
       mb_ayar_satir(
+        "Düşünme görünümü",
+        "Durumun ve düşünce akışının nasıl gösterileceğini belirler.",
+        selectInput(
+          inputId = ns("thinking_view"),
+          label = tags$span(class = "sr-only", "Düşünme görünümü"),
+          choices = list("Sade satır" = "satir", "İnce kart" = "kart", "Canlı tek satır" = "tek_satir"),
+          selected = "satir",
+          width = "100%",
+          selectize = FALSE
+        )
+      ),
+      mb_ayar_satir(
         "Animasyonlar",
         "Arayüz geçiş ve giriş animasyonlarını etkinleştirir.",
         mb_ayar_anahtar(ns("enable_animations"), "Animasyonlar", TRUE)

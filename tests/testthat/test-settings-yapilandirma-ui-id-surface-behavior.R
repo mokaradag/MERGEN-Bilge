@@ -70,7 +70,7 @@ source(
   "cc_cli_status_info",
   "enable_persona_avatar", "enable_timestamps", "enable_typing_indicator", "enable_animations",
   "enable_widescreen", "enable_streaming",
-  "font_size", "show_api_key_onboarding",
+  "font_size", "thinking_view", "show_api_key_onboarding",
   # Bilinçli güncelleme: Başlangıç Deneyimi (startup lane) kartı eklendi.
   "startup_lane_card", "startup_experience_lane",
   "enable_tts_audio", "enable_background_music", "music_volume",

@@ -186,10 +186,18 @@ body.animations-enabled .mb-ayar-bolum {
   max-width: 55%;
 }
 
-/* Seçim kutuları ve sayı girdileri sabit, sakin genişlikte durur. */
-.mb-ayar-satir-kontrol:has(select),
+/* Kaydırıcı sabit genişliktedir; seçim kutusu en uzun seçeneği, model düğmesi
+   seçili modelin adı kadar yer kaplar. */
 .mb-ayar-satir-kontrol:has(.mb-kaydirici) {
   width: 240px;
+}
+
+.mb-ayar-satir-kontrol:has(.mb-model-secim) {
+  min-width: 200px;
+}
+
+.mb-ayar-satir-kontrol .mb-model-secim {
+  width: 100%;
 }
 
 .mb-ayar-satir-kontrol .form-group,
@@ -205,6 +213,10 @@ body.animations-enabled .mb-ayar-bolum {
   padding: 5px 10px;
   border-radius: var(--radius-sm);
   font-size: 13.5px;
+}
+
+.mb-ayar-satir-kontrol select.form-control {
+  min-width: 112px;
 }
 
 /* Denetim etiketleri yalnız ekran okuyucu içindir; görünür ad satır başlığıdır. */

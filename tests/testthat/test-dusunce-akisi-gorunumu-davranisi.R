@@ -81,6 +81,10 @@ test_that("bekleme kabuğu yanıtın başlığını taşır ve teknik model adı
   }
   expect_match(as.character(env$mergen_thinking_shell_ui(NULL, "Görsel oluşturuluyor.")),
                "<span class=\"reasoning-status-text\">Görsel oluşturuluyor.</span>", fixed = TRUE)
+  # Sabit durum satırı da yanıtın yerinde, başlığın altındadır.
+  sabit <- as.character(env$mergen_thinking_shell_ui(NULL, "Görsel oluşturuluyor."))
+  expect_lt(.dusunce_konum(sabit, "class=\"message-info\""), .dusunce_konum(sabit, "class=\"reasoning-status\""))
+  expect_false(grepl("reasoning-status", kabuk, fixed = TRUE))
   # Persona bilgisi okunamasa da kabuk çizilir.
   env$get_character_record <- function(id) stop("okunamadı")
   expect_match(as.character(env$mergen_thinking_shell_ui(NULL)), "typing-animation-wrapper", fixed = TRUE)
@@ -92,4 +96,53 @@ test_that("bekleme kabuğu yanıtın başlığını taşır ve teknik model adı
     show_thinking_wrapper = TRUE, panel_simulated = TRUE, panel_model_id = "teknik-ad"
   ), request_id = "r1")
   expect_identical(gonderilen, list(ad = "premiumReasoningStart", veri = list(simulated = TRUE, requestId = "r1")))
+})
+
+test_that("seçilen düşünme görünümü sayfa sınıfına çevrilir", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("shinyjs")
+  env <- new.env(parent = asNamespace("shiny"))
+  source(file.path(resolve_repo_root_for_tests(), "R", "server_observers_settings.R"),
+         encoding = "UTF-8", local = env)
+  siniflar <- character(0)
+  local_mocked_bindings(
+    toggleClass = function(selector, class, condition) {
+      siniflar <<- if (isTRUE(condition)) union(siniflar, class) else setdiff(siniflar, class)
+    },
+    .package = "shinyjs"
+  )
+  gorunen <- function() siniflar[startsWith(siniflar, "dusunme-")]
+  shiny::testServer(function(input, output, session) {
+    ayarlar <- shiny::reactiveValues(font_size = "medium", thinking_view = "satir")
+    env$settingsObserversInit(input, session, shiny::reactiveValues(), ayarlar)
+    session$userData$ayarlar <- ayarlar
+  }, {
+    session$flushReact()
+    expect_identical(gorunen(), character(0))
+    for (secim in list(c("kart", "dusunme-kart"), c("tek_satir", "dusunme-tek-satir"))) {
+      session$userData$ayarlar$thinking_view <- secim[1]
+      session$flushReact()
+      expect_identical(gorunen(), secim[2])
+    }
+    session$userData$ayarlar$thinking_view <- "satir"
+    session$flushReact()
+    expect_identical(gorunen(), character(0))
+  })
+})
+
+test_that("üç görünüm de stil dosyasında tanımlıdır ve akış işareti marka yıldızıdır", {
+  oku <- function(ad) paste(readLines(
+    file.path(resolve_repo_root_for_tests(), "www", "css", ad), warn = FALSE, encoding = "UTF-8"
+  ), collapse = "\n")
+  css <- oku("premium_reasoning.css")
+  for (parca in c("body.dusunme-kart .reasoning-status", "body.dusunme-tek-satir .reasoning-block[data-live]",
+                  ".streaming-message .streaming-content::after", "prefers-reduced-motion: no-preference")) {
+    expect_match(css, parca, fixed = TRUE)
+  }
+  # Eski akış çizgisi geri gelmez.
+  expect_false(grepl(".ai-message.streaming-message::after", oku("chat_messages.css"), fixed = TRUE))
+  # Bekleme kabuğu yanıtla aynı sütunu paylaşır; geniş ekranda yana kaymaz.
+  expect_match(oku("layout_overrides.css"),
+               ".chat-container .message-bubble,\n.chat-container #typing-animation-wrapper {", fixed = TRUE)
+  expect_match(oku("responsive.css"), ".message-bubble,\n  #typing-animation-wrapper {", fixed = TRUE)
 })

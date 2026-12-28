@@ -31,6 +31,7 @@ class Dugum {
   removeAttribute(k) { delete this.nitelik[k]; }
   addEventListener(ad, f) { this.dinleyici[ad] = f; }
   focus() { belge.activeElement = this; }
+  get classList() { return { contains: ad => this.className.split(' ').includes(ad) }; }
   uyar(s) { return s[0] === '#' ? this.id === s.slice(1) : this.className.split(' ').includes(s.slice(1)); }
   tumu(s) { return this.children.flatMap(c => (c.uyar(s) ? [c] : []).concat(c.tumu(s))); }
   querySelector(s) { return this.tumu(s)[0] || null; }
@@ -95,10 +96,10 @@ const basla = (istek, simulated) => isleyici.premiumReasoningStart({ requestId: 
 const dusun = (istek, delta) => isleyici.streamingReasoningDelta({ requestId: istek, delta });
 const yanitla = (istek, id) => isleyici.premiumReasoningStreamStart({ requestId: istek, id });
 
-// 1) Aşamalar başlıkta ilerler, son aşamada kalır; süre görünür.
+// 1) Aşamalar başlığın altında ilerler, son aşamada kalır; süre görünür.
 kur(); kabukEkle(); basla('r1', true);
 assert.equal(durum(), 'Soru çözümleniyor');
-assert.equal(belge.body.querySelector('.reasoning-status').parentNode.className, 'message-info');
+assert.equal(belge.body.querySelector('.reasoning-status').parentNode.className, 'ai-message');
 ilerlet(1900); assert.equal(durum(), 'Bağlam toplanıyor');
 ilerlet(60000); assert.equal(durum(), 'Yanıt hazırlanıyor');
 assert.equal(belge.body.querySelector('.reasoning-time').textContent, '1 dk 1 sn');
@@ -157,5 +158,21 @@ assert.deepEqual([bloklar().length, belge.activeElement.id, zamanlayici.size], [
 // 8) Kabuk hiç gelmezse deneme sonsuza kadar sürmez.
 kur(); basla('r8', true); ilerlet(60000);
 assert.ok(zamanlayici.size <= 1, 'yalnız süre sayacı kalabilir');
+
+// 9) Tek satırlık görünüm: metin kapalı başlar, satırda düşüncenin sonu akar.
+kur(); belge.body.className = 'dusunme-tek-satir'; kabukEkle(); basla('r9', false);
+dusun('r9', 'a'.repeat(300)); dusun('r9', ' son söz ');
+const canli = () => belge.body.querySelector('.reasoning-live-text');
+assert.equal(bloklar()[0].open, false);
+assert.deepEqual([canli().textContent.length <= 240, canli().textContent.endsWith('a son söz')], [true, true]);
+assert.equal(belge.body.querySelector('.reasoning-live-line').nitelik['aria-hidden'], 'true');
+assert.equal(metin(bloklar()[0]).length, 309, 'blokta metnin tamamı durur');
+balonEkle('m9'); yanitla('r9', 'm9');
+assert.deepEqual([bloklar()[0].open, canli()], [false, null], 'biten blokta canlı satır kalmaz');
+// Kullanıcının açtığı blok bu görünümde de açık kalır.
+kur(); belge.body.className = 'dusunme-tek-satir'; kabukEkle(); basla('r10', false);
+dusun('r10', 'Metin'); tikla(bloklar()[0]);
+balonEkle('m10'); yanitla('r10', 'm10');
+assert.equal(bloklar()[0].open, true);
 
 console.log('dusunce_akisi_davranisi: OK');

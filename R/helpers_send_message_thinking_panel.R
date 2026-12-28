@@ -75,7 +75,7 @@ mergen_build_thinking_panel_plan <- function(tool_family,
 
 #' Yanıt beklenirken görünen kabuk
 #'
-#' Yanıtın başlığını taşır; durum satırını ve düşünce metnini istemci ekler.
+#' Yanıtın başlığını taşır; altına durum satırını ve düşünce metnini istemci ekler.
 #' @param status_text Sabit durum metni; istemcinin yönetmediği beklemeler için.
 mergen_thinking_shell_ui <- function(settings_data = NULL, status_text = NULL) {
   character_data <- tryCatch(
@@ -87,12 +87,10 @@ mergen_thinking_shell_ui <- function(settings_data = NULL, status_text = NULL) {
     id = "typing-animation-wrapper",
     div(
       class = "ai-message",
-      build_ai_message_header(
-        character_data,
-        if (!is.null(status_text)) {
-          div(class = "reasoning-status", role = "status", span(class = "reasoning-status-text", status_text))
-        }
-      )
+      build_ai_message_header(character_data),
+      if (!is.null(status_text)) {
+        div(class = "reasoning-status", role = "status", span(class = "reasoning-status-text", status_text))
+      }
     )
   )
 }

@@ -150,7 +150,7 @@ test_that(".syap_interface_shortcuts_row arayüz checkbox'ları + kısayol kart�
   r <- .syap_card_html(".syap_interface_shortcuts_row")
   .syap_expect_ids(r$html, c(
     "enable_persona_avatar", "enable_timestamps", "enable_typing_indicator", "enable_animations",
-    "enable_widescreen", "enable_streaming", "font_size"
+    "enable_widescreen", "enable_streaming", "font_size", "thinking_view"
   ))
   # Akan kod (araç arka plan) ayarı kaldırıldı; geri gelmemeli. API anahtarı
   # seçimi kendi bölümünde üretilir.
@@ -242,4 +242,15 @@ test_that("durum iletileri tema sınıflarıyla ve satır içi renk olmadan üre
   testthat::expect_true(grepl('role="alert"', hata, fixed = TRUE))
   testthat::expect_false(grepl("mb-ayar-durum-ayrinti", hata, fixed = TRUE))
   testthat::expect_false(grepl("style=", paste(tamam, hata), fixed = TRUE))
+})
+
+test_that("Ayarlar seçim kutuları ve model düğmesi içeriği kadar yer kaplar", {
+  css <- paste(readLines(
+    file.path(resolve_repo_root_for_tests(), "www", "css", "settings_page.css"),
+    warn = FALSE, encoding = "UTF-8"
+  ), collapse = "\n")
+  for (parca in c("*/\n.mb-ayar-satir-kontrol:has(.mb-kaydirici) {\n  width: 240px;",
+                  ".mb-ayar-satir-kontrol:has(.mb-model-secim) {\n  min-width: 200px;")) {
+    testthat::expect_true(grepl(parca, css, fixed = TRUE), info = parca)
+  }
 })

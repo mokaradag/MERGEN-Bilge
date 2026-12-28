@@ -2,9 +2,12 @@
  * premium_reasoning.js
  * Yanıt beklenirken görünen durum satırı ve modelin düşünce akışı.
  *
- * - Metin gelmeden önce: yanıt başlığında tek satırlık durum.
- * - Düşünce metni gelince: başlığın altında açık "Düşünüyor" bloğu.
+ * - Metin gelmeden önce: yanıt başlığının altında tek satırlık durum.
+ * - Düşünce metni gelince: aynı yerde "Düşünüyor" bloğu.
  * - Yanıt başlayınca: aynı blok kapanıp yanıtın üstünde kalır.
+ *
+ * Görünüm (sade satır, ince kart, canlı tek satır) Ayarlar'dan gelir ve gövde
+ * sınıfıyla CSS'te uygulanır; işaretleme üçünde de aynıdır.
  *
  * Blok, geçmişten yüklenen yanıtlarda sunucunun çizdiği arşivle aynı
  * işaretlemeyi kullanır (bkz. build_reasoning_details_block); böylece akış
@@ -31,6 +34,9 @@
   var PHASE_INTERVAL_MS = 1800;
   var SHELL_RETRY_MS = 40;
   var SHELL_RETRY_LIMIT = 50;
+  // Tek satırlık görünümde metin kapalı başlar; satırda son düşünce akar.
+  var SINGLE_LINE_CLASS = "dusunme-tek-satir";
+  var LIVE_LINE_CHARS = 240;
 
   // idle | preparing | live | streaming
   var state = "idle";
@@ -138,7 +144,7 @@
       return;
     }
     statusRow = buildStatusRow(simulatedMode ? PHASES[phaseIndex] : LIVE_TITLE);
-    (host.querySelector(".message-info") || host).appendChild(statusRow);
+    (host.querySelector(".ai-message") || host).appendChild(statusRow);
     autoScrollOuter();
   }
 
@@ -162,10 +168,16 @@
   function buildBlock() {
     var el = make("details", "reasoning-block");
     el.setAttribute("data-live", "true");
-    el.open = userOpenChoice !== false;
+    var singleLine = document.body.classList.contains(SINGLE_LINE_CLASS);
+    el.open = userOpenChoice === null ? !singleLine : userOpenChoice;
 
     var summary = make("summary", "reasoning-summary");
     summary.appendChild(make("span", "reasoning-summary-text", LIVE_TITLE));
+    // Aynı metin blokta da vardır; ekran okuyucuya ikinci kez okunmaz.
+    var liveLine = make("span", "reasoning-live-line");
+    liveLine.setAttribute("aria-hidden", "true");
+    liveLine.appendChild(make("span", "reasoning-live-text"));
+    summary.appendChild(liveLine);
     summary.appendChild(buildTime());
     var caret = make("span", "reasoning-summary-caret");
     caret.setAttribute("aria-hidden", "true");
@@ -189,6 +201,7 @@
   // Canlı işaretler kalkar; blok arşiv görünümüne geçer.
   function settleBlock(el) {
     el.removeAttribute("data-live");
+    detach(el.querySelector(".reasoning-live-line"));
     detach(el.querySelector(".reasoning-time"));
     el.querySelector(".reasoning-summary-text").textContent = DONE_TITLE;
     el.open = userOpenChoice === true;
@@ -225,7 +238,13 @@
   function placeBlock() {
     if (!hasReasoning() || !(msgId ? placeInBubble() : placeInHost())) return;
     block.querySelector(".reasoning-archive-text").textContent = reasoningBuffer.trimStart();
+    updateLiveLine();
     autoScrollPanel(block);
+  }
+
+  function updateLiveLine() {
+    var el = block.querySelector(".reasoning-live-text");
+    if (el) el.textContent = reasoningBuffer.slice(-LIVE_LINE_CHARS).trim();
   }
 
   function autoScrollPanel(panel) {
@@ -299,6 +318,7 @@
     reasoningBuffer += text;
     if (isAttached(block)) {
       block.querySelector(".reasoning-archive-text").appendChild(document.createTextNode(text));
+      updateLiveLine();
       autoScrollPanel(block);
     } else {
       placeBlock();
