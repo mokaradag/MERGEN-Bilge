@@ -460,7 +460,7 @@ test_that("v2 gozlemi filtre DEGERINI korur (koken alt bilgisi bos yazmaz)", {
   for (f in c("helpers_pk_config.R", "helpers_pk_text_turkish.R",
               "helpers_pk_provenance.R", "helpers_pk_prompt_budget.R",
               "helpers_pk_analysis_prompts.R", "helpers_pk_precision.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R",
-              "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_packet_render.R",
+              "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_packet_highlights.R", "helpers_pk_packet_render.R",
               "helpers_pk_fact_reference.R", "helpers_pk_fact_reference_scan.R",
               "helpers_pk_numeric_provenance.R",
               "helpers_pk_export_plan.R",
@@ -636,7 +636,7 @@ test_that("v1 yuku eski istatistiksel ozet bicimini KORUR", {
 test_that("Faz 2 dosyalari motor bayragina BAGLI kalir (sizinti yok)", {
   # Sonuc kurucusu ayrimi yapan TEK yerdir; alt katmanlar bayragi okumaz.
   for (dosya in c("R/helpers_pk_fact_reference.R", "R/helpers_pk_fact_reference_scan.R",
-                  "R/helpers_pk_analysis_packet.R", "R/helpers_pk_packet_render.R",
+                  "R/helpers_pk_analysis_packet.R", "R/helpers_pk_packet_highlights.R", "R/helpers_pk_packet_render.R",
                   "R/helpers_pk_export_plan.R", "R/helpers_pk_export_xlsx.R",
                   "R/helpers_pk_answer_compose.R", "R/helpers_pk_answer_facts_summary.R",
                   "R/helpers_pk_packet_stats.R")) {

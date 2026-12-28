@@ -1,0 +1,144 @@
+# ==============================================================================
+# Dosya Yolu: tests/testthat/test-pk-query-selection-policy-behavior.R
+# Açıklama: Modelin bildirdiği eksiklerin (karşılanamayan ihtiyaç, eksik bilgi)
+#           ne zaman durdurduğunu, ne zaman yalnızca açıklandığını ve sunulan
+#           seçeneğe tıklandığında asıl sorunun korunduğunu doğrular.
+#           Tamamen çevrimdışıdır; yetenek kipi her testte açıkça sabitlenir.
+# ==============================================================================
+
+testthat::local_edition(3)
+pk_select_source_chain_for_tests()
+
+.pk_politika_adaylar <- c("q001", "q002")
+
+.pk_politika_cevap <- function(guven = 85L, karsilanamayan = "[]", eksik_bilgi = "null") {
+  metin <- sprintf(
+    paste0(
+      '{"id":"q002","confidence":%d,"reason":"gerekce",',
+      '"alternates":[{"id":"q001","confidence":20}],',
+      '"requirements":{"entity":null,"measures":[],"dates":[],"dimensions":[],',
+      '"group_by":[],"unsupported":%s},"missing_info":%s}'
+    ),
+    guven, karsilanamayan, eksik_bilgi
+  )
+  ayrisik <- pk_select_parse_pass_b(metin, .pk_politika_adaylar)
+  stopifnot(isTRUE(ayrisik$ok))
+  ayrisik
+}
+
+.pk_politika_karar <- function(...) {
+  pk_select_decide(
+    .pk_politika_cevap(...), .pk_politika_adaylar,
+    pk_select_library_index(pk_select_test_library()), pk_select_config()
+  )
+}
+
+test_that("yüksek güvende karşılanamayan ihtiyaç analizi durdurmaz, yanıtta açıklanır", {
+  pk_select_with_env(character(0), {
+    karar <- .pk_politika_karar(karsilanamayan = '["gecikme nedeni"]')
+    expect_identical(karar$status, PK_SELECT_STATUS_AUTO)
+    expect_identical(karar$query_id, "q002")
+    expect_true(any(grepl("gecikme nedeni", karar$disclosures, fixed = TRUE)))
+  })
+})
+
+test_that("yüksek güvende eksik bilgi analizi durdurmaz, daraltma önerisi olur", {
+  pk_select_with_env(character(0), {
+    karar <- .pk_politika_karar(eksik_bilgi = '"Hangi dönem?"')
+    expect_identical(karar$status, PK_SELECT_STATUS_AUTO)
+    expect_true(any(grepl("Hangi dönem?", karar$disclosures, fixed = TRUE)))
+  })
+})
+
+test_that("güven eşiğinin altında aynı eksikler analizi durdurur", {
+  pk_select_with_env(character(0), {
+    expect_identical(
+      .pk_politika_karar(guven = 30L, karsilanamayan = '["bordro"]')$status,
+      PK_SELECT_STATUS_UNSUPPORTED_REQ
+    )
+    expect_identical(
+      .pk_politika_karar(guven = 30L, eksik_bilgi = '"Hangi proje?"')$status,
+      PK_SELECT_STATUS_MISSING_INFO
+    )
+  })
+})
+
+test_that("katı kipte güven ne olursa olsun eksik bildirimi reddedilir", {
+  pk_select_with_env(c(MERGEN_PK_REQUIRE_CAPABILITY_MATCH = "TRUE"), {
+    expect_identical(
+      .pk_politika_karar(guven = 99L, karsilanamayan = '["bordro"]')$status,
+      PK_SELECT_STATUS_UNSUPPORTED_REQ
+    )
+    expect_identical(
+      .pk_politika_karar(guven = 99L, eksik_bilgi = '"Hangi proje?"')$status,
+      PK_SELECT_STATUS_MISSING_INFO
+    )
+  })
+})
+
+test_that("okunamayan güven ya da eşik değeri kapalı başarısız olur", {
+  pk_select_with_env(character(0), {
+    expect_true(pk_select_need_blocks(NA_integer_, 50L))
+    expect_true(pk_select_need_blocks(NULL, 50L))
+    expect_true(pk_select_need_blocks(80L, NULL))
+    expect_true(pk_select_need_blocks(49L, 50L))
+    expect_false(pk_select_need_blocks(50L, 50L))
+  })
+})
+
+test_that("kullanıcının seçtiği analiz, saklanan eksikler yüzünden geri çevrilmez", {
+  gereksinim <- .pk_politika_cevap(karsilanamayan = '["gecikme nedeni"]')$requirements
+  sorgu <- pk_select_test_library()[[2]]
+
+  pk_select_with_env(character(0), {
+    kapi <- pk_select_confirmed_gate(sorgu, "q002", gereksinim)
+    expect_null(kapi$decision)
+    expect_true(any(grepl("gecikme nedeni", kapi$disclosures, fixed = TRUE)))
+  })
+  pk_select_with_env(c(MERGEN_PK_REQUIRE_CAPABILITY_MATCH = "TRUE"), {
+    kapi <- pk_select_confirmed_gate(sorgu, "q002", gereksinim)
+    expect_identical(kapi$decision$status, PK_SELECT_STATUS_UNSUPPORTED_REQ)
+  })
+})
+
+test_that("doğrulayıcı çökerse kullanıcının seçimi de kapalı başarısız olur", {
+  gereksinim <- .pk_politika_cevap()$requirements
+  hedef <- environment(pk_select_confirmed_gate)
+  onceki <- hedef$pk_select_validate_requirements
+  on.exit(assign("pk_select_validate_requirements", onceki, envir = hedef), add = TRUE)
+  assign("pk_select_validate_requirements", function(...) stop("coktu"), envir = hedef)
+
+  pk_select_with_env(character(0), {
+    kapi <- pk_select_confirmed_gate(pk_select_test_library()[[2]], "q002", gereksinim)
+    expect_identical(kapi$decision$status, PK_SELECT_STATUS_VALIDATOR_ERROR)
+  })
+})
+
+test_that("sunulan seçeneğe tıklanınca asıl soru cevaplanır", {
+  oturum <- list(userData = new.env(parent = emptyenv()))
+  soru <- "Uzay programında geciken işler neler?"
+  cipler <- list(list(id = "q002", name = "Sentetik Kaynak Atama Listesi"))
+
+  pk_select_remember_offer(oturum, cipler, "s1", question = soru)
+  karar <- pk_select_confirmed_decision(
+    oturum, cipler[[1]]$name, pk_select_library_index(pk_select_test_library()), "s1"
+  )
+  expect_identical(karar$status, PK_SELECT_STATUS_AUTO)
+  expect_identical(karar$effective_question, soru)
+
+  secilen <- list(id = "q002", pk_effective_question = karar$effective_question)
+  expect_identical(pk_select_effective_question(secilen, cipler[[1]]$name), soru)
+
+  # Teklif kapanınca eski soru bir sonraki seçime TAŞINMAZ.
+  pk_select_forget_offer(oturum, "s1")
+  expect_null(pk_select_offer_requirements(oturum, "s1", field = "offer_question"))
+})
+
+test_that("asıl soru yoksa kullanıcının mesajı aynen kullanılır", {
+  for (kayit in list(NULL, NA_character_, "", "   ")) {
+    expect_identical(
+      pk_select_effective_question(list(pk_effective_question = kayit), "mesaj"), "mesaj"
+    )
+  }
+  expect_identical(pk_select_effective_question(NULL, "mesaj"), "mesaj")
+})

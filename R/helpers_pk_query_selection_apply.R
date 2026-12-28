@@ -224,7 +224,7 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
       # BAYAT TEKLİF HER REDDETMEDE TEMİZLENİR: `pk_select_remember_offer()` çip listesi boşken HİÇBİR ŞEY yapmaz; `no_candidates` / `config_error` / `library_error` gibi çipsiz retlerden sonra ÖNCEKİ turun teklifi oturumda kalıyor, kullanıcının `1` cevabı ALAKASIZ bir sorguyu onaylayıp çalıştırıyordu.
       pk_select_forget_offer(etkin_oturum, sohbet)
       pk_select_remember_offer(etkin_oturum, karar$chips, sohbet,
-                               requirements = karar$requirements)
+                               requirements = karar$requirements, question = prompt)
     }
     return(list(
       all_scores = tablo,
@@ -274,7 +274,7 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
   }
   secilen$all_scores <- tablo
   secilen$pk_selection <- karar
-  secilen$pk_pending_chat_key <- sohbet
+  secilen$pk_pending_chat_key <- sohbet; secilen$pk_effective_question <- karar$effective_question
   secilen
 }
 

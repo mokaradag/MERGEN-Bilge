@@ -254,7 +254,7 @@ apply_smart_filters <- function(data, filter_instructions, user_prompt) {
 
     # Yürütücüye TAM sorgu nesnesi verilir; `pk_meta_primary_entity()` birincil
     # varlığı `query$meta` üzerinden okur ve metadata bloğunu kendi çözer.
-    sonuc_v2 <- pk_apply_smart_filters_v2(data, filter_instructions, context$query_meta)
+    sonuc_v2 <- pk_apply_row_filters_v2(data, filter_instructions, context$query_meta)
     karar <- attr(sonuc_v2, PK_FILTER_V2_ATTR, exact = TRUE)
 
     try(

@@ -75,6 +75,59 @@ PK_FILTER_V2_AGGREGATIONS <- c("list", "none", "count", "sum", "group_by")
   }, numeric_columns)
 }
 
+#' Satırları koruyan v2 filtre yürütmesi
+#'
+#' Sayım ve gruplama sonucu, eşleşen satırların YERİNE geçip bütün ölçü
+#' sütunlarını atıyordu: "bütçe durumu nedir?" sorusuna model gruplama
+#' seçtiğinde cevap bütçe değil satır sayısı anlatıyordu. Kayıt sayısı ve grup
+#' kırılımı analiz paketinde ZATEN hesaplandığı için satırlar korunur. Özet
+#' çerçevesi üç durumda kalır: toplama, sıfır satırın sayımı ve satır tavanını
+#' aşan küme. Uygulanamayan özetleme isteği durdurmaz, AÇIKÇA bildirilir.
+#'
+#' @return `pk_apply_smart_filters_v2()` ile aynı; karar ek olarak `focus`
+#'   (soru odağı) ve satırların yerine geçtiyse `aggregation` taşır.
+pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
+  talimat <- if (is.list(filter_instructions)) filter_instructions else list()
+  agg <- .pk_v2_agg_token(talimat$aggregation)
+  duz <- talimat
+  duz$aggregation <- "list"
+
+  sonuc <- pk_apply_smart_filters_v2(data, duz, query)
+  karar <- attr(sonuc, PK_FILTER_V2_ATTR, exact = TRUE)
+  karar$focus <- talimat$focus
+  tamamla <- function(df, karar) {
+    attr(df, PK_FILTER_V2_ATTR) <- karar
+    df
+  }
+  if (identical(karar$action, "refuse") || !nzchar(agg) || agg %in% c("list", "none")) {
+    return(tamamla(sonuc, karar))
+  }
+
+  tavan_asildi <- function() {
+    if (!exists("pk_row_cap_stage", mode = "function", inherits = TRUE)) return(FALSE)
+    meta <- if (is.list(query)) query$meta else NULL
+    identical(pk_row_cap_stage(sonuc, query_meta = meta)$status, "too_large")
+  }
+  gerekli <- switch(agg, sum = TRUE, count = !nrow(sonuc) || tavan_asildi(),
+                    group_by = tavan_asildi(), FALSE)
+  if (gerekli) {
+    ozet <- pk_apply_smart_filters_v2(data, talimat, query)
+    ozet_karari <- attr(ozet, PK_FILTER_V2_ATTR, exact = TRUE)
+    if (!identical(ozet_karari$action, "refuse")) {
+      ozet_karari$focus <- talimat$focus
+      ozet_karari$aggregation <- agg
+      return(tamamla(ozet, ozet_karari))
+    }
+  }
+  if (identical(agg, "sum") || !agg %in% PK_FILTER_V2_AGGREGATIONS) {
+    karar$disclosures <- c(karar$disclosures, paste(
+      "İstenen toplama bu analizin sütunlarına uygulanamadı;",
+      "eşleşen kayıtların tamamı incelendi."
+    ))
+  }
+  tamamla(sonuc, karar)
+}
+
 #' v2 filtre yürütmesi
 #'
 #' @return v1 ile aynı şekilde bir data.frame; `attr(x, PK_FILTER_V2_ATTR)`
@@ -397,7 +450,9 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
         )))
       }
       dt <- data.table::as.data.table(filtrelenmis)
-      return(sonuc_ekle(as.data.frame(dt[, .N, by = group_col]), eslesen, karar))
+      sayimlar <- as.data.frame(dt[, .N, by = group_col])
+      if (!"Adet" %in% names(sayimlar)) names(sayimlar)[ncol(sayimlar)] <- "Adet"
+      return(sonuc_ekle(sayimlar, eslesen, karar))
     }
   }
 

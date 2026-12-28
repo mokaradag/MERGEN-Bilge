@@ -108,10 +108,10 @@ pk_select_llm_invoke <- function(messages, cfg, session = NULL, llm_fn = NULL,
     temperature = 0.0,
     max_output_tokens = as.integer(max_output_tokens),
     enable_mcp_tools = FALSE,
+    structured_output = TRUE,  # Düşünme kapalı, bütçe cevaba ait.
     shiny_session = session,
     api_key_override = .pk_select_api_key(session, creds),
-    # D14: v1'de bu alan HİÇ YOKTU.
-    request_timeout_sec = etkin_timeout
+    request_timeout_sec = etkin_timeout  # D14: v1'de bu alan HİÇ YOKTU.
   )
 
   # İPTAL BLOKLAYAN ÇAĞRIYA DA ULAŞIR: PK kapısı yayınlanmışken `call_local_llm()`
@@ -360,68 +360,15 @@ pk_select_confirmed_decision <- function(session, prompt, library_index, chat_ke
   secilen <- if (kimlik %in% names(library_index)) library_index[[kimlik]] else NULL  # `[[` EKSİK anahtarda "subscript out of bounds" FIRLATIR: kaldırılmış bir sorguyu adlandıran BAYAT bir teklif, taze seçime düşmek yerine TÜM isteği `internal_error` yapıyordu.
   if (is.null(secilen)) return(NULL)
 
-  # ONAYLANAN ÇİP YETENEK KAPISINI ATLAYAMAZ.
-  #
-  # Çip onayı doğrudan `AUTO` + `capability_status = "not_asserted"` üretiyordu
-  # ve böylece normal karar yolundaki kapalı-başarısız
-  # `pk_select_validate_requirements()` kapısı BYPASS ediliyordu. Anlamsal
-  # başarısızlıklar (`capability_missing`, `unsupported_requirement`) AYNI
-  # sıralı çipleri döndürdüğü için, istenen ölçüyü/tarihi/boyutu SAĞLAMAYAN bir
-  # aday da listede olabiliyordu; kullanıcı onu seçtiğinde bir önceki turun
-  # "yetersiz" diye AÇIKÇA reddettiği SQL çalışabiliyordu. Teklifle saklanan
-  # gereksinimler burada yeniden doğrulanır.
-  gereksinimler <- tryCatch(
-    pk_select_offer_requirements(session, chat_key), error = function(e) NULL
+  # ONAYLANAN ÇİP YETENEK KAPISINI ATLAYAMAZ: teklifle saklanan gereksinimler
+  # yeniden doğrulanır (bkz. `pk_select_confirmed_gate()`).
+  kapi <- pk_select_confirmed_gate(
+    secilen, kimlik,
+    tryCatch(pk_select_offer_requirements(session, chat_key), error = function(e) NULL)
   )
+  if (!is.null(kapi$decision)) return(kapi$decision)
 
-  if (!is.null(gereksinimler)) {
-    .dogrulanamadi <- list(asserted = TRUE, status = PK_SELECT_STATUS_VALIDATOR_ERROR, errors = "Yetenek dogrulayicisi calistirilamadi.")  # KAPALI BAŞARISIZLIK: doğrulayıcı YOKSA (izole çalışma zamanı) ya da İSTİSNA fırlatırsa kapı tamamen ATLANIYOR, `kontrol` `NULL` kalıyor ve onaylanan çip `AUTO` + `not_asserted` ile SQL çalıştırıyordu; normal karar yolu AYNI arızada `validator_error` ile reddederken çip yolu AÇIK kalıyordu.
-    kontrol <- if (exists("pk_select_validate_requirements", mode = "function", inherits = TRUE)) {
-      tryCatch(pk_select_validate_requirements(secilen, gereksinimler), error = function(e) .dogrulanamadi)
-    } else .dogrulanamadi
-
-    # İFADE EDİLEMEYEN İHTİYAÇ ÇİP ONAYIYLA SİLİNEMEZ. `unsupported` SERBEST
-    # METİNDİR; doğrulayıcı onu yetenek iddiası saymaz ve `not_asserted` döner.
-    # Bu yüzden önceki tur `unsupported_requirement` ile REDDETMİŞ olsa bile
-    # çip seçimi `AUTO` + güven 100 üretiyordu; karar politikasının 4. kuralı
-    # BYPASS ediliyordu. Aynı kapı burada YENİDEN uygulanır.
-    ifade_edilemeyen <- pk_select_unsupported_needs(gereksinimler)
-    if (length(ifade_edilemeyen)) {
-      return(.pk_select_decision(
-        PK_SELECT_STATUS_UNSUPPORTED_REQ,
-        message_tr = paste0(
-          "Sorunuzun gerektirdiği bazı bilgiler tanımlı analiz yetenekleriyle ",
-          "ifade edilemedi; yanlış bir sonuç üretmemek için analiz çalıştırılmadı."
-        ),
-        query_id = kimlik,
-        capability_status = PK_SELECT_STATUS_UNSUPPORTED_REQ,
-        selection_method = "user_confirmed",
-        reason = "Onaylanan aday ifade edilemeyen ihtiyac kapisindan gecemedi.",
-        disclosures = sprintf("Karşılanamayan ihtiyaç: %s",
-                              paste(ifade_edilemeyen, collapse = ", "))
-      ))
-    }
-
-    if (is.list(kontrol) && isTRUE(kontrol$asserted) &&
-        !identical(kontrol$status, "ok")) {
-      # Durum, doğrulayıcının TİPLİ sonucudur (normal karar yoluyla aynı küme:
-      # capability_missing / unknown_capability / unsupported_requirement /
-      # validator_error), böylece aşağı akış mesajlaşması değişmeden çalışır.
-      return(.pk_select_decision(
-        kontrol$status,
-        message_tr = paste0(
-          "Seçtiğiniz analiz, sorunuzun gerektirdiği alanları sağlamıyor; ",
-          "bu nedenle çalıştırılmadı. Lütfen sorunuzu yeniden ifade edin."
-        ),
-        query_id = kimlik,
-        capability_status = kontrol$status,
-        selection_method = "user_confirmed",
-        reason = "Onaylanan aday yetenek kapisindan gecemedi."
-      ))
-    }
-  }
-
-  .pk_select_decision(
+  karar <- .pk_select_decision(
     PK_SELECT_STATUS_AUTO,
     message_tr = NA_character_,
     query_id = kimlik,
@@ -430,8 +377,13 @@ pk_select_confirmed_decision <- function(session, prompt, library_index, chat_ke
     reason = "Kullanıcı sunulan seçenekler arasından bu analizi açıkça seçti.",
     capability_status = "not_asserted",
     selection_method = "user_confirmed",
-    disclosures = "Seçim kullanıcının açık onayıyla yapıldı; model seçimi çalıştırılmadı."
+    disclosures = kapi$disclosures
   )
+  karar$effective_question <- tryCatch(
+    pk_select_offer_requirements(session, chat_key, field = "offer_question"),
+    error = function(e) NULL
+  )
+  karar
 }
 
 #' İKİ GEÇİŞLİ seçim — tam orkestrasyon (§5.2)

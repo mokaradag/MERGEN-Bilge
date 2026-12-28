@@ -696,13 +696,14 @@ pk_packet_build <- function(data, query, context = list()) {
     ), paste(cikarim_sutunlari, collapse = ", ")))
   }
 
-  if (!length(sutun_meta)) {
+  # Özetlenmiş sonuçta sütun tanımı uyarısı anlam taşımaz; biçim KAPSAM'da yazar.
+  ozetlenmis <- !is.null(context$aggregation)
+  if (!ozetlenmis && !length(sutun_meta)) {
     sinirliliklar <- c(sinirliliklar, paste(
-      "Bu sorgu icin anlamsal metadata (Tier-0) yok:",
-      "additive dogrulanmadigi icin TOPLAM ve ORTALAMA uretilmedi;",
-      "grain bilinmedigi icin mukerrer satir elemesi yapilmadi."
+      "Bu analizin sütun tanımları kayıtlı değil (Tier-0); toplam ve ortalama",
+      "hesaplanmadı, yinelenen kayıt denetimi yapılmadı."
     ))
-  } else if (length(kapsanmayan)) {
+  } else if (!ozetlenmis && length(kapsanmayan)) {
     sinirliliklar <- c(sinirliliklar, sprintf(
       paste("Metadata KISMIDIR (Tier-0 muamelesi): %s sutunu icin anlamsal",
             "beyan yok ve bu sutunlar yedek anlambilimle ozetlendi."),
@@ -727,6 +728,10 @@ pk_packet_build <- function(data, query, context = list()) {
   filtre_uygulandi <- length(context$filters %||% list()) > 0L ||
     isTRUE(!is.null(yetkili) && !is.null(filtreli) && isTRUE(as.integer(yetkili) > as.integer(filtreli)))
 
+  odak <- if (is.null(context$focus)) NULL else {
+    pk_packet_focus(context$focus, data, meta, roller, olcu_sutunlari)
+  }
+
   list(
     scope = list(
       query_id = query$id %||% NA_character_,
@@ -734,6 +739,7 @@ pk_packet_build <- function(data, query, context = list()) {
       grain = meta$grain,
       grain_columns = as.character(meta$grain_columns %||% character(0)),
       tier = tier,
+      aggregation = context$aggregation,
       authorized_rows = yetkili,
       filtered_rows = filtreli,
       scope_signature = kapsam,
@@ -751,9 +757,14 @@ pk_packet_build <- function(data, query, context = list()) {
     facts = olgular,
     categorical = pk_packet_categorical(data, meta, roller$dimension, top_k),
     dates = pk_packet_dates(data, meta, roller$date),
-    groups = pk_packet_groups(data, meta, kapsam, grup_n,
-                              exclude_measures = onceden_toplu,
-                              aggregate_blocked = tanecik_ihlali),
+    groups = if (is.null(odak) || length(meta$default_group_by)) {
+      pk_packet_groups(data, meta, kapsam, grup_n, exclude_measures = onceden_toplu,
+                       aggregate_blocked = tanecik_ihlali)
+    } else {
+      pk_packet_focus_groups(data, meta, odak, kapsam, grup_n, tanecik_ihlali)
+    },
+    focus = odak,
+    highlights = if (is.null(odak)) NULL else pk_packet_highlights(data, meta, odak, kapsam),
     examples = pk_packet_examples(data, meta, birincil_olcu, tabaka, ornek_n, tohum),
     limitations = sinirliliklar,
     roles = roller

@@ -342,7 +342,7 @@ pk_packet_request_facts <- function(packet) {
   out
 }
 
-#' Paketin DOĞRULANABİLİR tüm olguları (ölçü + grup + bağlam + istek girdisi)
+#' Paketin DOĞRULANABİLİR tüm olguları (ölçü + grup + kayıt + bağlam + istek girdisi)
 #'
 #' Grup kırılımındaki ölçü olguları da yuva jetonuyla basıldığı hâlde indekse
 #' girmiyordu; doğru alıntılanmış bir grup toplamı `unknown_fact` sayılırdı
@@ -354,6 +354,7 @@ pk_packet_all_facts <- function(packet) {
   )
 
   hepsi <- c(packet$facts %||% list(), grup_olgulari %||% list(),
+             packet$highlights$facts,
              pk_packet_context_facts(packet, scope = packet$scope$scope_signature),
              pk_packet_request_facts(packet))
 

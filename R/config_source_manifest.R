@@ -307,6 +307,7 @@ source_manifest_sections <- list(
     "R/helpers_pk_filter_compile.R", "R/helpers_pk_filter_group.R",  # ikincisi: açık AND/OR gruplarının inert değerlendiricisi
     "R/helpers_pk_filter_policy.R",
     "R/helpers_pk_analysis_filters_v2.R",
+    "R/helpers_pk_filter_focus.R",  # modelin bildirdiği soru odağının doğrulanması
     # Saf istem bütçesi/yük kurucusu ve saf sistem istemi kurucusu; modül
     # bunları yalnızca tüketir (modül KÜÇÜLMELİ, büyümemeli).
     "R/helpers_pk_prompt_budget.R",
@@ -316,6 +317,7 @@ source_manifest_sections <- list(
     "R/helpers_pk_fact_reference.R", "R/helpers_pk_fact_reference_scan.R",  # yuva jetonu/çözümleyici -> beklenmeyen sayı taraması; SAFTIR ve paket yazıcısı jetonu onlardan aldığı için ÖNCE yüklenir
     "R/helpers_pk_precision.R", "R/helpers_pk_packet_stats.R", "R/helpers_pk_packet_context_facts.R",  # olgu çekirdeği -> bağlam olguları
     "R/helpers_pk_packet_keys.R", "R/helpers_pk_analysis_packet.R",  # saf gruplama anahtarı/etiketi -> paket kurucusu
+    "R/helpers_pk_packet_highlights.R",  # soruya odaklı sütun seçimi, öne çıkan kayıtlar, çıkarılmış kırılım
     "R/helpers_pk_packet_render.R", "R/helpers_pk_numeric_provenance.R",  # paket metni -> kip/uygulama katmanı (çözümleyici + tarayıcı üzerine kurulur)
     "R/helpers_pk_export_plan.R",
     "R/helpers_pk_export_csv.R",
@@ -356,7 +358,7 @@ source_manifest_sections <- list(
     "R/helpers_pk_query_selection_compact.R", "R/helpers_pk_query_selection_payload.R",  # sığdırma ÖNCE
     "R/helpers_pk_query_selection_prompt.R",
     "R/helpers_pk_query_selection_canonical.R", "R/helpers_pk_query_selection_requirements.R",  # varolus->sayim imasi ONCE
-    "R/helpers_pk_query_selection_parse.R",
+    "R/helpers_pk_query_selection_parse.R", "R/helpers_pk_query_selection_policy.R",  # politika karardan ONCE
     "R/helpers_pk_query_selection_decide.R",
     "R/helpers_pk_query_selection_degraded.R",
     "R/helpers_pk_query_selection_history.R",
@@ -490,6 +492,7 @@ source_manifest_sections <- list(
   llm_pipeline = c(
     "R/helpers_llm_tool_formatters.R",
     "R/helpers_llm_response_postprocess.R",
+    "R/helpers_llm_structured_output.R",
     "R/helpers_llm_api.R",
     "R/helpers_llm_stream_io.R",
     "R/helpers_llm_sse_events.R",

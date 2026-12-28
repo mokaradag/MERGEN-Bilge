@@ -87,7 +87,7 @@ pk_select_forget_query_id <- function(session, chat_key = "__yeni__") {
 
 #' Kullanıcıya sunulan netleştirme seçeneklerini hatırla
 pk_select_remember_offer <- function(session, chips, chat_key = "__yeni__",
-                                     requirements = NULL) {
+                                     requirements = NULL, question = NULL) {
   if (is.null(session)) return(invisible(FALSE))
 
   # SEÇENEKSİZ RED, ÖNCEKİ TEKLİFİ GEÇERSİZ KILAR.
@@ -111,16 +111,19 @@ pk_select_remember_offer <- function(session, chips, chat_key = "__yeni__",
   # isteğin yetenek gereksinimlerine karşı YENİDEN doğrulanır (bkz.
   # `pk_select_confirmed_decision`).
   kayit$offer_requirements <- requirements
+  # Seçenek tıklaması yalnızca analiz ADINI taşır; asıl soru teklifle saklanır.
+  kayit$offer_question <- question
   durum[[chat_key]] <- kayit
   .pk_select_state_write(session, durum, touched = chat_key)
 }
 
-#' Teklifle birlikte saklanmış yetenek gereksinimlerini oku
-pk_select_offer_requirements <- function(session, chat_key = "__yeni__") {
+#' Teklifle birlikte saklanmış alanı oku (varsayılan: yetenek gereksinimleri)
+pk_select_offer_requirements <- function(session, chat_key = "__yeni__",
+                                         field = "offer_requirements") {
   durum <- .pk_select_state_read(session)
   kayit <- durum[[chat_key]]
   if (!is.list(kayit)) return(NULL)
-  kayit$offer_requirements
+  kayit[[field]]
 }
 
 #' Kullanıcının cevabını sunulan seçeneklerden birine deterministik olarak eşle
@@ -173,6 +176,7 @@ pk_select_forget_offer <- function(session, chat_key = "__yeni__") {
   # gereksinimleri okuyan bir onay yolu adayı BAYAT gereksinimlere göre
   # doğruluyordu.
   kayit$offer_requirements <- NULL
+  kayit$offer_question <- NULL
   durum[[chat_key]] <- kayit
   .pk_select_state_write(session, durum, touched = chat_key)  # ETKİN SÖYLEŞİNİN TAZELİĞİ YENİLENİR (yukarıdaki `pk_select_forget_query_id()` ile aynı gerekçe).
 }

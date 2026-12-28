@@ -40,7 +40,7 @@ pk_required_helpers <- list(
       file.path("R", "helpers_pk_query_selection_prompt.R"),
       file.path("R", "helpers_pk_query_selection_canonical.R"),
       file.path("R", "helpers_pk_query_selection_requirements.R"),
-      file.path("R", "helpers_pk_query_selection_parse.R"),
+      file.path("R", c("helpers_pk_query_selection_parse.R", "helpers_pk_query_selection_policy.R")),
       file.path("R", "helpers_pk_query_selection_decide.R"),
       file.path("R", "helpers_pk_query_selection_degraded.R"),
       file.path("R", "helpers_pk_query_selection_history.R"),
@@ -56,7 +56,7 @@ pk_required_helpers <- list(
     functions = c("pk_row_cap_stage", "pk_user_error_text", "pk_report_db_error", "pk_sql_readonly_guard", "pk_meta_actual_column_gate", "pk_build_analysis_result"),
     # Sıra MANİFEST sırasıdır: eksik bir §5.11 yardımcısı izole yüklemede
     # `pk_fact_reference_token()` tanımsız bırakır ve v2 paketi çalışma anında düşer.
-    path = file.path("R", c("helpers_pk_result_size.R", "helpers_pk_safe_errors.R", "helpers_pk_sql_statements.R", "helpers_pk_sql_readonly.R", "helpers_pk_rls.R", "helpers_pk_fact_reference.R", "helpers_pk_fact_reference_scan.R", "helpers_pk_precision.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R", "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_packet_render.R", "helpers_pk_numeric_provenance.R", "helpers_pk_export_plan.R", "helpers_pk_export_csv.R", "helpers_pk_export_xlsx.R", "helpers_pk_export_serve.R", "helpers_pk_answer_compose.R", "helpers_pk_answer_facts_summary.R", "helpers_pk_analysis_result.R"))
+    path = file.path("R", c("helpers_pk_result_size.R", "helpers_pk_safe_errors.R", "helpers_pk_sql_statements.R", "helpers_pk_sql_readonly.R", "helpers_pk_rls.R", "helpers_pk_fact_reference.R", "helpers_pk_fact_reference_scan.R", "helpers_pk_precision.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R", "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_packet_highlights.R", "helpers_pk_packet_render.R", "helpers_pk_numeric_provenance.R", "helpers_pk_export_plan.R", "helpers_pk_export_csv.R", "helpers_pk_export_xlsx.R", "helpers_pk_export_serve.R", "helpers_pk_answer_compose.R", "helpers_pk_answer_facts_summary.R", "helpers_pk_analysis_result.R"))
   )
 )
 
@@ -218,13 +218,12 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
         return("\U000026A0\U0000FE0F **İşlem Durduruldu:** Analiz kullanıcı tarafından iptal edildi.")
       }
 
-      # Reddetme/netlestirme sonuclari da TELEMETRIYE yazilir; aksi halde
-      # low_confidence/close_margin/timeout kalici olcumden dusuyor ve
-      # metrikler yalnizca basarili calistirmalari gorup esik ayarini olcemiyordu.
+      # Reddetme/netlestirme de TELEMETRIYE yazilir. Filtre adimina ULASILMADI:
+      # alt bilgi "filtre cikarimi hata verdi" uyarisi uretmemelidir.
       pk_karar <- selected_query$pk_selection
       pk_observe(
         outcome = "Reddedildi",
-        engine = "v2",
+        engine = "v2", filter_status = "not_reached",
         selection_status = pk_karar$status %||% "unknown",
         query_id = pk_karar$query_id %||% NA_character_,
         selection_confidence = pk_karar$effective_confidence %||% pk_karar$confidence,
@@ -309,20 +308,18 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
     try(pk_select_commit_selection(selected_query, session), silent = TRUE)
   }
 
-  # Faz 5 bozulma aciklamalari (ör. sozluksel uyusmazlik nedeniyle guvenin
-  # dusurulmesi) yanit alt bilgisine ve telemetriye TASINIR: plan kurali her
-  # bozulmanin yanitta gorunmesidir.
+  # Faz 5 bozulma aciklamalari yanit alt bilgisine ve telemetriye TASINIR.
   pk_selection_disclosures <- if (exists("pk_select_disclosures", mode = "function", inherits = TRUE)) {
     tryCatch(pk_select_disclosures(selected_query), error = function(e) character(0))
   } else {
     character(0)
   }
 
+  # Seçenek tıklamasında sonraki adımlar ASIL soruyla çalışır.
+  if (exists("pk_select_effective_question", mode = "function", inherits = TRUE)) user_prompt <- pk_select_effective_question(selected_query, user_prompt)
+
   cat(sprintf("[PK_ANALIZ] Secilen Sorgu: '%s' (Table: %s)\n", selected_query$name, selected_query$description))
-   
-	# 1. SQL icerigini belirle
-	# SQL artik startup sirasinda R/config_sql_loader.R tarafindan yukleniyor.
-	# Burada dosyayi yeniden okumuyoruz; dogrudan preload edilmis sql alanini kullaniyoruz.
+	# 1. SQL icerigi startup sirasinda R/config_sql_loader.R tarafindan yuklenir.
 	sql_query_text <- selected_query$sql %||% ""
 
 	if (!nzchar(trimws(sql_query_text))) {

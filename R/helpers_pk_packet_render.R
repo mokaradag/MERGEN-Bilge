@@ -119,6 +119,15 @@
     sprintf("- Metadata seviyesi: Tier-%d", as.integer(s$tier %||% 0L))
   )
 
+  if (!is.null(s$aggregation)) {
+    satirlar <- c(satirlar, paste0("- Sonuç biçimi: ", switch(
+      as.character(s$aggregation)[1],
+      sum = "eşleşen satırların sütun TOPLAMLARI (tek satır beklenen durumdur)",
+      count = "eşleşen kayıtların SAYISI",
+      group_by = "sütuna göre gruplanmış kayıt SAYILARI (Adet = kayıt sayısı)",
+      "özetlenmiş sonuç"
+    )))
+  }
   if (!is.null(s$grain) && nzchar(as.character(s$grain)[1])) {
     satirlar <- c(satirlar, sprintf("- Tanecik (grain): %s",
                                     .pk_render_safe_text(s$grain, 120L)))
@@ -290,6 +299,11 @@
     } else {
       NULL
     }
+    if (!is.null(packet$focus)) {
+      tek <- .pk_focus_single_line(alt, packet$scope$aggregation)
+      if (!is.null(tek)) return(paste(c(baslik, tek), collapse = "\n"))
+      alt <- .pk_focus_fact_lines(alt, packet$focus)
+    }
     paste(c(baslik, gozlem, vapply(alt, .pk_render_fact_line, character(1))), collapse = "\n")
   })
 
@@ -323,6 +337,12 @@
         "HESAPLANMADI; yalnizca farkli deger sayisi verildi.)"
       ))
       return(paste(satirlar, collapse = "\n"))
+    }
+
+    # Her değeri bir kez geçen sütunun ilk-K listesi bilgi taşımaz.
+    if (!is.null(packet$focus) && length(ilk) > 3L &&
+        all(vapply(ilk, function(t) identical(.pk_render_count(t$count), 1), logical(1)))) {
+      return(paste(c(satirlar, "  - (Her değer yalnızca bir kez geçiyor.)"), collapse = "\n"))
     }
 
     # İŞARET, AİT OLDUĞU SAYININ HEMEN ARDINDA DURUR.
@@ -659,7 +679,8 @@ pk_packet_render <- function(packet, budget = NULL, query_meta = NULL) {
   basamaklar[[length(basamaklar) + 1L]] <- list(
     examples = 0L, top_k = NULL, coverage = FALSE, secondary = FALSE,
     note = paste("Butce nedeniyle YALNIZCA kapsam, filtre ve sayisal olgular gonderildi;",
-                 "ornek satir, kategorik dagilim, tarih ve grup kirilimi DUSURULDU.")
+                 "ornek satir, one cikan kayit, kategorik dagilim, tarih ve grup",
+                 "kirilimi DUSURULDU.")
   )
 
   son <- NULL
@@ -670,6 +691,7 @@ pk_packet_render <- function(packet, budget = NULL, query_meta = NULL) {
       .pk_render_boundary(),
       .pk_render_scope(packet),
       .pk_render_filters(packet),
+      if (adim$secondary && !is.null(packet$highlights)) .pk_render_highlights(packet) else NULL,
       .pk_render_facts(packet),
       if (adim$coverage) .pk_render_coverage(packet) else NULL,
       if (adim$secondary) .pk_render_categorical(packet, adim$top_k) else NULL,

@@ -21,7 +21,7 @@
                   "helpers_pk_prompt_budget.R", "helpers_pk_fact_reference.R",
                   "helpers_pk_fact_reference_scan.R",
                   "helpers_pk_precision.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R",
-                  "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_packet_render.R")) {
+                  "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_packet_highlights.R", "helpers_pk_packet_render.R")) {
     source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
   }
   env
@@ -76,7 +76,7 @@ test_that("D19: sayilar bilimsel gosterime DUSMEZ ve yerelden bagimsizdir", {
 test_that("D19: paket metni capture.output/print kullanmaz", {
   for (dosya in c("R/helpers_pk_fact_reference.R", "R/helpers_pk_fact_reference_scan.R",
                   "R/helpers_pk_packet_stats.R", "R/helpers_pk_packet_context_facts.R",
-                  "R/helpers_pk_analysis_packet.R", "R/helpers_pk_packet_render.R")) {
+                  "R/helpers_pk_analysis_packet.R", "R/helpers_pk_packet_highlights.R", "R/helpers_pk_packet_render.R")) {
     kod <- .pk_packet_code_only(dosya)
     expect_false(grepl("capture.output", kod, fixed = TRUE, useBytes = TRUE),
                  info = sprintf("%s capture.output kullanmamalidir.", dosya))

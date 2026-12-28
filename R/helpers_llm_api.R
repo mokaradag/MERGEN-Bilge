@@ -113,6 +113,15 @@ call_local_llm <- function(chat_history, current_settings) {
     body <- apply_model_request_overrides(body, selected_model)
   }
 
+  # Yalnızca JSON bekleyen çağrılar düşünmeyi kapatır ve bütçesini korur
+  # (bkz. R/helpers_llm_structured_output.R).
+  yapisal <- isTRUE(current_settings$structured_output)
+  if (yapisal) {
+    body <- llm_structured_request_body(
+      body, thinking = llm_structured_may_think(selected_model)
+    )
+  }
+
   # Yerel uçlarda boş Authorization başlığını GÖNDERME
   hds <- list(`Content-Type` = "application/json")
   if (nzchar(api_key)) hds$Authorization <- paste("Bearer", api_key)
@@ -150,32 +159,35 @@ call_local_llm <- function(chat_history, current_settings) {
     NULL
   }
 
-  response <- mergen_perf_time(
-    "llm.http_post",
-    tryCatch({
-      if (is.null(iptal_cfg)) {
+  istek_gonder <- function(govde) {
+    mergen_perf_time(
+      "llm.http_post",
+      tryCatch(
         httr::POST(
           url = api_url,
-          body = body,
-          encode = "json",
-          do.call(httr::add_headers, hds),
-          httr::timeout(request_timeout_sec)
-        )
-      } else {
-        httr::POST(
-          url = api_url,
-          body = body,
+          body = govde,
           encode = "json",
           do.call(httr::add_headers, hds),
           httr::timeout(request_timeout_sec),
-          iptal_cfg
-        )
-      }
-    }, error = function(e) {
-      stop(sprintf("API_CONNECTION_ERROR: %s", conditionMessage(e)))
-    }),
-    fields = list(model = selected_model, stream = FALSE, timeout_sec = request_timeout_sec)
-  )
+          # Etkin iptal kapısı yoksa boş yapılandırma hiçbir ayar eklemez.
+          iptal_cfg %||% httr::config()
+        ),
+        error = function(e) {
+          stop(sprintf("API_CONNECTION_ERROR: %s", conditionMessage(e)))
+        }
+      ),
+      fields = list(model = selected_model, stream = FALSE, timeout_sec = request_timeout_sec)
+    )
+  }
+
+  response <- istek_gonder(body)
+
+  # Düşünme anahtarını tanımayan uç nokta isteği reddeder; anahtarsız TEK yineleme.
+  anahtarsiz <- NULL
+  if (yapisal && httr::status_code(response) %in% c(400L, 422L)) {
+    anahtarsiz <- llm_structured_body_without_switch(body)
+    if (!is.null(anahtarsiz)) response <- istek_gonder(anahtarsiz)
+  }
 
   if (httr::status_code(response) >= 400) {
     error_content <- try(httr::content(response, "text", encoding = "UTF-8"), silent = TRUE)
@@ -198,6 +210,15 @@ call_local_llm <- function(chat_history, current_settings) {
 
   ai_content <- ayristirilmis_yanit$content
   sources_list <- ayristirilmis_yanit$sources
+
+  if (yapisal) {
+    # Düşünme metni cevap yerine geçmez; kaynakça eki JSON'u bozar.
+    ai_content <- llm_structured_answer_text(response_content)
+    sources_list <- NULL
+    log_info(llm_structured_log_line(
+      response_content, ai_content, switch_dropped = !is.null(anahtarsiz)
+    ))
+  }
 
   # İçerik çıkarımından hemen sonra debug log
   mergen_debug_cat("[LOCAL_LLM] parsed content length=",

@@ -150,8 +150,7 @@ extract_filter_criteria_from_prompt <- function(user_prompt, data_context, avail
     "1. **GENEL SORULARDA FİLTRE KULLANMA:** \n",
     "   - Kullanıcı 'kaç proje var', 'toplam', 'tüm', 'hepsi', 'dağılım', 'liste' gibi kelimeler kullanıyorsa,\n",
     "   - VE spesifik bir kod/isim BELİRTMİYORSA,\n",
-    "   - -> filters: [] (BOŞ DİZİ döndür)\n",
-    "   - Aggregation olarak 'count' veya 'group_by' kullanabilirsin.\n\n",
+    "   - -> filters: [] (BOŞ DİZİ döndür)\n\n",
 
     "2. **SPESİFİK SORULARDA FİLTRE EKLE:**\n",
     "   - Proje kodu (P123), masraf yeri (M1), kişi adı (Ahmet Yılmaz) gibi BELİRLİ varlıklar belirtilmişse,\n",
@@ -174,9 +173,11 @@ extract_filter_criteria_from_prompt <- function(user_prompt, data_context, avail
     "### ÇIKTI FORMATI (JSON):\n",
     "{\n",
     "  \"filters\": [ ... ], \n",
-    "  \"aggregation\": \"count\",\n",
-    "  \"group_column\": null\n",
+    "  \"aggregation\": \"list\",\n",
+    "  \"group_column\": null,\n",
+    "  \"focus_columns\": [ ... ]\n",
     "}\n\n",
+    if (exists("pk_filter_focus_prompt", mode = "function", inherits = TRUE)) pk_filter_focus_prompt(),
 
     "### ALAN DEĞERLERİ (DOMAIN MAPPINGS):\n",
     "Bazı alanlar sayısal veya kodlanmış değerler kullanır:\n",
@@ -198,22 +199,22 @@ extract_filter_criteria_from_prompt <- function(user_prompt, data_context, avail
 
     "### ÖRNEKLER:\n",
     "Soru: 'P1111 proje kodlu projeyi özetle'\n",
-    "-> {\"filters\":[{\"column\":\"ProjeKodu\",\"value\":\"P1111\",\"operation\":\"exact_match\"}], \"aggregation\":\"list\", \"group_column\":null}\n\n",
+    "-> {\"filters\":[{\"column\":\"ProjeKodu\",\"value\":\"P1111\",\"operation\":\"exact_match\"}], \"aggregation\":\"list\", \"group_column\":null, \"focus_columns\":[\"ProjeAdi\",\"Butce\",\"BitisTarihi\"]}\n\n",
 
     "Soru: 'M1 masraf yerinde unvanı mühendis olan çalışanları listele'\n",
-    "-> {\"filters\":[{\"column\":\"MasrafYeri\",\"value\":\"M1\",\"operation\":\"exact_match\"}, {\"column\":\"Unvan\",\"value\":\"Mühendis\",\"operation\":\"contains\"}], \"aggregation\":\"list\", \"group_column\":null}\n\n",
+    "-> {\"filters\":[{\"column\":\"MasrafYeri\",\"value\":\"M1\",\"operation\":\"exact_match\"}, {\"column\":\"Unvan\",\"value\":\"Mühendis\",\"operation\":\"contains\"}], \"aggregation\":\"list\", \"group_column\":null, \"focus_columns\":[\"CalisanAdi\",\"Unvan\",\"MasrafYeri\"]}\n\n",
 
     "Soru: 'Hangi departmanlarda kaç proje var?'\n",
-    "-> {\"filters\":[], \"aggregation\":\"group_by\", \"group_column\":\"Departman\"}\n\n",
+    "-> {\"filters\":[], \"aggregation\":\"group_by\", \"group_column\":\"Departman\", \"focus_columns\":[\"ProjeAdi\",\"Departman\"]}\n\n",
 
     "Soru: 'Ali Demir hangi projeleri yönetiyor?'\n",
-    "-> {\"filters\":[{\"column\":\"ProjeYoneticisi\",\"value\":\"Ali Demir\",\"operation\":\"contains\"}], \"aggregation\":\"list\", \"group_column\":null}\n\n",
+    "-> {\"filters\":[{\"column\":\"ProjeYoneticisi\",\"value\":\"Ali Demir\",\"operation\":\"contains\"}], \"aggregation\":\"list\", \"group_column\":null, \"focus_columns\":[\"ProjeAdi\",\"ProjeYoneticisi\",\"BitisTarihi\"]}\n\n",
 
     "Soru: 'Aktif kaynakları göster'\n",
-    "-> {\"filters\":[{\"column\":\"AktifKaynak\",\"value\":\"1\",\"operation\":\"exact_match\"}], \"aggregation\":\"list\", \"group_column\":null}\n\n",
+    "-> {\"filters\":[{\"column\":\"AktifKaynak\",\"value\":\"1\",\"operation\":\"exact_match\"}], \"aggregation\":\"list\", \"group_column\":null, \"focus_columns\":[\"KaynakAdi\",\"MasrafYeri\"]}\n\n",
 
     "Soru: 'Pasif projeleri listele'\n",
-    "-> {\"filters\":[{\"column\":\"Durum\",\"value\":\"0\",\"operation\":\"exact_match\"}], \"aggregation\":\"list\", \"group_column\":null}\n\n",
+    "-> {\"filters\":[{\"column\":\"Durum\",\"value\":\"0\",\"operation\":\"exact_match\"}], \"aggregation\":\"list\", \"group_column\":null, \"focus_columns\":[\"ProjeAdi\",\"BitisTarihi\"]}\n\n",
 
     "SADECE GEÇERLİ JSON DÖNDÜR. YORUM EKLEME."
   )
@@ -304,6 +305,7 @@ extract_filter_criteria_from_prompt <- function(user_prompt, data_context, avail
 		temperature = 0.0,
 		max_output_tokens = 4000,
 		enable_mcp_tools = FALSE,
+		structured_output = TRUE,
 		shiny_session = session,
 		api_key_override = api_key_val,
 		request_timeout_sec = filter_timeout
@@ -557,6 +559,7 @@ extract_filter_criteria_from_prompt <- function(user_prompt, data_context, avail
       filter_expression = parsed$filter_expression,
       aggregation = parsed$aggregation,
       group_column = parsed$group_column,
+      focus = if (exists("pk_filter_focus", mode = "function", inherits = TRUE)) pk_filter_focus(parsed, data_context),
       status = if (length(filters) > 0) "ok_filtered" else "ok_no_filter"
     ))
 

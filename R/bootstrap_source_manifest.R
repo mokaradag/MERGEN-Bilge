@@ -640,7 +640,8 @@ source_manifest_required_order <- list(
   c("R/module_claude_code_sessions_ui.R", "R/module_claude_code_sessions.R"),
   c("R/module_claude_code_sessions.R", "R/module_claude_code.R"),
 
-  c("R/helpers_llm_response_postprocess.R", "R/helpers_llm_api.R"),
+  c("R/helpers_llm_response_postprocess.R", "R/helpers_llm_structured_output.R"),
+  c("R/helpers_llm_structured_output.R", "R/helpers_llm_api.R"),
   c("R/helpers_llm_api.R", "R/helpers_llm_stream_io.R"),
   c("R/helpers_llm_stream_io.R", "R/helpers_llm_sse_events.R"),
   c("R/helpers_llm_sse_events.R", "R/helpers_llm_sse.R"),

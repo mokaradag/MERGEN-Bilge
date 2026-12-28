@@ -256,8 +256,8 @@ pk_select_pass_a_messages <- function(user_prompt, payload, context, cfg,
     return(paste0(
       "### YETENEK KIMLIKLERI:\n",
       "Bu kurulumda tanimli yetenek kimligi yoktur; requirements icindeki ",
-      "measures/dates/dimensions alanlarini BOS DIZI birak. Soru yine de bir ",
-      "olcu/tarih/boyut gerektiriyorsa bunu 'unsupported' alanina yaz.\n\n"
+      "measures/dates/dimensions alanlarini BOS DIZI birak. Bu eksiklik ",
+      "'unsupported' DEGILDIR ve confidence degerini DUSURMEZ.\n\n"
     ))
   }
 
@@ -348,8 +348,9 @@ pk_select_pass_b_messages <- function(user_prompt, candidates, context, cfg,
       "1. id: YALNIZCA su adaylardan biri: %s\n",
       paste(candidate_ids, collapse = ", ")
     ),
-    "2. confidence: 0-100 arasi TAM SAYI (ondalik YAZMA). Emin degilsen DUSUK ver; ",
-    "yanlis sorguyu calistirmaktansa kullaniciya sormak yeglenir.\n",
+    "2. confidence: 0-100 arasi TAM SAYI (ondalik YAZMA). Sorgunun tanimi soruyu ",
+    "karsiliyorsa 80+, kismen karsiliyorsa 50-79, emin degilsen DUSUK ver. Sayma, ",
+    "siralama, filtreleme, gruplama ve toplama SECIMDEN SONRA sistemce yapilir; eksik sayma.\n",
     sprintf(
       "3. alternates: SECILEN DISINDAKI TUM adaylar (%d adet), HER BIRI KENDI ",
       max(length(candidate_ids) - 1L, 0L)
@@ -366,11 +367,10 @@ pk_select_pass_b_messages <- function(user_prompt, candidates, context, cfg,
     "kimlikleri, kendi rollerine gore. Ornek: 'X projesinde kimler gorevli?' -> ",
     "entity='project' VE dimensions=['dimension.resource'].\n",
     "   - group_by: kirilim istenen yetenek kimlikleri.\n",
-    "   - unsupported: sorunun gerektirdigi ama IZINLI LISTEDE OLMAYAN anlamsal ",
-    "ihtiyaclar (kisa Turkce). Bir ihtiyaci ifade edemiyorsan alani BOS BIRAKMA, ",
-    "buraya yaz.\n",
-    "6. missing_info: cevaplamak icin eksik bilgi varsa kisa Turkce aciklama, ",
-    "yoksa null. Alani ATLAMA.\n\n"
+    "   - unsupported: SECILEN SORGUNUN taniminda olmayan bilgiler (kisa Turkce); yoksa [].\n",
+    "6. missing_info: YALNIZCA soru bu bilgi olmadan HIC cevaplanamiyorsa kisa ",
+    "Turkce aciklama, yoksa null. Donem, program ya da proje belirtilmemesi eksik ",
+    "bilgi DEGILDIR; kapsam tum yetkili kayitlardir. Alani ATLAMA.\n\n"
   )
 }
 

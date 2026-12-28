@@ -167,9 +167,10 @@ test_that("boş olmayan `reason` alanı zorunludur", {
   expect_false(pk_select_parse_pass_b(.pk_selhard_pass_b(reason = "null", candidate_ids = adaylar), adaylar)$ok)
 })
 
-test_that("İFADE EDİLEMEYEN anlamsal ihtiyaç otomatik çalıştırmayı durdurur", {
-  # Eskiden istem, modelden ifade edemediği ihtiyacı SİLMESİNİ istiyordu;
-  # sonuç kanıtsız ama yüksek güvenli bir `auto` idi.
+test_that("KATI kipte ifade edilemeyen anlamsal ihtiyaç otomatik çalıştırmayı durdurur", {
+  # Varsayılan (tavsiye) kipin davranışı test-pk-query-selection-policy-behavior.R
+  # içindedir; burada katı kip güven ne olursa olsun reddetmelidir.
+  withr::local_envvar(MERGEN_PK_REQUIRE_CAPABILITY_MATCH = "TRUE")
   adaylar <- c("q001", "q002")
   ayrisik <- pk_select_parse_pass_b(
     .pk_selhard_pass_b(

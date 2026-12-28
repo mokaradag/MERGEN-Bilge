@@ -95,6 +95,7 @@ find_best_query_with_ai <- function(user_prompt, library, session) {
       temperature = 0.0,
       max_output_tokens = 200,
       enable_mcp_tools = FALSE,
+      structured_output = TRUE,
       shiny_session = session,
       api_key_override = api_key_val
     )

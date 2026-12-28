@@ -278,7 +278,8 @@ if (exists(".pk_deep_analysis_process_base", inherits = FALSE)) {
         durum$committed <- TRUE
       }
       temel_execute(
-        query, user_prompt, session, rls_info, detail_config,
+        query, pk_select_effective_question(durum$multi$primary, user_prompt),
+        session, rls_info, detail_config,
         stop_check = stop_check, chat_history = chat_history
       )
     }
@@ -421,8 +422,11 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
   durdurma <- pk_deep_v2_halt_status(detail_config, stop_check)
   if (!is.null(durdurma)) return(pk_deep_halt_result(durdurma))
 
+  v2_karar <- .pk_deep_filter_v2_decision(filtered_data)
   packet_context <- list(
-    authorized_rows = nrow(secure_data), filtered_rows = nrow(filtered_data),
+    focus = v2_karar$focus %||% list(), aggregation = v2_karar$aggregation,
+    authorized_rows = nrow(secure_data),
+    filtered_rows = v2_karar$matched_rows %||% nrow(filtered_data),
     filters = applied_filters, filter_status = filter_status,
     # Tekil sorgu yoluyla aynı: sorudaki dönem sayıları ("son 6 ayda") güvenilir
     # istek girdisidir; filtre çıkarıcı onları mutlak tarihe çevirdiği için

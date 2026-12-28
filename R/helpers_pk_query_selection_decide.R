@@ -253,7 +253,9 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
   # DIŞLANAN SORGU ÇİPLERDEN ANLAMSAL KAPIDAN ÖNCE ÇIKARILIR (PR #719 incelemesi, P2): filtreleme eskiden yalnızca aşağıdaki `not_for` dalındaydı, ama `.pk_select_semantic_gate()` ONDAN ÖNCE çalışır ve her erken dönüşünde `cipler` listesini OLDUĞU GİBİ yayımlar. `missing_info` dönüşünde saklanan gereksinimler onayı geçebildiği için kullanıcı, metadata'nın UYGUN DEĞİL işaretlediği sorguyu çipe basarak çalıştırabiliyordu; `pk_select_confirmed_decision()` `not_for` denetimini YENİDEN yapmaz.
   if (isTRUE(lexical$excluded_by_not_for)) cipler <- Filter(function(cip) !identical(as.character(cip$id %||% "")[1], as.character(pass_b$id %||% "")[1]), cipler %||% list())
 
-  erken <- .pk_select_semantic_gate(pass_b, dogrulama, cipler, ortak, kapasite_uyarisi)
+  eksikler <- pk_select_need_policy(pass_b, cfg$min_confidence)
+  kapasite_uyarisi <- c(kapasite_uyarisi, eksikler$notes)
+  erken <- .pk_select_semantic_gate(pass_b, dogrulama, cipler, ortak, kapasite_uyarisi, eksikler$blocks)
   if (!is.null(erken)) return(erken)
 
   # `not_for` DIŞLAMASI BÜTÜN diğer kurallardan ÖNCE gelir: kapı eskiden ikinci-aday kuralından SONRA duruyordu; Geçiş B tek aday bildirdiğinde `no_runner_up` erken dönüyor ve REDDEDİLEN sorgu çip olarak GERİ TEKLİF ediliyordu. Onay yolu yalnızca saklanan gereksinimleri doğrular, `not_for`u YENİDEN değerlendirmez; kullanıcı o çipe basarak metadata'nın uygunsuz işaretlediği sorguyu çalıştırabiliyordu. `aciklamalar` bu noktada henüz tanımlı değildir; ret metni zaten kendi gerekçesini taşır.
@@ -406,7 +408,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
 #' Anlamsal kapılar (uydurma kimlik / doğrulayıcı çökmesi / eksik yetenek /
 #' ifade edilemeyen ihtiyaç / eksik bilgi)
 .pk_select_semantic_gate <- function(pass_b, dogrulama, cipler, ortak,
-                                     base_disclosures = character(0)) {
+                                     base_disclosures = character(0), need_blocks = TRUE) {
   # ERKEN ÇIKIŞTA DA BİLDİRİLİR: düşürülen uydurma kimlik açıklaması yalnızca
   # kapı geçildiğinde ekleniyor, ret metinlerinde kayboluyordu.
   karar <- function(status, mesaj, aciklamalar = character(0)) {
@@ -417,11 +419,9 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     ))
   }
 
-  # Model, sorunun gerektirdiği ama İZİNLİ LİSTEDE OLMAYAN bir anlamsalı
-  # bildirdiyse iddia doğrulanamaz. Eskiden istem modelden bu ihtiyacı
-  # SİLMESİNİ istiyordu; sonuç, kanıtsız ama yüksek güvenli bir `auto` idi.
+  # Eksik ihtiyaç/bilgi yalnızca politika durdurursa RET olur (bkz. ..._policy.R).
   ifade_edilemeyen <- pk_select_unsupported_needs(pass_b$requirements)
-  if (length(ifade_edilemeyen)) {
+  if (need_blocks && length(ifade_edilemeyen)) {
     return(karar(
       PK_SELECT_STATUS_UNSUPPORTED_REQ,
       paste0(
@@ -476,7 +476,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
 
   # ALAN HİÇ YOKSA `is.na(NULL)` `logical(0)` DÖNER: `if (logical(0))` "argument is of length zero" fırlatır ve istek tipli reddetme yerine iç seçim hatasına dönerdi.
   eksik_bilgi <- pass_b$missing_info
-  if (length(eksik_bilgi) == 1L && !is.na(eksik_bilgi)) {
+  if (need_blocks && length(eksik_bilgi) == 1L && !is.na(eksik_bilgi)) {
     return(karar(
       PK_SELECT_STATUS_MISSING_INFO,
       sprintf("Sorunuzu cevaplamak için ek bilgi gerekiyor: %s", eksik_bilgi)

@@ -161,27 +161,25 @@
   # geçen süre bütçesi onu gerçekten kesebilir.
   if (!is.null(halt_durumu())) return(iptal_sonucu())
 
-  donemler <- pk_request_period_values(user_prompt)
-  paket_sonucu <- if (exists("pk_async_bounded_fs", mode = "function", inherits = TRUE)) {
-    pk_async_bounded_fs(
-      function() {
-        pk_packet_build(filtered_data, query, list(
-          authorized_rows = nrow(secure_data),
-          filtered_rows = pk_filtreli_satir,
-          filters = etkin_filtreler,
-          request_periods = donemler,
-          filter_status = filter_criteria$status,
-          degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
-                                    inherits = TRUE)) {
-            pk_degradations_from_filter_status(filter_criteria$status)
-          } else {
-            list()
-          },
-          pre_aggregated_columns = query$pre_aggregated_columns
-        ))
+  paketi_kur <- function() {
+    pk_packet_build(filtered_data, query, list(
+      focus = policy$focus %||% list(), aggregation = policy$aggregation,
+      authorized_rows = nrow(secure_data),
+      filtered_rows = pk_filtreli_satir,
+      filters = etkin_filtreler,
+      request_periods = pk_request_period_values(user_prompt),
+      filter_status = filter_criteria$status,
+      degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
+                                inherits = TRUE)) {
+        pk_degradations_from_filter_status(filter_criteria$status)
+      } else {
+        list()
       },
-      getOption("mergen.pk.async.deadline_at", NULL)
-    )
+      pre_aggregated_columns = query$pre_aggregated_columns
+    ))
+  }
+  paket_sonucu <- if (exists("pk_async_bounded_fs", mode = "function", inherits = TRUE)) {
+    pk_async_bounded_fs(paketi_kur, getOption("mergen.pk.async.deadline_at", NULL))
   } else {
     NULL
   }
@@ -209,20 +207,7 @@
     }
     paket <- paket_sonucu$value
   } else {
-    paket <- pk_packet_build(filtered_data, query, list(
-      authorized_rows = nrow(secure_data),
-      filtered_rows = pk_filtreli_satir,
-      filters = etkin_filtreler,
-      request_periods = donemler,
-      filter_status = filter_criteria$status,
-      degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
-                                inherits = TRUE)) {
-        pk_degradations_from_filter_status(filter_criteria$status)
-      } else {
-        list()
-      },
-      pre_aggregated_columns = query$pre_aggregated_columns
-    ))
+    paket <- paketi_kur()
   }
 
   ifsa <- if (is.list(policy) &&
@@ -243,9 +228,8 @@
     # uretiyordu. Soz dizimi tarif edilir, jetonun kendisi pakettedir.
     "Sayilari KENDIN YAZMA; sayinin gecmesi gereken yere o olgunun pakette ",
     "basili yuva jetonunu (`{{fact:` ile baslayan) AYNEN kopyala, degeri R ",
-    "yerlestirir. Hesaplama yapma, tablo uretme; tablo ",
-    "ve ek R tarafindan eklenecektir. Yanitin bicimini soruya uydur; zorunlu ",
-    "baslik sablonu yoktur."
+    "yerlestirir. Hesaplama yapma, tablo uretme. Soruyu ILK CUMLEDE cevapla; ",
+    "one cikan kayitlari adlariyla an, genel istatistik dokumu yazma."
   )
   bas_talimati <- paste0("KULLANICI SORUSU:\n", user_prompt,
                          "\n\n--- R TARAFINDAN HESAPLANAN ANALIZ PAKETI ---\n")
