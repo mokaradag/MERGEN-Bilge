@@ -57,7 +57,7 @@ function sttZamanlayiciTesti() {
   ilk.stopOlayi();
   assert.equal(kayitlar.length, 1, 'okuma beklerken ikinci kayıt başlamamalı');
   okumalar.shift().onloadend();
-  for (const [fn, ms] of kuyruk) if (ms === 50) { kuyruk.delete(fn); fn(); }
+  zaman(50);
   ilk.stopOlayi();
   assert.deepEqual(sesler, [['ses-audio_chunk', 'YQ==']], 'geciken son paket tek kez iletilmeli');
   assert.deepEqual([...kuyruk.values()], [3000], 'eski kayıt yeni bir döngü kurmamalı');
@@ -93,10 +93,10 @@ function sttZamanlayiciTesti() {
   ses.startRecording('ses');
   const ara = kayitlar.at(-1);
   ara.maxRMS = 1;
-  for (const [fn, ms] of kuyruk) if (ms === 3000) { kuyruk.delete(fn); fn(); }
+  zaman(3000);
   ara.dataavailableOlayi({ data: new Blob(['a']) });
   ara.stopOlayi();
-  for (const [fn, ms] of kuyruk) if (ms === 50) { kuyruk.delete(fn); fn(); }
+  zaman(50);
   const bitis = kayitlar.at(-1);
   assert.notEqual(bitis, ara);
   assert.equal(bitis.state, 'recording');
