@@ -274,6 +274,17 @@ if (!exists(".pk_p1_deep_holders", inherits = FALSE)) {
   value
 }
 
+# Sarmalayıcı işçide repo kaynakları yüklenmeden ÖNCE çalışır: gövdesinde adı
+# geçen her sembol işçi paketinde AÇIKÇA taşınır (bkz. `pk_async_worker_globals()`).
+# Eksik sembol, asenkron kipteki her soruyu işçide düşürür.
+.pk_p1_worker_symbols <- function() {
+  mget(c(".pk_p1_direct_child_marker", ".pk_p1_pool_enabled_for_request",
+         ".pk_p1_original_pk_async_run_analysis", ".pk_p1_run_direct_disposable",
+         ".pk_p1_direct_gate", ".pk_p1_remaining_budget_sec",
+         ".pk_p1_kill_cluster", ".PK_P1_DIRECT_MAX_WAIT_SEC"),
+       envir = environment(.pk_p1_run_direct_disposable), ifnotfound = list(NULL))
+}
+
 if (exists("pk_async_run_analysis", mode = "function", inherits = TRUE) &&
     !.pk_p1_is_wrapped(get("pk_async_run_analysis", mode = "function", inherits = TRUE))) {
   .pk_p1_original_pk_async_run_analysis <- get("pk_async_run_analysis",

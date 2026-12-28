@@ -272,11 +272,7 @@ pk_async_worker_globals <- function(force = FALSE) {
     pk_artifact_release_tracked = pk_artifact_release_tracked,
     pk_artifact_discard_tracked = pk_artifact_discard_tracked,
     pk_async_discard_worker_artifact = pk_async_discard_worker_artifact,
-    pk_async_run_analysis = if (exists("pk_async_run_analysis", mode = "function", inherits = TRUE)) {
-      get("pk_async_run_analysis", mode = "function", inherits = TRUE)
-    } else {
-      NULL
-    },
+    pk_async_run_analysis = get0("pk_async_run_analysis", mode = "function", inherits = TRUE),
     .PK_ASYNC_BOOTSTRAP_FLAG = .PK_ASYNC_BOOTSTRAP_FLAG,
     .PK_ASYNC_POOL_READY_FLAG = .PK_ASYNC_POOL_READY_FLAG,
     .PK_ASYNC_OWNED_NAMES_SLOT = .PK_ASYNC_OWNED_NAMES_SLOT,
@@ -288,6 +284,10 @@ pk_async_worker_globals <- function(force = FALSE) {
     .PK_ASYNC_WORKER_BUNDLE_MARK = .PK_ASYNC_WORKER_BUNDLE_MARK,
     bootstrap_files = pk_async_worker_bootstrap_files()
   )
+  # `pk_async_run_analysis()` sarmalayıcısının yardımcıları da bootstrap ÖNCESİ gereklidir.
+  koruma <- get0(".pk_p1_worker_symbols", mode = "function", inherits = TRUE)
+  if (is.function(koruma)) paket <- c(paket, koruma())
+
   # Paketin İŞÇİ PAKETİ olduğunu kanıtlayan işaret: `pk_async_worker_install_globals()`
   # bu işaret olmadan hiçbir ortamı `globalenv()`'e kopyalamaz.
   paket[[.PK_ASYNC_WORKER_BUNDLE_MARK]] <- TRUE
