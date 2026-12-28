@@ -189,4 +189,11 @@ assert.ok(!balon.querySelector('.message-content').textContent.includes('Gerekç
 api.onResetChatState(); basla('ucuncu', false); api.onResetChatState();
 dusun('ikinci', 'geç kalan'); assert.equal(api.getState(), 'idle');
 
+// Yeni istek bekleme paneli olmadan da yalnız kendi gerekçesini alır.
+kur(); kabukEkle(); basla('onceki', false); dusun('onceki', 'Önceki');
+balonEkle('b0'); yanitla('onceki', 'b0'); api.onResetChatState();
+isleyici.premiumReasoningStart({ requestId: 'sonraki', panel: false });
+dusun('onceki', 'geç kalan'); dusun('sonraki', 'Yeni gerekçe');
+balon = balonEkle('b1'); yanitla('sonraki', 'b1'); ilerlet(100);
+assert.equal(metin(balon.querySelector('.reasoning-block')), 'Yeni gerekçe');
 console.log('dusunce_akisi_davranisi: OK');

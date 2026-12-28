@@ -99,6 +99,10 @@ test_that("bekleme kabuğu yanıtın başlığını taşır ve teknik model adı
   env$removeUI <- env$insertUI <- function(...) invisible(NULL)
   oturum <- list(sendCustomMessage = function(ad, veri) gonderilen <<- list(ad = ad, veri = veri))
   env$mergen_show_send_message_thinking_wrapper(oturum, list(
+    show_thinking_wrapper = FALSE
+  ), request_id = "r0")
+  expect_identical(gonderilen, list(ad = "premiumReasoningStart", veri = list(requestId = "r0", panel = FALSE)))
+  env$mergen_show_send_message_thinking_wrapper(oturum, list(
     show_thinking_wrapper = TRUE, panel_simulated = TRUE, panel_model_id = "teknik-ad"
   ), request_id = "r1")
   expect_identical(gonderilen, list(ad = "premiumReasoningStart", veri = list(simulated = TRUE, requestId = "r1")))

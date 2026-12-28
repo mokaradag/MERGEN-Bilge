@@ -37,9 +37,9 @@ testthat::local_edition(3)
 
 .pk_odak_gecikme <- c("GecikmeGun", "ProjeAdi", "AktiviteAdi", "PlanBitis")
 
-.pk_odak_paket <- function(env, veri, sutunlar = .pk_odak_gecikme, grup = NULL, meta = list()) {
+.pk_odak_paket <- function(env, veri, sutunlar = .pk_odak_gecikme, grup = NULL, meta = list(), yon = character()) {
   env$pk_packet_build(veri, list(id = "s1", name = "Sentetik", meta = meta), list(
-    focus = list(columns = sutunlar, group = grup), authorized_rows = nrow(veri), filtered_rows = nrow(veri), filters = list()
+    focus = list(columns = sutunlar, group = grup, order = yon), authorized_rows = nrow(veri), filtered_rows = nrow(veri), filters = list()
   ))
 }
 
@@ -259,7 +259,7 @@ test_that("sayım tarih kırılımını, sıralama en yüksek grup toplamını k
   veri <- data.frame(Gun = as.Date("2026-01-01") + c(rep(1:32, 2), 33),
                      Tutar = c(rep(2, 64), 1000))
   meta <- list(column_meta = list(Tutar = list(role = "measure", additive = TRUE)))
-  p <- .pk_odak_paket(env, veri, "Tutar", "Gun", meta)
+  p <- .pk_odak_paket(env, veri, "Tutar", "Gun", meta, "desc")
   expect_equal(p$groups$top[[1]]$rows, 1L)
   expect_true(any(vapply(p$groups$top[[1]]$facts, function(f)
     identical(f$aggregation, "sum") && identical(f$value, 1000), logical(1))))
@@ -293,4 +293,18 @@ test_that("dördüncü ölçünün yüzdeliği ve sabit toplamsal ölçü korunu
   expect_length(olgu, 1L)
   expect_match(env$pk_packet_render(p, 200000L)$text,
                env$pk_fact_reference_token(olgu[[1]]$fact_id), fixed = TRUE)
+})
+
+test_that("sıralama istenmediğinde veya hesaplanamadığında kırılım korunur", {
+  env <- .pk_odak_env()
+  meta <- list(column_meta = list(Oran = list(role = "measure", additive = FALSE, aggregate = "mean")))
+  for (n in 30:31) {
+    veri <- data.frame(Departman = rep(paste0("D", seq_len(n)), 2), Oran = seq_len(2 * n) / 100)
+    for (yon in c("", "desc")) {
+      p <- .pk_odak_paket(env, veri, c("Oran", "Departman"), "Departman", meta, if (nzchar(yon)) yon else character())
+      expect_length(p$groups$top, 15L)
+      expect_equal(p$groups$other_rows, 2 * (n - 15L))
+      expect_identical(!is.null(p$groups$ranking_warning), n == 31L && nzchar(yon))
+    }
+  }
 })

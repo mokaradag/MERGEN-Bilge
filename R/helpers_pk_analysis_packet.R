@@ -520,10 +520,11 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
   anahtar <- .pk_join_key(data, gruplar)
   sayimlar <- table(anahtar)
   sirali <- names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
-  if (isTRUE(meta$focus_group) && length(olculer)) {
-    sirali <- .pk_odak_grup_sirasi(data, meta, olculer[1], anahtar, sirali, aggregate_blocked)
-    if (!length(sirali)) return(list(group_by = gruplar, top = list(),
-      unavailable = "İstenen ölçü için güvenli grup sıralaması yapılamadı."))
+  uyari <- NULL
+  if (isTRUE(meta$focus_group) && length(olculer) &&
+      (identical(meta$focus_order, "asc") || identical(meta$focus_order, "desc"))) {
+    sira <- .pk_odak_grup_sirasi(data, meta, olculer[1], anahtar, sirali, aggregate_blocked)
+    if (length(sira)) sirali <- sira else uyari <- "Ölçüye göre sıralama yapılamadı. Gruplar kayıt sayısına göre gösterildi."
   }
   gorunur <- utils::head(sirali, max(1L, suppressWarnings(as.integer(top_n))))
 
@@ -542,6 +543,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
     group_by = gruplar,
     measures = olculer,
     top = satirlar,
+    ranking_warning = uyari,
     other_groups = length(digerler),
     other_rows = if (length(digerler)) sum(as.integer(sayimlar[digerler])) else 0L
   )

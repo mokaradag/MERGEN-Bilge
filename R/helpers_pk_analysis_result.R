@@ -253,10 +253,10 @@
                            query_meta = meta)
 
   tum_olgular <- pk_packet_all_facts(paket)
-  paket$warnings <- c(policy$aggregation_error,
+  paket$warnings <- c(policy$aggregation_error, paket$groups$ranking_warning,
     if (exists("pk_select_disclosures", mode = "function")) pk_select_disclosures(query))
   # Çalışma kümesinden yalnızca istenen sonucu sun.
-  if (is.data.frame(policy$summary) && !pk_compose_wants_export(teslim)) {
+  if (is.data.frame(policy$summary)) {
     filtered_data <- policy$summary
   }
 

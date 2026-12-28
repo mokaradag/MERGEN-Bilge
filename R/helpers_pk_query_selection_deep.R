@@ -464,7 +464,7 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
     ))
   }
   paket <- paket_sonucu$value
-  paket$warnings <- packet_context$limitations
+  paket$warnings <- c(packet_context$limitations, paket$groups$ranking_warning)
 
   durdurma <- pk_deep_v2_halt_status(detail_config, stop_check)
   if (!is.null(durdurma)) return(pk_deep_halt_result(durdurma))
@@ -520,7 +520,7 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
       pk_packet_text = ad_alanli$text, pk_packet_chars = nchar(ad_alanli$text),
       pk_facts = ad_alanli$facts,
       pk_fallback_text = pk_compose_facts_summary(paket$facts, packet = paket),
-      data = if (is.data.frame(v2_karar$summary) && !pk_compose_wants_export(query$pk_original_question %||% user_prompt)) v2_karar$summary else filtered_data
+      data = if (is.data.frame(v2_karar$summary)) v2_karar$summary else filtered_data
     ),
     filter_status = filter_status, filters = applied_filters,
     pre_rls_rows = pre_rls_rows, authorized_rows = nrow(secure_data),

@@ -319,6 +319,7 @@
     cleanup();
     state = "preparing";
     requestId = yeni;
+    if (config && config.panel === false) return;
     simulatedMode = !!(config && config.simulated);
     startedAt = Date.now();
     ensureStatusRow(0);

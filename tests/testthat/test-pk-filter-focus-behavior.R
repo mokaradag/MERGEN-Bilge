@@ -187,3 +187,49 @@ test_that("sayım için sunulan tablo ayrıntılı çalışma kümesinden ayrıd
     expect_false("Adet" %in% names(x$karar$summary))
   }
 })
+
+test_that("dosya biçimi özetin yerine ayrıntı satırlarını geçirmez", {
+  skip_if_not_installed("readxl")
+  skip_if_not_installed("writexl")
+  kok <- resolve_repo_root_for_tests()
+  env <- .pk_soru_odagi_env(500L)
+  source(file.path(kok, "R/config_source_manifest.R"), encoding = "UTF-8", local = env)
+  for (yol in grep("^R/helpers_pk_", env$source_manifest_runtime_paths, value = TRUE)) {
+    source(file.path(kok, yol), encoding = "UTF-8", local = env)
+    if (endsWith(yol, "helpers_pk_analysis_result.R")) break
+  }
+  sorgu <- list(id = "Kirilim", name = "Kırılım", meta = list(column_meta = list(
+    Departman = list(role = "dimension"), Kisi = list(role = "dimension"),
+    Butce = list(role = "measure", additive = TRUE, aggregate = "sum"))))
+  oturum <- list(userData = new.env(), onSessionEnded = function(...) NULL,
+                 registerDataObj = function(...) "session/deneme")
+  for (n in 200:201) {
+    veri <- data.frame(Departman = rep_len(c("A", "B"), n), Kisi = paste0("Kisi", seq_len(n)),
+                       Butce = 94000 + seq_len(n))
+    for (kip in c("ekran", "ozet", "ayrinti")) {
+      ayrinti <- kip == "ayrinti"
+      istek <- switch(kip, ekran = "Departman başına kaç kişi var?",
+                      ozet = "Departmanlara göre kayıt sayılarını yalnızca özet olarak Excel'e aktar.",
+                      ayrinti = "Departmanlara göre tüm kişi ve bütçe kayıtlarını Excel'e aktar.")
+      talimat <- list(status = "ok", aggregation = if (ayrinti) "list" else "group_by",
+                      filters = list(), group_column = "Departman", focus = list(group = "Departman"))
+      x <- .pk_soru_odagi_uygula(env, talimat, veri)
+      sonuc <- env$.pk_result_v2(x$veri, veri, sorgu, istek, "summary", x$karar, talimat, oturum)
+      expect_equal(nrow(sonuc$data), if (ayrinti) n else 2L)
+      if (kip == "ekran") {
+        expect_null(sonuc$pk_attachment)
+        next
+      }
+      yol <- sonuc$pk_attachment$files[[1]]$path
+      sayfa <- readxl::read_excel(yol, sheet = "Veri")
+      unlink(yol)
+      if (ayrinti) {
+        expect_setequal(sayfa[[2]], veri$Kisi)
+        expect_setequal(sayfa[[3]], veri$Butce)
+      } else {
+        expect_equal(ncol(sayfa), 2L)
+        expect_equal(sayfa[[2]][match(c("A", "B"), sayfa[[1]])], c(n - 100, 100))
+      }
+    }
+  }
+})

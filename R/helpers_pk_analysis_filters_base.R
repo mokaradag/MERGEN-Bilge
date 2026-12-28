@@ -193,7 +193,7 @@ extract_filter_criteria_from_prompt <- function(user_prompt, data_context, avail
     "- 'greater_than', 'less_than': Sayısal değerler ve tarihler için (örn: 'Bütçesi 1000'den büyük').\n\n",
 
     "### AGGREGATION TİPLERİ ('aggregation'):\n",
-    "- 'list': Kayıtları listele (Varsayılan).\n",
+    "- 'list': Kayıtları listele (Varsayılan). Dosya biçimi özetlemeyi değiştirmez. Ayrıntılı kayıtlar da istenirse 'list' seç, kırılımı group_column ile belirt.\n",
     "- 'count': Kayıt sayısını ver (Kaç adet?).\n",
     "- 'sum': Sayısal sütunu topla (Toplam bütçe).\n",
     "- 'group_by': Gruplayarak özetle (Departman bazında dağılım).\n\n",

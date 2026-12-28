@@ -546,7 +546,7 @@ pk_fact_aggregation_label <- function(aggregation) {
   }
 
   paste(c(sprintf("### GRUP KIRILIMI (%s)", paste(g$group_by, collapse = ", ")),
-          unlist(bloklar), diger), collapse = "\n")
+          g$ranking_warning, unlist(bloklar), diger), collapse = "\n")
 }
 
 .pk_render_coverage <- function(packet) {

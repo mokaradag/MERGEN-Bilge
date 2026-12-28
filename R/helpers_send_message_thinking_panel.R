@@ -100,6 +100,9 @@ mergen_show_send_message_thinking_wrapper <- function(session,
                                                       request_id = NULL,
                                                       settings_data = NULL) {
   if (!isTRUE(panel_plan$show_thinking_wrapper)) {
+    if (!is.null(request_id)) {
+      session$sendCustomMessage("premiumReasoningStart", list(requestId = request_id, panel = FALSE))
+    }
     return(invisible(FALSE))
   }
 
