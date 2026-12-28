@@ -161,10 +161,20 @@ test_that("teknik seçim ayrıntısı günlükte kalır, cevaba sade not gider",
   expect_identical(pk_select_user_notes(NULL), character(0))
 })
 
-test_that("aynı kuşkuyu anlatan iki nottan yalnızca kapsayıcı olan gösterilir", {
-  notlar <- c(pk_select_unverified_note("a"), pk_select_fit_note("b"))
-  expect_identical(pk_select_user_notes(notlar), PK_SELECT_FIT_NOTE)
-  expect_identical(pk_select_user_notes(pk_select_unverified_note("a")), PK_SELECT_UNVERIFIED_NOTE)
+test_that("ortak sözcük azlığı doğru cevabın altına uyarı yazdırmaz", {
+  # Model yüksek güvenle doğru analizi seçtiği hâlde cevap "sorunuzla tam
+  # örtüşmeyebilir" notuyla bitiyordu; sinyal günlükte kalır, güveni düşürür.
+  karar <- pk_select_with_env(character(0), pk_select_decide(
+    list(ok = TRUE, id = "q001", confidence = 88L, reason = "gerekçe",
+         alternates = list(list(id = "q002", confidence = 45L)), missing_info = NA_character_),
+    c("q001", "q002"), pk_select_library_index(pk_select_test_library()), pk_select_config(),
+    lexical = list(available = TRUE, rank = 4L, score = 0.01, disagrees = TRUE,
+                   excluded_by_not_for = FALSE)
+  ))
+  expect_identical(karar$status, PK_SELECT_STATUS_AUTO)
+  expect_lt(karar$effective_confidence, 88L)
+  expect_true(any(grepl("Sözlüksel getirim", karar$disclosures, fixed = TRUE)))
+  expect_length(pk_select_user_notes(karar$disclosures), 0L)
 })
 
 test_that("yetenek beyanı olmayan sorgunun cevabı kalıp notla bitmez", {

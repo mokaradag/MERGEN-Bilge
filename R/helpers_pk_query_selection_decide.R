@@ -311,7 +311,8 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     # `DISAGREE_PENALTY = 0` "sinyali yok say" değil, "skoru etkileme ama RAPORLA" demektir; açıklama cezadan BAĞIMSIZ eklenir.
     # SIRA BİLİNMİYORSA "NA. sıra" YAZILMAZ: `pk_retrieval_agreement()` seçilen sorgu KENDİ `not_for` kaydıyla dışlandığında `rank = NA_integer_` döndürür.
     sira_var <- length(lexical$rank) == 1L && !is.na(lexical$rank)
-    aciklamalar <- c(aciklamalar, pk_select_fit_note(if (sira_var) {
+    # YALNIZCA GÜNLÜĞE: ortak sözcük azlığı Türkçede doğru seçimde de olağandır; cevapta yanlış alarm üretir.
+    aciklamalar <- c(aciklamalar, pk_select_operator_note(if (sira_var) {
       sprintf("Sözlüksel getirim bu sorguyu %d. sırada gördü; güven %d -> %d.", as.integer(lexical$rank), secilen_guven, etkin)
     } else {
       sprintf("Sözlüksel getirim bu sorguyu aday listesinde GÖRMEDİ (kütüphane kaydı bu soruyu dışlıyor); güven %d -> %d.", secilen_guven, etkin)

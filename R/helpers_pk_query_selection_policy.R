@@ -32,7 +32,6 @@ PK_SELECT_MALFORMED_NOTE <- paste0(
 )
 
 PK_SELECT_UNVERIFIED_NOTE <- "Analizin, sorunuzdaki tüm ölçü ve kırılımları içerdiği doğrulanamadı."
-PK_SELECT_FIT_NOTE <- "Bu analiz sorunuzla tam örtüşmeyebilir; sonucu buna göre değerlendirin."
 
 #' Yalnızca günlüğe giden seçim açıklaması
 pk_select_operator_note <- function(text) {
@@ -45,20 +44,12 @@ pk_select_unverified_note <- function(detail) {
   c(pk_select_operator_note(detail), PK_SELECT_UNVERIFIED_NOTE)
 }
 
-#' Soruyla örtüşmesi zayıf görünen analiz: ayrıntı günlüğe, sade not cevaba
-pk_select_fit_note <- function(detail) {
-  c(pk_select_operator_note(detail), PK_SELECT_FIT_NOTE)
-}
-
 #' Kullanıcıya gösterilecek açıklamalar
 pk_select_user_notes <- function(disclosures) {
   metin <- as.character(disclosures %||% character(0))
   etiket <- names(disclosures) %||% rep("", length(metin))
   tut <- !is.na(metin) & nzchar(trimws(metin)) & !(etiket %in% .PK_SELECT_OPERATOR_TAG)
-  metin <- unique(metin[tut])
-  # Örtüşme notu doğrulanamayan ölçü notunu da kapsar; ikisi birden yazılmaz.
-  if (PK_SELECT_FIT_NOTE %in% metin) metin <- setdiff(metin, PK_SELECT_UNVERIFIED_NOTE)
-  metin
+  unique(metin[tut])
 }
 
 #' Bildirilen eksik analizi durdurmalı mı?
