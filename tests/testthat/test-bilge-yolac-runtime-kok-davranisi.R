@@ -329,10 +329,17 @@ test_that("yarım kalan yaş ve yetim temizliği kanıtı korur ve ikinci deneme
     engel <- file.path(kok, "output", "açık.txt")
     writeLines("koru", engel)
     Sys.setFileTime(c(kira, kok)[c(yetim, TRUE)], Sys.time() - 3600)
-    env$unlink <- function(x, ...) if (basename(x) == "açık.txt") 1L else base::unlink(x, ...)
+    silme_denendi <- FALSE
+    env$unlink <- function(x, ...) {
+      if (basename(x) != "açık.txt") return(base::unlink(x, ...))
+      silme_denendi <<- TRUE
+      1L
+    }
     temizle <- function() if (yetim) env$cc_reclaim_orphaned_runtime_dirs(7L) else
       env$cc_cleanup_stale_runtime_dirs(7L, 0)
     expect_identical(temizle(), 0L)
+    # Ad karşılaştırmasında erken dönüş, açık dosya engelini taklit etmemeli.
+    expect_true(silme_denendi)
     expect_true(file.exists(engel))
     expect_true(env$cc_runtime_ownership_is(kok, "alan"))
     expect_identical(file.exists(kira), yetim)
