@@ -24,7 +24,9 @@ if (requireNamespace("shiny", quietly = TRUE)) {
   # Varsayılan URL saplaması: kartlar gerçekten çizilir ve çıktı hangi sahibin
   # dosyasını gösterdiğini taşır (eksik yardımcı render hatasını gizlemez).
   env$mergen_serve_image_data_url <- function(local_path, session) {
-    paste0("session/test/dataobj/", basename(dirname(local_path)), "_", basename(local_path))
+    # Sanal yoldaki sahip ve dosya adını işletim sisteminden bağımsız ayır.
+    parcalar <- strsplit(chartr("\\", "/", local_path), "/", fixed = TRUE)[[1L]]
+    paste0("session/test/dataobj/", paste(utils::tail(parcalar, 2L), collapse = "_"))
   }
   env$scan_user_images <- function(uid) {
     scan_recorder$count <- scan_recorder$count + 1L
@@ -168,8 +170,12 @@ testthat::test_that("oturum sahibi değişince önceki sahibin galeri satırlar�
       session$setInputs(refresh_gallery = as.numeric(Sys.time()))
       tara(1L)
       testthat::expect_identical(nrow(filtered_images()), 1L)
-      # Yetkili çıktı gerçekten çizilir ve A'nın kartını içerir.
-      testthat::expect_true(grepl("dataobj/7_a.png", output$gallery_content$html, fixed = TRUE))
+      # Yalnızca kartın gerçek görsel kaynağı sahiplik kanıtıdır.
+      gorsel_kaynaklari <- function() {
+        belge <- xml2::read_html(output$gallery_content$html)
+        xml2::xml_attr(xml2::xml_find_all(belge, "//img"), "src")
+      }
+      testthat::expect_identical(gorsel_kaynaklari(), "session/test/dataobj/7_a.png")
 
       # Aynı oturum B'ye geçti, henüz tarama yok: yeniden hesaplanan liste
       # A'nın satırlarını çizmez (oturum kapsamlı URL B'ye bağlanamaz).
@@ -177,7 +183,8 @@ testthat::test_that("oturum sahibi değişince önceki sahibin galeri satırlar�
       gallery_revision(shiny::isolate(gallery_revision()) + 1)
       testthat::expect_identical(nrow(filtered_images()), 0L)
       session$flushReact()
-      testthat::expect_false(grepl("dataobj/7_a.png", output$gallery_content$html, fixed = TRUE))
+      testthat::expect_length(gorsel_kaynaklari(), 0L)
+      testthat::expect_false(grepl("dataobj/7_a.png", output$gallery_content$html, fixed = TRUE, useBytes = TRUE))
 
       # B için tarama başarısız olsa da A'nın satırları önbellekte kalmaz.
       session$setInputs(refresh_gallery = as.numeric(Sys.time()) + 5)
