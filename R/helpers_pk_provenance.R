@@ -100,7 +100,7 @@ pk_degradations_from_filter_status <- function(status) {
 # dâhil) tek satıra indirger, markdown yapısını bozabilecek karakterleri
 # etkisizleştirir ve uzunluğu sınırlar. Ham HTML kaçışı ayrıca merkezî
 # markdown güvenlik sınırında yapılır; burada amaç yapısal bozulmayı önlemektir.
-.pk_footer_sanitize <- function(x, max_chars = 120L) {
+.pk_footer_sanitize <- function(x, max_chars = 120L, duz = FALSE) {
   if (is.null(x) || length(x) == 0L) return("")
 
   txt <- as.character(x)[1]
@@ -115,7 +115,7 @@ pk_degradations_from_filter_status <- function(status) {
     txt <- paste0(substr(txt, 1L, max_chars), "…")
   }
 
-  txt
+  if (duz) stringi::stri_replace_all_regex(txt, "([\\\\`*_{}\\[\\]()<>!|])", "\\\\$1") else txt
 }
 
 # Tek filtrenin okunur hâli. Bilinmeyen işlem ANLAMI UYDURULMADAN, işlem adıyla
@@ -255,7 +255,7 @@ pk_build_provenance_footer <- function(provenance) {
   kaynak <- c(if (nzchar(kaynak)) kaynak, .pk_footer_row_line(provenance))
 
   # Soru önceki cevapla tamamlandıysa kullanıcı nasıl anlaşıldığını görür.
-  soru <- .pk_footer_sanitize(provenance$answered_question, 400L)
+  soru <- .pk_footer_sanitize(provenance$answered_question, 400L, duz = TRUE)
   lines <- c(
     if (length(kaynak)) paste(kaynak, collapse = " · "),
     if (nzchar(soru)) paste0("Cevaplanan soru: ", soru),
@@ -271,7 +271,7 @@ pk_build_provenance_footer <- function(provenance) {
   lines <- c(lines, .pk_footer_attachment_line(provenance$attachment))
 
   for (d in provenance$degradations %||% list()) {
-    msg <- .pk_footer_sanitize(d$message %||% "", 400L)
+    msg <- .pk_footer_sanitize(d$message %||% "", 400L, duz = TRUE)
     if (nzchar(msg)) lines <- c(lines, paste0("Not: ", msg))
   }
 

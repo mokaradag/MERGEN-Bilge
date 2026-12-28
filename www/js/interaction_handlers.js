@@ -16,12 +16,13 @@ $(document).ready(function() {
   // Takip sorusu seçeneğine tıklama
   $(document).on('click', '.followup-option', function(e) {
     e.preventDefault();
-    const question = $(this).data('question');
+    const question = this.getAttribute('data-question');
     if (!question || !window.Shiny || !Shiny.setInputValue) {
       return;
     }
     Shiny.setInputValue('followup_question_clicked', {
       text: question,
+      teklif: this.getAttribute("data-teklif"),
       nonce: Date.now()
     }, { priority: 'event' });
   });

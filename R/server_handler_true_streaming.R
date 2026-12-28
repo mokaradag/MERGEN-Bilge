@@ -551,7 +551,7 @@ handle_true_streaming_mode <- function(ctx) {
 
         idx <- find_message_index()
         if (length(idx) > 0) {
-          values$messages[[idx]]$content <- stream_env$accumulated_text
+          if (!is.null(gorunur)) values$messages[[idx]]$content <- gorunur$text
         }
 
         # `block` kipinde DOĞRULANMAMIŞ metin gönderilmez: ham delta'lar gidince

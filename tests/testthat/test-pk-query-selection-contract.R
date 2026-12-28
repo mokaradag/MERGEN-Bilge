@@ -1252,7 +1252,7 @@ test_that("reddetme kararı çalıştırılabilir sorgu DEĞİL, mesaj döndür�
   cfg <- .pk_sel_cfg()
   stub <- pk_select_stub_llm(list(
     .PK_SEL_PASS_A,
-    .pk_sel_pass_b(confidence = 20)
+    .pk_sel_pass_b(confidence = 20, alternates = .pk_sel_alts(scores = c(q001 = 10, q003 = 8, q004 = 5)))
   ))
   oturum <- list(userData = new.env(parent = emptyenv()))
 
@@ -1263,9 +1263,11 @@ test_that("reddetme kararı çalıştırılabilir sorgu DEĞİL, mesaj döndür�
   expect_true(nzchar(sonuc$refusal_message))
   # Seçenekler metinde de numaralıdır; söyleşi yeniden açıldığında çipler yoktur.
   expect_true(length(sonuc$pk_chips) > 0L)
-  expect_true(grepl(paste0("1. ", sonuc$pk_chips[[1]]$name), sonuc$refusal_message, fixed = TRUE))
+  for (i in seq_along(sonuc$pk_chips)) {
+    expect_match(sonuc$refusal_message, paste0(i, ". ", sonuc$pk_chips[[i]]$name), fixed = TRUE)
+  }
   # İç terim, kimlik ve bürokratik başlık kullanıcı metnine girmez.
-  for (yasak in c("**", "q002", "aday", "güven ")) {
+  for (yasak in c("**", "q002", "aday", "güven ", "Analiz Seçimi Netleştirilmeli")) {
     expect_false(grepl(yasak, sonuc$refusal_message, fixed = TRUE), info = yasak)
   }
   expect_identical(sonuc$pk_selection$status, PK_SELECT_STATUS_LOW_CONFIDENCE)

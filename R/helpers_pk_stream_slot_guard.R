@@ -110,7 +110,9 @@ mergen_pk_stream_preview_cut <- function(text) {
   son <- function(aranan, metin) max(gregexpr(aranan, metin, fixed = TRUE)[[1]])
   acik <- son("{{", text)
   if (acik > 0L && son("}}", text) < acik) text <- substr(text, 1L, acik - 1L)
-  substr(text, 1L, max(son(" ", text), son("\n", text), 0L))
+  kes <- max(son(" ", text), son("\n", text), 0L)
+  if (acik > 0L && acik <= kes && son("}}", text) >= kes) kes <- acik - 1L
+  substr(text, 1L, kes)
 }
 
 #' Yuvalı yanıtın canlı önizlemesi
@@ -121,21 +123,23 @@ mergen_pk_stream_preview_cut <- function(text) {
 mergen_pk_stream_preview_step <- function(stream_env) {
   olgular <- stream_env$pk_preview_facts
   if (is.null(olgular)) return(NULL)
-  coz <- function(parca) if (nzchar(parca)) pk_numeric_provenance_validate(parca, olgular)$kept else ""
-
   tryCatch({
     onceki <- stream_env$pk_preview_text %||% ""
+    if (is.null(stream_env$pk_preview_index)) {
+      stream_env$pk_preview_index <- pk_facts_index(olgular)
+      stream_env$pk_preview_keys <- pk_fact_trusted_input_keys(olgular)
+    }
     biten <- stream_env$pk_preview_done %||% list(chars = 0L, text = "")
     metin <- stream_env$accumulated_text %||% ""
     kalan <- mergen_pk_stream_preview_cut(substr(metin, biten$chars + 1L, nchar(metin)))
-    satir_sonu <- max(gregexpr("\n", kalan, fixed = TRUE)[[1]])
-    if (satir_sonu > 0L) {
-      biten <- list(chars = biten$chars + satir_sonu,
-                    text = paste0(biten$text, coz(substr(kalan, 1L, satir_sonu - 1L)), "\n"))
-      stream_env$pk_preview_done <- biten
-      kalan <- substr(kalan, satir_sonu + 1L, nchar(kalan))
+    if (!nzchar(kalan)) return(NULL)
+    yeni <- paste0(biten$text, pk_numeric_provenance_validate(
+      kalan, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys
+    )$kept)
+    # Satır sonu, bir sayıyla sonraki yuvanın ilişkisini kesmez.
+    if (grepl("[[:alpha:]][.!?]?\\n$", kalan) && !endsWith(trimws(kalan), "{")) {
+      stream_env$pk_preview_done <- list(chars = biten$chars + nchar(kalan), text = yeni)
     }
-    yeni <- paste0(biten$text, coz(kalan))
     if (!nzchar(trimws(yeni)) || identical(yeni, onceki)) return(NULL)
     stream_env$pk_preview_text <- yeni
     list(text = yeni, delta = if (startsWith(yeni, onceki)) substr(yeni, nchar(onceki) + 1L, nchar(yeni)))

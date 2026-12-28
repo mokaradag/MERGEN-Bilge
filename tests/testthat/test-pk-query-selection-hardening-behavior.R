@@ -499,8 +499,8 @@ test_that("model kaynaklı gerekçe SATIR TABANLI günlüğü bozamaz", {
       selection_reason = "x\n[PK_ANALIZ] SAHTE KAYIT"
     ))
   )
-  expect_equal(length(grep("^\\[PK_ANALIZ\\]", cikti)), 2L)
-  expect_true(any(grepl("SAHTE KAYIT", cikti, fixed = TRUE)))
+  expect_equal(length(grep("^\\[PK_ANALIZ\\]", cikti)), 1L)
+  expect_false(any(grepl("SAHTE KAYIT", cikti, fixed = TRUE)))
   expect_false(any(grepl("^\\[PK_ANALIZ\\] SAHTE KAYIT", cikti)))
 })
 
@@ -898,9 +898,7 @@ test_that("Geçiş A TOPLAM bütçesi aşılırsa kapalı başarısız olunur", 
                 grepl("seçim", karar$message_tr, fixed = TRUE))
 })
 
-test_that("uydurulan yetenek düşürülünce karar bunu AÇIKÇA bildirir", {
-  # Kanıt yalnızca reddetme metnine iliştirilen `errors` alanında kalmamalıdır:
-  # kapı GEÇİLDİĞİNDE de kullanıcı hangi iddianın yok sayıldığını görmelidir.
+test_that("geçerli ve uydurulmuş yetenek birlikte gelse de bilinmeyen iddia engellenir", {
   pk_test_pin_config("MERGEN_PK_REQUIRE_CAPABILITY_MATCH", FALSE)
   kimlikler <- pk_select_capability_ids(pk_select_test_registry())
   lib <- pk_select_test_library()
@@ -921,7 +919,7 @@ test_that("uydurulan yetenek düşürülünce karar bunu AÇIKÇA bildirir", {
                             pk_select_library_index(lib), .pk_selhard_cfg(),
                             capability_ids = kimlikler)
 
-  expect_identical(karar$status, PK_SELECT_STATUS_AUTO)
+  expect_identical(karar$status, PK_SELECT_STATUS_UNKNOWN_CAPABILITY)
   expect_true(any(grepl("dimension.project", karar$disclosures, fixed = TRUE)))
 })
 
@@ -1027,9 +1025,7 @@ test_that("kayıt defteri YOKKEN uydurma kimlik temizliği kapıyı AÇMAZ", {
   expect_identical(karar$status, PK_SELECT_STATUS_UNKNOWN_CAPABILITY)
 })
 
-test_that("temizlenen gereksinim SAKLANAN nesneye de yazılır", {
-  # Derin Düşünme ve rakip filtresi saklanan nesneyi yeniden doğrular;
-  # uydurulmuş kimlik kalırsa geçerli alternatiflerin TAMAMI elenirdi.
+test_that("reddedilen seçim yeniden onaylanırken bilinmeyen gereksinim korunur", {
   pk_test_pin_config("MERGEN_PK_REQUIRE_CAPABILITY_MATCH", FALSE)
   kimlikler <- pk_select_capability_ids(pk_select_test_registry())
   lib <- pk_select_test_library()
@@ -1051,7 +1047,10 @@ test_that("temizlenen gereksinim SAKLANAN nesneye de yazılır", {
                             capability_ids = kimlikler)
   saklanan <- unlist(karar$requirements[c("measures", "dates", "dimensions",
                                           "group_by")], use.names = FALSE)
-  expect_false("dimension.project" %in% saklanan)
+  expect_true("dimension.project" %in% saklanan)
+  expect_identical(karar$status, PK_SELECT_STATUS_UNKNOWN_CAPABILITY)
+  expect_identical(pk_select_confirmed_gate(lib[[1]], "q001", karar$requirements)$decision$status,
+                   PK_SELECT_STATUS_UNKNOWN_CAPABILITY)
 })
 
 test_that("kütüphanede tek sorgu varken taban 2'ye ÇIKARILMAZ", {

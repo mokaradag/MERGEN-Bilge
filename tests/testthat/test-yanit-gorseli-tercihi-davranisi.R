@@ -32,7 +32,10 @@ test_that("tercih değişince sayfa sınıfı hemen güncellenir", {
   kapali <- NULL
   local_mocked_bindings(
     toggleClass = function(selector, class, condition) {
-      if (identical(class, "persona-gorseli-kapali")) kapali <<- condition
+      if (identical(class, "persona-gorseli-kapali")) {
+        expect_identical(selector, "body")
+        kapali <<- condition
+      }
     },
     .package = "shinyjs"
   )
@@ -54,7 +57,7 @@ test_that("kapalı tercihte hem söyleşide hem ortak oturumda görsel gizlenir"
     file.path(resolve_repo_root_for_tests(), "www", "css", "chat_messages.css"),
     warn = FALSE, encoding = "UTF-8"
   ), collapse = "\n")
-  expect_match(css, "body.persona-gorseli-kapali .ai-avatar img", fixed = TRUE)
+  expect_match(css, "body\\.persona-gorseli-kapali \\.ai-avatar img,\\s*body\\.persona-gorseli-kapali \\.oo-mesaj-avatar-yz \\.oo-mesaj-avatar-img\\s*\\{\\s*display:\\s*none;")
   expect_match(css, "body.persona-gorseli-kapali .oo-mesaj-avatar-yz .oo-mesaj-avatar-img", fixed = TRUE)
   expect_match(css, "body:not(.persona-gorseli-kapali) .ai-avatar:has(img) .ai-avatar-mark", fixed = TRUE)
 })

@@ -344,6 +344,7 @@ test_that("işçi globals paketi bootstrap ÖNCESİ yardımcıları taşır", {
 # düşürüyor, kullanıcı yalnızca altyapı hatası görüyordu.
 test_that("temiz işçi, koruma sarmalayıcısını yalnızca paketteki sembollerle çalıştırır", {
   skip_if_not_installed("parallelly")
+  skip_if_not_installed("codetools")
   env <- .pk_worker_env()
   source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_runtime_guards.R"),
          encoding = "UTF-8", local = env)

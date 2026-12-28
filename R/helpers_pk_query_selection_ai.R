@@ -241,10 +241,6 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
   # kimlik hatası dalları da metadata daraltılmışken oluşur ve kullanıcı
   # seyreltme açıklamasını görmelidir.
   kirpildi <- isTRUE(bloklar$clipped)
-  # Onarılmak istenen ama GEÇERLİ ilk yanıt: ikinci deneme sonuç vermezse
-  # karar bununla verilir, istek "bozuk yanıt" sayılmaz.
-  gecerli <- NULL
-
   for (deneme in seq_len(2L)) {
     mesajlar <- pk_select_pass_b_messages(
       user_prompt, candidates, context, cfg,
@@ -257,7 +253,6 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
         onarim <- "Onceki cevap bos ya da metin degildi. Yalnizca gecerli JSON dondur."
         next
       }
-      if (!is.null(gecerli) && !identical(cagri$status, PK_SELECT_STATUS_CANCELLED)) return(gecerli)
       return(list(ok = FALSE, id = NA_character_, confidence = NA_integer_,
                   alternates = list(), requirements = NULL,
                   missing_info = NA_character_, reason = NA_character_,
@@ -285,8 +280,11 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
       ayrisik$attempts <- deneme
       # Sütun payı daraltıldıysa karar bunu açıklamalarında taşır.
       ayrisik$blocks_clipped <- kirpildi
-      if (is.na(anlamsal) || deneme >= 2L) return(ayrisik)
-      gecerli <- ayrisik
+      if (is.na(anlamsal)) return(ayrisik)
+      if (deneme >= 2L) {
+        if (startsWith(anlamsal, "Celiski:")) break
+        return(ayrisik)
+      }
       onarim <- anlamsal
       next
     }
@@ -296,7 +294,6 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
       next
     }
 
-    if (!is.null(gecerli)) return(gecerli)
     ayrisik$status <- PK_SELECT_STATUS_MALFORMED
     ayrisik$attempts <- deneme
     ayrisik$blocks_clipped <- kirpildi
@@ -375,11 +372,15 @@ pk_select_confirmed_decision <- function(session, prompt, library_index, chat_ke
 
   # ONAYLANAN ÇİP YETENEK KAPISINI ATLAYAMAZ: teklifle saklanan gereksinimler
   # yeniden doğrulanır (bkz. `pk_select_confirmed_gate()`).
-  kapi <- pk_select_confirmed_gate(
-    secilen, kimlik,
-    tryCatch(pk_select_offer_requirements(session, chat_key), error = function(e) NULL)
-  )
+  gerekler <- pk_select_offer_requirements(session, chat_key)
+  kapi <- pk_select_confirmed_gate(secilen, kimlik, gerekler)
   if (!is.null(kapi$decision)) return(kapi$decision)
+  eksik <- pk_select_offer_requirements(session, chat_key, "offer_missing")
+  if (length(eksik) && !is.na(eksik) && nzchar(trimws(eksik)) && pk_select_strict_capability()) {
+    return(.pk_select_decision(PK_SELECT_STATUS_MISSING_INFO,
+      message_tr = "Analiz için eksik bilgiyi de belirtin.", query_id = kimlik,
+      selection_method = "user_confirmed", requirements = gerekler))
+  }
 
   karar <- .pk_select_decision(
     PK_SELECT_STATUS_AUTO,
@@ -388,10 +389,12 @@ pk_select_confirmed_decision <- function(session, prompt, library_index, chat_ke
     confidence = 100L,
     effective_confidence = 100L,
     reason = "Kullanıcı sunulan seçenekler arasından bu analizi açıkça seçti.",
-    capability_status = "not_asserted",
+    capability_status = kapi$status %||% "not_asserted", requirements = gerekler,
     selection_method = "user_confirmed",
     disclosures = kapi$disclosures
   )
+  karar$original_question <- pk_select_offer_requirements(session, chat_key, "offer_original")
+  if (length(eksik)) karar$disclosures <- c(karar$disclosures, pk_select_need_notes(NULL, eksik))
   karar$effective_question <- tryCatch(
     pk_select_offer_requirements(session, chat_key, field = "offer_question"),
     error = function(e) NULL
@@ -420,7 +423,18 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
   # daraltılmış metadata üzerinden yapıldığını görebilmelidir.
   seyreltme <- character(0)
 
+  baglam <- NULL
   bitir <- function(karar, adaylar = character(0), a = NA_character_, b = NA_character_) {
+    if (length(karar$chips) && length(baglam$turns) && is.null(karar$effective_question) &&
+        karar$status %in% c(PK_SELECT_STATUS_TIMEOUT, PK_SELECT_STATUS_AUTH_ERROR, PK_SELECT_STATUS_LLM_UNAVAILABLE)) {
+      onceki <- vapply(baglam$turns, function(t) t$content, character(1))
+      karar$effective_question <- paste(user_prompt, "Önceki bağlam:",
+        .pk_select_clip(onceki, max(1L, .PK_SELECT_FULL_QUESTION_CHARS - nchar(user_prompt) - 20L)))
+    }
+    if (length(karar$chips) && !is.null(karar$effective_question)) {
+      yasak <- pk_retrieval_excluded_ids(library, karar$effective_question)
+      karar$chips <- Filter(function(cip) !cip$id %in% yasak, karar$chips)
+    }
     karar$candidate_ids <- adaylar
     karar$pass_a_status <- a
     karar$pass_b_status <- b
@@ -565,11 +579,15 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     ))
   }
 
+  tam <- pk_select_full_question(gecis_b$standalone_question, baglam, user_prompt)
   uyum <- pk_retrieval_agreement(
     index, .pk_select_agreement_text(user_prompt, baglam), gecis_b$id, cfg$recall_n,
     library = library, exclusion_prompt = user_prompt  # OLUMSUZ KANIT YALNIZCA GÜNCEL SORUYA AİTTİR (bkz. `pk_retrieval_agreement`).
   )
 
+  if (!is.null(tam) && isTRUE(gecis_b$id %in% pk_retrieval_excluded_ids(library, tam))) {
+    uyum$excluded_by_not_for <- TRUE
+  }
   karar <- pk_select_decide(
     gecis_b, aday_kimlikler, library_index, cfg,
     lexical = uyum, capability_ids = yetenekler
@@ -597,10 +615,8 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     )
   }
 
-  # Sonraki adımlar önceki konuşmayı görmez; takip sorusu tam hâliyle iletilir.
-  karar$effective_question <- pk_select_full_question(
-    gecis_b$standalone_question, baglam, user_prompt
-  )
+  karar$effective_question <- tam
+  karar$missing_info <- gecis_b$missing_info
   bitir(karar, aday_kimlikler, gecis_a$status, gecis_b$status)
 }
 
@@ -633,7 +649,7 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
         "Analiz kütüphanesindeki bir yapılandırma sorunu yüzünden analiz ",
         "seçimi yapılamadı. Lütfen sistem yöneticinize bildirin."
       ),
-      disclosures = if (is.na(error %||% NA_character_)) character(0) else as.character(error)
+      disclosures = if (is.na(error %||% NA_character_)) character(0) else pk_select_operator_note(error)
     ))
   }
 

@@ -49,9 +49,7 @@ PK_FILTER_V2_ATTR <- "pk_filter_v2"
 # listesine düşmez, tipli bir red üretir.
 PK_FILTER_V2_AGGREGATIONS <- c("list", "none", "count", "sum", "group_by")
 
-# Toplanabilir ölçü sütunları. Metadata sütun tanımı YOKSA (Tier-0 / eski
-# sorgu) davranış korunur ve tüm sayısal sütunlar toplanabilir sayılır; aksi
-# hâlde bu değişiklik metadata'sız her sorguyu reddederdi. Metadata VARSA
+# Sorgusuz eski çağrılar dışında ölçülerin toplanabilirliği beyan gerektirir.
 # `pk_meta_aggregate_for()` tek yetkilidir ve "sum" demediği sütun toplanmaz.
 .pk_v2_additive_columns <- function(query, numeric_columns) {
   numeric_columns <- as.character(numeric_columns %||% character(0))
@@ -59,7 +57,9 @@ PK_FILTER_V2_AGGREGATIONS <- c("list", "none", "count", "sum", "group_by")
 
   meta <- if (is.list(query)) (query$meta %||% query) else NULL
   sutun_meta <- if (is.list(meta)) meta$column_meta else NULL
-  if (!is.list(sutun_meta) || !length(sutun_meta)) return(numeric_columns)
+  if (!is.list(sutun_meta) || !length(sutun_meta)) {
+    return(if (is.null(query)) numeric_columns else character(0))
+  }
 
   # KAPALI BAŞARISIZ: metadata kararını verecek erişimci YOKSA hiçbir sütun
   # toplanabilir SAYILMAZ. Eskiden TÜM sayısal sütunlar dönüyordu; yani
@@ -77,55 +77,37 @@ PK_FILTER_V2_AGGREGATIONS <- c("list", "none", "count", "sum", "group_by")
 
 #' Satırları koruyan v2 filtre yürütmesi
 #'
-#' Sayım ve gruplama sonucu, eşleşen satırların YERİNE geçip bütün ölçü
-#' sütunlarını atıyordu: "bütçe durumu nedir?" sorusuna model gruplama
-#' seçtiğinde cevap bütçe değil satır sayısı anlatıyordu. Kayıt sayısı ve grup
-#' kırılımı analiz paketinde ZATEN hesaplandığı için satırlar korunur. Özet
-#' çerçevesi üç durumda kalır: toplama, sıfır satırın sayımı ve satır tavanını
-#' aşan küme. Uygulanamayan özetleme isteği durdurmaz, AÇIKÇA bildirilir.
-#'
-#' @return `pk_apply_smart_filters_v2()` ile aynı; karar ek olarak `focus`
-#'   (soru odağı) ve satırların yerine geçtiyse `aggregation` taşır.
+#' Yetkili satırlar bir kez süzülür. Özet, sunum için ayrıca taşınır.
 pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
   talimat <- if (is.list(filter_instructions)) filter_instructions else list()
   agg <- .pk_v2_agg_token(talimat$aggregation)
   duz <- talimat
   duz$aggregation <- "list"
-
   sonuc <- pk_apply_smart_filters_v2(data, duz, query)
   karar <- attr(sonuc, PK_FILTER_V2_ATTR, exact = TRUE)
   karar$focus <- talimat$focus
-  tamamla <- function(df, karar) {
-    attr(df, PK_FILTER_V2_ATTR) <- karar
-    df
-  }
-  if (identical(karar$action, "refuse") || !nzchar(agg) || agg %in% c("list", "none")) {
-    return(tamamla(sonuc, karar))
-  }
-
-  tavan_asildi <- function() {
-    if (!exists("pk_row_cap_stage", mode = "function", inherits = TRUE)) return(FALSE)
-    meta <- if (is.list(query)) query$meta else NULL
-    identical(pk_row_cap_stage(sonuc, query_meta = meta)$status, "too_large")
-  }
-  gerekli <- switch(agg, sum = TRUE, count = !nrow(sonuc) || tavan_asildi(),
-                    group_by = tavan_asildi(), FALSE)
-  if (gerekli) {
-    ozet <- pk_apply_smart_filters_v2(data, talimat, query)
-    ozet_karari <- attr(ozet, PK_FILTER_V2_ATTR, exact = TRUE)
-    if (!identical(ozet_karari$action, "refuse")) {
-      ozet_karari$focus <- talimat$focus
-      ozet_karari$aggregation <- agg
-      return(tamamla(ozet, ozet_karari))
+  if (!identical(karar$action, "refuse") && nzchar(agg) && !agg %in% c("list", "none")) {
+    ozet <- .pk_filtre_ozeti(sonuc, talimat, query)
+    if (is.character(ozet)) {
+      karar$disclosures <- c(karar$disclosures, paste("İstenen özetleme uygulanamadı.", ozet))
+      karar$aggregation_error <- ozet
+      if (identical(agg, "group_by")) {
+        karar$action <- "refuse"
+        karar$refusal_message <- ozet
+        sonuc <- sonuc[0, , drop = FALSE]
+      }
+    } else if (identical(agg, "sum") || !nrow(sonuc) ||
+               (exists("pk_row_cap_stage", mode = "function") &&
+                identical(pk_row_cap_stage(sonuc, query_meta = query$meta)$status, "too_large"))) {
+      karar$aggregation <- agg
+      sonuc <- ozet
+    } else {
+      karar$summary <- ozet
+      if (identical(agg, "group_by")) karar$focus$group <- names(ozet)[1]
     }
   }
-  if (identical(agg, "sum") || !agg %in% PK_FILTER_V2_AGGREGATIONS) {
-    karar$disclosures <- c(karar$disclosures, paste(
-      "İstenen toplama bu analizin sütunlarına uygulanamadı;",
-      "eşleşen kayıtların tamamı incelendi."
-    ))
-  }
-  tamamla(sonuc, karar)
+  attr(sonuc, PK_FILTER_V2_ATTR) <- karar
+  sonuc
 }
 
 #' v2 filtre yürütmesi
@@ -137,22 +119,6 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
 
   filters <- filter_instructions$filters %||% list()
   aggregation <- filter_instructions$aggregation
-  # GRUPLAMA SÜTUNU TEK BİR KARAKTER DEĞERE İNDİRGENİR.
-  #
-  # `simplifyVector = FALSE` ile ayrıştırılan model çıktısında birden çok grup
-  # sütunu LİSTE olarak gelir. `group_col %in% names(dt)` o zaman uzunluğu
-  # birden büyük bir vektör üretir ve R 4.3+ `&&` içinde HATA fırlatır; ayrıca
-  # `by =` argümanına liste geçmek data.table tarafında tanımsız davranıştır.
-  group_col <- local({
-    ham <- filter_instructions$group_column
-    if (is.null(ham)) return(NULL)
-    duz <- unlist(ham, use.names = FALSE)
-    duz <- as.character(duz)
-    duz <- duz[!is.na(duz) & nzchar(trimws(duz))]
-    if (!length(duz)) return(NULL)
-    trimws(duz[1])
-  })
-
   sonuc_ekle <- function(df, matched_rows, karar) {
     attr(df, PK_FILTER_V2_ATTR) <- karar
     df
@@ -174,11 +140,7 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     bos_agg <- .pk_v2_agg_token(aggregation)
 
     if (identical(bos_agg, "count")) {
-      aciklama <- if (length(filters) > 0) "Filtrelenen Kayıt Sayısı" else "Toplam Kayıt Sayısı"
-      return(sonuc_ekle(
-        data.frame(Sonuc = aciklama, Adet = 0L, stringsAsFactors = FALSE),
-        0L, bos_karar
-      ))
+      return(sonuc_ekle(.pk_filtre_ozeti(data, filter_instructions, query), 0L, bos_karar))
     }
 
     # TOPLULAŞTIRMA ANAHTARI BOŞ SONUÇTA DA DOĞRULANIR.
@@ -345,109 +307,125 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
   # yalnızca `NULL` denetliyordu: boş değer enum denetimine düşüp isteğin
   # TAMAMINI "İstenen özetleme biçimi (`NA`) desteklenmiyor" ile reddediyordu.
   # Doğru davranış, alanın hiç gelmemesiyle AYNI: toplulaştırmasız satır listesi.
-  if (!is.null(aggregation) && nzchar(.pk_v2_agg_token(aggregation))) {
-    # Yerelden bağımsız ASCII küçük harf: Türkçe Windows'ta `tolower()` "I"yı
-    # noktasız `ı` yapar ve büyük harfle gelen bir toplulaştırma adı sessizce
-    # tanınmaz hâle gelir.
-    agg <- .pk_v2_agg_token(aggregation)
+  agg <- .pk_v2_agg_token(aggregation)
+  if (nzchar(agg) && !agg %in% c("list", "none")) {
+    ozet <- .pk_filtre_ozeti(filtrelenmis, filter_instructions, query)
+    if (!is.character(ozet)) return(sonuc_ekle(ozet, eslesen, karar))
+    karar$action <- "refuse"
+    karar$refusal_message <- ozet
+    karar$matched_rows <- 0L
+    return(sonuc_ekle(data[0, , drop = FALSE], 0L, karar))
+  }
+  sonuc_ekle(as.data.frame(filtrelenmis), eslesen, karar)
+}
 
-    reddet <- function(mesaj) {
-      karar$action <- "refuse"
-      karar$refusal_message <- mesaj
-      karar$matched_rows <- 0L
-      sonuc_ekle(data[0, , drop = FALSE], 0L, karar)
-    }
+# Özetin girdisi yalnızca doğrulanmış çalışma kümesidir.
+.pk_filtre_ozeti <- function(filtrelenmis, filter_instructions, query) {
+  agg <- .pk_v2_agg_token(filter_instructions$aggregation)
+  filters <- filter_instructions$filters
+  eslesen <- nrow(filtrelenmis)
+  meta <- query$meta %||% query
+  adlar <- union(names(filtrelenmis), names(meta$column_meta))
+  sayac <- tail(make.unique(c(adlar, "Adet")), 1L)
+  group_col <- local({
+    ham <- filter_instructions$group_column
+    if (is.null(ham)) return(NULL)
+    duz <- unlist(ham, use.names = FALSE)
+    duz <- as.character(duz)
+    duz <- duz[!is.na(duz) & nzchar(trimws(duz))]
+    if (length(duz) != 1L) return(NULL)
+    trimws(duz[1])
+  })
 
-    # BİLİNMEYEN TOPLULAŞTIRMA SESSİZCE HAM SATIRA DÜŞMEZ.
-    #
-    # Eskiden tanınmayan bir `aggregation` değeri (ya da eksik/geçersiz
-    # `group_column`) hiçbir dala girmiyor ve fonksiyon filtrelenmiş HAM
-    # satırları döndürüyordu. Kullanıcı "departman bazında topla" derken
-    # binlerce satırlık ham liste alıyor, üstelik bunu istediği özet sanıyordu.
-    if (!(agg %in% PK_FILTER_V2_AGGREGATIONS)) {
-      return(reddet(paste0(
-        "İstediğiniz özetleme biçimini uygulayamadım. Sayma, toplama ya da ",
-        "gruplama biçiminde sorarsanız yanıtlayabilirim."
-      )))
-    }
-
-    if (identical(agg, "count")) {
-      aciklama <- if (length(filters) > 0) "Filtrelenen Kayıt Sayısı" else "Toplam Kayıt Sayısı"
-      return(sonuc_ekle(
-        data.frame(Sonuc = aciklama, Adet = eslesen, stringsAsFactors = FALSE),
-        eslesen, karar
-      ))
-    }
-
-    if (identical(agg, "sum")) {
-      # TOPLAMA YALNIZCA METADATA'NIN TOPLANABİLİR (additive) İLAN ETTİĞİ
-      # ÖLÇÜLERE UYGULANIR.
-      #
-      # Eskiden her sayısal sütun toplanıyordu; oran, yüzde, birim fiyat,
-      # stok/anlık bakiye ve ID benzeri sütunlar da dâhil. Bunların toplamı
-      # ANLAMSIZDIR ve model bu sayıyı gerçek bir ölçü gibi aktarır.
-      sayisal <- names(filtrelenmis)[vapply(filtrelenmis, is.numeric, logical(1))]
-      toplanabilir <- .pk_v2_additive_columns(query, sayisal)
-
-      if (!length(toplanabilir)) {
-        return(reddet(paste0(
-          "Bu analizde toplanabilecek bir ölçü tanımlı değil. Oran ya da birim ",
-          "değerleri toplamak yanıltıcı olurdu; sayma ya da gruplama ",
-          "isteyebilirsiniz."
-        )))
-      }
-
-      # HİÇ SONLU GÖZLEM YOKKEN SIFIR ÜRETİLMEZ.
-      #
-      # `sum(x, na.rm = TRUE)` tamamı `NA` olan bir sütun için 0 döner ve bu
-      # çerçeve aşağı akışta GÖZLENMİŞ bir toplam gibi kullanılır; kullanıcı
-      # gerçek bir sıfır görür. Paket istatistiği sözleşmesi (`PK_FACT_NO_FINITE`)
-      # sonlu gözlemi olmayan ölçüyü KULLANILAMAZ sayar; bu yol da aynı
-      # sözleşmeye uyar ve `NA` bildirir.
-      #
-      # `integer64` SÜTUNU `as.numeric()` İLE ÇEVRİLMEZ.
-      #
-      # `bit64::integer64` bir double içinde saklanır; `is.numeric()` TRUE
-      # döner, bu yüzden sütun buraya kadar gelir. Ama `as.numeric()` 2^53
-      # üstündeki her değeri en yakın temsil edilebilir double'a YUVARLAR
-      # (`9007199254740993` -> `9007199254740992`) ve toplam SESSİZCE yanlış
-      # çıkar. `integer64` tipinde `Inf`/`NaN` yoktur; geçerlilik ölçütü
-      # yalnızca `is.na()`'dır ve `sum()` bit64'ün kendi yöntemine dağıtılarak
-      # kesinliği korur.
-      toplamlar <- lapply(toplanabilir, function(nc) {
-        sut <- filtrelenmis[[nc]]
-        if (inherits(sut, "integer64")) {
-          gecerli <- sut[!is.na(sut)]
-          if (!length(gecerli)) return(NA_real_)
-          return(sum(gecerli))
-        }
-        ham <- suppressWarnings(as.numeric(sut))
-        sonlu <- ham[!is.na(ham) & is.finite(ham)]
-        if (!length(sonlu)) return(NA_real_)
-        sum(sonlu)
-      })
-      names(toplamlar) <- toplanabilir
-      # `check.names = FALSE`: boşluklu ya da Türkçe bir ölçü adını
-      # `make.names()` YENİDEN YAZAMAZ; başlık kaynak sütuna eşlenebilir kalır.
-      return(sonuc_ekle(
-        as.data.frame(toplamlar, stringsAsFactors = FALSE, check.names = FALSE),
-        eslesen, karar
-      ))
-    }
-
-    if (identical(agg, "group_by")) {
-      if (is.null(group_col) || !(as.character(group_col)[1] %in% names(filtrelenmis))) {
-        return(reddet(paste0(
-          "İstediğiniz kırılım bu analizde bulunmuyor. Kırılımı farklı ",
-          "biçimde yazarsanız yeniden deneyebilirim."
-        )))
-      }
-      dt <- data.table::as.data.table(filtrelenmis)
-      sayimlar <- as.data.frame(dt[, .N, by = group_col])
-      if (!"Adet" %in% names(sayimlar)) names(sayimlar)[ncol(sayimlar)] <- "Adet"
-      return(sonuc_ekle(sayimlar, eslesen, karar))
-    }
+  if (!(agg %in% PK_FILTER_V2_AGGREGATIONS)) {
+    return(paste0(
+      "İstediğiniz özetleme biçimini uygulayamadım. Sayma, toplama ya da ",
+      "gruplama biçiminde sorarsanız yanıtlayabilirim."
+    ))
   }
 
-  sonuc_ekle(as.data.frame(filtrelenmis), eslesen, karar)
+  if (identical(agg, "count")) {
+    aciklama <- if (length(filters) > 0) "Filtrelenen Kayıt Sayısı" else "Toplam Kayıt Sayısı"
+    ozet <- data.frame(Sonuc = aciklama, Adet = eslesen, stringsAsFactors = FALSE)
+    names(ozet)[2] <- sayac
+    return(ozet)
+  }
+
+  if (identical(agg, "sum")) {
+    # TOPLAMA YALNIZCA METADATA'NIN TOPLANABİLİR (additive) İLAN ETTİĞİ
+    # ÖLÇÜLERE UYGULANIR.
+    #
+    # Eskiden her sayısal sütun toplanıyordu; oran, yüzde, birim fiyat,
+    # stok/anlık bakiye ve ID benzeri sütunlar da dâhil. Bunların toplamı
+    # ANLAMSIZDIR ve model bu sayıyı gerçek bir ölçü gibi aktarır.
+    if (length(meta$grain_columns)) {
+      if (!exists("pk_packet_coverage", mode = "function")) return("Kayıt tekilliği doğrulanamadı.")
+      kapsama <- pk_packet_coverage(filtrelenmis, meta)
+      if (length(kapsama$grain_missing_columns) || isTRUE(kapsama$duplicate_rows_at_grain > 0L)) {
+        return("Kayıt tekilliği doğrulanamadığı için toplam verilmedi.")
+      }
+    }
+    sayisal <- names(filtrelenmis)[vapply(filtrelenmis, is.numeric, logical(1))]
+    toplanabilir <- setdiff(.pk_v2_additive_columns(query, sayisal), query$pre_aggregated_columns)
+    istenen <- intersect(filter_instructions$focus$columns, sayisal)
+    if (length(istenen)) toplanabilir <- intersect(istenen, toplanabilir)
+
+    if (!length(toplanabilir)) {
+      return(paste0(
+        "Bu analizde toplanabilecek bir ölçü tanımlı değil. Oran ya da birim ",
+        "değerleri toplamak yanıltıcı olurdu; sayma ya da gruplama ",
+        "isteyebilirsiniz."
+      ))
+    }
+
+    # HİÇ SONLU GÖZLEM YOKKEN SIFIR ÜRETİLMEZ.
+    #
+    # `sum(x, na.rm = TRUE)` tamamı `NA` olan bir sütun için 0 döner ve bu
+    # çerçeve aşağı akışta GÖZLENMİŞ bir toplam gibi kullanılır; kullanıcı
+    # gerçek bir sıfır görür. Paket istatistiği sözleşmesi (`PK_FACT_NO_FINITE`)
+    # sonlu gözlemi olmayan ölçüyü KULLANILAMAZ sayar; bu yol da aynı
+    # sözleşmeye uyar ve `NA` bildirir.
+    #
+    # `integer64` SÜTUNU `as.numeric()` İLE ÇEVRİLMEZ.
+    #
+    # `bit64::integer64` bir double içinde saklanır; `is.numeric()` TRUE
+    # döner, bu yüzden sütun buraya kadar gelir. Ama `as.numeric()` 2^53
+    # üstündeki her değeri en yakın temsil edilebilir double'a YUVARLAR
+    # (`9007199254740993` -> `9007199254740992`) ve toplam SESSİZCE yanlış
+    # çıkar. `integer64` tipinde `Inf`/`NaN` yoktur; geçerlilik ölçütü
+    # yalnızca `is.na()`'dır ve `sum()` bit64'ün kendi yöntemine dağıtılarak
+    # kesinliği korur.
+    toplamlar <- lapply(toplanabilir, function(nc) {
+      sut <- filtrelenmis[[nc]]
+      if (inherits(sut, "integer64")) {
+        gecerli <- sut[!is.na(sut)]
+        if (!length(gecerli)) return(NA_real_)
+        return(sum(gecerli))
+      }
+      ham <- suppressWarnings(as.numeric(sut))
+      sonlu <- ham[!is.na(ham) & is.finite(ham)]
+      if (!length(sonlu)) return(NA_real_)
+      sum(sonlu)
+    })
+    if (all(vapply(toplamlar, function(x) is.na(x) || !is.finite(x), logical(1)))) {
+      return("Geçerli gözlem olmadığı için toplam hesaplanamadı.")
+    }
+    names(toplamlar) <- toplanabilir
+    # `check.names = FALSE`: boşluklu ya da Türkçe bir ölçü adını
+    # `make.names()` YENİDEN YAZAMAZ; başlık kaynak sütuna eşlenebilir kalır.
+    return(as.data.frame(toplamlar, stringsAsFactors = FALSE, check.names = FALSE))
+  }
+
+  if (identical(agg, "group_by")) {
+    if (is.null(group_col) || !(as.character(group_col)[1] %in% names(filtrelenmis))) {
+      return(paste0(
+        "İstediğiniz kırılım bu analizde bulunmuyor. Kırılımı farklı ",
+        "biçimde yazarsanız yeniden deneyebilirim."
+      ))
+    }
+    dt <- data.table::data.table(deger = filtrelenmis[[group_col]])
+    sayimlar <- as.data.frame(dt[, .N, by = "deger"])
+    names(sayimlar) <- c(group_col, sayac)
+    return(sayimlar)
+  }
 }

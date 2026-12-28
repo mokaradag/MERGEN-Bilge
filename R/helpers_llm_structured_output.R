@@ -75,17 +75,16 @@ llm_structured_strip_thinking <- function(text) {
   metin <- as.character(text %||% "")[1]
   if (is.na(metin)) return("")
   metin <- trimws(metin)
-  # Cevap doğrudan JSON ile başlıyorsa etiket olsa olsa bir alan DEĞERİDİR.
-  if (!nzchar(metin) || startsWith(metin, "{")) return(metin)
-
-  cevap_basi <- max(vapply(.LLM_THINKING_TAGS, function(etiket) {
-    kapanis <- paste0("</", etiket, ">")
-    konum <- gregexpr(kapanis, metin, fixed = TRUE)[[1]]
-    if (konum[1] < 0L) 0L else max(konum) + nchar(kapanis)
-  }, integer(1)))
-  if (cevap_basi > 0L) return(trimws(substring(metin, cevap_basi)))
-  if (any(startsWith(metin, paste0("<", .LLM_THINKING_TAGS, ">")))) return("")
-  metin
+  # İlk gerçek kapanıştan sonraki JSON içindeki etiketler veridir.
+  if (startsWith(metin, '"') || grepl("^(\\{|\\[|~~~|```)", metin)) return(metin)
+  for (etiket in .LLM_THINKING_TAGS) {
+    if (!startsWith(metin, paste0("<", etiket, ">"))) next
+    son <- paste0("</", etiket, ">")
+    i <- regexpr(son, metin, fixed = TRUE)[1]
+    if (i < 0L) return("")
+    return(trimws(substring(metin, i + nchar(son))))
+  }
+  trimws(sub("(?s)^.*?</think(?:ing)?>", "", metin, perl = TRUE))
 }
 
 #' Yapılandırılmış yanıtın GERÇEK cevap metni
@@ -93,9 +92,15 @@ llm_structured_strip_thinking <- function(text) {
 #' @return Cevap metni; cevap yoksa boş dize.
 llm_structured_answer_text <- function(response_content) {
   parcalar <- extract_llm_text_bundle(response_content)
-  cevap <- llm_structured_strip_thinking(parcalar$content)
+  secim <- if (length(response_content$choices)) response_content$choices[[1]]
+  bitis <- secim$finish_reason %||% response_content$finish_reason
+  if (!is.null(bitis) && !identical(bitis, "stop")) return("")
+  icerik <- parcalar$content
+  if (!nzchar(trimws(icerik)) && is.character(response_content$text)) icerik <- response_content$text
+  cevap <- llm_structured_strip_thinking(icerik)
   if (nzchar(cevap)) return(cevap)
 
+  if (nzchar(trimws(icerik))) return("")
   dusunme <- llm_structured_strip_thinking(parcalar$reasoning)
   if (!startsWith(dusunme, "{") || !endsWith(dusunme, "}")) return("")
   if (isTRUE(jsonlite::validate(dusunme))) dusunme else ""
@@ -118,4 +123,12 @@ llm_structured_log_line <- function(response_content, answer, switch_dropped = F
     nchar(answer), nchar(parcalar$content), nchar(parcalar$reasoning),
     if (isTRUE(switch_dropped)) "true" else "false"
   )
+}
+
+# Yalnızca sözleşmedeki anahtarı açıkça reddeden tanı yeniden denenebilir.
+llm_structured_switch_rejected <- function(error) {
+  if (!is.character(error) || length(error) != 1L || is.na(error)) return(FALSE)
+  alan <- "(?:enable_thinking|chat_template_kwargs)"
+  red <- "(?:extra_forbidden|extra inputs are not permitted|unknown|unrecognized|unsupported|not supported|unexpected|not permitted)"
+  grepl(paste0("(?i)", alan, ".{0,100}", red, "|", red, ".{0,100}", alan), error, perl = TRUE)
 }

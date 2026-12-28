@@ -129,7 +129,7 @@ pk_fact_aggregation_label <- function(aggregation) {
       as.character(s$aggregation)[1],
       sum = "eşleşen satırların sütun TOPLAMLARI (tek satır beklenen durumdur)",
       count = "eşleşen kayıtların SAYISI",
-      group_by = "sütuna göre gruplanmış kayıt SAYILARI (Adet = kayıt sayısı)",
+      group_by = "sütuna göre gruplanmış kayıt SAYILARI (son sütun kayıt sayısıdır)",
       "özetlenmiş sonuç"
     )))
   }
@@ -498,8 +498,10 @@ pk_fact_aggregation_label <- function(aggregation) {
   # aynı olmak zorundadır; basılan işaret ile indekslenen olgu ayrışamaz.
   gruplama <- .pk_group_fact_id(g$group_by)
   bloklar <- lapply(g$top, function(satir) {
-    olgular <- Filter(function(o) !is.null(o$value), satir$facts %||% list())
+    olgular <- Filter(function(o) !is.null(o$value) || o$aggregation %in% c("weighted_mean", "latest"),
+                       satir$facts %||% list())
     parcalar <- vapply(olgular, function(o) {
+      if (is.null(o$value)) return(paste(.pk_render_safe_text(o$label, 80L), .pk_render_fact_line(o)))
       sprintf("%s (%s): %s %s", .pk_render_safe_text(o$label, 80L),
               pk_fact_aggregation_label(o$aggregation), o$display, pk_fact_reference_token(o$fact_id))
     }, character(1))
@@ -688,7 +690,7 @@ pk_packet_render <- function(packet, budget = NULL, query_meta = NULL) {
                  "kirilimi DUSURULDU.")
   )
 
-  odakli <- !is.null(packet$highlights)
+  odakli <- !is.null(packet$focus) || !is.null(packet$highlights)
   son <- NULL
   for (adim in basamaklar) {
     ek_sinir <- if (is.null(adim$note)) character(0) else adim$note

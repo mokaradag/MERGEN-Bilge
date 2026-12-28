@@ -508,7 +508,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
     s %in% names(data) && !(s %in% exclude_measures) && is.numeric(data[[s]])
   }, olculer)
 
-  if (!length(olculer)) {
+  if (!length(olculer) && !isTRUE(meta$focus_group)) {
     return(list(group_by = gruplar, measures = character(0), top = list(),
                 other_groups = 0L, other_rows = 0L,
                 unavailable = "Gecerli sayisal olcu sutunu yok; grup kirilimi URETILMEDI."))
@@ -520,6 +520,11 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
   anahtar <- .pk_join_key(data, gruplar)
   sayimlar <- table(anahtar)
   sirali <- names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
+  if (isTRUE(meta$focus_group) && length(olculer)) {
+    sirali <- .pk_odak_grup_sirasi(data, meta, olculer[1], anahtar, sirali, aggregate_blocked)
+    if (!length(sirali)) return(list(group_by = gruplar, top = list(),
+      unavailable = "İstenen ölçü için güvenli grup sıralaması yapılamadı."))
+  }
   gorunur <- utils::head(sirali, max(1L, suppressWarnings(as.integer(top_n))))
 
   # İNDEKS HARİTASI TEK GEÇİŞTE KURULUR: `which(anahtar == ad)` `lapply()` içinde çağrıldığında anahtar vektörü GÖRÜNÜR GRUP SAYISI kadar (varsayılan `MERGEN_PK_GROUP_TOPN` = 15) baştan sona taranıyordu. `split()` aynı haritayı tek geçişte üretir; grup SIRASI `gorunur` tarafından belirlendiği için çıktı DEĞİŞMEZ.
@@ -730,7 +735,7 @@ pk_packet_build <- function(data, query, context = list()) {
   filtre_uygulandi <- length(context$filters %||% list()) > 0L ||
     isTRUE(!is.null(yetkili) && !is.null(filtreli) && isTRUE(as.integer(yetkili) > as.integer(filtreli)))
 
-  odak <- if (is.null(context$focus)) NULL else {
+  odak <- if (!length(unlist(context$focus, use.names = FALSE))) NULL else {
     pk_packet_focus(context$focus, data, meta, roller, olcu_sutunlari)
   }
 
@@ -759,7 +764,7 @@ pk_packet_build <- function(data, query, context = list()) {
     facts = olgular,
     categorical = pk_packet_categorical(data, meta, roller$dimension, top_k),
     dates = pk_packet_dates(data, meta, roller$date),
-    groups = if (is.null(odak) || length(meta$default_group_by)) {
+    groups = if (!length(odak$group_by)) {
       pk_packet_groups(data, meta, kapsam, grup_n, exclude_measures = onceden_toplu,
                        aggregate_blocked = tanecik_ihlali)
     } else {
@@ -768,7 +773,7 @@ pk_packet_build <- function(data, query, context = list()) {
     focus = odak,
     highlights = if (is.null(odak)) NULL else pk_packet_highlights(data, meta, odak, kapsam),
     examples = pk_packet_examples(data, meta, birincil_olcu, tabaka, ornek_n, tohum),
-    limitations = sinirliliklar,
+    limitations = c(sinirliliklar, context$limitations),
     roles = roller
   )
 }

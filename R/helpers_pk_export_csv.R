@@ -230,11 +230,16 @@ pk_export_csv_neutralize <- function(df) {
 # sütunlarında bu olağandır. Kesirli sayıda yalnızca o basamağın yuvarlama payı
 # kabul edilir; dosyanın birebir taşıyabildiği tam sayı BİREBİR aynı olmalıdır.
 .pk_export_numbers_match <- function(expected, actual, digits) {
-  if (length(expected) != length(actual) || anyNA(expected) != anyNA(actual)) return(FALSE)
-  pay <- abs(expected) * (0.5 * 10^(1L - digits) + 2 * .Machine$double.eps)
-  tam <- expected == trunc(expected) & abs(expected) <= min(10^digits, 2^53)
-  pay[tam] <- 0
-  all(abs(expected - actual) <= pay, na.rm = TRUE)
+  if (length(expected) != length(actual) || !identical(is.na(expected), is.na(actual))) return(FALSE)
+  sonlu <- is.finite(expected)
+  if (!identical(sonlu, is.finite(actual)) || !all(expected[!sonlu] == actual[!sonlu], na.rm = TRUE)) return(FALSE)
+  b <- expected[sonlu]
+  g <- actual[sonlu]
+  # Yalnız farklı hücreler için yazıcının yuvarlamasını yeniden hesapla.
+  fark <- b != g
+  if (!any(fark)) return(TRUE)
+  yuvarlak <- as.numeric(sprintf(paste0("%.", digits, "g"), b[fark]))
+  all(yuvarlak == g[fark])
 }
 
 # CSV yuvarlak yolculuğunda NA ile "" ayırt EDİLEMEZ (`na = ""` yazılır). Bu

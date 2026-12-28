@@ -50,14 +50,14 @@ test_that("bildirilen sütunlar bildirildikleri sırayla öne alınır", {
   expect_identical(paket$focus$labels, "AktiviteAdi")
 })
 
-test_that("bildirim yoksa sorgunun sütun sırası ve toplanabilirlik geçerlidir", {
+test_that("boş odak kendiliğinden kayıt seçmez", {
   env <- .pk_odak_env()
   paket <- .pk_odak_paket(env, .pk_odak_veri(), character(0), meta = list(
     column_meta = list(GecikmeGun = list(role = "measure", additive = TRUE))
   ))
-  expect_identical(paket$focus$measures[1], "GecikmeGun")
-  expect_identical(paket$focus$labels, c("ProjeKodu", "ProjeAdi", "AktiviteAdi", "Program"))
-  expect_false(is.null(paket$highlights))
+  expect_null(paket$focus)
+  expect_null(paket$highlights)
+  expect_length(paket$groups, 0L)
 })
 
 test_that("sabit ve 0/1 bayrak sütunları bildirilse bile öne çıkarılmaz", {
@@ -129,7 +129,7 @@ test_that("gruplama beyanı yoksa karşılaştırma kırılımı çıkarılır, 
   toplulastirma <- unique(unlist(lapply(paket$groups$top, function(g) {
     vapply(g$facts, function(o) o$aggregation, character(1))
   })))
-  expect_setequal(toplulastirma, c("median", "max"))
+  expect_setequal(toplulastirma, c("median", "min", "max", "p05", "p25", "p75", "p95"))
 })
 
 test_that("kırılım öne alınan tüm ölçülerin toplamını taşır", {
@@ -164,20 +164,20 @@ test_that("odaklı veride kırılım tek tek kayıtlardan önce ve Türkçe adla
   expect_false(grepl(" max=", metin, fixed = TRUE))
 })
 
-test_that("beyan edilen gruplama soruya göre DEĞİŞTİRİLMEZ", {
+test_that("açık kırılım varsayılanı geçersiz kılar", {
   env <- .pk_odak_env()
   paket <- .pk_odak_paket(env, .pk_odak_veri(), grup = "Program",
                           meta = list(default_group_by = "ProjeAdi",
                                       default_measures = "GecikmeGun"))
-  expect_identical(paket$groups$group_by, "ProjeAdi")
+  expect_identical(paket$groups$group_by, "Program")
 })
 
 test_that("kırılım yalnızca karşılaştırmaya uygun sütunla kurulur", {
   env <- .pk_odak_env()
   veri <- .pk_odak_veri()
-  # Her satırda farklı değer taşıyan sütun grup oluşturmaz; sıradaki aday geçer.
+  # Her satır farklı olsa da açık isteği başka sütunla değiştirme.
   paket <- .pk_odak_paket(env, veri, c("GecikmeGun", "AktiviteAdi", "ProjeAdi"), grup = "AktiviteAdi")
-  expect_identical(paket$groups$group_by, "ProjeAdi")
+  expect_identical(paket$groups$group_by, "AktiviteAdi")
 })
 
 test_that("odak bağlamı verilmezse bölüm üretilmez", {
@@ -189,11 +189,14 @@ test_that("odak bağlamı verilmezse bölüm üretilmez", {
 
 test_that("tek satırlık toplam, dağılım gibi değil tek değer olarak anlatılır", {
   env <- .pk_odak_env()
-  paket <- env$pk_packet_build(data.frame(Butce = 1250), list(id = "s1", meta = list()), list(
+  paket <- env$pk_packet_build(data.frame(Butce = 1250), list(id = "s1", meta = list(column_meta = list(Butce = list(role = "measure", additive = TRUE)))), list(
     focus = list(columns = "Butce"), aggregation = "sum", filtered_rows = 40L
   ))
   metin <- env$pk_packet_render(paket, 200000L)$text
   expect_match(metin, "Sonuç biçimi: eşleşen satırların sütun TOPLAMLARI", fixed = TRUE)
+  toplam <- Filter(function(f) identical(f$aggregation, "sum"), paket$facts)
+  expect_equal(toplam[[1]]$value, 1250)
+  expect_match(metin, env$pk_fact_reference_token(toplam[[1]]$fact_id), fixed = TRUE)
   expect_match(metin, "Toplam: 1.250 {{fact:", fixed = TRUE)
   expect_false(grepl("Medyan", metin, fixed = TRUE))
   expect_length(paket$limitations, 0L)
@@ -239,4 +242,55 @@ test_that("en düşükler sorulduğunda öne çıkan kayıtlar küçük uçtan b
   azalan <- olustur("desc")
   expect_lt(konum(artan, "Sentetik İş 01"), konum(artan, "Sentetik İş 40"))
   expect_lt(konum(azalan, "Sentetik İş 40"), konum(azalan, "Sentetik İş 01"))
+})
+
+test_that("sayı içeren benzer adlar ayrı olgularla korunur", {
+  env <- .pk_odak_env()
+  veri <- data.frame(Ad = c("Plan [A]", "Plan A", "İş 2026", "İş  2026"), Tutar = 4:1)
+  p <- .pk_odak_paket(env, veri, c("Tutar", "Ad"))
+  adlar <- Filter(function(f) f$aggregation == "record_name", env$pk_packet_all_facts(p))
+  expect_length(unique(vapply(adlar, env$pk_fact_display_value, character(1))), 4L)
+  expect_length(unique(vapply(adlar, function(x) x$fact_id, character(1))), 4L)
+  expect_true(any(vapply(adlar, function(x) x$display == "İş 2026", logical(1))))
+})
+
+test_that("sayım tarih kırılımını, sıralama en yüksek grup toplamını korur", {
+  env <- .pk_odak_env()
+  veri <- data.frame(Gun = as.Date("2026-01-01") + c(rep(1:32, 2), 33),
+                     Tutar = c(rep(2, 64), 1000))
+  meta <- list(column_meta = list(Tutar = list(role = "measure", additive = TRUE)))
+  p <- .pk_odak_paket(env, veri, "Tutar", "Gun", meta)
+  expect_equal(p$groups$top[[1]]$rows, 1L)
+  expect_true(any(vapply(p$groups$top[[1]]$facts, function(f)
+    identical(f$aggregation, "sum") && identical(f$value, 1000), logical(1))))
+  sayim <- .pk_odak_paket(env, veri["Gun"], character(), "Gun")
+  expect_identical(sayim$groups$group_by, "Gun")
+  expect_equal(length(sayim$groups$top), 15L)
+})
+
+test_that("küçük kümede eşitler sayılır ve büyük kümede karşı uca taşınmaz", {
+  env <- .pk_odak_env()
+  for (adet in c(2L, 13L)) {
+    veri <- data.frame(Ad = paste("Kayıt", seq_len(adet + 1L)), Saat = c(rep(10, adet), 2))
+    p <- .pk_odak_paket(env, veri, c("Saat", "Ad"))
+    expect_equal(p$highlights$ties$facts[[2]]$value, adet)
+    if (adet == 13L) {
+      expect_length(p$highlights$sections$en_dusuk, 1L)
+      expect_identical(p$highlights$sections$en_dusuk[[1]]$facts[[1]]$value, 2)
+    }
+  }
+})
+
+test_that("dördüncü ölçünün yüzdeliği ve sabit toplamsal ölçü korunur", {
+  env <- .pk_odak_env()
+  veri <- data.frame(Ad = LETTERS[1:20], A = rep(2, 20), B = 1:20, C = 21:40, D = 41:60)
+  meta <- list(column_meta = list(A = list(role = "measure", additive = TRUE),
+    B = list(role = "measure"), C = list(role = "measure"), D = list(role = "measure"),
+    Ad = list(role = "dimension")))
+  p <- .pk_odak_paket(env, veri, c("A", "B", "C", "D", "Ad"), meta = meta)
+  expect_true("A" %in% p$focus$measures)
+  olgu <- Filter(function(f) f$column == "D" && f$aggregation == "p95", p$facts)
+  expect_length(olgu, 1L)
+  expect_match(env$pk_packet_render(p, 200000L)$text,
+               env$pk_fact_reference_token(olgu[[1]]$fact_id), fixed = TRUE)
 })

@@ -159,7 +159,8 @@ test_that("premium reasoning client ignores stale request callbacks", {
       "var requestId = null;",
       "sanitizeRequestId",
       "payloadMatchesActiveRequest",
-      "requestId = sanitizeRequestId(config && config.requestId)",
+      "var yeni = sanitizeRequestId(config && config.requestId)",
+      "requestId = yeni;",
       "if (!payload || !payloadMatchesActiveRequest(payload)) return;",
       "if (!payload || !payload.id || !payloadMatchesActiveRequest(payload)) return;",
       "requestId = null;"

@@ -38,7 +38,9 @@ pk_select_source_chain_for_tests()
                               requirements = NULL) {
   digerleri <- setdiff(candidate_ids, selected)
   alternatifler <- paste(
-    vapply(digerleri, function(k) sprintf("{\"id\":\"%s\",\"confidence\":30}", k), character(1)),
+    # Düşük güven vakasında dahi seçilen aday diğerlerinden daha güçlü olmalı.
+    vapply(digerleri, function(k) sprintf("{\"id\":\"%s\",\"confidence\":%d}",
+                                         k, min(30L, confidence - 1L)), character(1)),
     collapse = ","
   )
 

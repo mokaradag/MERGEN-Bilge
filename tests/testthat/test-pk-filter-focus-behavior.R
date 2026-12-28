@@ -11,7 +11,7 @@ testthat::local_edition(3)
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
   for (dosya in c("helpers_pk_text_turkish.R", "helpers_pk_filter_compile.R",
                   "helpers_pk_filter_group.R", "helpers_pk_filter_policy.R",
-                  "helpers_pk_analysis_filters_v2.R", "helpers_pk_filter_focus.R")) {
+                  "helpers_pk_analysis_packet.R", "helpers_pk_analysis_filters_v2.R", "helpers_pk_filter_focus.R")) {
     source(file.path(resolve_repo_root_for_tests(), "R", dosya), encoding = "UTF-8", local = env)
   }
   env$pk_row_cap_stage <- function(data, query_meta = NULL) {
@@ -156,7 +156,34 @@ test_that("yön ya da odak yoksa kayıt sırası korunur, bozuk girdi hata üret
   yonsuz <- env$pk_focus_view(veri, list(columns = "Butce"))
   expect_identical(yonsuz$data$Butce, veri$Butce)
   expect_null(yonsuz$sorted_by)
-  # Sıralanamayan metin sütunu ve boş veri.
-  expect_null(env$pk_focus_view(veri, list(columns = "ProjeAdi", order = "desc"))$sorted_by)
+  # Metin sütunu ve boş veri.
+  expect_identical(env$pk_focus_view(veri, list(columns = "ProjeAdi", order = "desc"))$data$ProjeAdi,
+                   sort(veri$ProjeAdi, decreasing = TRUE))
   expect_identical(nrow(env$pk_focus_view(veri[0, ], list(columns = "Butce", order = "desc"))$data), 0L)
+})
+
+test_that("sıralama tam zaman ve büyük tam sayı ayrımını korur", {
+  env <- .pk_soru_odagi_env()
+  veri <- data.frame(Ad = c("b", "c", "a"), Puan = c(Inf, 12, 1),
+    Zaman = as.POSIXct("2026-01-01", tz = "UTC") + c(0.01, 0.03, 0.02))
+  for (sutun in c("Puan", "Zaman", "Ad")) {
+    x <- env$pk_focus_view(veri, list(columns = sutun, order = "desc"), 1L, 2L)
+    expect_identical(x$data$Ad, "c")
+  }
+  bozuk <- env$pk_filter_focus(list(focus_columns = c("Yok", "Puan"), order = "desc"), veri)
+  expect_length(bozuk$order, 0L)
+  skip_if_not_installed("bit64")
+  veri$Kod <- bit64::as.integer64(c("9007199254740992", "9007199254740993", "1"))
+  expect_identical(env$pk_focus_view(veri, list(columns = "Kod", order = "desc"))$data$Ad[1], "c")
+})
+
+test_that("sayım için sunulan tablo ayrıntılı çalışma kümesinden ayrıdır", {
+  env <- .pk_soru_odagi_env()
+  veri <- transform(.pk_soru_odagi_veri(), Adet = 999)
+  for (tur in c("count", "group_by")) {
+    x <- .pk_soru_odagi_uygula(env, list(aggregation = tur, group_column = "ProjeAdi"), veri)
+    expect_equal(nrow(x$veri), 4L)
+    expect_equal(sum(x$karar$summary[[2]]), 4L)
+    expect_false("Adet" %in% names(x$karar$summary))
+  }
 })

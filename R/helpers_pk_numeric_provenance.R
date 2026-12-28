@@ -79,9 +79,8 @@ pk_numeric_provenance_mode <- function(query_meta = NULL) {
 #'
 #' @return `list(kept=, strict=, resolved=, references=, findings=,
 #'   protocol=, trust=)`
-pk_numeric_provenance_validate <- function(text, facts) {
-  index <- pk_facts_index(facts)
-  guvenilir <- pk_fact_trusted_input_keys(facts)
+pk_numeric_provenance_validate <- function(text, facts, index = pk_facts_index(facts),
+                                           guvenilir = pk_fact_trusted_input_keys(facts)) {
   ham <- .pk_prov_scalar(text)
 
   sayilar <- pk_fact_literal_scan(ham, guvenilir)

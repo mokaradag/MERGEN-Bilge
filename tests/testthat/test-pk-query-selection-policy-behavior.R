@@ -177,7 +177,7 @@ test_that("ortak sözcük azlığı doğru cevabın altına uyarı yazdırmaz", 
   expect_length(pk_select_user_notes(karar$disclosures), 0L)
 })
 
-test_that("yetenek beyanı olmayan sorgunun cevabı kalıp notla bitmez", {
+test_that("eksik yetenek beyanı olmayan sorguda da açıklanır", {
   # Metadata doldurulmamış kütüphanede not HER cevabın altında aynen çıkıyordu.
   kutuphane <- pk_select_test_library()
   kimlikler <- pk_select_capability_ids(pk_select_test_registry())
@@ -201,8 +201,26 @@ test_that("yetenek beyanı olmayan sorgunun cevabı kalıp notla bitmez", {
   })
   for (karar in list(beyanli, beyansiz)) {
     expect_identical(karar$capability_status, "capability_missing")
+    expect_true("Doğrulanamayan alan türleri: ölçü" %in% pk_select_user_notes(karar$disclosures))
     expect_true(any(grepl("beyan etmiyor", karar$disclosures, fixed = TRUE)))
   }
   expect_true(PK_SELECT_UNVERIFIED_NOTE %in% pk_select_user_notes(beyanli$disclosures))
-  expect_false(PK_SELECT_UNVERIFIED_NOTE %in% pk_select_user_notes(beyansiz$disclosures))
+  expect_true(PK_SELECT_UNVERIFIED_NOTE %in% pk_select_user_notes(beyansiz$disclosures))
+  expect_false(any(grepl("beyan etmiyor", pk_select_user_notes(beyansiz$disclosures), fixed = TRUE)))
+})
+
+test_that("analiz adı tek başına gerekli dönem bilgisini tamamlamaz", {
+  oturum <- list(userData = new.env(parent = emptyenv()))
+  kutuphane <- pk_select_library_index(pk_select_test_library())
+  pk_select_remember_offer(oturum, list(list(id = "q002", name = "Kaynaklar")),
+                           "s1", question = "Kaç kişi?", missing = "Hangi dönem?")
+  sec <- function() pk_select_confirmed_decision(oturum, "Kaynaklar", kutuphane, "s1")
+  pk_select_with_env(character(0), {
+    karar <- sec()
+    expect_identical(karar$status, PK_SELECT_STATUS_AUTO)
+    expect_true(any(grepl("Hangi dönem?", pk_select_user_notes(karar$disclosures), fixed = TRUE)))
+  })
+  pk_select_with_env(c(MERGEN_PK_REQUIRE_CAPABILITY_MATCH = "TRUE"), {
+    expect_identical(sec()$status, PK_SELECT_STATUS_MISSING_INFO)
+  })
 })

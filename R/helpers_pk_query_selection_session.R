@@ -87,7 +87,8 @@ pk_select_forget_query_id <- function(session, chat_key = "__yeni__") {
 
 #' Kullanıcıya sunulan netleştirme seçeneklerini hatırla
 pk_select_remember_offer <- function(session, chips, chat_key = "__yeni__",
-                                     requirements = NULL, question = NULL) {
+                                     requirements = NULL, question = NULL,
+                                     original = question, missing = NULL) {
   if (is.null(session)) return(invisible(FALSE))
 
   # SEÇENEKSİZ RED, ÖNCEKİ TEKLİFİ GEÇERSİZ KILAR.
@@ -113,6 +114,9 @@ pk_select_remember_offer <- function(session, chips, chat_key = "__yeni__",
   kayit$offer_requirements <- requirements
   # Seçenek tıklaması yalnızca analiz ADINI taşır; asıl soru teklifle saklanır.
   kayit$offer_question <- question
+  kayit$offer_original <- original
+  kayit$offer_missing <- missing
+  kayit$offer_message <- NULL
   durum[[chat_key]] <- kayit
   .pk_select_state_write(session, durum, touched = chat_key)
 }
@@ -177,6 +181,7 @@ pk_select_forget_offer <- function(session, chat_key = "__yeni__") {
   # doğruluyordu.
   kayit$offer_requirements <- NULL
   kayit$offer_question <- NULL
+  kayit$offer_missing <- kayit$offer_original <- kayit$offer_message <- NULL
   durum[[chat_key]] <- kayit
   .pk_select_state_write(session, durum, touched = chat_key)  # ETKİN SÖYLEŞİNİN TAZELİĞİ YENİLENİR (yukarıdaki `pk_select_forget_query_id()` ile aynı gerekçe).
 }

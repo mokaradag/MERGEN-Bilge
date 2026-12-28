@@ -338,3 +338,14 @@ test_that("v1 başarıyla sonuç ürettiyse uygulanamayan filtrenin veri kapsam�
     expect_no_match(pk_build_provenance_footer(provenance), "tüm satırlar üzerinden", fixed = TRUE)
   }
 })
+
+test_that("modelin künye ve uyarı metinleri bağlantı ya da görsel oluşturamaz", {
+  skip_if_not_installed("commonmark")
+  metin <- "![resim](https://example.invalid/a) [bağ](https://example.invalid/b) <b>yazı</b>"
+  kaynak <- list(query_name = "Sentetik", answered_question = metin,
+                 degradations = list(list(message = metin)), filter_status = "ok")
+  html <- commonmark::markdown_html(pk_build_provenance_footer(kaynak))
+  expect_match(html, "Cevaplanan soru", fixed = TRUE)
+  expect_match(html, "resim", fixed = TRUE)
+  expect_false(grepl("<a |<img |<b>", html))
+})

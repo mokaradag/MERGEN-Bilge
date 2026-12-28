@@ -51,33 +51,50 @@ pk_packet_focus <- function(request, data, meta, roles, measures) {
     utils::head(if (length(bildirilen)) bildirilen else adaylar, en_cok)
   }
 
-  olculer <- Filter(function(s) .pk_focus_measure_usable(data[[s]], tam_kume), measures)
-  if (length(olculer)) {
-    toplanabilir <- vapply(olculer, function(s) {
-      .pk_packet_column_spec(meta, s)$additive
-    }, logical(1))
+  istenen_olcu <- intersect(istenen, measures)
+  uygun <- function(s) {
+    .pk_focus_measure_usable(data[[s]], tam_kume ||
+      (s %in% istenen_olcu && .pk_packet_column_spec(meta, s)$additive))
+  }
+  olculer <- Filter(uygun, istenen_olcu)
+  if (!length(olculer) && !length(istenen_olcu) && !length(request$group)) {
+    olculer <- Filter(uygun, measures)
+    toplanabilir <- vapply(olculer, function(s) .pk_packet_column_spec(meta, s)$additive, logical(1))
     olculer <- olculer[order(!toplanabilir)]
   }
-
-  farkli <- function(s) length(unique(stats::na.omit(as.character(data[[s]]))))
-  etiketler <- c(roles$dimension, setdiff(roles$id, roles$inferred_identifiers))
-  sayim <- vapply(etiketler, farkli, integer(1))
-  gruplanabilir <- etiketler[sayim >= 2L & sayim <= .PK_FOCUS_GROUP_MAX & sayim < nrow(data)]
-  etiketler <- etiketler[sayim > (if (tam_kume) 0L else 1L)]
+  aday <- c(roles$dimension, setdiff(roles$id, roles$inferred_identifiers))
+  etiketler <- intersect(istenen, aday)
+  if (!length(etiketler)) etiketler <- Filter(function(s) {
+    length(unique(stats::na.omit(data[[s]]))) > (if (tam_kume) 0L else 1L)
+  }, aday)
   secilen <- sec(etiketler, .PK_HIGHLIGHT_LABELS)
-
+  grup <- utils::head(intersect(request$group, names(data)), 1L)
+  if (!length(grup) && !length(meta$default_group_by)) {
+    for (s in secilen) {
+      n <- length(unique(stats::na.omit(data[[s]])))
+      if (n >= 2L && n <= .PK_FOCUS_GROUP_MAX && n < nrow(data)) {
+        grup <- s
+        break
+      }
+    }
+  }
   list(
     measures = sec(olculer, .PK_HIGHLIGHT_MEASURES),
+    requested = istenen_olcu,
+    sort = if (length(request$order) && length(istenen) && istenen[1] %in% names(data)) istenen[1],
     labels = secilen,
+    identifiers = setdiff(aday, secilen),
     dates = sec(roles$date, .PK_HIGHLIGHT_DATES),
-    group_by = utils::head(intersect(c(request$group, secilen), gruplanabilir), 1L),
-    order = request$order
+    group_by = grup,
+    order = if (length(istenen) && istenen[1] %in% names(data)) request$order
   )
 }
 
 # Tek kaydın bir hücresi için olgu; tarih gösterimi gün.ay.yıl biçimindedir.
 .pk_highlight_fact <- function(data, row, column, spec, key, scope) {
+  key <- c(key, column)
   if (is.numeric(data[[column]])) {
+    if (.pk_precision_loss(data[[column]][row])) return(NULL)
     olgu <- pk_fact_record(
       kind = "record", column = column, aggregation = "record_value",
       value = as.numeric(data[[column]][row]), spec = spec, scope = scope, group_keys = key
@@ -91,7 +108,9 @@ pk_packet_focus <- function(request, data, meta, roles, measures) {
     kind = "record", column = column, aggregation = "record_date",
     spec = spec, scope = scope, group_keys = key
   )
-  olgu$display <- format(tarih, "%d.%m.%Y")
+  olgu$display <- if (inherits(data[[column]], "POSIXt")) {
+    .pk_posix_label(data[[column]][row])
+  } else format(tarih, "%d.%m.%Y")
   olgu
 }
 
@@ -106,6 +125,7 @@ pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
   if (!nrow(data) || !length(focus$labels)) return(NULL)
   tam_kume <- nrow(data) <= .PK_HIGHLIGHT_FULL_SET
   olcu <- if (length(focus$measures)) focus$measures[1] else NULL
+  if (length(focus$sort)) olcu <- focus$sort[1]
   if (is.null(olcu) && !tam_kume) return(NULL)
 
   sira <- seq_len(nrow(data))
@@ -114,28 +134,31 @@ pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
   if (is.null(olcu)) {
     uclar$tam <- sira
   } else {
-    v <- suppressWarnings(as.numeric(data[[olcu]]))
-    sonlu <- which(is.finite(v))
+    v <- data[[olcu]]
+    if (is.factor(v)) v <- as.character(v)
+    if (is.list(v) && !inherits(v, "POSIXt")) return(NULL)
+    sonlu <- which(if (is.numeric(v) && !inherits(v, "integer64")) is.finite(v) else !is.na(v))
+    if (!length(sonlu)) return(NULL)
     artan <- identical(focus$order, "asc")
-    onde <- sonlu[order(v[sonlu], decreasing = !artan)]
+    onde <- sonlu[order(xtfrm(v[sonlu]), decreasing = !artan)]
+    adlar <- if (artan) c("en_dusuk", "en_yuksek") else c("en_yuksek", "en_dusuk")
+    esit <- sum(v[sonlu] == v[onde[1]])
+    if (esit > 1L && olcu %in% c(focus$measures, focus$dates)) {
+      esitlik <- list(end = adlar[1], facts = Filter(Negate(is.null), list(
+        .pk_highlight_fact(data, onde[1], olcu, .pk_packet_column_spec(meta, olcu),
+                           paste0(adlar[1], "_deger"), scope),
+        .pk_count_fact("__esitlik__", "tie_count", esit, "Bu değeri taşıyan kayıt",
+                       group_keys = adlar[1], scope = scope)
+      )))
+    }
     if (tam_kume) {
       uclar$tam <- c(onde, setdiff(sira, onde))
     } else {
-      adlar <- if (artan) c("en_dusuk", "en_yuksek") else c("en_yuksek", "en_dusuk")
-      esit <- sum(v[sonlu] == v[onde[1]])
       if (esit <= .PK_HIGHLIGHT_TIES) {
         uclar[[adlar[1]]] <- utils::head(onde, max(esit, .PK_HIGHLIGHT_TOP))
       }
-      if (esit > 1L) {
-        esitlik <- list(end = adlar[1], facts = Filter(Negate(is.null), list(
-          .pk_highlight_fact(data, onde[1], olcu, .pk_packet_column_spec(meta, olcu),
-                             paste0(adlar[1], "_deger"), scope),
-          .pk_count_fact("__esitlik__", "tie_count", esit, "Bu değeri taşıyan kayıt",
-                         group_keys = adlar[1], scope = scope)
-        )))
-      }
       if (sum(v[sonlu] == v[onde[length(onde)]]) <= .PK_HIGHLIGHT_BOTTOM) {
-        uclar[[adlar[2]]] <- setdiff(utils::head(rev(onde), .PK_HIGHLIGHT_BOTTOM),
+        uclar[[adlar[2]]] <- setdiff(utils::head(rev(onde[-seq_len(esit)]), .PK_HIGHLIGHT_BOTTOM),
                                      uclar[[adlar[1]]])
       }
     }
@@ -146,13 +169,34 @@ pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
   bolumler <- lapply(names(uclar), function(uc) {
     lapply(seq_along(uclar[[uc]]), function(i) {
       satir <- uclar[[uc]][i]
-      etiketler <- lapply(focus$labels, function(s) list(
+      adlar <- focus$labels
+      if (!any(vapply(adlar, function(s) !is.na(data[[s]][satir]) &&
+                      nzchar(trimws(as.character(data[[s]][satir]))), logical(1)))) {
+        adlar <- utils::head(Filter(function(s) !is.na(data[[s]][satir]) &&
+          nzchar(trimws(as.character(data[[s]][satir]))), focus$identifiers), 1L)
+      }
+      etiketler <- lapply(adlar, function(s) list(
         label = .pk_packet_column_spec(meta, s)$label, text = as.character(data[[s]][satir])
       ))
+      etiketler <- Filter(function(e) !is.na(e$text) && nzchar(trimws(e$text)), etiketler)
+      kimlikler <- lapply(seq_along(etiketler), function(j) {
+        e <- etiketler[[j]]
+        f <- pk_fact_record("record", e$label, "record_name", spec = list(label = e$label),
+                            scope = scope, group_keys = c(uc, i, j))
+        # Kayıt adının Markdown sözdizimi oluşturmasını engelle.
+        # Adı yuva içinde taşı. Ayraçlar ve yinelenen boşluklar kimliği değiştirmesin.
+        metin <- gsub("[[:cntrl:]]", " ", e$text)
+        metin <- stringi::stri_replace_all_fixed(metin,
+          c("&", "{", "}", "[", "]", "<", ">", "  "),
+          c("&amp;", "&#123;", "&#125;", "&#91;", "&#93;", "&lt;", "&gt;", " &#160;"),
+          vectorize_all = FALSE)
+        f$display <- stringi::stri_replace_all_regex(metin, "([\\\\`*_()!|])", "\\\\$1")
+        f
+      })
       olgular <- lapply(c(focus$measures, focus$dates), function(s) .pk_highlight_fact(
         data, satir, s, .pk_packet_column_spec(meta, s), paste0(uc, "_", i), scope
       ))
-      list(labels = Filter(function(e) !is.na(e$text) && nzchar(trimws(e$text)), etiketler),
+      list(labels = etiketler, names = kimlikler,
            facts = Filter(Negate(is.null), olgular))
     })
   })
@@ -163,31 +207,55 @@ pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
     sections = bolumler,
     ties = esitlik,
     facts = c(esitlik$facts, unlist(lapply(unlist(bolumler, recursive = FALSE, use.names = FALSE),
-                                           function(k) k$facts), recursive = FALSE))
+                                           function(k) c(k$facts, k$names)), recursive = FALSE))
   )
 }
 
-#' Gruplama beyanı olmayan sorgu için çıkarılmış kırılım
-#'
-#' Beyan varsa o geçerlidir. Çıkarılan kırılım yalnızca karşılaştırmaya yarayan
-#' olguları taşır; doğrulanmamış toplam zaten değersiz gelir ve elenir.
+# Sıralama anahtarı yalnızca seçim içindir. Sunulan olguların sahibi değişmez.
+.pk_odak_grup_sirasi <- function(data, meta, sut, anahtar, sirali, engel) {
+  spec <- .pk_packet_column_spec(meta, sut)
+  artan <- identical(meta$focus_order, "asc")
+  hedef <- if ((spec$aggregate %||% "") %in% c("weighted_mean", "latest", "mean")) {
+    spec$aggregate
+  } else if (spec$additive) "sum" else if (artan) "min" else "max"
+  if (length(sirali) > .PK_FOCUS_GROUP_MAX) {
+    # Yüksek kardinalitede her grup için paket ve satır kopyası oluşturma.
+    if (!identical(hedef, "sum") || engel || .pk_precision_loss(data[[sut]])) return(NULL)
+    x <- as.numeric(data[[sut]])
+    al <- is.finite(x)
+    if (!any(al)) return(NULL)
+    toplam <- rowsum(x[al], anahtar[al], reorder = FALSE)
+    deger <- toplam[match(sirali, rownames(toplam)), 1L]
+  } else {
+    indeks <- split(seq_along(anahtar), anahtar)
+    deger <- vapply(sirali, function(k) {
+      f <- .pk_group_measure_facts(data, indeks[[k]], sut, spec, NULL, k, engel)
+      sec <- Filter(function(x) identical(x$aggregation, hedef), f)
+      if (length(sec)) sec[[1]]$value %||% NA_real_ else NA_real_
+    }, numeric(1))
+  }
+  deger[!is.finite(deger)] <- NA_real_
+  sirali[order(deger, decreasing = !artan, na.last = TRUE)]
+}
+
+#' Doğrulanmış soru kırılımını varsayılan gruplamanın önüne al
 pk_packet_focus_groups <- function(data, meta, focus, scope, top_n, aggregate_blocked) {
-  if (!length(focus$group_by) || !length(focus$measures)) return(list())
+  if (!length(focus$group_by)) return(list())
 
   meta$default_group_by <- focus$group_by
-  meta$default_measures <- focus$measures
+  meta$default_measures <- unique(c(focus$measures, focus$requested))
+  meta$focus_order <- focus$order
+  meta$focus_group <- TRUE
   kirilim <- pk_packet_groups(data, meta, scope, top_n, aggregate_blocked = aggregate_blocked)
 
-  # Ortanca yalnızca toplamı verilemeyen ölçüde taşınır; istem boyu sınırlı kalır.
-  anlatilan <- c("sum", "mean", "weighted_mean", "latest", "max")
+  # Olguların sunumu mevcut istem bütçesiyle sınırlıdır.
+  anlatilan <- c("sum", "mean", "weighted_mean", "latest", "min", "max", "median", "p05", "p25", "p75", "p95")
   kirilim$top <- lapply(kirilim$top, function(g) {
-    degerli <- Filter(function(o) !is.null(o$value), g$facts)
-    toplamli <- vapply(Filter(function(o) identical(o$aggregation, "sum"), degerli),
-                       function(o) o$column, character(1))
-    g$facts <- Filter(function(o) {
-      o$aggregation %in% anlatilan ||
-        (identical(o$aggregation, "median") && !(o$column %in% toplamli))
-    }, degerli)
+    degerli <- Filter(function(o) !is.null(o$value) || o$aggregation %in% c("latest", "weighted_mean"), g$facts)
+    toplam <- vapply(Filter(function(o) identical(o$aggregation, "sum"), degerli),
+                     function(o) o$column, character(1))
+    g$facts <- Filter(function(o) o$aggregation %in% anlatilan &&
+      !(identical(o$aggregation, "median") && o$column %in% toplam), degerli)
     g
   })
   kirilim
@@ -196,6 +264,8 @@ pk_packet_focus_groups <- function(data, meta, focus, scope, top_n, aggregate_bl
 # Tek gözlemli ölçüde medyan/en düşük/en yüksek aynı sayının tekrarıdır; model
 # bunu "yalnızca bir kayıt var" diye anlatıyordu. Değer tek satırda verilir.
 .pk_focus_single_line <- function(facts, aggregation = NULL) {
+  if (any(vapply(facts, function(o) o$aggregation %in% c("latest", "weighted_mean") &&
+                 is.null(o$value), logical(1)))) return(NULL)
   if (!identical(as.numeric(facts[[1]]$n_finite %||% NA_integer_)[1], 1)) return(NULL)
   olgu <- Filter(function(o) {
     !is.null(o$value) && o$aggregation %in% c("sum", "latest", "max")
@@ -212,7 +282,7 @@ pk_packet_focus_groups <- function(data, meta, focus, scope, top_n, aggregate_bl
   degerli <- Filter(function(o) {
     !is.null(o$value) || !identical(o$status, PK_FACT_INSUFFICIENT)
   }, facts)
-  if (facts[[1]]$column %in% focus$measures) return(degerli)
+  if (facts[[1]]$column %in% c(focus$requested, focus$measures)) return(degerli)
 
   ozet <- c("sum", "mean", "weighted_mean", "latest", "median", "min", "max", "distribution")
   Filter(function(o) o$aggregation %in% ozet, degerli)
@@ -235,8 +305,9 @@ pk_packet_focus_groups <- function(data, meta, focus, scope, top_n, aggregate_bl
   )
   satirlar <- unlist(lapply(names(o$sections), function(uc) {
     c(paste0("- ", baslik[[uc]]), vapply(o$sections[[uc]], function(kayit) {
-      etiket <- vapply(kayit$labels, function(e) sprintf(
-        "%s: %s", .pk_render_safe_text(e$label, 60L), .pk_render_safe_text(e$text, 100L)
+      etiket <- vapply(kayit$names, function(f) sprintf(
+        "%s: %s %s", .pk_render_safe_text(f$label, 60L), .pk_render_safe_text(f$display, 100L),
+        pk_fact_reference_token(f$fact_id)
       ), character(1))
       deger <- vapply(kayit$facts, function(f) sprintf(
         "%s: %s %s", .pk_render_safe_text(f$label, 60L), f$display,

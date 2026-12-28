@@ -93,8 +93,8 @@
   width: 6px;
   height: 6px;
   margin-right: 2px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
   transform: rotate(-45deg);
   transition: transform 0.18s ease;
 }
@@ -182,8 +182,8 @@ body.dusunme-tek-satir .reasoning-block[data-live]:not([open]) .reasoning-live-l
   overflow: hidden;
   white-space: nowrap;
   color: var(--color-text-dim);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px);
-  mask-image: linear-gradient(90deg, transparent, #000 28px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 28px);
+  mask-image: linear-gradient(90deg, transparent, black 28px);
 }
 
 /* Satıra sığan metin soldan başlar; uzayınca sonu görünür kalır. */

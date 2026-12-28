@@ -40,8 +40,15 @@ pk_select_operator_note <- function(text) {
 }
 
 #' Doğrulanamayan ölçü/kırılım: ayrıntı günlüğe, sade not cevaba
-pk_select_unverified_note <- function(detail) {
-  c(pk_select_operator_note(detail), PK_SELECT_UNVERIFIED_NOTE)
+pk_select_unverified_note <- function(detail, missing = character(), requirements = list()) {
+  # Yalnız doğrulayıcının eksik bulduğu alan türlerini göster. Kimlikler iç tanıdır.
+  turler <- c(measures = "ölçü", dimensions = "boyut", dates = "tarih", group_by = "kırılım")
+  eksik <- turler[vapply(names(turler), function(ad) {
+    any(requirements[[ad]] %in% missing)
+  }, logical(1))]
+  if (any(startsWith(missing, "entity:"), na.rm = TRUE)) eksik <- c(eksik, "varlık")
+  c(pk_select_operator_note(detail), PK_SELECT_UNVERIFIED_NOTE,
+    if (length(eksik)) paste("Doğrulanamayan alan türleri:", paste(eksik, collapse = ", ")))
 }
 
 #' Kullanıcıya gösterilecek açıklamalar
@@ -138,7 +145,7 @@ pk_select_confirmed_gate <- function(query, query_id, requirements) {
   }
 
   sorunlu <- is.list(kontrol) && isTRUE(kontrol$asserted) && !identical(kontrol$status, "ok")
-  if (sorunlu && (kati || identical(kontrol$status, PK_SELECT_STATUS_VALIDATOR_ERROR))) {
+  if (sorunlu && (kati || kontrol$status %in% c(PK_SELECT_STATUS_VALIDATOR_ERROR, "unknown_capability"))) {
     return(reddet(
       kontrol$status,
       paste0(
@@ -149,7 +156,9 @@ pk_select_confirmed_gate <- function(query, query_id, requirements) {
     ))
   }
 
-  list(decision = NULL, disclosures = pk_select_need_notes(requirements))
+  list(decision = NULL, status = kontrol$status, disclosures = c(pk_select_need_notes(requirements),
+    if (sorunlu) pk_select_unverified_note(paste(kontrol$missing, collapse = ", "),
+                                         kontrol$missing, requirements)))
 }
 
 #' Seçimden sonraki adımların cevaplayacağı soru
@@ -161,4 +170,17 @@ pk_select_effective_question <- function(selected_query, user_prompt) {
   if (!is.list(selected_query)) return(user_prompt)
   soru <- as.character(selected_query$pk_effective_question %||% "")[1]
   if (is.na(soru) || !nzchar(trimws(soru))) user_prompt else soru
+}
+
+# Düğme yalnızca son mesajdaki ve hâlâ bekleyen teklifi onaylayabilir.
+pk_teklif_gecerli <- function(session, mesajlar, kimlik, metin) {
+  if (!is.character(kimlik) || length(kimlik) != 1L || !length(mesajlar) ||
+      !identical(as.character(mesajlar[[length(mesajlar)]]$id), kimlik)) return(FALSE)
+  durum <- .pk_select_state_read(session)
+  for (k in names(durum)) {
+    if (identical(durum[[k]]$offer_message, kimlik)) {
+      return(!is.na(pk_select_resolve_user_choice(session, metin, k)))
+    }
+  }
+  FALSE
 }

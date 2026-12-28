@@ -46,21 +46,22 @@
 #' Son cevabı bütçeye sığdır; kaynak bölümü (analiz adı, filtre) korunur
 #'
 #' Dosya indirme satırı oturuma özel bir adres taşır; seçim modeline gönderilmez.
-.pk_select_last_answer_text <- function(text) {
+.pk_select_last_answer_text <- function(text, limit = .PK_SELECT_LAST_ANSWER_CHARS) {
+  limit <- min(limit %||% .PK_SELECT_LAST_ANSWER_CHARS, .PK_SELECT_LAST_ANSWER_CHARS)
   satirlar <- strsplit(text, "\n", fixed = TRUE)[[1]]
   text <- paste(satirlar[!grepl(.PK_SELECT_DOWNLOAD_PATH, satirlar, fixed = TRUE)], collapse = "\n")
-  if (nchar(text) > .PK_SELECT_LAST_ANSWER_CHARS) {
+  if (nchar(text) > limit) {
     parcalar <- strsplit(text, .PK_SELECT_SOURCE_MARK, fixed = TRUE)[[1]]
     if (length(parcalar) > 1L) {
-      kaynak <- .pk_select_clip(parcalar[length(parcalar)], 600L)
+      kaynak <- .pk_select_clip(parcalar[length(parcalar)], min(600L, floor(limit / 2)))
       govde <- .pk_select_clip(
         paste(parcalar[-length(parcalar)], collapse = " "),
-        .PK_SELECT_LAST_ANSWER_CHARS - nchar(kaynak)
+        limit - nchar(kaynak) - 16L
       )
       return(paste(govde, "Analiz Kaynağı", kaynak))
     }
   }
-  .pk_select_clip(text, .PK_SELECT_LAST_ANSWER_CHARS)
+  .pk_select_clip(text, limit)
 }
 
 #' Takip bağlamı varken Geçiş B'den istenen iki ek alan (kural + örnek satırı)
@@ -77,9 +78,9 @@
     "Onceki cevaba dayaniyorsa context_names adlariyla ve suren donem/kapsam kosullariyla yaz; ",
     "varlik ondan fazlaysa adlari yerine onceki olcutu yaz. context_names bir KISI ise istenen ",
     "\"baska\" kayitlar O KISININ kayitlaridir: cevapta \"R1 riskinin sorumlusu B\" yaziyorsa ",
-    "\"sorumlusu kim, baska hangi riskleri var?\" -> \"B'nin sorumlu oldugu tum riskler neler?\". ",
+    "\"sorumlusu kim, baska hangi riskleri var?\" -> \"R1 riskinin sorumlusu kim ve B, R1 disinda hangi risklerden sorumlu?\". ",
     "Yeni konu acildiysa onceki konusmadan hicbir sey EKLEME. Kullanicinin istemedigi kosulu ",
-    "EKLEME. Turkce karakterle, tek cumle yaz.\n\n"
+    "EKLEME. Isteklerin tamamini, donemi ve dislamalari koru. Tek satir yaz.\n\n"
   )
 }
 
@@ -88,7 +89,8 @@
 #' Alan yalnızca takip bağlamı varken geçerlidir. Boş, aşırı uzun ya da istemdeki
 #' örneğin aynısı olan değer yok sayılır; kullanıcının mesajı aynen kullanılır.
 pk_select_full_question <- function(value, context, user_prompt) {
-  if (!length(context$turns)) return(NULL)
+  if (!length(context$turns) || !is.character(value) || length(value) != 1L ||
+      is.na(value) || grepl("[[:cntrl:]]|https?://|[{}<>]|```", value, ignore.case = TRUE)) return(NULL)
   soru <- pk_select_scalar_string(value)
   if (is.na(soru)) return(NULL)
   soru <- trimws(soru)

@@ -249,8 +249,9 @@ test_that("Ayarlar seçim kutuları ve model düğmesi içeriği kadar yer kapla
     file.path(resolve_repo_root_for_tests(), "www", "css", "settings_page.css"),
     warn = FALSE, encoding = "UTF-8"
   ), collapse = "\n")
-  for (parca in c("*/\n.mb-ayar-satir-kontrol:has(.mb-kaydirici) {\n  width: 240px;",
-                  ".mb-ayar-satir-kontrol:has(.mb-model-secim) {\n  min-width: 200px;")) {
+  css <- gsub("[[:space:]]+", " ", css)
+  for (parca in c(".mb-ayar-satir-kontrol:has(.mb-kaydirici) { width: 240px;",
+                  ".mb-ayar-satir-kontrol:has(.mb-model-secim) { min-width: 200px;")) {
     testthat::expect_true(grepl(parca, css, fixed = TRUE), info = parca)
   }
 })

@@ -130,7 +130,7 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
     # (ör. filters) ada göre özyinelemeli birleştirir ve geçersiz kılmayı bozar.
     pk_info <- list(
       request_id  = pk_request_id,
-      question    = user_prompt,
+      question    = pk_yazilan_soru,
       answered_question = if (!identical(user_prompt, pk_yazilan_soru)) user_prompt,
       username    = username,
       engine      = if (exists("pk_engine_v2", inherits = TRUE) && isTRUE(pk_engine_v2)) "v2" else "v1",
@@ -156,7 +156,7 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
     return("\U000026A0\U0000FE0F **İşlem Durduruldu:** Analiz kullanıcı tarafından iptal edildi.")
   }
   
-  cat(sprintf("[PK_ANALIZ] Kullanici Prompt: '%s'\n", user_prompt))
+
 
   username_state <- resolve_pk_analysis_username(session)
   if (!isTRUE(username_state$ready)) {
@@ -552,6 +552,7 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
 
   # D4: Birincil filtre sutununda sifir eslesme -> ANALIZ YAPILMAZ. Bos ekran
   # da, tum projeler uzerinden istatistik de dogru cevap degildir.
+  pk_selection_disclosures <- unique(c(pk_selection_disclosures, pk_filter_policy$aggregation_error))
   if (is.list(pk_filter_policy) && identical(pk_filter_policy$action, "refuse")) {
     pk_observe(
       query_id = selected_query$id, query_name = selected_query$name,

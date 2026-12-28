@@ -112,6 +112,8 @@ chatUIObserversInit <- function(input, session, values, start_new_chat,
   observeEvent(input$followup_question_clicked, {
     req(is.list(input$followup_question_clicked))
     req(nzchar(input$followup_question_clicked$text %||% ""))
+    tik <- input$followup_question_clicked
+    if (!is.null(tik$teklif)) req(pk_teklif_gecerli(session, values$messages, tik$teklif, tik$text))
     send_message(input$followup_question_clicked)
   }, ignoreInit = TRUE)
   

@@ -88,10 +88,17 @@ pk_compose_facts_prompt_summary <- function(facts, limit = 12L) {
 #'   köken doğrulaması model prozasını reddettiğinde kullanıldığı için,
 #'   kullanıcı VAR OLMAYAN bir `Özet` sayfasına yönlendiriliyordu.
 pk_compose_facts_summary <- function(facts, limit = 12L,
-                                     attachment_available = TRUE) {
+                                     attachment_available = TRUE, packet = NULL) {
   secim <- .pk_compose_summary_pick(facts, limit)
   secilen <- secim$selected
-  if (!length(secilen)) return("")
+  kayitlar <- unlist(packet$highlights$sections, recursive = FALSE, use.names = FALSE)
+  somut <- vapply(utils::head(kayitlar, limit), function(k) {
+    ad <- vapply(k$names, function(f) f$display, character(1))
+    bilgi <- vapply(k$facts, function(f) paste(f$label, f$display), character(1))
+    paste0("- ", paste(c(ad, bilgi), collapse = " · "))
+  }, character(1))
+  uyarilar <- vapply(packet$warnings, function(x) .pk_footer_sanitize(x, 400L, duz = TRUE), character(1))
+  if (!length(secilen) && !length(somut)) return(paste(uyarilar, collapse = "\n"))
 
   satirlar <- vapply(secilen, function(o) {
     sprintf("- %s · %s: %s", as.character(o$label %||% o$column)[1],
@@ -109,5 +116,5 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
     })
   }
 
-  paste(c("**Hesaplanan değerler**", satirlar), collapse = "\n")
+  paste(c("**Hesaplanan değerler**", somut, satirlar, uyarilar), collapse = "\n")
 }

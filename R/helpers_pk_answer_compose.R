@@ -416,7 +416,9 @@ pk_compose_markdown_table <- function(data, max_rows = 15L, max_cols = 12L, meta
   max_cols <- .pk_compose_int_or(max_cols, 12L)
 
   gorunur <- utils::head(data, max_rows)
-  sutun_kirp <- ncol(gorunur) > max_cols
+  satir_sayisi <- view$rows %||% nrow(data)
+  sutun_sayisi <- view$cols %||% ncol(data)
+  sutun_kirp <- sutun_sayisi > max_cols
   if (sutun_kirp) gorunur <- gorunur[, seq_len(max_cols), drop = FALSE]
 
   sutun_meta <- if (is.list(meta) && is.list(meta$column_meta)) meta$column_meta else list()
@@ -440,11 +442,11 @@ pk_compose_markdown_table <- function(data, max_rows = 15L, max_cols = 12L, meta
   }
 
   kapsam <- c(
-    if (nrow(data) > max_rows) {
-      sprintf("%s kaydın ilk %s kaydı", pk_fmt_number(nrow(data), 0L), pk_fmt_number(max_rows, 0L))
+    if (satir_sayisi > max_rows) {
+      sprintf("%s kaydın ilk %s kaydı", pk_fmt_number(satir_sayisi, 0L), pk_fmt_number(max_rows, 0L))
     },
     if (sutun_kirp) {
-      sprintf("%s sütunun ilk %s sütunu", pk_fmt_number(ncol(data), 0L), pk_fmt_number(max_cols, 0L))
+      sprintf("%s sütunun ilk %s sütunu", pk_fmt_number(sutun_sayisi, 0L), pk_fmt_number(max_cols, 0L))
     }
   )
   notlar <- if (length(kapsam)) paste(paste(kapsam, collapse = ", "), "gösteriliyor") else character(0)
@@ -483,11 +485,11 @@ pk_compose_attachment_card <- function(artifact) {
   if (!is.list(artifact)) return(NULL)
 
   if (identical(artifact$status, "refused")) {
-    return(paste0("\n\nExcel dosyası hazırlanmadı. ",
+    return(paste0("\n\nDosya hazırlanmadı. ",
                   as.character(artifact$message %||% "")[1]))
   }
   if (identical(artifact$status, "failed")) {
-    return(paste0("\n\nExcel dosyası hazırlanamadı. ",
+    return(paste0("\n\nDosya hazırlanamadı. ",
                   as.character(artifact$message %||% "")[1]))
   }
   # Açıkça Excel/CSV istenen ama sıfır satır dönen bir sorgu SESSİZ kalmamalı.
@@ -583,16 +585,15 @@ pk_attachment_is_served <- function(artifact) {
 pk_compose_block <- function(decision, data, artifact = NULL, meta = list(),
                              query_meta = NULL, focus = NULL) {
   parcalar <- character(0)
-  gorunum <- if (exists("pk_focus_view", mode = "function", inherits = TRUE)) {
-    pk_focus_view(data, focus)
-  } else {
-    list(data = data)
-  }
-
   # `pk_compose_decide()` ile AYNI indirgeme: sayısal olmayan bir değer ANAHTARIN
   # kendi varsayılanına düşer, tablo katmanının varsayılanına (15/12) DEĞİL.
   ic_satir <- .pk_compose_int_cfg("MERGEN_PK_INLINE_MAX_ROWS", query_meta, 15L)
   ic_sutun <- .pk_compose_int_cfg("MERGEN_PK_INLINE_MAX_COLS", query_meta, 8L)
+
+  gorunum <- if (exists("pk_focus_view", mode = "function", inherits = TRUE)) {
+    sinir <- if (identical(decision$mode, "inline_table")) ic_satir else decision$preview_rows
+    pk_focus_view(data, focus, .pk_compose_int_or(sinir, 15L), ic_sutun)
+  } else list(data = data)
 
   if (identical(decision$mode, "inline_table")) {
     # `inline_table` kipinde EK ÜRETİLMEZ; kırpma notu bunu bilmelidir.

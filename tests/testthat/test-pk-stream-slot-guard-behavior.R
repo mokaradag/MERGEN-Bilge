@@ -193,3 +193,14 @@ test_that("önizleme `block` kipinde, kayıt yokken ve hata hâlinde kapalıdır
   expect_length(akis$ekran, 0L)
   expect_null(akis$durum$pk_preview_facts)
 })
+
+test_that("satır sonu sayıyı izleyen çok satırlı olgu yuvasını ayırmaz", {
+  env <- .pk_onizleme_env()
+  olgular <- .pk_onizleme_olgulari(env)
+  jeton <- sub("fact:", "fact:\n", .pk_onizleme_jetonu(env, olgular), fixed = TRUE)
+  metin <- paste0("Toplam 1.250\n", jeton, " oldu. ")
+  akis <- .pk_onizleme_akisi(env, strsplit(metin, "", fixed = TRUE)[[1]], olgular)
+  expect_false(any(grepl("{{", akis$ekran, fixed = TRUE)))
+  expect_identical(tail(akis$ekran, 1L), env$pk_numeric_provenance_validate(metin, olgular)$kept)
+  expect_match(tail(akis$ekran, 1L), "1.250 oldu.", fixed = TRUE)
+})

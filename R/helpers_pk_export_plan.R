@@ -210,14 +210,12 @@ pk_export_info_sheet <- function(context = list(), plan = list()) {
   filtre_metni <- vapply(filtreler, function(f) {
     # LİSTE OLMAYAN GİRDİDE `$` HATA FIRLATIR; ham hata dışa aktarımı düşürürdü.
     if (!is.list(f)) return(as.character(f)[1])
-    if (exists(".pk_footer_filter_text", mode = "function", inherits = TRUE)) {
-      return(.pk_footer_filter_text(f))
-    }
-    sprintf("%s: %s", as.character(f$column %||% "?")[1],
-            paste(as.character(f$value %||% ""), collapse = ", "))
+    sprintf("%s %s: %s", as.character(f$column %||% "?")[1],
+            as.character(f$operation %||% "exact_match")[1],
+            paste(as.character(f[["values"]] %||% f[["value"]] %||% ""), collapse = ", "))
   }, character(1))
 
-  bolumler <- if (identical(plan$status, "ok") && length(plan$parts) > 1L) {
+  bolumler <- if (identical(plan$status, "ok") && length(plan$parts) > 0L) {
     paste(vapply(plan$parts, function(p) p$sheet, character(1)), collapse = ", ")
   }
 
@@ -229,6 +227,8 @@ pk_export_info_sheet <- function(context = list(), plan = list()) {
     list("Kullanıcı", context$username),
     list("Uygulanan filtreler", if (length(filtre_metni)) paste(filtre_metni, collapse = "; ") else "Yok"),
     list("Yetkiniz dâhilindeki kayıt", context$authorized_rows),
+    list("Yetki kapsamı", context$rls_scope),
+    list("Eşleşen değerler", paste(context$resolved_values, collapse = ", ")),
     list("Filtre sonrası kayıt", context$filtered_rows),
     list("Veri sayfaları", bolumler),
     list("Not", context$note)
@@ -246,18 +246,27 @@ pk_export_info_sheet <- function(context = list(), plan = list()) {
 pk_export_summary_sheet <- function(packet) {
   # `value` sonlu gözlem yoksa `numeric(0)`, bazı olgularda çok ögeli olabilir.
   olgular <- Filter(function(o) {
-    is.list(o) && length(suppressWarnings(as.numeric(o$value))) == 1L
+    is.list(o) && (length(o$value) == 1L && is.numeric(o$value) ||
+      !is.null(o$status) && !identical(o$status, "ok") && !length(o$value))
   }, packet$facts %||% list())
   metin <- function(al) vapply(olgular, function(o) as.character(al(o) %||% "")[1], character(1))
 
-  stats::setNames(data.frame(
+  tablo <- stats::setNames(data.frame(
     metin(function(o) o$label %||% o$column),
     metin(function(o) pk_fact_aggregation_label(o$aggregation)),
-    vapply(olgular, function(o) as.numeric(o$value), numeric(1)),
+    vapply(olgular, function(o) as.numeric(o$value)[1], numeric(1)),
     metin(function(o) o$unit),
     vapply(olgular, function(o) suppressWarnings(as.integer(o$n_finite %||% NA_integer_)[1]), integer(1)),
     stringsAsFactors = FALSE
   ), c("Ölçü", "Hesap", "Değer", "Birim", "Kayıt sayısı"))
+  durum <- metin(function(o) o$status)
+  if (any(nzchar(durum) & durum != "ok")) {
+    tablo$Durum <- durum
+    tablo[["Gerekçe"]] <- metin(function(o) o$note)
+  }
+  basamak <- suppressWarnings(as.integer(metin(function(o) o$decimals)))
+  if (any(!is.na(basamak))) attr(tablo, "pk_ondalik") <- max(basamak, na.rm = TRUE)
+  tablo
 }
 
 # Elektronik tablo yazıcıları boş metni ve eksik değeri AYNI boş hücre olarak

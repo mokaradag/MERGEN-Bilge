@@ -453,9 +453,8 @@ pk_chunk_accumulate_decision <- function(bytes_so_far, chunk_bytes, max_result_m
 # Kullanıcıya görünen Türkçe reddetme mesajı. §5.10: net bir reddetme, keyfî bir
 # önek üzerinden hesaplanmış kendinden emin bir yanıttan İYİDİR.
 PK_RESULT_TOO_LARGE_MESSAGE <- paste0(
-  "Bu soru işleyebileceğimden fazla kayıt getiriyor. Kayıtların bir kısmıyla ",
-  "hesap yapmak yanıltıcı olurdu; proje, kişi ya da tarih ekleyerek soruyu ",
-  "daraltır mısınız?"
+  "Sonuç güvenle işlenemeyecek kadar büyük. Daha az sütun seçerek veya ",
+  "proje, kişi ya da tarih filtresi ekleyerek soruyu daraltır mısınız?"
 )
 
 PK_ROW_CAP_STRATEGIES <- c(

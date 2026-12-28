@@ -14,21 +14,32 @@
     "xl_sheet" %in% getNamespaceExports("writexl")
 }
 
-# Excel hücresinin taşıyamadığı değerler yazımdan önce karşılığına çevrilir;
-# doğrulama da bu hâli bekler. `_x000D_` Excel'in satır başı kodlamasıdır; yalnız
-# boşluktan oluşan metin (sabit uzunluklu CHAR sütunu) boş hücredir; 1900 öncesi
-# tarihin seri numarası yoktur (sütun metin olarak yazılır).
+# Seri numarası olmayan tarihleri saat duyarlılığını koruyarak metne çevir.
 .pk_export_excel_values <- function(df) {
   for (j in seq_along(df)) {
     x <- df[[j]]
-    if (is.character(x)) {
-      x <- gsub("_x000D_", "\r", x, fixed = TRUE)
-      x[!is.na(x) & !nzchar(trimws(x))] <- ""
-      df[[j]] <- x
-    } else if (inherits(x, c("Date", "POSIXt")) &&
+    if (inherits(x, c("Date", "POSIXt")) &&
                any(as.Date(x) < as.Date("1900-01-01"), na.rm = TRUE)) {
-      df[[j]] <- format(x, if (inherits(x, "Date")) "%d.%m.%Y" else "%d.%m.%Y %H:%M:%S")
+      df[[j]] <- format(x, if (inherits(x, "Date")) "%d.%m.%Y" else "%d.%m.%Y %H:%M:%OS6")
     }
+  }
+  df
+}
+
+# Yalnız yazıcı girdisini kodla. Doğrulama özgün hücreleri karşılaştırır.
+.pk_excel_metin <- function(df) {
+  kodla <- function(x) {
+    x <- gsub("_(?=x[0-9A-Fa-f]{4}_)", "_x005F_", x, perl = TRUE)
+    bos <- grepl("^[ \\t\\n\\r]+$", x, perl = TRUE)
+    if (!any(bos)) return(x)
+    for (k in c(" ", "\t", "\n", "\r")) {
+      x[bos] <- gsub(k, sprintf("_x%04X_", utf8ToInt(k)), x[bos], fixed = TRUE)
+    }
+    x
+  }
+  names(df) <- kodla(names(df))
+  for (j in seq_along(df)) {
+    if (is.character(df[[j]]) || is.factor(df[[j]])) df[[j]] <- kodla(as.character(df[[j]]))
   }
   df
 }
@@ -91,7 +102,9 @@
 
     sutunlar <- lapply(seq_len(ncol(df)), function(i) {
       kaynak <- if (is.null(kaynaklar)) "" else kaynaklar[i]
-      bicim <- .pk_export_cell_format(df[[i]], sutun_meta[[kaynak]],
+      bilgi <- sutun_meta[[kaynak]]
+      if (i == 3L && !is.null(attr(df, "pk_ondalik"))) bilgi <- list(decimals = attr(df, "pk_ondalik"))
+      bicim <- .pk_export_cell_format(df[[i]], bilgi,
                                       percent = kaynak %in% percent_columns)
       # Özet sayfasındaki sayılar ölçüdür; binlik ayracı güvenlidir.
       if (is.null(kaynaklar) && is.null(bicim) && is.numeric(df[[i]])) bicim <- "#,##0"
@@ -114,7 +127,7 @@
       writexl::xl_align(horizontal = "left", vertical = "center", indent = 1L),
     header_row_height = 24,
     date_format = writexl::xl_num_format("dd.mm.yyyy"),
-    datetime_format = writexl::xl_num_format("dd.mm.yyyy hh:mm")
+    datetime_format = writexl::xl_num_format("dd.mm.yyyy hh:mm:ss.000")
   )
   writexl::write_xlsx(writexl::xl_workbook(sayfalar, properties = ozellikler), path = path)
   invisible(path)
@@ -129,6 +142,7 @@
 
 # Türkçe ad `filename*` ile UTF-8 taşınır; eski istemci ASCII adı alır.
 .pk_export_disposition <- function(ascii_name, title = NULL) {
-  sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", ascii_name,
-          httpuv::encodeURIComponent(enc2utf8(title %||% ascii_name)))
+  kod <- httpuv::encodeURIComponent(enc2utf8(title %||% ascii_name))
+  for (k in c("'", "(", ")", "*")) kod <- gsub(k, sprintf("%%%02X", utf8ToInt(k)), kod, fixed = TRUE)
+  sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", ascii_name, kod)
 }

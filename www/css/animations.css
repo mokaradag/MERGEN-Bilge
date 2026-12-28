@@ -99,7 +99,6 @@
   50% { opacity: 1; }
 }
 
-/* İlerleme Çubuğu Animasyonu */
 /* Karakter Seçici Efektleri */
 @keyframes floatPulse {
   0%, 100% { 

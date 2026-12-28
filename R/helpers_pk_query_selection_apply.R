@@ -71,7 +71,9 @@ pk_select_refusal_message <- function(decision) {
   # yoktur. Canlı mesajda ikisi birden görünmez (bkz. `secenek-listesi`).
   adlar <- vapply(cipler, function(cip) as.character(cip$name %||% cip$id)[1], character(1))
   paste(c(
-    as.character(ana)[1], "",
+    as.character(ana)[1],
+    if (!is.na(decision$missing_info %||% NA_character_) &&
+        !grepl(decision$missing_info, ana, fixed = TRUE)) decision$missing_info, "",
     "Şunlardan biriyle devam edebilirim; seçin ya da numarasını yazın:", "",
     sprintf("%d. %s", seq_along(adlar), adlar)
   ), collapse = "\n")
@@ -115,13 +117,11 @@ pk_select_log_selection <- function(selected_query) {
 
   ilgililik <- selected_query$relevance_score %||% 0
   yontem <- selected_query$selection_method %||% "unknown"
-  gerekce <- .pk_select_log_safe(selected_query$selection_reason %||% "")
 
   cat(sprintf(
     "[PK_ANALIZ] Secilen Sorgu: '%s' | İlgililik: %.1f%% | Yontem: %s\n",
     .pk_select_log_safe(selected_query$name, 200L), ilgililik, yontem
   ))
-  if (nchar(gerekce) > 0) cat(sprintf("[PK_ANALIZ] Secim Nedeni: %s\n", gerekce))
   invisible(TRUE)
 }
 
@@ -133,7 +133,7 @@ pk_select_log_selection <- function(selected_query) {
       "Analiz seçilirken beklenmeyen bir sorun oluştu; yanlış bir sonuç ",
       "vermemek için durdum. Sorun sürerse sistem yöneticinize bildirin."
     ),
-    disclosures = .pk_select_log_safe(message)
+    disclosures = pk_select_operator_note(.pk_select_log_safe(message))
   )
 
   list(
@@ -199,10 +199,6 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
     karar$capability_status %||% "-",
     ek
   ))
-  for (aciklama in as.character(karar$disclosures %||% character(0))) {
-    cat(sprintf("[PK_SELECT] not: %s\n", .pk_select_log_safe(aciklama)))
-  }
-
   if (!identical(karar$status, PK_SELECT_STATUS_AUTO)) {
     # İPTAL OTURUM DURUMUNU BOZMAZ.
     #
@@ -219,7 +215,9 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
       pk_select_forget_offer(etkin_oturum, sohbet)
       pk_select_remember_offer(etkin_oturum, karar$chips, sohbet,
                                requirements = karar$requirements,
-                               question = karar$effective_question %||% prompt)
+                               question = karar$effective_question %||% prompt,
+                               original = prompt, missing = karar$missing_info)
+      if (length(karar$chips)) attr(karar$chips, "sohbet") <- sohbet
     }
     return(list(
       all_scores = tablo,
@@ -265,6 +263,7 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
   }
   secilen$all_scores <- tablo
   secilen$pk_selection <- karar
+  secilen$pk_original_question <- karar$original_question %||% prompt
   secilen$pk_pending_chat_key <- sohbet; secilen$pk_effective_question <- karar$effective_question
   secilen
 }

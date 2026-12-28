@@ -656,7 +656,7 @@ test_that("Reddedilen disa aktarim kullaniciya ACIKCA soylenir", {
     message = "Sonuç kümesi çok büyük; lütfen sorunuzu daraltın."
   ))
 
-  expect_true(grepl("Excel dosyası hazırlanmadı", kart, fixed = TRUE))
+  expect_true(grepl("Dosya hazırlanmadı", kart, fixed = TRUE))
   expect_true(grepl("daraltın", kart, fixed = TRUE))
 })
 
@@ -952,25 +952,25 @@ test_that("XLSX hazırlama hatası CSV yedeğine düşer ve ham hata fırlatmaz"
 
 # --- Geri okuma doğrulaması: sıradan veri CSV yedeğine düşmez -----------------
 
-test_that("veritabanından gelen sıradan değerler Excel dosyasını düşürmez", {
+test_that("veritaban\u0131ndan gelen s\u0131radan de\u011ferler Excel dosyas\u0131n\u0131 d\u00fc\u015f\u00fcrmez", {
   skip_if_not_installed("writexl")
   skip_if_not_installed("readxl")
   set.seed(7)
   n <- 1500L
   veriler <- list(
-    "hesaplanmış oran" = data.frame(Oran = stats::runif(n) * 100, Pay = 1 / seq_len(n)),
-    "kenarda boşluk" = data.frame(Ad = c("Ayşe ", " Çağrı", "\tIğdır")),
-    "yalnız boşluk" = data.frame(Kod = c("   ", "A1", "")),
-    "geç dolan sütun" = data.frame(
+    "hesaplanm\u0131\u015f oran" = data.frame(Oran = stats::runif(n) * 100, Pay = 1 / seq_len(n)),
+    "kenarda bo\u015fluk" = data.frame(Ad = c("Ay\u015fe ", " \u00c7a\u011fr\u0131", "\tI\u011fd\u0131r")),
+    "yaln\u0131z bo\u015fluk" = data.frame(Kod = c("   ", "A1", "")),
+    "ge\u00e7 dolan s\u00fctun" = data.frame(
       Not = c(rep(NA_character_, n), "ilk not"), Tutar = c(rep(NA_real_, n), 5),
       Bitis = c(rep(as.Date(NA), n), as.Date("2026-01-02"))
     ),
-    "sondaki boş kayıt" = data.frame(Not = c("a", NA, NA)),
+    "sondaki bo\u015f kay\u0131t" = data.frame(Not = c("a", NA, NA)),
     "mikrosaniyeli zaman" = data.frame(
       Zaman = as.POSIXct("2026-01-02 03:04:05", tz = "UTC") + c(0.0005004, 0.1234567)
     ),
     "eski tarih" = data.frame(Tarih = as.Date(c("1753-01-01", "2026-01-02"))),
-    "satır başı kodu" = data.frame(Metin = c("a_x000D_b", "c"))
+    "sat\u0131r ba\u015f\u0131 kodu" = data.frame(Metin = c("a_x000D_b", "c"))
   )
 
   for (bicimli in c(TRUE, FALSE)) {
@@ -978,7 +978,16 @@ test_that("veritabanından gelen sıradan değerler Excel dosyasını düşürme
     if (!bicimli) env$.pk_export_formatted_available <- function() FALSE
     for (ad in names(veriler)) {
       sonuc <- env$pk_export_build(veriler[[ad]], base_name = "sentetik", dir = .pk_export_dir())
-      expect_identical(sonuc$status, "ok", info = sprintf("%s (biçimli: %s)", ad, bicimli))
+      expect_identical(sonuc$status, "ok", info = sprintf("%s (bi\u00e7imli: %s)", ad, bicimli))
+      expect_match(sonuc$format, "^xlsx")
+      if (is.character(veriler[[ad]][[1]])) {
+        okunan <- readxl::read_excel(sonuc$files[[1]]$path, trim_ws = FALSE,
+          range = readxl::cell_limits(c(2L, 1L), c(nrow(veriler[[ad]]) + 1L, 1L)),
+          col_names = FALSE, col_types = "text", .name_repair = "minimal")[[1]]
+        beklenen <- veriler[[ad]][[1]]
+        beklenen[!is.na(beklenen) & beklenen == ""] <- NA_character_
+        expect_identical(okunan, beklenen)
+      }
     }
   }
 })
@@ -992,6 +1001,9 @@ test_that("sayı karşılaştırması yuvarlama payını kabul eder, gerçek de�
   expect_true(ayni(x, as.numeric(sprintf("%.16g", x)), 16L))
   expect_true(ayni(x, as.numeric(sprintf("%.15g", x)), 15L))
   expect_true(ayni(numeric(0), numeric(0), 16L))
+  expect_false(ayni(Inf, 123, 16L))
+  expect_false(ayni(Inf, -Inf, 16L))
+  expect_false(ayni(9.87e12, 9.87e12 + 0.04, 15L))
   expect_false(ayni(1e15, 1e15 + 1, 16L))
   expect_false(ayni(1e12, 1e12 + 1, 15L))
   expect_false(ayni(1234567.891, 1234567.892, 16L))
@@ -1001,7 +1013,7 @@ test_that("sayı karşılaştırması yuvarlama payını kabul eder, gerçek de�
 
 test_that("çalışma kitabı biçimli yazılır: başlık bandı, donmuş satır, süzgeç ve biçimler", {
   skip_if_not_installed("writexl", "2.0.0")
-  skip_if_not_installed("xml2")
+  skip_if_not_installed("readxl")
   env <- .pk_export_env()
   veri <- cbind(.pk_export_data(5L), Tarih = as.Date("2026-03-01"), Puan = c(1.25, 2, 3, 4, 5))
   sonuc <- env$pk_export_build(veri, base_name = "sentetik", dir = .pk_export_dir(),
@@ -1046,6 +1058,8 @@ test_that("Özet ve Bilgi sayfaları yalnızca bilinen değerleri, Türkçe adla
 })
 
 test_that("kullanıcı dosyayı analiz adıyla görür, diskteki ad ASCII kalır", {
+  skip_if_not_installed("readxl")
+  skip_if_not_installed("writexl")
   env <- .pk_export_env()
   sonuc <- env$pk_export_build(.pk_export_data(3L), context = list(query_name = "Açık Risk Listesi"),
                                base_name = "Açık Risk Listesi", dir = .pk_export_dir())
@@ -1067,4 +1081,45 @@ test_that("tablo notu sıralamayı sayı ve tarih için doğru sözcüklerle sö
   expect_match(not("Puan", "desc"), "Puan değerine göre büyükten küçüğe sıralı", fixed = TRUE)
   expect_match(not("Bitis", "asc"), "Bitis değerine göre eskiden yeniye sıralı", fixed = TRUE)
   expect_false(grepl("sıralı", env$pk_compose_markdown_table(veri), fixed = TRUE))
+})
+
+test_that("geri okuma beklenen dikdörtgen dışındaki satırı ve sütunu reddeder", {
+  skip_if_not_installed("readxl")
+  skip_if_not_installed("writexl")
+  env <- .pk_export_env()
+  veri <- data.frame(Ad = "A")
+  plan <- list(parts = list(list(sheet = "Veri")))
+  beklenen <- stats::setNames(list(veri, veri, veri),
+    c("Veri", env$PK_EXPORT_SUMMARY_SHEET, env$PK_EXPORT_INFO_SHEET))
+  yol <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(yol), add = TRUE)
+  for (tablo in list(veri, rbind(veri, veri), cbind(veri, Fazla = 1))) {
+    sayfalar <- beklenen
+    sayfalar$Veri <- tablo
+    writexl::write_xlsx(sayfalar, yol)
+    sonuc <- env$pk_export_verify_file(yol, plan, beklenen)
+    expect_identical(sonuc$ok, identical(tablo, veri))
+    if (!sonuc$ok) expect_match(sonuc$reason, "beklenmeyen")
+  }
+})
+
+test_that("denetim bilgisi süzgeçleri, yetkiyi ve hesaplanamayan toplamın nedenini korur", {
+  env <- .pk_export_env()
+  deger <- paste0("  A|B", intToUtf8(96L), "\t\n", strrep("X", 120L), " ")
+  bilgi <- env$pk_export_info_sheet(list(
+    filters = list(list(column = "Proje", operation = "exclude", values = deger)),
+    rls_scope = "Yetkili", resolved_values = c("Ada", "Kale")
+  ), list(status = "ok", parts = list(list(sheet = "Kaynaklar"))))
+  expect_true(all(c(paste0("Proje exclude: ", deger), "Yetkili", "Ada, Kale",
+                    "Kaynaklar") %in% bilgi[[2L]]))
+  ozet <- env$pk_export_summary_sheet(list(facts = list(
+    list(column = "Saat", aggregation = "mean", value = 0.01234, decimals = 5L),
+    list(column = "Oran", aggregation = "sum", status = "unsafe", note = "Toplanamaz")
+  )))
+  expect_identical(attr(ozet, "pk_ondalik"), 5L)
+  expect_identical(ozet$Durum[2], "unsafe")
+  expect_identical(ozet[["Gerekçe"]][2], "Toplanamaz")
+  expect_true(is.na(ozet[[3L]][2]))
+  expect_match(env$.pk_export_disposition("a.xlsx", "A'(*)B.xlsx"),
+               "A%27%28%2A%29B.xlsx", fixed = TRUE)
 })

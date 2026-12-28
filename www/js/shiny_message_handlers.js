@@ -296,6 +296,7 @@ $(document).ready(function() {
 		btn.type = 'button';
 		btn.className = 'followup-option';
 		btn.setAttribute('data-question', question);
+		if (secenekMi && data.offer) btn.setAttribute('data-teklif', data.offer);
 
 		var textSpan = document.createElement('span');
 		textSpan.textContent = question;

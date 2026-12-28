@@ -83,7 +83,7 @@
 }
 
 /* Dar ekranda panel düğmeye değil yazma alanına hizalanır; kenardan taşmaz. */
-@media (max-width: 640px) {
+@media (max-width: 959px) {
   #sw-drop-chat_model_dropdown_container {
     position: static;
   }

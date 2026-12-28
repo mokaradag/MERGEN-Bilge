@@ -2,8 +2,7 @@
 # Dosya Yolu: tests/testthat/test-llm-structured-output-behavior.R
 # Açıklama: Yalnızca JSON bekleyen LLM çağrılarında düşünen modellerin cevap
 #           bütçesini tüketmesini ve düşünme metninin cevap sayılmasını önleyen
-#           ilkeleri doğrular. HTTP katmanı sahte bir `httr::POST` ile izlenir;
-#           gerçek uç nokta gerekmez.
+#           ilkeleri ve uyumluluk tanısını doğrular.
 # ==============================================================================
 
 testthat::local_edition(3)
@@ -109,4 +108,59 @@ test_that("tanılama satırı içerik sızdırmaz", {
   expect_match(satir, "answer_chars=11", fixed = TRUE)
   kesik <- env$llm_structured_log_line(.yapisal_yanit("", "x", bitis = "length"), "")
   expect_match(kesik, "finish=length", fixed = TRUE)
+})
+
+test_that("yapısal cevapta etiket metni korunur ve yarım düşünme reddedilir", {
+  e <- .yapisal_ortam()
+  j <- '{"not":"</think>"}'
+  for (x in c(j, paste0("```json\n", j, "\n```"))) {
+    expect_identical(e$llm_structured_answer_text(list(text = x)), x)
+    expect_identical(e$llm_structured_strip_thinking(paste0("<think>a</think>", x)), x)
+  }
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(NULL, j, "length")), "")
+  expect_true(e$llm_structured_switch_rejected("unknown field chat_template_kwargs"))
+  expect_false(e$llm_structured_switch_rejected("invalid max_tokens"))
+})
+
+test_that("uyumluluk isteği yalnız anahtar reddinde kalan süreyle ve iptal edilmediyse gider", {
+  skip_if_not_installed("httr")
+  env <- .yapisal_ortam()
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_llm_api.R"), local = env, encoding = "UTF-8")
+  env$resolve_local_llm_credentials <- function(...) list(endpoint = "http://127.0.0.1")
+  env$should_omit_temperature <- function(...) FALSE
+  env$log_info <- function(...) NULL
+  env$mergen_perf_time <- function(name, expr, ...) force(expr)
+  env$apply_model_request_overrides <- function(body, ...) {
+    body$max_tokens <- 512L
+    body
+  }
+  kayit <- list()
+  tani <- "unsupported enable_thinking"
+  local_mocked_bindings(
+    POST = function(url, body, encode, ...) {
+      kayit[[length(kayit) + 1L]] <<- list(govde = body, sure = list(...)[[2]]$options$timeout_ms)
+      if (length(kayit) == 1L) Sys.sleep(0.02)
+      list(status_code = if (length(kayit) == 1L) 422L else 200L)
+    },
+    status_code = function(x) x$status_code,
+    content = function(x, as, ...) if (as == "text") tani else list(text = '{"ad":"</think>"}'),
+    .package = "httr"
+  )
+  ayar <- list(structured_output = TRUE, model_selection = "dusunen-model", request_timeout_sec = 2)
+  calistir <- function() env$call_local_llm(list(list(type = "user", content = "Deneme")), ayar)
+  withr::local_options(list(mergen.llm.stop_check = function() FALSE))
+  expect_identical(calistir()$content, '{"ad":"</think>"}')
+  expect_length(kayit, 2L)
+  expect_lt(kayit[[2]]$sure, kayit[[1]]$sure)
+  expect_equal(kayit[[1]]$govde$max_tokens, 512L)
+  expect_null(kayit[[2]]$govde$chat_template_kwargs)
+  kayit <- list()
+  tani <- "invalid model"
+  expect_error(calistir(), "invalid model")
+  expect_length(kayit, 1L)
+  kayit <- list()
+  tani <- "unknown chat_template_kwargs"
+  withr::local_options(list(mergen.llm.stop_check = function() TRUE))
+  expect_error(calistir(), "unknown chat_template_kwargs")
+  expect_length(kayit, 1L)
 })

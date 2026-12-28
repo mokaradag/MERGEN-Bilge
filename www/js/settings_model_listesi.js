@@ -53,6 +53,7 @@
       (secili || ogeler[0] || dugme).focus();
     }
 
+    /** @param {boolean} odagiGeriVer Kapanınca odağı düğmeye taşı. */
     function kapat(odagiGeriVer) {
       if (!acikMi()) return;
       liste.hidden = true;
@@ -60,6 +61,7 @@
       if (odagiGeriVer) dugme.focus();
     }
 
+    /** @param {HTMLElement} oge Kullanıcının seçtiği model satırı. */
     function sec(oge) {
       if (oge.dataset.deger !== select.value) {
         select.value = oge.dataset.deger;
@@ -72,7 +74,17 @@
       if (acikMi()) kapat(true);
       else ac();
     });
-    dugme.addEventListener('keydown', function (olay) {
+    dugme.addEventListener('keydown', /** @param {KeyboardEvent} olay */ function (olay) {
+      if (olay.repeat && (olay.key === 'Enter' || olay.key === ' ')) {
+        olay.preventDefault();
+        return;
+      }
+      if (olay.key === 'Escape' && acikMi()) {
+        olay.preventDefault();
+        olay.stopPropagation();
+        kapat(true);
+        return;
+      }
       if (olay.key !== 'ArrowDown' && olay.key !== 'ArrowUp') return;
       olay.preventDefault();
       ac();
@@ -81,6 +93,11 @@
     ogeler.forEach(function (oge, sira) {
       oge.addEventListener('click', function () { sec(oge); });
       oge.addEventListener('keydown', function (olay) {
+        if (olay.key === 'Tab') {
+          kapat(olay.shiftKey);
+          if (olay.shiftKey) olay.preventDefault();
+          return;
+        }
         var hedef = null;
         if (olay.key === 'ArrowDown') hedef = ogeler[Math.min(sira + 1, ogeler.length - 1)];
         else if (olay.key === 'ArrowUp') hedef = ogeler[Math.max(sira - 1, 0)];
@@ -126,7 +143,7 @@
   }
 
   function baslat() {
-    document.querySelectorAll('.mb-model-secim').forEach(function (kok) {
+    document.querySelectorAll('.mb-model-secim').forEach(/** @param {HTMLElement} kok */ function (kok) {
       if (kok.dataset.hazir) return;
       kok.dataset.hazir = 'true';
       kur(kok);

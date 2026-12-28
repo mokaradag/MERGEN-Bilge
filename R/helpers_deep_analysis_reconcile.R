@@ -159,6 +159,7 @@ pk_deep_packet_comparability <- function(provenance) {
 pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
                                         request_id, started_at,
                                         conn_provider = NULL) {
+  force(user_prompt)
   pk_request_id <- request_id
   pk_started_at <- started_at
 

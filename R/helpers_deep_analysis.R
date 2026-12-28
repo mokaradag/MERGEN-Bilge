@@ -3,7 +3,6 @@
 # Derin Düşünme modu için tekil sorgu çalıştırma ve orkestrasyon.
 # Detay ve bağlam yardımcıları manifestte bu dosyadan önce yüklenir.
 # ==============================================================================
-
 #' Tek bir sorguyu çalıştır ve istatistiksel özet oluştur
 #' @param query Sorgu tanımı (library öğesi)
 #' @param user_prompt Kullanıcı sorusu
@@ -17,7 +16,6 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
                                       chat_history = NULL) {
   query_name <- query$name %||% "Bilinmeyen Sorgu"
   query_started_at <- Sys.time()
-
   finish_result <- function(result,
                             filter_status = "not_reached",
                             filters = list(),
@@ -28,7 +26,6 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
     if (is.null(outcome)) {
       outcome <- if (isTRUE(result$success)) "Basarili" else "Hata"
     }
-
     result$pk_observation <- list(
       query_id = query$id,
       query_name = query_name,
@@ -36,20 +33,17 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
       filters = filters %||% list(),
       pre_rls_rows = pre_rls_rows,
       authorized_rows = authorized_rows,
-      filtered_rows = filtered_rows,
+      filtered_rows = filtered_rows, extra_degradations = result$pk_packet$warnings,
       outcome = outcome,
       duration_ms = as.numeric(difftime(Sys.time(), query_started_at, units = "secs")) * 1000
     )
     result
   }
-
   cat(sprintf("[DEEP_QUERY] İşleniyor: '%s'\n", query_name))
-
   if (is.function(stop_check) && isTRUE(stop_check())) {
     cat(sprintf("[DEEP_QUERY] '%s' - Durdurma talebi alındı.\n", query_name))
     return(pk_deep_halt_result(pk_deep_halt_status()))
   }
-
   conn_list <- tryCatch(get_connection(target = query$db_target %||% "primary"), error = function(e) NULL)
   if (is.null(conn_list)) {
     cat(sprintf("[DEEP_QUERY] '%s' - DB bağlantısı kurulamadı.\n", query_name))
@@ -61,13 +55,11 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
   }
   conn <- conn_list$conn
   on.exit(release_connection(conn_list), add = TRUE)
-
   sql_source <- pk_deep_query_sql_text(query)
   sql_query_text <- sql_source$sql
   if (!identical(sql_source$source, "preloaded") && nzchar(sql_query_text)) {
     cat(sprintf("[DEEP_QUERY] '%s' - UYARI: onyuklu SQL bos, dosyaya dusuldu.\n", query_name))
   }
-
   if (!nzchar(sql_query_text)) {
     return(finish_result(list(
       query_name = query_name,
@@ -75,7 +67,6 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
       error_msg = "SQL kodu bulunamadı."
     )))
   }
-
   sql_gate <- pk_sql_readonly_guard(sql_query_text, context_label = "DEEP_QUERY")
   if (!isTRUE(sql_gate$allowed)) {
     return(finish_result(list(
@@ -84,7 +75,6 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
       error_msg = "Güvenlik ihlali: sorgu salt-okunur olarak doğrulanamadı."
     )))
   }
-
   sql_exec <- pk_deep_execute_sql(
     conn = conn, sql_text = sql_query_text,
     deadline_at = detail_config$pk_deadline_at,
@@ -92,7 +82,6 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
     query_meta = query$meta,
     cache_key = pk_query_result_cache_key(query, rls_info, sql_query_text, engine = "deep")
   )
-
   if (identical(sql_exec$status, "cancelled")) return(pk_deep_halt_result("cancelled"))
   if (identical(sql_exec$status, "deadline")) return(pk_deep_halt_result("deadline"))
 
@@ -451,7 +440,7 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
 
   selected_queries <- if (pk_v2_secim) NULL else {
     pk_deep_select_multi_queries(user_prompt, query_library, session,
-                                 detail_config, stop_check)
+                                 detail_config, stop_check, chat_history)
   }
 
   if (is.null(selected_queries) || length(selected_queries) == 0) {
@@ -626,7 +615,16 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
   if (is.list(reconciliation$packets) && length(reconciliation$packets) > 0L) {
     query_results <- reconciliation$packets
   }
-  if (!identical(user_prompt, yazilan_soru)) query_results[[1]]$pk_observation$answered_question <- user_prompt
+  for (i in seq_along(query_results)) {
+    if (!isTRUE(query_results[[i]]$success)) next
+    gozlem <- query_results[[i]]$pk_observation
+    if (!identical(user_prompt, yazilan_soru)) gozlem$answered_question <- user_prompt
+    if (exists("pk_select_disclosures", mode = "function")) {
+      gozlem$extra_degradations <- unique(c(gozlem$extra_degradations, pk_select_disclosures(selected_queries[[1]])))
+    }
+    query_results[[i]]$pk_observation <- gozlem
+    break
+  }
   deep_footers <- vapply(query_results,
                          function(result) pk_observe_deep(result$pk_observation),
                          character(1))

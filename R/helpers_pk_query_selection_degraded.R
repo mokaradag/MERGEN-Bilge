@@ -165,8 +165,7 @@ pk_select_degraded_decision <- function(status, index, prompt, library_index,
       # DURUMA ÖZGÜ GİDERİM SİLİNMEZ: aday bulunamadığında da kök neden değişmez. `auth_error` / `timeout` durumunda "sorunuzu farklı kelimelerle yazın" demek YANLIŞ yönlendirmedir; eksik/reddedilmiş API anahtarı ya da zaman aşımı yeniden ifadeyle onarılmaz. Duruma özgü metin KORUNUR, aday yokluğu cümlesi EKLENİR.
       message_tr = paste0(
         .pk_select_degraded_message(status),
-        " Soruya yakın bir analiz de bulunamadı; soruyu başka sözcüklerle ",
-        "yazmayı deneyebilirsiniz."
+        " Soruya yakın bir analiz de bulunamadı."
       ),
       disclosures = "Seçim sözlüksel getirime düşürüldü; eşleşen aday yok."
     ))

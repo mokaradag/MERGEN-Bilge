@@ -15,7 +15,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 
 .msg_env <- new.env(parent = globalenv())
 # Bağımlılık sırası: markdown güvenliği -> dil/kod yardımcıları -> mesaj işleme.
-for (f in c("helpers_markdown_safety.R", "helpers_language.R", "helpers_messaging.R")) {
+for (f in c("helpers_markdown_safety.R", "helpers_language.R", "helpers_pk_answer_compose.R", "helpers_messaging.R")) {
   source(file.path(resolve_repo_root_for_tests(), "R", f), encoding = "UTF-8", local = .msg_env)
 }
 
@@ -247,11 +247,14 @@ test_that("analiz künyesi gövdeden ayrı, kaçışlı bir blokta gösterilir",
   # Veri kaynaklı ad ham HTML üretemez.
   expect_true(grepl("&lt;b&gt;İşler&lt;/b&gt;", html, fixed = TRUE))
 
+  expect_false(grepl("<b>İşler</b>", html, fixed = TRUE))
+
   # Kullanıcı mesajı ve künyesiz cevap olduğu gibi kalır.
   for (tur in c("user", "ai")) {
     ornek <- if (identical(tur, "user")) metin else "Bölüm\n\n---\n\nDevam"
     html <- .sessiz(.msg_env$process_message_content(ornek, tur))$html
     expect_false(grepl("analiz-kaynagi", html, fixed = TRUE), info = tur)
+    expect_match(html, if (tur == "user") "Analiz Kaynağı" else "Devam", fixed = TRUE)
   }
 })
 
@@ -264,4 +267,11 @@ test_that("cevap künye başlığını alıntılarsa yalnızca son blok künye s
   expect_identical(parca$kunye, "**Analiz Kaynağı**\nYeni · 3 kayıt\n")
   expect_null(.msg_env$mb_analiz_kunyesi_ayir("Künye yok"))
   expect_null(.msg_env$mb_analiz_kunyesi_ayir(""))
+})
+
+test_that("kod örneğindeki analiz başlığı künye oluşturmaz", {
+  for (cit in c("~~~", strrep(intToUtf8(96L), 3L))) {
+    ornek <- paste0(cit, "text\nÖrnek\n\n---\n**Analiz Kaynağı**\nSahte\n", cit)
+    expect_null(.msg_env$mb_analiz_kunyesi_ayir(ornek))
+  }
 })

@@ -250,7 +250,7 @@ apply_smart_filters <- function(data, filter_instructions, user_prompt) {
   # gövdesi aşağıda değişmeden korunur; bayrak v1 iken bu dal hiç çalışmaz.
   if (exists("pk_engine_is_v2", mode = "function", inherits = TRUE) &&
       isTRUE(pk_engine_is_v2(motor_meta)) &&
-      exists("pk_apply_smart_filters_v2", mode = "function", inherits = TRUE)) {
+      exists("pk_apply_row_filters_v2", mode = "function", inherits = TRUE)) {
 
     # Yürütücüye TAM sorgu nesnesi verilir; `pk_meta_primary_entity()` birincil
     # varlığı `query$meta` üzerinden okur ve metadata bloğunu kendi çözer.

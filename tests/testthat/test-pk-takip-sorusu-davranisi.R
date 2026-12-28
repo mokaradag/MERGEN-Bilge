@@ -112,7 +112,7 @@ test_that("uzun cevap sınırlanır ama kaynak bölümü ve filtre korunur", {
   )
   son <- baglam$turns[[length(baglam$turns)]]
   expect_identical(son$role, "assistant")
-  expect_lte(nchar(son$content), .PK_SELECT_LAST_ANSWER_CHARS + 50L)
+  expect_lte(nchar(son$content), .takip_cfg()$history_chars)
   expect_match(son$content, "Program \"Uzay\"", fixed = TRUE)
 
   # Son cevap dışındaki turlar kısa bütçede kalır.
@@ -168,6 +168,7 @@ test_that("takip sorusu seçeneklerle sonuçlanırsa tıklama tam soruyu cevapla
   )$secilen
   expect_identical(ret$pk_selection$status, PK_SELECT_STATUS_LOW_CONFIDENCE)
 
+  expect_identical(attr(ret$pk_chips, "sohbet"), pk_select_chat_key(.takip_gecmis(), oturum))
   secenek <- ret$pk_chips[[1]]
   gecmis <- c(.takip_gecmis(), list(
     list(type = "ai", content = ret$refusal_message), list(type = "user", content = secenek$name)
@@ -185,11 +186,10 @@ test_that("kendi puanlarıyla çelişen seçim bir kez onarılır", {
   expect_match(.takip_mesaj(onarilan$cagrilar[[3]]), "Celiski", fixed = TRUE)
   expect_identical(onarilan$secilen$id, "q002")
 
-  # İkinci deneme sonuç vermezse ilk geçerli yanıtla karar verilir; istek
-  # "bozuk yanıt" sayılmaz ve kullanıcı seçenekleri görür.
+  # Çelişen seçim geri yüklenmez.
   for (ikinci in list("bozuk", celiskili)) {
     ret <- .takip_calistir(c(.TAKIP_ADAYLAR, celiskili, ikinci))$secilen
-    expect_identical(ret$pk_selection$status, PK_SELECT_STATUS_LOW_CONFIDENCE)
+    expect_identical(ret$pk_selection$status, PK_SELECT_STATUS_MALFORMED)
     expect_gt(length(ret$pk_chips), 0L)
   }
 })
@@ -203,4 +203,24 @@ test_that("cevabın altında sorunun nasıl anlaşıldığı yazar", {
   expect_false(grepl("Cevaplanan soru", pk_build_provenance_footer(koken), fixed = TRUE))
   koken$answered_question <- .takip_tam_soru
   expect_match(pk_build_provenance_footer(koken), paste0("Cevaplanan soru: ", .takip_tam_soru), fixed = TRUE)
+})
+
+test_that("aynı adlı eski düğme güncel teklifi tüketemez", {
+  ortam <- new.env(parent = environment())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_async_lifecycle.R"),
+         encoding = "UTF-8", local = ortam)
+  oturum <- list(userData = new.env(parent = emptyenv()), sendCustomMessage = function(...) NULL)
+  secim <- list(list(id = "q002", name = "Kaynaklar"))
+  attr(secim, "sohbet") <- "sohbet"
+  for (id in c("eski", "yeni")) {
+    pk_select_remember_offer(oturum, secim, "sohbet", question = paste("Soru", id))
+    expect_true(ortam$mergen_pk_emit_chips(list(session = oturum), secim, id))
+  }
+  mesajlar <- list(list(id = "eski"), list(id = "yeni"))
+  expect_false(pk_teklif_gecerli(oturum, mesajlar, "eski", "Kaynaklar"))
+  expect_false(pk_teklif_gecerli(oturum, mesajlar, "yeni", "Başka"))
+  expect_false(pk_teklif_gecerli(NULL, mesajlar, "yeni", "Kaynaklar"))
+  expect_true(pk_teklif_gecerli(oturum, mesajlar, "yeni", "Kaynaklar"))
+  expect_identical(pk_select_resolve_user_choice(oturum, "1", "sohbet"), "q002")
+  expect_identical(pk_select_offer_requirements(oturum, "sohbet", "offer_question"), "Soru yeni")
 })

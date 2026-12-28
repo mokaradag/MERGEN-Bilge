@@ -69,6 +69,7 @@
     return !!el && el.isConnected === true;
   }
 
+  /** @param {Element|null} el Varsa belgeden ayrılacak düğüm. */
   function detach(el) {
     if (el && el.parentNode) el.parentNode.removeChild(el);
   }
@@ -80,7 +81,8 @@
 
   function payloadMatchesActiveRequest(payload) {
     var payloadRequestId = sanitizeRequestId(payload && payload.requestId);
-    if (!payloadRequestId) return true;
+    if (state === "idle" && closedRequestId) return false;
+    if (!payloadRequestId) return !requestId;
     if (!requestId) return payloadRequestId !== closedRequestId;
     return payloadRequestId === requestId;
   }
@@ -135,7 +137,9 @@
     return row;
   }
 
+  /** @param {number} attempt Bekleme kabuğu için yapılan deneme sayısı. */
   function ensureStatusRow(attempt) {
+    shellTimeoutId = null;
     if (state !== "preparing" || isAttached(statusRow)) return;
     var host = getHost();
     if (!host) {
@@ -183,6 +187,10 @@
     caret.setAttribute("aria-hidden", "true");
     summary.appendChild(caret);
     // Tıklama, açıklık değişmeden önce gelir.
+    summary.onfocus = function () { el.odakli = true; };
+    summary.onblur = function (event) {
+      if (event.relatedTarget) el.odakli = false;
+    };
     summary.addEventListener("click", function () {
       if (block === el) userOpenChoice = !el.open;
     });
@@ -190,6 +198,8 @@
     var body = make("div", "reasoning-archive-body");
     body.appendChild(make("div", "reasoning-archive-text"));
     body.addEventListener("scroll", function () {
+      if (block !== el) return;
+      el.konum = body.scrollTop;
       userScrolledReasoningUp = body.scrollHeight - body.scrollTop - body.clientHeight >= 16;
     });
 
@@ -221,6 +231,8 @@
     var wrapper = document.getElementById("message_wrapper_" + msgId);
     var content = wrapper && wrapper.querySelector(".message-content");
     if (!content) return false;
+    var odak = block && (block.contains(document.activeElement) ||
+      (block.odakli && document.activeElement === document.body));
     detach(block);
     // Akışsız yanıtta arşivi sunucu zaten çizmiştir; ikinci blok eklenmez.
     var existing = wrapper.querySelector(".reasoning-block");
@@ -229,14 +241,23 @@
       cleanup();
       return false;
     }
-    block = buildBlock();
+    block = block || buildBlock();
     content.parentNode.insertBefore(block, content);
     settleBlock(block);
+    if (odak) block.querySelector(".reasoning-summary").focus({ preventScroll: true });
     return true;
   }
 
-  function placeBlock() {
-    if (!hasReasoning() || !(msgId ? placeInBubble() : placeInHost())) return;
+  function placeBlock(attempt) {
+    if (!hasReasoning()) return;
+    if (shellTimeoutId) clearTimeout(shellTimeoutId);
+    shellTimeoutId = null;
+    if (!(msgId ? placeInBubble() : placeInHost())) {
+      if (state !== "idle" && attempt < SHELL_RETRY_LIMIT) {
+        shellTimeoutId = setTimeout(function () { placeBlock(attempt + 1); }, SHELL_RETRY_MS);
+      }
+      return;
+    }
     block.querySelector(".reasoning-archive-text").textContent = reasoningBuffer.trimStart();
     updateLiveLine();
     autoScrollPanel(block);
@@ -248,9 +269,8 @@
   }
 
   function autoScrollPanel(panel) {
-    if (userScrolledReasoningUp) return;
     var body = panel.querySelector(".reasoning-archive-body");
-    if (body) body.scrollTop = body.scrollHeight;
+    if (body) body.scrollTop = userScrolledReasoningUp ? panel.konum : body.scrollHeight;
   }
 
   function autoScrollOuter() {
@@ -269,7 +289,7 @@
     shellTimeoutId = null;
     detach(statusRow);
     // Yanıtsız kalan blok kabukla birlikte kalkar; yanıttaki blok yerinde kalır.
-    if (msgId && isAttached(block)) {
+    if (msgId && isAttached(block) && !block.querySelector(".reasoning-live-line")) {
       var text = block.querySelector(".reasoning-archive-text");
       text.textContent = text.textContent.trim();
     } else if (isAttached(block)) {
@@ -294,9 +314,11 @@
   }
 
   function start(config) {
+    var yeni = sanitizeRequestId(config && config.requestId);
+    if (yeni && (yeni === requestId || yeni === closedRequestId)) return;
     cleanup();
     state = "preparing";
-    requestId = sanitizeRequestId(config && config.requestId);
+    requestId = yeni;
     simulatedMode = !!(config && config.simulated);
     startedAt = Date.now();
     ensureStatusRow(0);
@@ -307,12 +329,16 @@
   function onReasoningDelta(payload) {
     if (!payload || !payloadMatchesActiveRequest(payload)) return;
     var text = (payload.delta != null) ? String(payload.delta) : "";
-    if (!text) return;
+    if (!text || (!reasoningBuffer && !text.trim())) return;
 
     // Gerçek düşünce metni geldi: hazır aşamalar bırakılır.
     simulatedMode = false;
     stopPhases();
     if (!requestId) requestId = sanitizeRequestId(payload.requestId);
+    if (state === "preparing" && shellTimeoutId) {
+      clearTimeout(shellTimeoutId);
+      shellTimeoutId = null;
+    }
     if (state !== "streaming") state = "live";
 
     reasoningBuffer += text;
@@ -321,13 +347,16 @@
       updateLiveLine();
       autoScrollPanel(block);
     } else {
-      placeBlock();
+      if (!shellTimeoutId) placeBlock(0);
     }
     autoScrollOuter();
   }
 
   function onStreamStart(payload) {
     if (!payload || !payload.id || !payloadMatchesActiveRequest(payload)) return;
+    if (msgId) return;
+    if (shellTimeoutId) clearTimeout(shellTimeoutId);
+    shellTimeoutId = null;
     stopTimer();
     stopPhases();
     detach(statusRow);
@@ -336,11 +365,7 @@
     msgId = payload.id;
     state = "streaming";
     // Yanıt başlarken blok kapanır; kullanıcının açtığı blok açık kalır.
-    placeBlock();
-    // Balon henüz çizilmediyse kısa süre sonra bir kez daha denenir.
-    setTimeout(function () {
-      if (msgId === payload.id && !isAttached(block)) placeBlock();
-    }, SHELL_RETRY_MS);
+    placeBlock(0);
   }
 
   function onResetChatState() {

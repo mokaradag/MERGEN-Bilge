@@ -96,6 +96,15 @@ p.dugme.yay('click');
 p.ogeler[0].yay('click');
 assert.equal(duyuru, 2);
 
+p.dugme.yay('keydown', { key: 'Enter', repeat: true });
+assert.equal(p.liste.hidden, true);
+p.dugme.yay('click');
+p.ogeler[0].yay('keydown', { key: 'Tab', shiftKey: true });
+assert.equal(p.liste.hidden, true);
+p.dugme.yay('click');
+p.dugme.yay('keydown', { key: 'Escape' });
+assert.equal(p.liste.hidden, true);
+
 // Dışarı tıklamak kapatır.
 p.dugme.yay('click');
 belge.yay('pointerdown', { target: p.ogeler[0] });

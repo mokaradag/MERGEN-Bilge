@@ -213,7 +213,7 @@ test_that("IQR uc deger notundaki sinirlar yuvayla basilir ve cozulur", {
   expect_identical(setdiff(cozulen, kimlikler), character(0))
 
   # Modelin ELLE yazmak zorunda kalacagi yuvasiz sinir sayisi kalmaz.
-  tarama <- env$pk_fact_literal_scan(sub("^.*Sinirlar:", "", satir), character(0))
+  tarama <- env$pk_fact_literal_scan(sub("^.*Sınırlar:", "", satir), character(0))
   degerler <- vapply(tarama$tokens, function(j) j$raw, character(1))
   sinir_goruntuleri <- vapply(Filter(function(o) o$aggregation %in% c("iqr_lower", "iqr_upper"),
                                      env$pk_packet_all_facts(paket)),

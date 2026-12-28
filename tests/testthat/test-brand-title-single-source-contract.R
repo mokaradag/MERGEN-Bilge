@@ -133,9 +133,9 @@ test_that("iki canli marka yuzeyi paylasilan font-stack tokenini tuketir", {
   )
 })
 
-test_that("Bilge yazısının boya kutusu harf alt uzantısını kapsar", {
-  # Metne kırpılan boya öğenin kutusuyla sınırlıdır; Segoe UI'da "g" harfinin
-  # altı kesiliyordu. Boşluk eklenir, eşit negatif kenar yerleşimi korur.
+test_that("Bilge yaz\u0131s\u0131n\u0131n boya kutusu harf alt uzant\u0131s\u0131n\u0131 kapsar", {
+  # Metne kirpilan boya ogenin kutusuyla sinirlidir; Segoe UI'da "g" harfinin
+  # alti kesiliyordu. Bosluk eklenir, esit negatif kenar yerlesimi korur.
   txt <- .read_brand_title_file("www/css/brand_title.css")
   kural <- strsplit(txt, ".brand-text-secondary {", fixed = TRUE, useBytes = TRUE)[[1]][2]
   kural <- strsplit(kural, "}", fixed = TRUE, useBytes = TRUE)[[1]][1]

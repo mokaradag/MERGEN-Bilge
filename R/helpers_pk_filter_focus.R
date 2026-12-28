@@ -44,7 +44,7 @@ pk_filter_focus <- function(parsed, data) {
   list(
     columns = utils::head(adlar(parsed$focus_columns), .PK_FOCUS_COLUMNS_MAX),
     group = utils::head(adlar(parsed$group_column), 1L),
-    order = utils::head(intersect(
+    order = if (!trimws(as.character(unlist(parsed$focus_columns))[1]) %in% names(data)) character(0) else utils::head(intersect(
       as.character(unlist(parsed$order, use.names = FALSE)), c("desc", "asc")
     ), 1L)
   )
@@ -55,28 +55,29 @@ pk_filter_focus <- function(parsed, data) {
 #' Odak sütunları başa alınır, kaydı tanıtan metin sütunu onların da önündedir;
 #' model yön bildirdiyse satırlar ilk odak sütununa göre sıralanır. Hiçbir satır ya da sütun atılmaz, dosya eki etkilenmez.
 #' @return `data` ve sıralandıysa `sorted_by` ile `order`.
-pk_focus_view <- function(data, focus) {
+pk_focus_view <- function(data, focus, max_rows = nrow(data), max_cols = ncol(data)) {
   bildirilen <- if (is.list(focus)) as.character(focus$columns) else character(0)
   one <- match(intersect(bildirilen, names(data)), names(data))
   if (!is.data.frame(data) || !length(one)) return(list(data = data))
   metin <- which(vapply(data, function(x) is.character(x) || is.factor(x), logical(1)))
   tanitici <- utils::head(c(intersect(one, metin), metin), 1L)
-  gorunum <- list(data = data[, unique(c(tanitici, one, seq_along(data))), drop = FALSE])
-  if (!length(focus$order)) return(gorunum)
-
-  anahtar <- data[[one[1]]]
-  if (is.numeric(anahtar) || inherits(anahtar, "integer64")) {
-    anahtar <- as.numeric(anahtar)
-  } else {
-    anahtar <- if (exists(".pk_as_date_safe", mode = "function", inherits = TRUE)) {
-      .pk_as_date_safe(anahtar)
+  sutunlar <- utils::head(unique(c(tanitici, one, seq_along(data))), max_cols)
+  gorunum <- list(rows = nrow(data), cols = ncol(data))
+  sira <- seq_len(nrow(data))
+  if (length(focus$order) && identical(bildirilen[1], names(data)[one[1]])) {
+    anahtar <- data[[one[1]]]
+    if (is.factor(anahtar)) anahtar <- as.character(anahtar)
+    if (is.character(anahtar) && exists(".pk_as_date_safe", mode = "function")) {
+      tarih <- .pk_as_date_safe(anahtar)
+      if (!is.null(tarih) && all(is.na(anahtar) | !is.na(tarih))) anahtar <- tarih
+    }
+    if (is.numeric(anahtar) && !inherits(anahtar, "integer64")) anahtar[!is.finite(anahtar)] <- NA
+    if (!all(is.na(anahtar)) && (!is.list(anahtar) || inherits(anahtar, "POSIXt"))) {
+      sira <- order(xtfrm(anahtar), decreasing = identical(focus$order, "desc"), na.last = TRUE)
+      gorunum$sorted_by <- names(data)[one[1]]
+      gorunum$order <- focus$order
     }
   }
-  if (is.null(anahtar) || all(is.na(anahtar))) return(gorunum)
-
-  sira <- order(anahtar, decreasing = identical(focus$order, "desc"), na.last = TRUE)
-  gorunum$data <- gorunum$data[sira, , drop = FALSE]
-  gorunum$sorted_by <- names(data)[one[1]]
-  gorunum$order <- focus$order
+  gorunum$data <- data[utils::head(sira, max_rows), sutunlar, drop = FALSE]
   gorunum
 }

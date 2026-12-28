@@ -335,10 +335,11 @@ pk_export_build <- function(data, packet = list(), context = list(),
 
       yazim <- sinirli_asama(function() {
         tryCatch({
+          yazilacak <- lapply(sayfalar, .pk_excel_metin)
           if (bicimli) {
-            .pk_export_write_formatted(yol, sayfalar, meta, hazir$percent_columns)
+            .pk_export_write_formatted(yol, yazilacak, meta, hazir$percent_columns)
           } else {
-            writexl::write_xlsx(lapply(sayfalar, function(s) {
+            writexl::write_xlsx(lapply(yazilacak, function(s) {
               attr(s, "pk_source_columns") <- NULL
               s
             }), path = yol)
@@ -536,6 +537,7 @@ pk_export_verify_file <- function(path, plan, sheets) {
     denetlenecek <- c(vapply(plan$parts, function(p) p$sheet, character(1)),
                       PK_EXPORT_SUMMARY_SHEET, PK_EXPORT_INFO_SHEET)
 
+    if (length(mevcut) != length(denetlenecek)) return(list(ok = FALSE, reason = "Sayfa sayısı farklı."))
     for (sayfa in denetlenecek) {
       if (!(sayfa %in% mevcut)) {
         return(list(ok = FALSE, reason = sprintf("Sayfa eksik: %s", sayfa)))
@@ -546,6 +548,18 @@ pk_export_verify_file <- function(path, plan, sheets) {
         return(list(ok = FALSE, reason = sprintf("Beklenen sayfa yok: %s", sayfa)))
       }
       attr(beklenen, "pk_source_columns") <- NULL
+      # Yazıcının bildirdiği son hücreyi sabit boyutlu başlıktan denetle.
+      yol <- sprintf("xl/worksheets/sheet%d.xml", match(sayfa, mevcut))
+      bag <- unz(path, yol, open = "rb")
+      xml <- tryCatch(rawToChar(readBin(bag, "raw", 4096L)), finally = close(bag))
+      boyut <- regexec('<dimension ref="(?:[A-Z]+[0-9]+:)?([A-Z]+)([0-9]+)"', xml, perl = TRUE, useBytes = TRUE)
+      son <- regmatches(xml, boyut)[[1]]
+      if (length(son) != 3L) return(list(ok = FALSE, reason = "Sayfa boyutu okunamadı."))
+      sutun <- 0
+      for (kod in utf8ToInt(son[2])) sutun <- 26 * sutun + kod - 64
+      if (sutun > ncol(beklenen) || as.numeric(son[3]) > nrow(beklenen) + 1L) {
+        return(list(ok = FALSE, reason = sprintf("%s sayfasında beklenmeyen hücre var.", sayfa)))
+      }
 
       # OKUYUCU VARSAYILANLARI SAĞLAM DOSYAYI REDDETTİRİYORDU: hücre kenarındaki
       # boşluk kırpılıyor, sütun türü yalnızca ilk 1000 satırdan tahmin ediliyor

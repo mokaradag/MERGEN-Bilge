@@ -160,6 +160,7 @@
     }
 
     const lines = source.split('\n');
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
     const htmlParts = [];
     let listOpen = false;
 

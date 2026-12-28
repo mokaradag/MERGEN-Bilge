@@ -128,7 +128,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
         "Analiz ayarlarında bir sorun olduğu için bu soruyu yanıtlayamadım. ",
         "Lütfen sistem yöneticinize bildirin."
       ),
-      disclosures = as.character(cfg$errors %||% character(0)),
+      disclosures = pk_select_operator_note(cfg$errors %||% character(0)),
       lexical = lexical
     ))
   }
@@ -153,7 +153,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
         "daha ayrıntı eklerseniz yeniden deneyebilirim."
       ),
       chips = pk_select_chips(candidates_ids, library_index),
-      disclosures = if (is.na(hata %||% NA_character_)) character(0) else as.character(hata),
+      disclosures = if (is.na(hata %||% NA_character_)) character(0) else pk_select_operator_note(hata),
       lexical = lexical
     ))
   }
@@ -171,55 +171,13 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
         "Seçilen analizin ayarlarında bir sorun olduğu için onu çalıştırmadım. ",
         "Lütfen sistem yöneticinize bildirin."
       ),
-      disclosures = as.character(cfg$errors %||% character(0)),
+      disclosures = pk_select_operator_note(cfg$errors %||% character(0)),
       lexical = lexical
     ))
   }
 
-  # ETKİN İZİNLİ LİSTE: aşağıdaki temizlik kararı kayıt defterinin GERÇEKTEN
-  # yüklü olup olmadığına bakar; `NULL` parametre doğrulayıcının içinde çözülür.
-  izinli <- capability_ids
-  if (is.null(izinli)) izinli <- pk_select_capability_ids(NULL)
-
   dogrulama <- pk_select_validate_requirements(secilen, pass_b$requirements, capability_ids)
-
-  # UYDURULMUŞ KİMLİK SORGU HAKKINDA KANIT DEĞİLDİR: kayıt defterinde hiç
-  # bulunmayan bir kimlik (üretimde `dimension.project`) model sözleşme
-  # ihlalidir, sorgunun yeterliliği hakkında bir şey söylemez. Onarım denemesi
-  # `pk_select_run_pass_b()` içinde zaten harcanmıştır; doğrulanamayan kimlikler
-  # düşürülür ve KALAN iddialar normal kapıdan geçer.
-  dusurulen_yetenekler <- character(0)
-  if (identical(dogrulama$status, "unknown_capability") &&
-      exists("pk_select_drop_unknown_requirements", mode = "function", inherits = TRUE)) {
-    temizlenmis <- pk_select_drop_unknown_requirements(
-      pass_b$requirements, dogrulama$unknown
-    )
-    # KAYIT DEFTERİ YÜKLÜ DEĞİLSE TEMİZLİK HİÇ UYGULANMAZ: izinli liste boşken
-    # TÜM kimlikler bilinmeyen görünür ve düşürme, iddiayı (varlık kalsa bile)
-    # kanıtsız bir `auto`ya çevirirdi. Kayıt defteri YÜKLÜYKEN geriye en az bir
-    # doğrulanabilir iddia kalması yeterlidir. Kısmi dağıtımda kapalı
-    # başarısızlık KORUNUR.
-    if (length(izinli) > 0L && !is.null(temizlenmis) &&
-        !pk_select_requirements_empty(temizlenmis)) {
-      yeniden <- pk_select_validate_requirements(secilen, temizlenmis, capability_ids)
-      if (!identical(yeniden$status, "unknown_capability")) {
-        dusurulen_yetenekler <- as.character(dogrulama$unknown %||% character(0))
-        # SAKLANAN NESNE DE TEMİZLENİR: Derin Düşünme ve rakip filtresi bu
-        # nesneyi yeniden doğrular; uydurulmuş kimlik kalırsa geçerli
-        # alternatiflerin TAMAMI `unknown_capability` ile elenirdi.
-        pass_b$requirements <- temizlenmis
-        yeniden$unknown <- dogrulama$unknown
-        yeniden$errors <- c(
-          sprintf(paste0("Doğrulanamayan (kayıt defterinde bulunmayan) yetenek ",
-                         "kimlikleri yok sayıldı: %s"),
-                  paste(dusurulen_yetenekler, collapse = ", ")),
-          yeniden$errors %||% character(0)
-        )
-        dogrulama <- yeniden
-      }
-    }
-  }
-
+  # Bilinmeyen bir iddiayı silmek, kalan iddialarla yanlış bir onay üretebilir.
   cipler <- pk_select_ranked_chips(pass_b, candidates_ids, library_index)
 
   ortak <- list(
@@ -236,23 +194,11 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
 
   # Doğrulanamayan iddia, kapı GEÇİLSE bile yanıtın kaynak bölümünde bildirilir.
   kapasite_uyarisi <- character(0)
-  if (length(dusurulen_yetenekler)) {
-    kapasite_uyarisi <- c(kapasite_uyarisi, pk_select_unverified_note(sprintf(
-      paste0("Sorgu seçimi tanımlı olmayan yetenek kimliği bildirdi ve bu iddia ",
-             "yok sayıldı: %s."),
-      paste(dusurulen_yetenekler, collapse = ", ")
-    )))
-  }
   if (identical(dogrulama$status, "capability_missing")) {
-    # Hiç yetenek beyanı olmayan sorguda eksik olan metadata'dır, analiz değil:
-    # not her cevabın altında aynen yinelenirdi; ayrıntı yalnızca günlüğe gider.
-    notla <- if (length(.pk_select_query_capabilities(secilen))) {
-      pk_select_unverified_note
-    } else pk_select_operator_note
-    kapasite_uyarisi <- c(kapasite_uyarisi, notla(sprintf(
+    kapasite_uyarisi <- pk_select_unverified_note(sprintf(
       "Seçilen analiz şu anlamsal iddiayı metadata'sında beyan etmiyor: %s.",
       paste(as.character(dogrulama$missing %||% character(0)), collapse = ", ")
-    )))
+    ), dogrulama$missing, pass_b$requirements)
   }
 
   # DIŞLANAN SORGU ÇİPLERDEN ANLAMSAL KAPIDAN ÖNCE ÇIKARILIR (PR #719 incelemesi, P2): filtreleme eskiden yalnızca aşağıdaki `not_for` dalındaydı, ama `.pk_select_semantic_gate()` ONDAN ÖNCE çalışır ve her erken dönüşünde `cipler` listesini OLDUĞU GİBİ yayımlar. `missing_info` dönüşünde saklanan gereksinimler onayı geçebildiği için kullanıcı, metadata'nın UYGUN DEĞİL işaretlediği sorguyu çipe basarak çalıştırabiliyordu; `pk_select_confirmed_decision()` `not_for` denetimini YENİDEN yapmaz.
@@ -439,7 +385,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
         "Bu soruyu hangi analizin karşılayacağını doğrulayamadım. Soruyu farklı ",
         "biçimde yazarsanız yeniden deneyebilirim."
       ),
-      dogrulama$errors
+      pk_select_operator_note(dogrulama$errors)
     ))
   }
 

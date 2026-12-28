@@ -175,4 +175,18 @@ dusun('r10', 'Metin'); tikla(bloklar()[0]);
 balonEkle('m10'); yanitla('r10', 'm10');
 assert.equal(bloklar()[0].open, true);
 
+// Geciken kabuk ve balon aynı istekle ilişkilendirilir.
+kur(); basla('ilk', true); dusun('ilk', ' \n'); kabukEkle(); ilerlet(1900);
+assert.equal(durum(), 'Bağlam toplanıyor');
+api.onResetChatState(); api.onResetChatState(); kur();
+basla('ikinci', false); dusun('ikinci', 'Gerekçe'); basla('ikinci', false);
+kabukEkle(); ilerlet(120);
+assert.equal(metin(bloklar()[0]), 'Gerekçe');
+yanitla('ikinci', 'yanit'); ilerlet(120);
+balon = balonEkle('yanit'); ilerlet(100);
+assert.equal(metin(balon.querySelector('.reasoning-block')), 'Gerekçe');
+assert.ok(!balon.querySelector('.message-content').textContent.includes('Gerekçe'));
+api.onResetChatState(); basla('ucuncu', false); api.onResetChatState();
+dusun('ikinci', 'geç kalan'); assert.equal(api.getState(), 'idle');
+
 console.log('dusunce_akisi_davranisi: OK');

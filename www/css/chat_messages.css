@@ -471,8 +471,7 @@ body.persona-gorseli-kapali .oo-mesaj-avatar-yz .oo-mesaj-avatar-img { display: 
 
 /* Akış sırasında boş satır: biten yanıttaki paragraf aralığıyla aynı */
 .streaming-paragraph-gap { height: 12px; }
-.streaming-paragraph-gap + .streaming-paragraph-gap,
-.streaming-paragraph-gap:last-child { display: none; }
+.streaming-paragraph-gap + .streaming-paragraph-gap { display: none; }
 
 .streaming-content h1,
 .streaming-content h2,
@@ -613,7 +612,7 @@ body.persona-gorseli-kapali .oo-mesaj-avatar-yz .oo-mesaj-avatar-img { display: 
 
 /* Netleştirme seçenekleri: mesajdaki numaralı listenin tıklanabilir hâli. İnce
    çizgili sade satırlar; aynı seçenekler iki kez görünmez. */
-.secenekleri-var .message-content > ol { display: none; }
+.secenekleri-var .message-content > ol:last-of-type { display: none; }
 
 .followup-suggestions-box.secenek-listesi {
   padding: 0;

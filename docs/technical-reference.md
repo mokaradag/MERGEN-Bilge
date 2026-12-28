@@ -1622,8 +1622,8 @@ Thinking yeteneği açık olan modellerde premium bir akıl yürütme katmanı d
 
 ### Bekleme Satırı ve Düşünce Akışı
 - `premium_reasoning.js` durum makinesi: `idle → preparing → live → streaming → idle`
-- Bekleme kabuğu (`mergen_thinking_shell_ui`) yanıtın başlığını taşır; durum satırı yazar adının yanında görünür ve yanıt gelince hiçbir şey kaymaz
-- Düşünce metni gelmeyen isteklerde satır 1,8 sn aralıklarla ilerler: *Soru çözümleniyor → Bağlam toplanıyor → Yanıt planlanıyor → Yanıt hazırlanıyor*
+- Bekleme kabuğu (`mergen_thinking_shell_ui`) yanıtın başlığını taşır; durum satırı başlığın altında görünür
+- Benzetim açıkken (simulated = TRUE) görünür düşünce metni gelene kadar satır 1,8 sn aralıklarla ilerler: *Soru çözümleniyor → Bağlam toplanıyor → Yanıt planlanıyor → Yanıt hazırlanıyor*
 - Gerçek düşünce metni geldiğinde (istek `simulated` başlamış olsa bile) başlığın altında açılır "Düşünüyor" bloğu görünür
 - Yanıt başlayınca aynı blok "Düşünce Akışı" adıyla kapanır ve yanıtın üstünde kalır; kullanıcının açtığı blok açık kalır
 - Geçmişten açılan yanıtta sunucu (`build_reasoning_details_block`) aynı işaretlemeyi aynı yere çizer

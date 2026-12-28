@@ -44,7 +44,13 @@ test_that("düşünce akışı istemci davranışı gerçek JavaScript ile korun
 
 test_that("saklanan düşünce metni yanıt gövdesinin üstünde, kapalı ve kaçışlı çizilir", {
   env <- .dusunce_env()
-  html <- .dusunce_yanit(env, reasoning_content = "\n<b>adım</b> & sonuç\n")
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_chat_message_formatting.R"),
+         encoding = "UTF-8", local = env)
+  env$render_safe_markdown_html <- function(content_text, ...) htmltools::htmlEscape(content_text)
+  kayit <- env$db_message_format_row(list(MessageID = 1L, MessageType = "ai",
+    MessageContent = "Yanıt", MessageTimestamp = Sys.time(), ReasoningContent = "\n<b>adım</b> & sonuç\n"))
+  expect_identical(kayit$content, "Yanıt")
+  html <- .dusunce_yanit(env, reasoning_content = kayit$reasoning_content)
 
   expect_lt(.dusunce_konum(html, "message-header"), .dusunce_konum(html, "<details class=\"reasoning-block\">"))
   expect_lt(.dusunce_konum(html, "</details>"), .dusunce_konum(html, "class=\"message-content\""))

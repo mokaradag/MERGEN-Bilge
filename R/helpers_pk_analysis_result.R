@@ -136,6 +136,7 @@
          pk_halt_status = as.character(status %||% halt_durumu() %||% "cancelled")[1])
   }
   meta <- .pk_result_meta(query)
+  teslim <- query$pk_original_question %||% user_prompt
   etkin_filtreler <- .pk_result_effective_filters(policy, filter_criteria)
 
   # `filtered_rows` FİLTRE SONRASI POPÜLASYONDUR, ÇIKTI SATIRI DEĞİL (PR #719
@@ -163,6 +164,7 @@
 
   paketi_kur <- function() {
     pk_packet_build(filtered_data, query, list(
+      limitations = policy$aggregation_error,
       focus = policy$focus %||% list(), aggregation = policy$aggregation,
       authorized_rows = nrow(secure_data),
       filtered_rows = pk_filtreli_satir,
@@ -251,18 +253,13 @@
                            query_meta = meta)
 
   tum_olgular <- pk_packet_all_facts(paket)
-  # EK SUNULMUYORSA ÖZET METNİ EK VAAT ETMEZ. `karar` bu noktadan SONRA
-  # hesaplandığı için mod burada yeniden çözülür; `inline_table` kipinde
-  # `pk_compose_block()` hiçbir artefakt üretmez.
-  ek_var <- !identical(
-    pk_compose_decide(nrow(filtered_data), ncol(filtered_data), user_prompt, meta)$mode,
-    "inline_table"
-  )
-  yedek_metin <- pk_compose_facts_summary(paket$facts, attachment_available = ek_var)
+  paket$warnings <- c(policy$aggregation_error,
+    if (exists("pk_select_disclosures", mode = "function")) pk_select_disclosures(query))
+  # Çalışma kümesinden yalnızca istenen sonucu sun.
+  if (is.data.frame(policy$summary) && !pk_compose_wants_export(teslim)) {
+    filtered_data <- policy$summary
+  }
 
-  # Düşürme merdiveni ZORUNLU bölümler yüzünden bütçeyi aşabilir. Bu durumda
-  # paketi olduğu gibi göndermek, uç noktanın bağlam sınırını aşıp analizin
-  # TAMAMINI düşürebilirdi; deterministik özete inilir.
   if (isTRUE(yazi$over_budget)) {
     # ISTEME GIDEN OZET YUVA TASIR. Kullaniciya gosterilen deterministik yedek
     # yalnizca etiket + bicimlenmis deger basar; ayni metni pakete koymak modele
@@ -292,7 +289,7 @@
     }
   }
 
-  karar <- pk_compose_decide(nrow(filtered_data), ncol(filtered_data), user_prompt, meta)
+  karar <- pk_compose_decide(nrow(filtered_data), ncol(filtered_data), teslim, meta)
 
   # SON TARİH de bu kapılarda gözlenir. `durduruldu()` yalnızca kullanıcı
   # Stop'unu okur; paket kurulduktan sonra süresi dolan bir istek aksi hâlde
@@ -313,7 +310,9 @@
           # boş olabilir veya kullanıcı tarafından değiştirilebilir.
           username = as.character(username %||%
             tryCatch(session$userData$user_config$name, error = function(e) NULL) %||% "?")[1],
-          filters = etkin_filtreler,
+          filters = etkin_filtreler, rls_scope = "Kullanıcı yetkisi uygulandı",
+          resolved_values = unlist(lapply(policy$entity_decisions, function(x) if (identical(x$decision, "auto")) x$values)),
+          note = policy$aggregation_error,
           # Dışa aktarımın `Bilgi` sayfasındaki "Filtre sonrası kayıt" alanı AYNI
           # popülasyon sayısıdır (yukarı bak).
           authorized_rows = nrow(secure_data), filtered_rows = pk_filtreli_satir
@@ -324,7 +323,7 @@
         stop_check = stop_check
       ),
       error = function(e) {
-        cat(sprintf("[PK_ANALIZ] Disa aktarim hatasi: %s\n", conditionMessage(e)))
+        cat("[PK_ANALIZ] Disa aktarim hatasi\n")
         list(status = "failed", files = list(),
              message = "Dışa aktarım sırasında beklenmeyen bir hata oluştu.")
       }
@@ -353,6 +352,7 @@
 
   blok <- paste0(pk_compose_block(karar, filtered_data, artefakt, meta, meta,
                                   focus = policy$focus),
+                 if (length(policy$aggregation_error)) paste0("\n\n", policy$aggregation_error),
                  pk_compose_reference_links(query))
 
   list(
@@ -372,23 +372,8 @@
     pk_facts = tum_olgular,
     pk_answer_block = blok,
     pk_attachment = artefakt,
-    # YEDEK METİN GERÇEKTEN SUNULAN EKE GÖRE ÜRETİLİR.
-    #
-    # `ek_var` yalnızca KOMPOZİSYON kipinden tahmin ediliyordu; `pk_export_build()`
-    # daha SONRA çalışır ve `refused` / `failed` / `empty` dönebilir (parça
-    # tavanını aşan geniş sonuç). O durumlarda yedek metin hâlâ "kalan değerler
-    # ek dosyanın Özet sayfasında" diyordu; köken doğrulaması model düzyazısını
-    # reddettiğinde kullanıcı VAR OLMAYAN bir eke yönlendiriliyordu.
-    # SUNULAN EK ÖLÇÜTÜ `pk_compose_block()` İLE AYNIDIR: `csv_fallback` de
-    # kullanıcıya indirilebilir dosya sunar (bkz. `pk_attachment_is_served()`).
-    pk_fallback_text = local({
-      ek_sunuldu <- pk_attachment_is_served(artefakt)
-      if (identical(ek_var, ek_sunuldu)) {
-        yedek_metin
-      } else {
-        pk_compose_facts_summary(paket$facts, attachment_available = ek_sunuldu)
-      }
-    }),
+    pk_fallback_text = pk_compose_facts_summary(paket$facts,
+      attachment_available = pk_attachment_is_served(artefakt), packet = paket),
     pk_packet_chars = yazi$chars
   )
 }
