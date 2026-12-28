@@ -320,7 +320,7 @@ source_manifest_sections <- list(
     "R/helpers_pk_packet_highlights.R",  # soruya odaklı sütun seçimi, öne çıkan kayıtlar, çıkarılmış kırılım
     "R/helpers_pk_packet_render.R", "R/helpers_pk_numeric_provenance.R",  # paket metni -> kip/uygulama katmanı (çözümleyici + tarayıcı üzerine kurulur)
     "R/helpers_pk_export_plan.R",
-    "R/helpers_pk_export_csv.R",
+    "R/helpers_pk_export_csv.R", "R/helpers_pk_export_workbook.R",  # yazım tabanı -> çalışma kitabı biçimi
     "R/helpers_pk_export_xlsx.R",
     "R/helpers_pk_export_serve.R",
     "R/helpers_pk_answer_compose.R", "R/helpers_pk_answer_facts_summary.R",  # kompozisyon -> deterministik olgu özetleri (kullanıcıya görünen + isteme giden yuvalı)

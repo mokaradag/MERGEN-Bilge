@@ -223,6 +223,20 @@ pk_export_csv_neutralize <- function(df) {
   invisible(path)
 }
 
+# Dosyaya `digits` anlamlı basamakla yazılan sayı geri okunduğunda aynı mı?
+#
+# Basamaklı METNE çevirip karşılaştırmak sağlam dosyayı reddettiriyordu: son bit
+# farkı metnin yuvarlama sınırına denk gelince iki metin ayrışır, hesaplanmış oran
+# sütunlarında bu olağandır. Kesirli sayıda yalnızca o basamağın yuvarlama payı
+# kabul edilir; dosyanın birebir taşıyabildiği tam sayı BİREBİR aynı olmalıdır.
+.pk_export_numbers_match <- function(expected, actual, digits) {
+  if (length(expected) != length(actual) || anyNA(expected) != anyNA(actual)) return(FALSE)
+  pay <- abs(expected) * (0.5 * 10^(1L - digits) + 2 * .Machine$double.eps)
+  tam <- expected == trunc(expected) & abs(expected) <= min(10^digits, 2^53)
+  pay[tam] <- 0
+  all(abs(expected - actual) <= pay, na.rm = TRUE)
+}
+
 # CSV yuvarlak yolculuğunda NA ile "" ayırt EDİLEMEZ (`na = ""` yazılır). Bu
 # yüzden beklenen çerçeve de aynı sözleşmeye indirgenerek karşılaştırılır.
 .pk_csv_expected_chr <- function(x) {
@@ -299,22 +313,9 @@ pk_export_csv_verify <- function(path, expected) {
             any(sonsuz_bek & (sign(bek_sayi) != sign(ger_sayi)))) {
           return(sprintf("'%s' sutununda sonsuz deger deseni degismis.", sutun_adlari[i]))
         }
-        # KANONİK GÖSTERİM KARŞILAŞTIRILIR, BÜYÜKLÜĞE ÖLÇEKLİ TOLERANS DEĞİL.
-        #
-        # Eski eşik `max(1e-9, |beklenen| * 1e-12)` idi: `1e12` civarında BİR
-        # birimlik, `1e15` civarında BİN birimlik değişim "doğrulandı" sayılır;
-        # oysa bu geri okuma tam da sadakati KANITLAMAK için yapılıyor ve
-        # maddi olarak değişmiş bir kimlik/adet/tutar sessizce onaylanırdı.
-        # `utils::write.csv()` ondalık metin yazar (15 anlamlı basamak);
-        # aynı gösterime indirgenen iki değer CSV'de AYIRT EDİLEMEZ, farklı
-        # gösterime düşen her fark ise GERÇEK bir sapmadır.
-        kanonik <- function(x) {
-          x[x == 0] <- 0  # `-0` ile `0` CSV'de aynı yazılır.
-          sprintf("%.15g", x)
-        }
+        # `utils::write.csv()` sayıyı 15 anlamlı basamakla yazar.
         sonlu <- !bos & !sonsuz_bek
-        if (any(sonlu) &&
-            !identical(kanonik(bek_sayi[sonlu]), kanonik(ger_sayi[sonlu]))) {
+        if (!.pk_export_numbers_match(bek_sayi[sonlu], ger_sayi[sonlu], 15L)) {
           return(sprintf("'%s' sutununda sayisal deger degismis.", sutun_adlari[i]))
         }
         next
@@ -550,7 +551,8 @@ pk_export_csv_bundle <- function(dir, base_name, plan, body,
 
     uretilenler <- c(uretilenler, sonuc$path)
     dosyalar[[length(dosyalar) + 1L]] <- list(
-      path = sonuc$path, name = ad, rows = parca$rows, cols = ncol(alt), format = "csv"
+      path = sonuc$path, name = ad, rows = parca$rows, cols = ncol(alt), format = "csv",
+      part = if (length(plan$parts) > 1L) sprintf("bölüm %d", as.integer(parca$index))
     )
   }
 
@@ -573,7 +575,8 @@ pk_export_csv_bundle <- function(dir, base_name, plan, body,
 
     uretilenler <- c(uretilenler, sonuc$path)
     dosyalar[[length(dosyalar) + 1L]] <- list(
-      path = sonuc$path, name = ad, rows = nrow(df), cols = ncol(df), format = "csv"
+      path = sonuc$path, name = ad, rows = nrow(df), cols = ncol(df), format = "csv",
+      part = if (identical(etiket, "Ozet")) PK_EXPORT_SUMMARY_SHEET else PK_EXPORT_INFO_SHEET
     )
   }
 

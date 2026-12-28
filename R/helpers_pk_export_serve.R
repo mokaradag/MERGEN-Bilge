@@ -70,7 +70,7 @@ pk_export_serve <- function(session, artifact) {
     url <- tryCatch(
       session$registerDataObj(
         name = kayit_adi,
-        data = list(path = yol, ctype = tur, fname = dosya$name),
+        data = list(path = yol, ctype = tur, ek = .pk_export_disposition(dosya$name, dosya$title)),
         filterFunc = function(data, req) {
           if (!file.exists(data$path)) {
             return(shiny::httpResponse(
@@ -94,7 +94,7 @@ pk_export_serve <- function(session, artifact) {
             status = 200L, content_type = data$ctype,
             content = list(file = data$path, owned = FALSE),
             headers = list(
-              "Content-Disposition" = sprintf("attachment; filename=\"%s\"", data$fname)
+              "Content-Disposition" = data$ek
             )
           )
         }

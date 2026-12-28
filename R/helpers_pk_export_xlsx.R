@@ -2,15 +2,14 @@
 # Dosya Yolu: R/helpers_pk_export_xlsx.R
 # Açıklama: Proje ve Kaynak Analizi dışa aktarımının G/Ç katmanı (§5.9).
 #
-#           Taban çizgi `writexl`tir: yerel tipler korunur, çok sayfa desteklenir
-#           ve `renv.lock` VM'de üretildiği için bulut oturumunda YENİ PAKET
-#           EKLENMEZ. Biçimleme iyileştirmeleri (sayı biçimi, yüzde stili,
-#           donmuş bölme, otomatik filtre, sütun genişliği) yalnızca
-#           `requireNamespace("openxlsx")` doğruysa devreye girer.
+#           Yazıcı `writexl`tir: yerel tipler korunur, çok sayfa desteklenir. 2.x
+#           sürümünde sayfalar biçimlenir (kurumsal başlık bandı, donmuş ilk satır,
+#           süzgeç, sütun genişliği, sayı/tarih/yüzde biçimi); eski sürümde dosya
+#           düz yazılır.
 #
 #           Doğrulama ZORUNLUDUR: yazılan her parça `readxl` ile geri okunur;
 #           BAŞLIKLAR, sütun tipleri ve hücre değerleri SIRA KORUNARAK
-#           karşılaştırılır. `Ozet` ve `Bilgi` sayfaları da yalnızca adlarıyla
+#           karşılaştırılır. `Özet` ve `Bilgi` sayfaları da yalnızca adlarıyla
 #           değil İÇERİKLERİYLE doğrulanır. Meşru MÜKERRER SATIRLAR korunur;
 #           doğrulamayı geçirmek için asla tekilleştirme yapılmaz. Doğrulama
 #           başarısızsa dosya SUNULMAZ; UTF-8 BOM'lu CSV yedeğine düşülür ve
@@ -54,10 +53,6 @@
     }
   }
   df
-}
-
-.pk_export_openxlsx_available <- function() {
-  isTRUE(requireNamespace("openxlsx", quietly = TRUE))
 }
 
 .pk_export_cell_ceiling <- function(query_meta = NULL) {
@@ -126,75 +121,6 @@
   }
 
   headers
-}
-
-# openxlsx yolunda sayı biçimleri metadata'dan gelir (§5.9 madde 2).
-#
-# `percent = TRUE` YALNIZCA `pk_export_prepare_percent()` ölçeği BEYAN EDİLMİŞ
-# bulup değeri kesre çevirdiğinde verilir. Beyansız bir "%" sütununa `0.0%`
-# uygulamak 61,3'ü %6130,0 yapardı — bu PR'ın önlediğini iddia ettiği hatanın
-# ta kendisi. Ondalık basamak da metadata'dan gelir; sabit 1/2/6 basamak
-# beyan edilen kesinliği görünüşte yuvarlar.
-.pk_export_number_format <- function(cmeta, percent = FALSE) {
-  if (!is.list(cmeta)) return(NULL)
-
-  birim <- as.character(cmeta$unit %||% "")[1]
-  if (is.na(birim)) birim <- ""
-  ondalik <- suppressWarnings(as.integer(cmeta$decimals %||% NA_integer_))
-  if (!is.na(ondalik)) ondalik <- max(0L, min(ondalik, 9L))
-
-  kesirli <- function(basamak, onek) {
-    if (basamak > 0L) paste0(onek, ".", strrep("0", basamak)) else onek
-  }
-
-  if (isTRUE(percent)) {
-    basamak <- if (is.na(ondalik)) 1L else ondalik
-    return(paste0(kesirli(basamak, "0"), "%"))
-  }
-  if (identical(birim, "TL") || identical(birim, "TRY")) {
-    return(kesirli(if (is.na(ondalik)) 2L else ondalik, "#,##0"))
-  }
-  if (is.na(ondalik)) return(NULL)
-
-  kesirli(ondalik, "#,##0")
-}
-
-.pk_export_write_openxlsx <- function(path, sheets, meta, percent_columns = character(0)) {
-  wb <- openxlsx::createWorkbook()
-  sutun_meta <- if (is.list(meta) && is.list(meta$column_meta)) meta$column_meta else list()
-  yuzdeler <- as.character(percent_columns %||% character(0))
-
-  for (ad in names(sheets)) {
-    df <- sheets[[ad]]
-    openxlsx::addWorksheet(wb, ad)
-    openxlsx::writeData(wb, ad, df, headerStyle = openxlsx::createStyle(textDecoration = "bold"))
-    openxlsx::freezePane(wb, ad, firstRow = TRUE)
-    if (ncol(df) > 0L && nrow(df) > 0L) {
-      openxlsx::setColWidths(wb, ad, cols = seq_len(ncol(df)), widths = "auto")
-    }
-
-    # `Ozet`/`Bilgi` sayfaları kaynak sütun metadatası TAŞIMAZ; öznitelik NULL
-    # olduğunda `attr(df, ...)[i]` uzunluk-0 döner ve `if (is.na(...))` HATA
-    # fırlatırdı. Bu hata dıştaki tryCatch'e düşüp openxlsx kurulu HER kurulumu
-    # sessizce CSV yedeğine indiriyordu.
-    kaynaklar <- attr(df, "pk_source_columns")
-    if (!is.character(kaynaklar) || length(kaynaklar) != ncol(df)) next
-    if (!nrow(df)) next
-
-    for (i in seq_len(ncol(df))) {
-      kaynak <- kaynaklar[i]
-      if (is.na(kaynak) || !nzchar(kaynak)) next
-      bicim <- .pk_export_number_format(sutun_meta[[kaynak]], percent = kaynak %in% yuzdeler)
-      if (is.null(bicim)) next
-      openxlsx::addStyle(
-        wb, ad, openxlsx::createStyle(numFmt = bicim),
-        rows = seq_len(nrow(df)) + 1L, cols = i, gridExpand = TRUE, stack = TRUE
-      )
-    }
-  }
-
-  openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
-  invisible(path)
 }
 
 # CSV yedeği için gövdeyi YENİDEN hazırlar. `formatted = TRUE` yolunda yüzde
@@ -364,7 +290,7 @@ pk_export_build <- function(data, packet = list(), context = list(),
   })
 
   if (!bellek_reddi && !csv_istendi) {
-    bicimli <- .pk_export_openxlsx_available()
+    bicimli <- .pk_export_formatted_available()
     # Normalleştirme, tam sütun Türkçe onarım taraması (dilimli, iptali
     # yoklar), yüzde hazırlığı ve sayfa dilimleme de SINIRLI aşamadır: büyük
     # XLSX hazırlığı Durdur'a ya da son tarihe rağmen sürmez.
@@ -375,7 +301,7 @@ pk_export_build <- function(data, packet = list(), context = list(),
       }
       if (durduruldu()) return(NULL)
       hz <- pk_export_prepare_percent(.pk_export_norm(data, onarim), meta, formatted = bicimli)
-      gv <- hz$data
+      gv <- .pk_export_excel_values(hz$data)
       kaynak <- names(gv)
       names(gv) <- .pk_export_apply_labels(hz$data, hz$headers, meta)
       sy <- list()
@@ -401,8 +327,8 @@ pk_export_build <- function(data, packet = list(), context = list(),
       hazir_notlar <- hazir$notes
       govde <- hazirlik$value$govde
       sayfalar <- hazirlik$value$sayfalar
-      sayfalar[["Ozet"]] <- ozet_sayfasi
-      sayfalar[["Bilgi"]] <- bilgi_sayfasi
+      sayfalar[[PK_EXPORT_SUMMARY_SHEET]] <- .pk_export_excel_values(ozet_sayfasi)
+      sayfalar[[PK_EXPORT_INFO_SHEET]] <- .pk_export_excel_values(bilgi_sayfasi)
 
       yol <- file.path(dizin, .pk_export_filename(base_name, "xlsx"))
       if (durduruldu()) return(iptal_sonucu(plan$total_rows, ncol(govde)))
@@ -410,7 +336,7 @@ pk_export_build <- function(data, packet = list(), context = list(),
       yazim <- sinirli_asama(function() {
         tryCatch({
           if (bicimli) {
-            .pk_export_write_openxlsx(yol, sayfalar, meta, hazir$percent_columns)
+            .pk_export_write_formatted(yol, sayfalar, meta, hazir$percent_columns)
           } else {
             writexl::write_xlsx(lapply(sayfalar, function(s) {
               attr(s, "pk_source_columns") <- NULL
@@ -465,7 +391,8 @@ pk_export_build <- function(data, packet = list(), context = list(),
         return(list(
           status = "ok",
           files = list(list(path = yol, name = basename(yol), rows = plan$total_rows,
-                            cols = ncol(govde), format = "xlsx")),
+                            cols = ncol(govde), format = "xlsx",
+                            title = .pk_export_title(context$query_name, "xlsx"))),
           message = NULL, total_rows = plan$total_rows, cols = ncol(govde),
           format = if (bicimli) "xlsx_formatted" else "xlsx_baseline",
           parts = length(plan$parts), notes = hazir$notes
@@ -568,19 +495,17 @@ pk_export_build <- function(data, packet = list(), context = list(),
   }
 
   list(
-    status = "csv_fallback", files = paket$files,
+    status = "csv_fallback",
+    files = lapply(paket$files, function(dosya) {
+      dosya$title <- .pk_export_title(context$query_name, "csv", dosya$part)
+      dosya
+    }),
     message = if (csv_istendi) {
-      "Veriler istediğiniz gibi UTF-8 (BOM) CSV olarak aktarıldı."
+      "Dosya istediğiniz gibi CSV olarak hazırlandı."
     } else if (bellek_reddi) {
-      paste0(
-        "Sonuç kümesi Excel için güvenli bellek tavanını aştığı için veriler ",
-        "UTF-8 (BOM) CSV olarak aktarıldı."
-      )
+      "Sonuç Excel dosyası için çok büyük olduğundan CSV olarak hazırlandı."
     } else {
-      paste0(
-        "Excel dosyası doğrulamayı geçemediği için sunulmadı; veriler UTF-8 (BOM) ",
-        "CSV olarak aktarıldı."
-      )
+      "Excel dosyası hazırlanamadı; veriler CSV olarak hazırlandı."
     },
     total_rows = plan$total_rows, cols = csv_sutun, format = "csv",
     parts = length(plan$parts),
@@ -598,7 +523,7 @@ pk_export_build <- function(data, packet = list(), context = list(),
 
 #' Yazılan XLSX'i geri okuyup doğrula
 #'
-#' Veri parçaları kadar `Ozet` ve `Bilgi` de İÇERİKLE doğrulanır: adı var diye
+#' Veri parçaları kadar `Özet` ve `Bilgi` de İÇERİKLE doğrulanır: adı var diye
 #' boş/kırpılmış bir denetim sayfası "doğrulanmış çalışma kitabı" sayılamaz.
 pk_export_verify_file <- function(path, plan, sheets) {
   if (!file.exists(path)) return(list(ok = FALSE, reason = "Dosya olusmadi."))
@@ -608,7 +533,8 @@ pk_export_verify_file <- function(path, plan, sheets) {
 
   tryCatch({
     mevcut <- readxl::excel_sheets(path)
-    denetlenecek <- c(vapply(plan$parts, function(p) p$sheet, character(1)), "Ozet", "Bilgi")
+    denetlenecek <- c(vapply(plan$parts, function(p) p$sheet, character(1)),
+                      PK_EXPORT_SUMMARY_SHEET, PK_EXPORT_INFO_SHEET)
 
     for (sayfa in denetlenecek) {
       if (!(sayfa %in% mevcut)) {
@@ -621,8 +547,15 @@ pk_export_verify_file <- function(path, plan, sheets) {
       }
       attr(beklenen, "pk_source_columns") <- NULL
 
+      # OKUYUCU VARSAYILANLARI SAĞLAM DOSYAYI REDDETTİRİYORDU: hücre kenarındaki
+      # boşluk kırpılıyor, sütun türü yalnızca ilk 1000 satırdan tahmin ediliyor
+      # (seyrek sütun boş okunuyor) ve sondaki boş satırlar atlanıyordu.
       okunan <- as.data.frame(
-        readxl::read_excel(path, sheet = sayfa, .name_repair = "minimal"),
+        readxl::read_excel(
+          path, sheet = sayfa, .name_repair = "minimal", trim_ws = FALSE,
+          guess_max = nrow(beklenen) + 1L,
+          range = readxl::cell_limits(c(1L, 1L), c(nrow(beklenen) + 1L, ncol(beklenen)))
+        ),
         stringsAsFactors = FALSE
       )
 

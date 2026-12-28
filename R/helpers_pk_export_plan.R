@@ -5,7 +5,7 @@
 #           Burada dosya yazılmaz; yalnızca "ne yazılacağı" kararlaştırılır:
 #             * kararlı satır sırası (`.pk_export_row_id`) ve parça bölmesi,
 #             * parça tavanının aşıldığı durumda AÇIK RET (sessiz kırpma YOK),
-#             * yazıcıya özgü yüzde sözleşmesi (writexl tabanı vs openxlsx),
+#             * yazıcıya özgü yüzde sözleşmesi (biçimli ve düz yazım),
 #             * CSV'ye özgü formül etkisizleştirme (yalnızca KARAKTER sütunlar),
 #             * `Bilgi` ve `Özet` sayfalarının içeriği.
 #
@@ -14,8 +14,8 @@
 #           **%6130,0** görünür — yönetim raporuna giden bir dosyada iki
 #           büyüklük mertebesi hata. İki yol da sayısaldır ve ikisi de bu hatayı
 #           üretemez:
-#             writexl tabanı : 61.3 saklanır, baslik "... (%)"
-#             openxlsx varsa : 0.613 saklanir + `0.0%` stili, baslik "..."
+#             düz yazım     : 61.3 saklanır, başlık "... (%)"
+#             biçimli yazım : 0.613 saklanır + `0.0%` stili, başlık "..."
 #
 #           `Bilgi` sayfasına RLS ÖNCESİ satır sayısı ASLA yazılmaz; yalnızca
 #           yetkili popülasyon ve filtre sonrası popülasyon yer alır.
@@ -24,6 +24,8 @@
 # ==============================================================================
 
 PK_EXPORT_ROW_ID <- ".pk_export_row_id"
+PK_EXPORT_SUMMARY_SHEET <- "Özet"
+PK_EXPORT_INFO_SHEET <- "Bilgi"
 
 .pk_export_cfg <- function(key, query_meta = NULL, fallback) {
   if (!exists("pk_config_resolve", mode = "function", inherits = TRUE)) return(fallback)
@@ -48,6 +50,10 @@ pk_export_sheet_name <- function(base, index = NULL) {
   if (nchar(ad) > kalan) ad <- substr(ad, 1L, kalan)
 
   paste0(ad, ek)
+}
+
+.pk_export_count <- function(n) {
+  format(n, scientific = FALSE, big.mark = ".", decimal.mark = ",")
 }
 
 #' Kararlı satır sırası ata
@@ -81,7 +87,7 @@ pk_export_plan <- function(data, base_name = "Veri", query_meta = NULL,
 
   if (toplam == 0L) {
     return(list(status = "empty", parts = list(), total_rows = 0L, max_rows = max_rows,
-                message = "Aktarilacak satir yok."))
+                message = "Dosyaya aktarılacak kayıt bulunamadı."))
   }
 
   parca_sayisi <- as.integer(ceiling(toplam / max_rows))
@@ -90,11 +96,9 @@ pk_export_plan <- function(data, base_name = "Veri", query_meta = NULL,
     return(list(
       status = "refuse", parts = list(), total_rows = toplam, max_rows = max_rows,
       message = sprintf(paste0(
-        "Sonuç kümesi çok büyük: %s satır, güvenli dışa aktarım tavanı %s parça x %s satır. ",
-        "Dosya SESSİZCE KIRPILMADI; lütfen sorunuzu daraltın (ör. tarih aralığı ",
-        "veya proje kısıtı ekleyin)."
-      ), format(toplam, scientific = FALSE), format(max_parts, scientific = FALSE),
-      format(max_rows, scientific = FALSE))
+        "Sonuç %s kayıt içeriyor ve dosya sınırını (%s kayıt) aşıyor. Sorunuza bir ",
+        "tarih aralığı ya da proje ekleyerek yeniden deneyebilirsiniz."
+      ), .pk_export_count(toplam), .pk_export_count(as.numeric(max_parts) * max_rows))
     ))
   }
 
@@ -121,8 +125,8 @@ pk_export_plan <- function(data, base_name = "Veri", query_meta = NULL,
 
 #' Yazıcıya özgü yüzde hazırlığı (§5.9 madde 2)
 #'
-#' @param formatted `TRUE` ise openxlsx yolu (kesir + `0.0%` stili),
-#'   `FALSE` ise writexl tabanı (yüzde-puan + "(%)" başlığı).
+#' @param formatted `TRUE` ise biçimli yazım (kesir + `0.0%` stili),
+#'   `FALSE` ise düz yazım (yüzde-puan + "(%)" başlığı).
 pk_export_prepare_percent <- function(data, meta = list(), formatted = FALSE) {
   if (!is.data.frame(data) || !ncol(data)) {
     return(list(data = data, headers = character(0), percent_columns = character(0),
@@ -203,85 +207,57 @@ pk_export_info_sheet <- function(context = list(), plan = list()) {
   context <- if (is.list(context)) context else list()
 
   filtreler <- context$filters %||% list()
-  filtre_metni <- if (length(filtreler)) {
-    paste(vapply(filtreler, function(f) {
-      # LİSTE OLMAYAN GİRDİDE `$` HATA FIRLATIR: `pk_export_info_sheet()`
-      # `pk_export_build()` içinden `tryCatch` OLMADAN çağrılır, bu yüzden ham
-      # hata dışa sızıyor ve dışa aktarım tipli bir durum yerine yapısız bir
-      # başarısızlık bildiriyordu.
-      if (!is.list(f)) return(as.character(f)[1])
-      sprintf("%s %s %s", as.character(f$column %||% "?")[1],
-              as.character(f$operation %||% "=")[1],
-              paste(as.character(f$value %||% ""), collapse = ", "))
-    }, character(1)), collapse = " ; ")
-  } else {
-    "Uygulanmadi"
-  }
-
-  parca_metni <- if (identical(plan$status, "ok")) {
-    if (length(plan$parts) > 1L) {
-      sprintf("%d parca (%s)", length(plan$parts),
-              paste(vapply(plan$parts, function(p) p$sheet, character(1)), collapse = ", "))
-    } else {
-      "Tek parca"
+  filtre_metni <- vapply(filtreler, function(f) {
+    # LİSTE OLMAYAN GİRDİDE `$` HATA FIRLATIR; ham hata dışa aktarımı düşürürdü.
+    if (!is.list(f)) return(as.character(f)[1])
+    if (exists(".pk_footer_filter_text", mode = "function", inherits = TRUE)) {
+      return(.pk_footer_filter_text(f))
     }
-  } else {
-    as.character(plan$status %||% "?")[1]
+    sprintf("%s: %s", as.character(f$column %||% "?")[1],
+            paste(as.character(f$value %||% ""), collapse = ", "))
+  }, character(1))
+
+  bolumler <- if (identical(plan$status, "ok") && length(plan$parts) > 1L) {
+    paste(vapply(plan$parts, function(p) p$sheet, character(1)), collapse = ", ")
   }
 
-  alanlar <- c(
-    "Sorgu ID", "Sorgu Adi", "Calisma Zamani", "Kullanici",
-    "Uygulanan Filtreler", "Cozumlenen Degerler", "Yetki Kapsami",
-    "Yetkiniz Dahilindeki Satir", "Filtre Sonrasi Satir", "Parca Bilgisi", "Not"
+  # Türkçe adlar argüman adı değil METİNDİR: argüman adı kod sayfasına çevrilir.
+  alanlar <- list(
+    list("Analiz", context$query_name),
+    list("Analiz kimliği", context$query_id),
+    list("Hazırlanma zamanı", format((context$timestamp %||% Sys.time())[1], "%d.%m.%Y %H:%M")),
+    list("Kullanıcı", context$username),
+    list("Uygulanan filtreler", if (length(filtre_metni)) paste(filtre_metni, collapse = "; ") else "Yok"),
+    list("Yetkiniz dâhilindeki kayıt", context$authorized_rows),
+    list("Filtre sonrası kayıt", context$filtered_rows),
+    list("Veri sayfaları", bolumler),
+    list("Not", context$note)
   )
-
-  degerler <- c(
-    as.character(context$query_id %||% "?")[1],
-    as.character(context$query_name %||% "?")[1],
-    format((context$timestamp %||% Sys.time())[1], "%Y-%m-%d %H:%M:%S"),  # SKALERE İNDİRİLİR: çok ögeli bir `timestamp`, `degerler` uzunluğunu `alanlar`dan ayırıp `data.frame()` çağrısını "differing number of rows" ile düşürüyordu.
-    as.character(context$username %||% "?")[1],
-    filtre_metni,
-    paste(as.character(context$resolved_values %||% character(0)), collapse = ", "),
-    as.character(context$rls_scope %||% "-")[1],
-    as.character(context$authorized_rows %||% "?")[1],
-    as.character(context$filtered_rows %||% "?")[1],
-    parca_metni,
-    as.character(context$note %||% "-")[1]
+  # Bilinmeyen alan yer tutucuyla değil hiç yazılmaz.
+  degerler <- vapply(alanlar, function(a) as.character(a[[2]] %||% NA_character_)[1], character(1))
+  dolu <- !is.na(degerler) & nzchar(degerler)
+  stats::setNames(
+    data.frame(vapply(alanlar, `[[`, character(1), 1L)[dolu], degerler[dolu], stringsAsFactors = FALSE),
+    c("Alan", "Değer")
   )
-
-  data.frame(Alan = alanlar, Deger = degerler, stringsAsFactors = FALSE)
 }
 
-#' `Özet` sayfası içeriği — R tarafından hesaplanan olgular
+#' `Özet` sayfası içeriği: R'nin hesapladığı ve değeri olan olgular
 pk_export_summary_sheet <- function(packet) {
-  olgular <- Filter(function(o) is.list(o), (packet$facts %||% list()))
-  if (!length(olgular)) {
-    return(data.frame(
-      Olcu = character(0), Toplulastirma = character(0), Deger = numeric(0),
-      Birim = character(0), Durum = character(0), SonluGozlem = integer(0),
-      stringsAsFactors = FALSE
-    ))
-  }
+  # `value` sonlu gözlem yoksa `numeric(0)`, bazı olgularda çok ögeli olabilir.
+  olgular <- Filter(function(o) {
+    is.list(o) && length(suppressWarnings(as.numeric(o$value))) == 1L
+  }, packet$facts %||% list())
+  metin <- function(al) vapply(olgular, function(o) as.character(al(o) %||% "")[1], character(1))
 
-  data.frame(
-    Olcu = vapply(olgular, function(o) as.character(o$label %||% o$column)[1], character(1)),
-    Toplulastirma = vapply(olgular, function(o) as.character(o$aggregation)[1], character(1)),
-    # `vapply()` her geri çağrıdan TEK ögeli sonuç bekler. `value` alanı
-    # `numeric(0)` (sonlu gözlem yok) ya da çok ögeli olabilir; `NULL` olmadığı
-    # için eski koruma devreye girmiyor ve "values must be length 1" hatası
-    # `pk_export_build()` içinden HAM R hatası olarak dışarı sızıyordu.
-    Deger = vapply(olgular, function(o) {
-      v <- suppressWarnings(as.numeric(o$value))
-      if (length(v) != 1L) NA_real_ else v
-    }, numeric(1)),
-    Birim = vapply(olgular, function(o) as.character(o$unit %||% "")[1], character(1)),
-    Durum = vapply(olgular, function(o) as.character(o$status)[1], character(1)),
-    SonluGozlem = vapply(olgular, function(o) {
-      n <- suppressWarnings(as.integer(o$n_finite))
-      if (length(n) != 1L || is.na(n)) NA_integer_ else n
-    }, integer(1)),
+  stats::setNames(data.frame(
+    metin(function(o) o$label %||% o$column),
+    metin(function(o) pk_fact_aggregation_label(o$aggregation)),
+    vapply(olgular, function(o) as.numeric(o$value), numeric(1)),
+    metin(function(o) o$unit),
+    vapply(olgular, function(o) suppressWarnings(as.integer(o$n_finite %||% NA_integer_)[1]), integer(1)),
     stringsAsFactors = FALSE
-  )
+  ), c("Ölçü", "Hesap", "Değer", "Birim", "Kayıt sayısı"))
 }
 
 # Elektronik tablo yazıcıları boş metni ve eksik değeri AYNI boş hücre olarak
@@ -343,22 +319,8 @@ pk_export_summary_sheet <- function(packet) {
     }
     b <- as.numeric(bek)[dolu]
     g <- as.numeric(ger)[dolu]
-    # KANONİK GÖSTERİM KARŞILAŞTIRILIR (CSV doğrulayıcısıyla aynı sözleşme):
-    # büyüklüğe ölçekli tolerans `1e15` civarında BİN birimlik sapmayı
-    # "doğrulandı" sayardı.
-    kanonik <- function(x) {
-      x[x == 0] <- 0
-      # 15 ANLAMLI BASAMAK BİLİNÇLİ BİR TAVANDIR (ÖLÇÜLDÜ).
-      #
-      # 17 basamak bir `double`ı birebir ayırt eder, ama XLSX gidiş dönüşü
-      # `double` için BİREBİR DEĞİLDİR: özet sayfasındaki hesaplanmış değerler
-      # (ortalama/std sapma) geri okunduğunda son basamaklarda farklılaşır ve
-      # 17 basamaklık karşılaştırma GEÇERLİ bir dışa aktarımı reddedip CSV
-      # yedeğine düşürür. Doğrulayıcının amacı bozulmayı yakalamaktır; geçerli
-      # çıktıyı reddetmek daha kötü bir arızadır.
-      sprintf("%.15g", x)
-    }
-    if (!identical(kanonik(b), kanonik(g))) {
+    # Çalışma kitabı sayıyı 16 anlamlı basamakla saklar.
+    if (!.pk_export_numbers_match(b, g, 16L)) {
       return(sprintf("'%s' sutununda sayisal deger degismis.", ad))
     }
     return(NULL)
@@ -402,7 +364,9 @@ pk_export_summary_sheet <- function(packet) {
     ger_an <- duvar_saati(ger)[dolu]
     if (length(bek_an) != length(ger_an) ||
         any(is.na(bek_an) != is.na(ger_an)) ||
-        any(abs(bek_an - ger_an) > 5e-4, na.rm = TRUE)) {
+        # Okuyucu milisaniyeye YUVARLAR (en çok 0,5 ms); pay mikrosaniyelik
+        # `datetime2` değerini reddettirmez, 1 ms'lik kaymayı yine yakalar.
+        any(abs(bek_an - ger_an) > 6e-4, na.rm = TRUE)) {
       return(sprintf("'%s' sutununda zaman damgasi degismis.", ad))
     }
     return(NULL)

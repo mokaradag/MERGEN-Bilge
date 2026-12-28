@@ -34,7 +34,8 @@
                   "helpers_pk_fact_reference.R", "helpers_pk_fact_reference_scan.R",
                   "helpers_pk_packet_render.R", "helpers_pk_numeric_provenance.R",
                   "helpers_pk_export_plan.R",
-                  "helpers_pk_export_csv.R", "helpers_pk_export_xlsx.R",
+                  "helpers_pk_export_csv.R", "helpers_pk_export_workbook.R",
+                  "helpers_pk_export_xlsx.R",
                   "helpers_pk_export_serve.R",
                   "helpers_pk_answer_compose.R", "helpers_pk_answer_facts_summary.R")) {
     source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
@@ -98,15 +99,15 @@ test_that("P1: percent_scale beyan edilmemis '%' sutununa yuzde bicimi UYGULANMA
 
 test_that("P1: 'Ozet'/'Bilgi' sayfalari kaynak sutun ozniteligi TASIMADAN yazilir", {
   env <- .pk_export_hardening_env()
-  kod <- paste(readLines(
-    file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_export_xlsx.R"),
-    warn = FALSE, encoding = "UTF-8"
-  ), collapse = "\n")
-
-  # `attr(df, "pk_source_columns")[i]` NULL oznitelikte uzunluk-0 doner ve
-  # `if (is.na(...))` HATA firlatirdi; dis tryCatch bunu yutup openxlsx kurulu
-  # HER kurulumu sessizce CSV yedegine indiriyordu.
-  expect_true(grepl("length(kaynaklar) != ncol(df)", kod, fixed = TRUE))
+  # Özniteliksiz sayfa hata fırlatırsa dış yakalayıcı onu yutar ve dosya
+  # sessizce CSV yedeğine düşer.
+  skip_if_not_installed("writexl", "2.0.0")
+  yol <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(yol), add = TRUE)
+  sayfalar <- list(Veri = structure(data.frame(A = 1.5), pk_source_columns = "A"),
+                   "Özet" = data.frame(B = "x"), Bilgi = data.frame())
+  expect_no_error(env$.pk_export_write_formatted(yol, sayfalar, list()))
+  expect_true(file.exists(yol))
 })
 
 test_that("P1: indirme dosyayi BELLEGE ALMADAN akitir", {
@@ -410,7 +411,7 @@ test_that("P2: KISMI metadata Tier-3 sayilmaz", {
   paket <- env$pk_packet_build(veri, q, list(authorized_rows = 2L, filtered_rows = 2L))
 
   expect_equal(paket$scope$tier, 0L)
-  expect_true(any(grepl("Metadata KISMIDIR", paket$limitations, fixed = TRUE)))
+  expect_true(any(grepl("Tanımı kayıtlı olmayan sütunlar", paket$limitations, fixed = TRUE)))
 })
 
 test_that("P2: TUM satirlara uyan gercek bir filtre de UYGULANMIS sayilir", {
@@ -770,9 +771,9 @@ test_that("P2: block kipi yedegi HER olcuden en az bir olgu tasir ve atlananI SO
 
   ozet <- env$pk_compose_facts_summary(olgular, limit = 3L)
 
-  expect_true(grepl("- A (sum)", ozet, fixed = TRUE))
-  expect_true(grepl("- B (sum)", ozet, fixed = TRUE))
-  expect_true(grepl("- C (sum)", ozet, fixed = TRUE))
+  expect_true(grepl("- A · Toplam", ozet, fixed = TRUE))
+  expect_true(grepl("- B · Toplam", ozet, fixed = TRUE))
+  expect_true(grepl("- C · Toplam", ozet, fixed = TRUE))
   expect_true(grepl("hesaplanan değer daha var", ozet, fixed = TRUE))
 })
 
@@ -780,7 +781,7 @@ test_that("P2: acik dısa aktarim istegine ragmen SIFIR satir sessiz kalmaz", {
   env <- .pk_export_hardening_env()
   kart <- env$pk_compose_attachment_card(list(status = "empty",
                                               message = "Aktarilacak satir yok."))
-  expect_true(grepl("Dışa aktarılacak satır yok", kart, fixed = TRUE))
+  expect_true(grepl("Aktarilacak satir yok.", kart, fixed = TRUE))
 })
 
 test_that("P1: kapatilmamis kod blogu R'ye ait blogu YUTAMAZ", {
