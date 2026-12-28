@@ -137,11 +137,15 @@ test_that("oturum başlatma ilk çağrıda kayıt açar, sonraki çağrıda açm
       expect_identical(create_cagri, 1L)
       expect_identical(yakalanan$user_id, 7L)
       expect_identical(yakalanan$character_id, "emre")
+      expect_identical(yakalanan$runtime_workdir, "C:/tmp/rt")
 
       # İkinci çağrı mevcut kaydı döndürür; yeni kayıt AÇMAZ.
       id2 <- cc_persist_session_begin(rv = rv, user_id = 7L, prompt = "ikinci")
       expect_identical(id2, 42L)
       expect_identical(create_cagri, 1L)
+      cc_persist_session_begin(.ccsp_new_rv(), 7L, "Üçüncü", workdir = "C:/dizin",
+                               source_workdir = "C:/dizin", runtime_workdir = "C:/dizin")
+      expect_null(yakalanan$runtime_workdir)
     }
   )
 })
@@ -355,17 +359,52 @@ test_that("araç/indirme küçültme yalnızca güvenli metadata bırakır ve ke
 }
 
 test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
-  kayit <- .ccsp_fake_record()
+  withr::local_options(
+    mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"),
+    mergen.claude_code_download_root = "/dl"
+  )
+  for (ad in c("bounded_scan", "runtime_prepare", "runtime_lease")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", ad, ".R")),
+           encoding = "UTF-8", local = TRUE)
+  }
+  ortam <- environment()
+  environment(cc_session_hydration_plan) <- ortam
+  environment(cc_session_runtime_ready) <- ortam
+  kok <- file.path(cc_runtime_user_dir(7L), "run_oturum")
+  dir.create(file.path(kok, "metadata"), recursive = TRUE)
+  kayit <- .ccsp_fake_record(runtime_dir = kok)
+  kayit$runs$GeneratedDownloadsJson[1] <- '[{"display_name":"r.docx","download_path":"/dl/user_7/s1/r.docx"},{"display_name":"yabanci.docx","download_path":"/dl/user_8/s1/yabanci.docx"}]'
+  uygun <- function(id, var) cc_session_hydration_plan(kayit, user_id = id, dir_exists_fn = var)
+  expect_false(uygun(8L, function(p) TRUE)$resume$ok)
+  expect_false(uygun(7L, function(p) identical(p, kok))$resume$ok)
+  expect_false(uygun(7L, function(p) !identical(p, kok))$resume$ok)
+
+  expect_true(cc_session_runtime_ready(paste0(kok, "/"), 7L))
+  expect_false(cc_session_runtime_ready(paste0(kok, "/"), 8L))
+  expect_false(cc_session_runtime_ready("//sunucu/ortak/run_alan", 7L))
+  kira <- file.path(kok, "metadata", "active-run-yabanci.lease")
+  writeLines("etkin", kira)
+  expect_false(uygun(7L, function(p) TRUE)$resume$ok)
+  unlink(kira)
+  if (.Platform$OS.type != "windows") {
+    bag <- file.path(dirname(kok), "run_bag")
+    expect_true(file.symlink(kok, bag))
+    expect_false(cc_session_runtime_ready(paste0(bag, "/"), 7L))
+  }
 
   arac_html_args <- NULL
+  indirme_args <- NULL
   plan <- cc_session_hydration_plan(
-    kayit,
+    kayit, user_id = 7L,
     format_output_fn = function(x) paste0("<div class='fmt'>", htmltools::htmlEscape(x), "</div>"),
     tool_uses_html_fn = function(araclar) {
       arac_html_args <<- araclar
       "<div class='tools'>1 araç</div>"
     },
-    downloads_html_fn = function(d) "<div class='dl'>kart</div>",
+    downloads_html_fn = function(d) {
+      indirme_args <<- d
+      "<div class='dl'>kart</div>"
+    },
     dir_exists_fn = function(p) TRUE,
     file_exists_fn = function(p) TRUE
   )
@@ -373,7 +412,7 @@ test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
   # Resume: CLI kimliği + var olan runtime dizini -> uygun
   expect_true(plan$resume$ok)
   expect_identical(plan$resume$cli_session_id, "cli-1")
-  expect_identical(plan$resume$runtime_workdir, "C:/tmp/rt")
+  expect_identical(plan$resume$runtime_workdir, kok)
   expect_identical(plan$workdir_restore, "C:/proje")
   expect_identical(plan$warnings, character(0))
   expect_identical(plan$title, "Türkçe oturum başlığı")
@@ -388,6 +427,8 @@ test_that("hidrasyon planı resume güvenliğini ve mesaj oynatmayı üretir", {
   expect_identical(plan$messages[[2]]$type, "assistant")
   expect_true(grepl("class='fmt'", plan$messages[[2]]$content, fixed = TRUE))
   expect_true(grepl("class='dl'", plan$messages[[2]]$content, fixed = TRUE))
+  expect_length(indirme_args, 1L)
+  expect_identical(indirme_args[[1]]$display_name, "r.docx")
   expect_identical(plan$messages[[2]]$toolContent, "<div class='tools'>1 araç</div>")
   expect_identical(arac_html_args[[1]]$name, "Write")
 
@@ -609,4 +650,39 @@ test_that("kalicilastirma kaynagi prompt ve final_output redaksiyonunu uygular",
   kod <- .ccsp_kaynak_metni("R/helpers_claude_code_session_persistence.R")
   expect_true(grepl("prompt = .cc_persist_redact_secrets(", kod, fixed = TRUE))
   expect_true(grepl("final_output = .cc_persist_redact_secrets(final_output)", kod, fixed = TRUE))
+})
+test_that("doğrudan proje doğrulanmış eski CLI kaydını yönetilen alan olmadan sürdürür", {
+  yol <- withr::local_tempdir()
+  kayit <- .ccsp_fake_record(runtime_dir = yol, source_dir = yol)
+  satir <- as.data.frame(kayit$session)
+  expect_true(cc_session_row_resumable(satir, 1L, dir.exists))
+  expect_false(cc_dogrudan_dizin("C:/user_1/run_x", "C:/user_1/run_x", "C:/user_1/run_x"))
+  if (.Platform$OS.type != "windows") {
+    satir$ClaudeSessionRecordID <- "5"
+    kanit <- cc_session_eligible_ids(satir, 1L, NULL)
+    expect_identical(kanit$ids, "5")
+    expect_true(cc_session_hydration_plan(kayit, user_id = 1L, verified_network = kanit$ag)$resume$ok)
+    kanit$ag$ClaudeCliSessionID <- "farklı"
+    expect_false(cc_session_hydration_plan(kayit, user_id = 1L, verified_network = kanit$ag)$resume$ok)
+  }
+  plan <- cc_session_hydration_plan(kayit, user_id = 1L, dir_exists_fn = dir.exists)
+  expect_identical(plan$resume$cli_session_id, "cli-1")
+  expect_null(plan$resume$runtime_workdir)
+  expect_false(cc_session_hydration_plan(kayit, user_id = 1L,
+    dir_exists_fn = function(...) FALSE)$resume$ok)
+  kayit$session$IsDeleted <- TRUE
+  expect_false(cc_session_hydration_plan(kayit, user_id = 1L)$resume$ok)
+})
+
+test_that("model değişimi geçmişin proje seçme zorunluluğunu korur", {
+  rv <- .ccsp_new_rv()
+  rv$claude_session_record_id <- 5L
+  rv$claude_session_loaded <- TRUE
+  rv$claude_session_owner_id <- 7L
+  cc_persist_detach_session(rv, model_degisti = TRUE)
+  expect_null(rv$claude_session_record_id)
+  expect_true(rv$claude_session_loaded)
+  expect_null(rv$claude_session_workdir)
+  cc_persist_detach_session(rv)
+  expect_false(rv$claude_session_loaded)
 })

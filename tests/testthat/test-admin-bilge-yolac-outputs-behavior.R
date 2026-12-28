@@ -10,6 +10,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 }
 
 .by_env <- new.env(parent = globalenv())
+# Yönetici grafik dili yardımcıları (admin_renderHighchart, admin_grafik_renk,
+# oran çubuğu) üretim sırasıyla modülden önce yüklenir.
+.by_env$JS <- htmlwidgets::JS
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+       encoding = "UTF-8", local = .by_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_admin_bilge_yolac.R"),
   encoding = "UTF-8",
@@ -53,7 +58,8 @@ testthat::test_that("Bilge Yolaç günlük eğilimi haftalık eğilim görsel di
     seri <- opts$series[[1]]
 
     testthat::expect_identical(opts$chart$type, "areaspline")
-    testthat::expect_identical(seri$color, "#22c55e")
+    # Tek seri ana marka tonunu tema değişkeninden alır
+    testthat::expect_identical(seri$color, "var(--chart-1)")
     testthat::expect_equal(opts$plotOptions$areaspline$lineWidth, 2.5)
     testthat::expect_equal(opts$plotOptions$areaspline$marker$radius, 3)
     testthat::expect_equal(
@@ -63,25 +69,22 @@ testthat::test_that("Bilge Yolaç günlük eğilimi haftalık eğilim görsel di
   })
 })
 
-testthat::test_that("Bilge Yolaç durum dağılımı halka ve anlamlı durum renkleri üretir", {
+testthat::test_that("Bilge Yolaç durum dağılımı sabit sıralı oran çubuğu ve Diğer parçası üretir", {
   testthat::skip_if_not_installed("shiny")
-  testthat::skip_if_not_installed("highcharter")
   testthat::skip_if_not_installed("DT")
 
   shiny::testServer(.by_server, args = list(id = "by"), {
-    opts <- .by_opts(output$by_status_chart)
-    noktalar <- opts$series[[1]]$data
-    renkler <- stats::setNames(
-      vapply(noktalar, function(p) p$color, character(1)),
-      vapply(noktalar, function(p) p$name, character(1))
-    )
+    html <- as.character(output$by_status_chart$html)
 
-    testthat::expect_identical(opts$chart$type, "pie")
-    testthat::expect_identical(opts$plotOptions$pie$innerSize, "60%")
-    testthat::expect_identical(renkler[["Tamamlandı"]], "#10b981")
-    testthat::expect_identical(renkler[["Başarısız"]], "#ef4444")
-    testthat::expect_identical(renkler[["Durduruldu"]], "#f59e0b")
-    testthat::expect_identical(renkler[["Aktif"]], "#3b82f6")
-    testthat::expect_identical(renkler[["other"]], "#94a3b8")
+    testthat::expect_true(grepl('class="admin-oran-cubuk"', html, fixed = TRUE))
+    testthat::expect_false(grepl("highchart", html, fixed = TRUE))
+    # Durumlar sabit sırada kategorik renk alır; tanımsız durum "Diğer"de toplanır.
+    testthat::expect_true(grepl(
+      'aria-label="Tamamlandı 8 (%53), Başarısız 2 (%13), Durduruldu 1 (%7), Aktif 3 (%20), Diğer 1 (%7)"',
+      html, fixed = TRUE
+    ))
+    testthat::expect_true(grepl("flex-grow: 8; background: var(--chart-1);", html, fixed = TRUE))
+    testthat::expect_true(grepl("flex-grow: 2; background: var(--chart-2);", html, fixed = TRUE))
+    testthat::expect_true(grepl("flex-grow: 1; background: var(--chart-other);", html, fixed = TRUE))
   })
 })

@@ -171,8 +171,16 @@ test_that("admin_gb_count_tags Türkçe etiket çevirisini ve sayımı korur", {
   "gb_gunluk_trend_chart", "gb_memnuniyet_polar_chart", "gb_memnuniyet_column_chart",
   "gb_memnuniyet_trend_chart", "gb_korelasyon_chart", "gb_kullanici_tablo",
   "gb_nps_gauge_chart", "gb_nps_dagilim_chart", "gb_nps_trend_chart", "gb_nps_pie_chart",
-  "gb_etiket_treemap_chart", "gb_etiket_bar_chart", "gb_detay_tablo"
+  "gb_etiket_bar_chart", "gb_detay_tablo"
 )
+
+test_that("geri bildirimde etiket çubuğunu tekrarlayan ağaç haritası iz bırakmaz", {
+  for (yol in c("R/helpers_admin_geri_bildirim.R", "R/module_admin_geri_bildirim_outputs.R")) {
+    metin <- .read_repo_text_admin_gb(yol)
+    expect_false(grepl("gb_etiket_treemap_chart", metin, fixed = TRUE), info = yol)
+    expect_false(grepl("treemap", metin, fixed = TRUE), info = yol)
+  }
+})
 
 test_that("geri bildirim grafik/tablo renderer'ları admin_gb_outputs dosyasına çıkarıldı", {
   repo_root <- resolve_repo_root_for_tests()

@@ -5,7 +5,7 @@
 #     - "Bilge" yazısının "g" harfi alttan kırpılıyor.
 #     - "MERGEN Bilge" yazısı küçük; daha belirgin olmalı.
 #     - Harflerin arası geniş; sıkılaştırılmalı.
-#     - Ayraç (divider) renkli bir ribbon animasyonu olmalı.
+#     - Ayraç yerine ince, işlevsel bir ilerleme çizgisi kullanılır.
 #
 # Bu test heavy Shiny runtime istemez; yalnızca CSS dosyasını tarar.
 # ==============================================================================
@@ -109,29 +109,16 @@ test_that("app_loading.css alo-wordmark line-height: 1 keskin degerini kullanmaz
   )
 })
 
-test_that("app_loading.css renkli ribbon animasyonu (sheen) tanimlidir", {
+test_that("app_loading.css ayrac yerine ince ilerleme cizgisi ve sakin hareket kullanir", {
   txt <- .read_repo_text_app_loading_brand("www/css/app_loading.css")
   expect_true(nzchar(txt), info = "www/css/app_loading.css okunamadi.")
 
-  # Sheen animasyonu — ayraç şeridi sürekli renkli akış efekti.
-  expect_true(
-    grepl("aloDividerSheen", txt, fixed = TRUE),
-    info = paste(
-      "Yukleme ekrani ayraciinda surekli renkli akan (sheen) animasyon",
-      "tanimlanmalidir — kullanici istegi: 'colorful ribbon animated'."
-    )
-  )
-
-  expect_true(
-    grepl("@keyframes\\s+aloDividerSheen", txt, perl = TRUE),
-    info = "aloDividerSheen icin @keyframes tanimi bulunmalidir."
-  )
-
-  # Animasyon background-position uzerinden surmelidir
-  expect_true(
-    grepl("background-position", txt, fixed = TRUE),
-    info = "Ribbon animasyonu background-position uzerinden akmalidir."
-  )
+  # Renkli akan ayrac kaldirildi; marka adinin altinda islevsel ilerleme cizgisi durur.
+  expect_false(grepl("aloDividerSheen", txt, fixed = TRUE))
+  expect_true(grepl(".alo-progress-fill", txt, fixed = TRUE))
+  # Tek hareket yildiz isaretindedir ve azaltilmis hareket tercihine uyar.
+  expect_true(grepl("@media (prefers-reduced-motion: no-preference)", txt, fixed = TRUE))
+  expect_true(grepl("@keyframes aloSpark", txt, fixed = TRUE))
 })
 
 test_that("sidebar_user_panel.css uzun tam ad icin 2 satira wrap kullanir (ellipsis yerine)", {

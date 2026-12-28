@@ -12,6 +12,13 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 }
 
 .dhr_env <- new.env(parent = globalenv())
+# Boş tablo notu ve durum renkleri yönetici grafik dili yardımcılarından gelir;
+# üretim sırasıyla önce yüklenir.
+.dhr_env$JS <- htmlwidgets::JS
+source(
+  file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+  encoding = "UTF-8", local = .dhr_env
+)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_hata_detail_runtime.R"),
   encoding = "UTF-8", local = .dhr_env
@@ -92,6 +99,10 @@ test_that("admin_ha_detail_datatable boş/NULL veride boş tablo döner", {
   skip_if_not_installed("DT")
   expect_error(.dhr_env$admin_ha_detail_datatable(NULL), NA)
   expect_error(.dhr_env$admin_ha_detail_datatable(data.frame()), NA)
+  # Boş kart yerine sessiz "Henüz veri yok" notu görünür.
+  html <- .dhr_html(.dhr_env$admin_ha_detail_datatable(data.frame()))
+  expect_true(grepl("admin-bos-tablo", html, fixed = TRUE))
+  expect_true(grepl("Henüz veri yok", html, fixed = TRUE))
 })
 
 test_that("admin_ha_detail_datatable veriyle admin-datatable sınıflı DT üretir", {

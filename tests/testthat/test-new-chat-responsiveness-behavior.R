@@ -5,7 +5,7 @@
   env$removeUI <- shiny::removeUI
   env$mergen_db_error_log_summary <- function(e) class(e)[1]
   for (file in c("utils_common.R", "helpers_process_ownership.R", "helpers_chat_message_formatting.R", "helpers_saved_chats_merge.R", "helpers_chat_runtime.R",
-                 "server_welcome_handlers.R", "helpers_async_result_guard.R",
+                 "welcome_screen_modern.R", "server_welcome_handlers.R", "helpers_async_result_guard.R",
                  "helpers_llm_true_streaming_task.R", "helpers_send_message_request_lifecycle.R")) {
     source(file.path(resolve_repo_root_for_tests(), "R", file), local = env, encoding = "UTF-8")
   }
@@ -25,7 +25,7 @@ test_that("Yeni Söyleşi etkin isteği durdurup yerel listeyi veritabanını be
   }
   env$load_chats_preview_from_db <- function(...) { kaydet("sorgu"); list() }
   env$session_user_data_reset_lists <- env$showToast <- function(...) NULL
-  env$createWelcomeScreen <- function(chats) {
+  env$createWelcomeScreen <- function(chats, first_name = "") {
     kaydet(chats[["7"]]$title)
     shiny::div()
   }

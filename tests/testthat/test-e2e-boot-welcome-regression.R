@@ -150,6 +150,12 @@ e2e_boot_source_welcome_helpers <- function() {
   )
 
   source(
+    file.path(repo_root_e2e_boot, "R", "helpers_brand_motif.R"),
+    encoding = "UTF-8",
+    local = globalenv()
+  )
+
+  source(
     file.path(repo_root_e2e_boot, "R", "welcome_screen_modern.R"),
     encoding = "UTF-8",
     local = globalenv()
@@ -226,20 +232,20 @@ test_that("modern welcome screen renders quick actions, recent chats and Turkish
     )
   )
 
-  screen <- createModernWelcomeScreen(saved_chats, actions)
+  screen <- createModernWelcomeScreen(saved_chats, actions, "Ayşe")
   html <- paste(as.character(htmltools::renderTags(screen)$html), collapse = "\n")
 
   e2e_boot_expect_all_text(
     html,
     c(
       "modern-welcome-root",
-      "MERGEN",
-      "Bilge",
-      "Hızlı Başlangıç",
-      "Son Konuşmalar",
-      "dynamic-greeting-text",
+      "modern-welcome-greeting",
+      "Ayşe",
+      "aria-label=\"Hızlı başlangıç\"",
+      "Son söyleşiler",
       "modern-welcome-actions-grid",
-      "İğdır"
+      "mb-brand-mark-svg",
+      "Yeni İhale"
     ),
     "Karşılama HTML sözleşmesi eksik:"
   )
@@ -316,7 +322,6 @@ test_that("istemci açılış bağları hızlı eylem, istem gönderimi ve geri 
   ui_text <- e2e_boot_read_text("ui.R")
   ui_asset_text <- e2e_boot_read_text("R/config_ui_assets.R")
   shiny_handlers <- e2e_boot_read_text(file.path("www", "js", "shiny_message_handlers.js"))
-  modern_welcome_handler <- e2e_boot_read_text(file.path("www", "js", "modern_welcome_handler.js"))
   input_handlers <- e2e_boot_read_text(file.path("www", "js", "input_handlers.js"))
 
   e2e_boot_expect_all_text(
@@ -335,7 +340,6 @@ test_that("istemci açılış bağları hızlı eylem, istem gönderimi ve geri 
     ui_asset_text,
     c(
       "\"js/shiny_message_handlers.js\"",
-      "\"js/modern_welcome_handler.js\"",
       "\"js/streaming_manager.js\"",
       "\"js/premium_reasoning.js\"",
       "\"js/file_handlers.js\"",
@@ -401,10 +405,8 @@ test_that("istemci açılış bağları hızlı eylem, istem gönderimi ve geri 
   )
 })
 
-test_that("returning to attached welcome screen reboots modern welcome animations", {
+test_that("bağlı karşılamaya dönüş yalnız görünürlüğü ve son söyleşileri yeniler", {
   welcome_handlers <- e2e_boot_read_text("R/server_welcome_handlers.R")
-  modern_welcome_handler <- e2e_boot_read_text(file.path("www", "js", "modern_welcome_handler.js"))
-  character_manager <- e2e_boot_read_text(file.path("www", "js", "character_manager.js"))
 
   attached_branch_start <- regexpr(
     "welcome_screen_attached",
@@ -420,7 +422,7 @@ test_that("returning to attached welcome screen reboots modern welcome animation
     attached_branch_start,
     min(
       nchar(welcome_handlers, type = "chars", allowNA = FALSE),
-      attached_branch_start + 2200L
+      attached_branch_start + 600L
     )
   )
 
@@ -428,65 +430,21 @@ test_that("returning to attached welcome screen reboots modern welcome animation
     attached_branch,
     c(
       "$('#welcome_fullscreen_container').removeClass('hidden').show();",
-      "session$sendCustomMessage(\"initModernWelcome\", list())",
-      "session$sendCustomMessage(\"initPersonalGreeting\"",
+      "refresh_recent_chats(saved_chats)",
       "return(invisible(NULL))"
     ),
-    "Attached welcome dönüş yolu animasyon yeniden başlatma sözleşmesi eksik:"
+    "Bağlı karşılama dönüş yolu sözleşmesi eksik:"
   )
 
-
-
-  e2e_boot_expect_all_text(
-    modern_welcome_handler,
-    c(
-      "Shiny.addCustomMessageHandler('initModernWelcome'",
-      "clearModernWelcomeBootTimer();",
-      "bootModernWelcome(message || {}, 0)",
-      "WelcomeVideoPlayer.init(videoContainer)",
-      "MERGEN_SAVED_CHARACTER_ACCENT",
-      "WelcomeNeuralNetwork.init(neuralCanvas, accentColor)",
-      "WelcomeGreeting.init(greetingText)"
-    ),
-    "modern_welcome_handler.js initModernWelcome lifecycle sözleşmesi eksik:"
-  )
-
-  init_pos <- regexpr(
-    "session$sendCustomMessage(\"initModernWelcome\", list())",
-    attached_branch,
-    fixed = TRUE,
-    useBytes = TRUE
-  )[[1]]
-
-  return_pos <- regexpr(
-    "return(invisible(NULL))",
-    attached_branch,
-    fixed = TRUE,
-    useBytes = TRUE
-  )[[1]]
-
+  refresh_pos <- regexpr("refresh_recent_chats(saved_chats)", attached_branch, fixed = TRUE, useBytes = TRUE)[[1]]
+  return_pos <- regexpr("return(invisible(NULL))", attached_branch, fixed = TRUE, useBytes = TRUE)[[1]]
   expect_true(
-    init_pos > 0L && return_pos > 0L && init_pos < return_pos,
-    info = "initModernWelcome, attached welcome branch return etmeden önce kalmalıdır."
+    refresh_pos > 0L && return_pos > 0L && refresh_pos < return_pos,
+    info = "Son söyleşiler, bağlı karşılama dalı dönmeden önce yenilenmelidir."
   )
 
-  e2e_boot_expect_all_text(
-    character_manager,
-    c(
-      "window.MERGEN_ACTIVE_CHARACTER_ACCENT = accentBase",
-      "getBoundingClientRect()",
-      "canvasVisible",
-      "window.WelcomeNeuralNetwork.updateColor"
-    ),
-    "Karakter değişiminde gizli welcome canvas koruması eksik:"
-  )
-
-  e2e_boot_expect_all_text(
-    modern_welcome_handler,
-    c(
-      "window.MERGEN_ACTIVE_CHARACTER_ACCENT",
-      "window.WelcomeNeuralNetwork.init(neuralCanvas, accentColor)"
-    ),
-    "Modern welcome init karakter aksan fallback sözleşmesi eksik:"
-  )
+  # Statik karşılamada yeniden başlatılacak animasyon yoktur.
+  expect_false(grepl("sendCustomMessage(\"initModernWelcome\"", welcome_handlers, fixed = TRUE))
+  expect_false(grepl("sendCustomMessage(\"initPersonalGreeting\"", welcome_handlers, fixed = TRUE))
+  expect_true(grepl("createWelcomeScreen(saved_chats, resolve_user_first_name())", welcome_handlers, fixed = TRUE))
 })

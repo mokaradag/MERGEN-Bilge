@@ -676,8 +676,8 @@ test_that("yetim runtime geri kazanımı adım adım siler ve kirayı tazeler", 
   metin <- .reviewContractText("R/helpers_claude_code_runtime_lease.R")
 
   expect_true(
-    grepl("cc_runtime_unlink_stepwise(aday)", metin, fixed = TRUE),
-    info = "Uzun silme adımlara bölünmelidir (kilit bayatlamamalı)."
+    grepl("cc_runtime_unlink_stepwise(aday, sahip = sahip, yetim = kanit)", metin, fixed = TRUE),
+    info = "Adımlı silme doğrulanmış yetim kirasını son adıma kadar korumalı."
   )
   expect_true(
     grepl("cc_runtime_cleanup_lock_heartbeat()", metin, fixed = TRUE),
@@ -711,8 +711,14 @@ test_that("adım adım silme sahiplik kaybında DURUR", {
 
   # Sahiplik SÜRÜYOR: tüm ağaç silinir.
   env$.CC_RUNTIME_LOCK_STATE$heartbeat <- function() TRUE
-  expect_true(env$cc_runtime_unlink_stepwise(kok))
-  expect_false(dir.exists(kok))
+  if (.Platform$OS.type == "windows") {
+    # Bağlantı türü kanıtlanamadığı için Windows'ta sahiplik tek başına yetmez.
+    expect_false(env$cc_runtime_unlink_stepwise(kok))
+    expect_true(file.exists(file.path(kok, "alt", "a.txt")))
+  } else {
+    expect_true(env$cc_runtime_unlink_stepwise(kok))
+    expect_false(dir.exists(kok))
+  }
 })
 
 test_that("bağlantı testi kökü kullanıcı çalışma alanlarının ÜSTÜ değildir", {

@@ -77,7 +77,7 @@ kimliğini gösterir (guard testleri ve odaklı doğrulama komutları orada da l
   681 → 678 (`module_admin_yanit_analizi_outputs.R`) sıkılaştırıldı. Sıradaki
   repo-geneli yakın-bütçe adayları: `R/module_admin_yanit_analizi_outputs.R` (678,
   tek-fonksiyon flat renderer — düşük öncelik), `R/module_file_manager.R` (550/9; delete + toplu-upload runtime split sonrası);
-  frontend `www/js/deep_space_intro.js` (791; lifecycle split sonrası), `www/js/shiny_message_handlers.js` (modern welcome split + otoritatif CLAUDE sahiplik sözleşmesi sonrası 401/16 Shiny handler) ve handler yoğun `www/js/claude_code.js`.
+  frontend `www/js/shiny_message_handlers.js` (modern welcome split + otoritatif CLAUDE sahiplik sözleşmesi sonrası 401/16 Shiny handler) ve handler yoğun `www/js/claude_code.js`.
 
 ## Dosya Yaşam Döngüsü
 
@@ -164,25 +164,25 @@ kimliğini gösterir (guard testleri ve odaklı doğrulama komutları orada da l
   `R/server_init_user_session.R`, `R/helpers_user_session_identity.R`.
 - **UI/server modülleri:** `R/module_sso.R`, `www/js/sso_auth.js`, `www/css/sso_auth.css`.
   Bu seam ayrıca açılış/başlangıç ekranını da kapsar (`module_identity_startup`
-  bölümü): `R/module_startup_screen_ui.R` (derin uzay giriş ekranı UI'si +
-  `createStartupScreenUI()` + saf `.startup_*()` yapıcıları; üç deneyim-modu kartı
-  tek veri-odaklı `.startup_mode_card()` ile üretilir) ve `R/module_startup_screen.R`
-  (skip-intro/Three.js/deneyim-modu/persona-müzik gözlemcileri + `apply_experience_mode`).
+  bölümü): `R/module_startup_screen_ui.R` (ilk açılış deneyim modu ekranı UI'si +
+  `createStartupScreenUI()` + saf `.startup_*()` yapıcıları; mod→ayar eşlemesi tek
+  kaynak `mb_deneyim_modu_ayarlari()`'dadır) ve `R/module_startup_screen.R`
+  (mod ekranı/deneyim modu gözlemcileri + `apply_experience_mode`); istemci tarafı
+  `www/js/startup_mode_screen.js` + `www/css/startup_mode_screen.css`.
 - **DB/servis:** `MB_Users`; Keycloak (`SSO_KEYCLOAK_URL`, JWKS uç noktası).
 - **Testler:** `test-sso-jwt-signature.R`, `test-sso-authorization-failclosed.R`,
   `test-sso-signature-parsing.R`, `test-sso-jwt.R`, `test-sso-der-tlv-behavior.R`,
   `test-sso-fetch-jwks-behavior.R`, `test-sso-auth-server-behavior.R` (ssoAuthServer
   fail-closed testServer akışı), `test-e2e-sso-identity-readiness-regression.R`,
   `test-startup-screen-module-behavior.R` (UI yapısı + `apply_experience_mode` +
-  skip-intro gözlemcisi), `test-startup-screen-ui-refactor-contract.R` (UI/sunucu
-  ayrım sözleşmesi + üç mod kartının veri-odaklı açık/kapalı özellik davranışı).
+  mod ekranı gözlemcileri), `test-startup-screen-ui-refactor-contract.R` (UI/sunucu
+  ayrım sözleşmesi + mod ekranı erişilebilirlik/katman/hareket sözleşmeleri).
 - **Smoke/kanıt:** `run_vm_preflight_real.R` (`MERGEN_PREFLIGHT_REQUIRE_SSO=TRUE`).
   **Gerçek Keycloak/SSO yalnızca VM'de kanıtlanır.**
 - **Bilinen risk / sıradaki hedef:** `ssoAuthServer` davranışsal testServer kapsaması
   eklendi; gerçek Keycloak token/JWKS akışı yalnızca VM'de kanıtlanır. Açılış ekranı
-  UI/sunucu olarak bölündü (`module_startup_screen.R` 740 → 358; UI
-  `module_startup_screen_ui.R` 407, üç mod kartı tek veri-odaklı yapıcıda) — at-budget
-  pini KALMADI. Derin uzay/karakter video akışı yalnızca VM/manuel tarayıcıda kanıtlanır.
+  UI/sunucu olarak bölünmüştür; at-budget pini yoktur. Mod ekranının gerçek tarayıcı
+  görünümü yalnızca tarayıcı smoke/manuel kontrolde kanıtlanır.
 
 ## API Anahtarları
 
@@ -259,7 +259,7 @@ kimliğini gösterir (guard testleri ve odaklı doğrulama komutları orada da l
   `R/server_speech_assets_runtime.R` (statik karşılama/rehberlik + kişisel önek),
   `R/server_speech_pcm_stream.R` (chunked_pcm gerçek akış köprüsü),
   `R/module_tts.R`, `R/module_tts_visualizer.R`, `R/module_stt.R`,
-  `R/module_character_video.R`, `R/server_tts_handlers.R`,
+  `R/server_tts_handlers.R`,
   `R/server_music_handlers.R`. Operatör üreticisi (manifest dışı):
   `tools/speech/generate_voxcpm2_assets.R` + `helpers_speech_generator.R`.
 - **JS/CSS:** `www/js/speech_controller.js` (konuşma token kaydı + PCM akış
@@ -293,7 +293,7 @@ kimliğini gösterir (guard testleri ve odaklı doğrulama komutları orada da l
   R tarafında sunucu işleyicilerinin saf karar mantığı zaten `helpers_ai_expert_handlers_support.R`'dedir.
   Sıradaki AI Uzman adayı `R/module_ai_expert.R` (617/22) olabilir; ancak içeriği büyük ölçüde
   reaktif/promise tabanlı TTS orkestrasyonudur (saf çıkarım sınırlı). Genel frontend için
-  Deep Space lifecycle sınırı `www/js/deep_space_intro_lifecycle.js` ile ayrıldı; daha yüksek değerli sonraki hedefler `www/js/shiny_message_handlers.js`
+  daha yüksek değerli sonraki hedefler `www/js/shiny_message_handlers.js`
   veya `www/js/claude_code.js` Shiny handler yoğunluklarıdır. AI Uzman LLM future blokları VM-only async yoldur;
   cloud'da yeniden yapılandırılmamalıdır.
 
@@ -342,8 +342,8 @@ kimliğini gösterir (guard testleri ve odaklı doğrulama komutları orada da l
   yine yalnızca VM'de gerçek `logs/mergen_*.log` ile canlı doğrulanır. Sıradaki
   repo-geneli yakın-bütçe adayları bu seam dışında `R/server_handler_true_streaming.R`
   (681, küresel pin — canlı SSE closure'ları nedeniyle yalnızca VM'de kanıtlanabilir,
-  riskli) ve `R/module_file_manager.R` (550/9; delete + toplu-upload runtime split sonrası); frontend `www/js/deep_space_intro.js`
-  (791; lifecycle split sonrası) / `www/js/claude_code.js` handler yoğunluğu. (`helpers_claude_code_documents.R`
+  riskli) ve `R/module_file_manager.R` (550/9; delete + toplu-upload runtime split sonrası); frontend
+  `www/js/claude_code.js` handler yoğunluğu. (`helpers_claude_code_documents.R`
   679 → 407'ye indirildi.)
 
 ## Ortak Oturumlar (İşbirlikçi Çalışma Odaları)
@@ -568,8 +568,8 @@ kimliğini gösterir (guard testleri ve odaklı doğrulama komutları orada da l
   `config_ui_asset_zone_validators.R`'de (312/10). Sıradaki repo-geneli yakın-bütçe
   adayları artık daha çok frontend yoğunluk dosyalarıdır; R tarafında `R/helpers_claude_code_process.R`
   (665/20) yalnızca taze raporda gerçek riskse seçilmeli. Frontend tarafında modern welcome split sonrası en yoğun adaylar
-  `www/js/shiny_message_handlers.js` (Shiny handler yoğunluğu; `initModernWelcome` modern handler sahibi olarak korunur), `www/js/claude_code.js`
-  (Shiny handler yoğunluğu) ve `www/js/tool_backgrounds.js` (fonksiyon yoğunluğu).
+  `www/js/shiny_message_handlers.js` (Shiny handler yoğunluğu; `initModernWelcome` modern handler sahibi olarak korunur) ve `www/js/claude_code.js`
+  (Shiny handler yoğunluğu).
 
 ---
 

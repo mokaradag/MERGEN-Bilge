@@ -476,6 +476,7 @@ test_that("cc_report_output_scan_truncation kesilmemiş taramayı başarısız s
 .cc_ownership_env <- function() {
   repo_root <- resolve_repo_root_for_tests()
   env <- new.env(parent = globalenv())
+  yukle_calisma_alani_kilidi(env)
   env$`%||%` <- function(x, y) if (is.null(x)) y else x
   source(file.path(repo_root, "R", "helpers_claude_code_runtime_lease.R"),
          encoding = "UTF-8", local = env)

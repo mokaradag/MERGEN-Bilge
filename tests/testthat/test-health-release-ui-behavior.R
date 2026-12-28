@@ -127,6 +127,25 @@ testthat::test_that("health_release_ui tam kanıt özetini gerçek alanlarla ren
   testthat::expect_true(grepl("kanıt değildir", html, fixed = TRUE))
 })
 
+testthat::test_that("health_release_ui özet satır etiketleri genel bakış gibi iki nokta taşımaz", {
+  env <- .healthReleaseEnv()
+  html <- paste(as.character(env$health_release_ui(.fullReleaseOverview())), collapse = "\n")
+  testthat::expect_true(grepl("<strong>Çalışma durumu</strong>", html, fixed = TRUE))
+  testthat::expect_true(grepl("<strong>Genel durum</strong>", html, fixed = TRUE))
+  testthat::expect_false(grepl(":</strong>", html, fixed = TRUE))
+})
+
+testthat::test_that("sağlık özet satırlarında uzun değer dar kartı yatay taşırmaz", {
+  css <- paste(readLines(file.path(resolve_repo_root_for_tests(), "www", "css", "health_dashboard.css"),
+                         encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  kural <- regmatches(css, regexpr("\\.health-summary-list > div > span:not\\(\\.health-pill\\) \\{[^}]*\\}", css))
+  testthat::expect_length(kural, 1L)
+  testthat::expect_true(grepl("min-width: 0", kural, fixed = TRUE))
+  testthat::expect_true(grepl("overflow-wrap: anywhere", kural, fixed = TRUE))
+  # Durum rozeti kelime ortasından bölünmez; dar satırda etiket sütunu kırılır
+  testthat::expect_true(grepl(".health-summary-list > div > .health-pill { flex-shrink: 0; }", css, fixed = TRUE))
+})
+
 testthat::test_that("health_release_ui secret-safe sınır: artifact yolu ve log dosya yolu render edilmez", {
   env <- .healthReleaseEnv()
   html <- paste(as.character(env$health_release_ui(.fullReleaseOverview())), collapse = "\n")
@@ -157,6 +176,13 @@ testthat::test_that("health_release_ui kanıt bulunamadığında başarı gibi g
   testthat::expect_true(grepl("Dağıtım sonrası duman testi artifact", html, fixed = TRUE))
   # Metrik kutularında VM sayısı yerine "—" gösterilir, sahte 0 başarı değil
   testthat::expect_true(grepl("—", html, fixed = TRUE))
+  # Kanıtı olmayan gösterge yeşil (ok) noktayla başarı gibi görünmez
+  hucreler <- strsplit(html, 'class="health-metric-tile ', fixed = TRUE)[[1]][-1]
+  for (ad in c("VM Başarısız", "Log Hataları", "Log Uyarıları")) {
+    hucre <- hucreler[grepl(ad, hucreler, fixed = TRUE)]
+    testthat::expect_length(hucre, 1L)
+    testthat::expect_true(startsWith(hucre, "health-status-unknown"), info = ad)
+  }
 })
 
 testthat::test_that("health_release_ui post-deploy should_fail durumunu kritik gosterir (no_checks gizlenmez)", {
@@ -196,6 +222,15 @@ testthat::test_that(".health_release_pill kanıt durumunu doğru renk ve Türkç
 
   yok <- paste(as.character(env$.health_release_pill("not_found")), collapse = "")
   testthat::expect_true(grepl("Bulunamadı", yok, fixed = TRUE))
+
+  # Çalıştırılmayan doğrulama adımı ham kod yerine Türkçe ve nötr görünür
+  istenmedi <- paste(as.character(env$.health_release_pill("not_requested")), collapse = "")
+  testthat::expect_true(grepl("İstenmedi", istenmedi, fixed = TRUE))
+  testthat::expect_true(grepl("health-status-not_configured", istenmedi, fixed = TRUE))
+  testthat::expect_false(grepl("not_requested", istenmedi, fixed = TRUE))
+  calismadi <- paste(as.character(env$.health_release_pill("not_run")), collapse = "")
+  testthat::expect_true(grepl("Çalışmadı", calismadi, fixed = TRUE))
+  testthat::expect_false(grepl("health-status-ok", calismadi, fixed = TRUE))
 
   # Özel etiket geçilince renk korunur ama etiket override edilir
   ozel <- paste(as.character(env$.health_release_pill("passed", label = "Özel")), collapse = "")
@@ -586,4 +621,20 @@ testthat::test_that("sağlık zaman damgası kontrollerin gerçekten toplandığ
     zamanlar <- vapply(zaman_mesajlari, function(m) as.character(m$time %||% NA_character_), character(1))
     testthat::expect_true(all(zamanlar %in% c("01.07.2026 10:00:05", "01.07.2026 10:03:10")))
   })
+})
+
+test_that("okunamayan log sayısı sıfırdan ayrı ve bilinmiyor olarak görünür", {
+  env <- .healthReleaseEnv()
+  ov <- .fullReleaseOverview()
+  for (eksik in list(NULL, NA_integer_)) {
+    ov$log_health$error_count <- eksik
+    ov$log_health$warn_count <- 0L
+    belge <- xml2::read_html(paste(as.character(env$health_release_ui(ov)), collapse = ""))
+    kart <- xml2::xml_find_all(belge, "//div[contains(@class,'health-metric-tile')]")
+    hata <- kart[grepl("Log Hataları", xml2::xml_text(kart))]
+    uyari <- kart[grepl("Log Uyarıları", xml2::xml_text(kart))]
+    expect_match(xml2::xml_attr(hata, "class"), "unknown")
+    expect_match(xml2::xml_text(hata), "—")
+    expect_match(xml2::xml_attr(uyari, "class"), "ok")
+  }
 })

@@ -6,7 +6,7 @@
 #           (Departman -> departman -> department; Mudurluk ASLA görünür alan
 #           olarak seçilmez), tema anahtarı, kontrol satırı ve kullanıcı rozeti
 #           HTML üreticileri. R/module_sidebar_user_panel.R'den taşınmıştır;
-#           fonksiyon adları ve üretilen tag ağacı birebir korunur.
+#           fonksiyon adları korunur.
 #
 #           Bu dosya Shiny output/observer/reaktif durum içermez; yalnızca
 #           girdi -> tag/karakter dönüşümü yapar. Modül (UI kabuğu, logout
@@ -142,32 +142,27 @@ mb_sidebar_user_department <- function(user_cfg = NULL) {
 
 #' Sidebar kullanıcı paneli için tema anahtarı bileşeni
 #'
-#' @description Kompakt tek-satır tema butonu. Eski "switch track + thumb"
-#'   görseli kaldırıldı; ikon + etiket yeterli. Etiket "Koyu Tema" ile
-#'   başlar; istemci tarafı tema durumuna göre "Açık Tema" olarak
-#'   güncellenir.
+#' @description Çerçevesiz, yalnız simgeli tema düğmesi (MERGEN Rota yardımcı
+#'   düğmeleri gibi). Erişilebilir ad ve ipucu istemcide theme_manager.js
+#'   tarafından etkin temaya göre "Açık temaya geç" / "Koyu temaya geç"
+#'   olarak güncellenir.
 #'
 #' @return Shiny tag (button)
 mb_sidebar_theme_switch <- function() {
   tags$button(
     type = "button",
-    class = "mb-theme-switch-btn",
+    class = "mb-sidebar-util-btn mb-theme-switch-btn",
     `data-mergen-theme-toggle` = "true",
     `aria-pressed` = "false",
-    `aria-label` = "Temayı değiştir",
-    title = "Temayı değiştir",
-    tags$span(
-      class = "theme-switch-icons",
-      tags$i(class = "fas fa-sun theme-switch-sun"),
-      tags$i(class = "fas fa-moon theme-switch-moon is-active")
-    ),
-    tags$span(class = "theme-switch-label", "Koyu Tema")
+    `aria-label` = "Açık temaya geç",
+    title = "Açık temaya geç",
+    tags$i(class = "fas fa-circle-half-stroke", `aria-hidden` = "true")
   )
 }
 
 #' Sidebar kompakt kontrol satırı (tema butonu + opsiyonel çıkış)
 #'
-#' @description Tema butonu büyük, çıkış butonu küçük; aynı satırda yer alır.
+#' @description Simge düğmeleri kullanıcı satırının sağında yer alır.
 #'   Çıkış butonu yalnızca yapılandırılmış logout URL'si mevcutsa render
 #'   edilir.
 #'
@@ -226,12 +221,12 @@ mb_sidebar_controls_row <- function(show_logout = FALSE, logout_url = "") {
 
     tags$button(
       type = "button",
-      class = "mb-sidebar-logout-btn",
+      class = "mb-sidebar-util-btn mb-sidebar-logout-btn",
       title = "Oturumu kapat",
       `aria-label` = "Oturumu kapat",
       `data-logout-url` = if (nzchar(safe_url)) logout_url else NULL,
       onclick = onclick_js,
-      tags$i(class = "fas fa-right-from-bracket")
+      tags$i(class = "fas fa-right-from-bracket", `aria-hidden` = "true")
     )
   } else {
     NULL

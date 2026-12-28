@@ -28,30 +28,6 @@ $(document).ready(function() {
     }
   })();
 
-  // Ayarlar açılır menüsündeki değişiklikleri izle
-  const settingsObserver = new MutationObserver(function(mutations) {
-    const dropdown = document.querySelector('#settings_yapilandirma_module-model_selection');
-    if (dropdown && dropdown.selectize) {
-      const currentValue = dropdown.selectize.getValue();
-      if (currentValue) {
-        $(dropdown).trigger('change');
-      }
-    }
-  });
-  
-  // Yapılandırma sekmesi görünür olduğunda izlemeye başla
-  $(document).on('click', '[data-value="settings_yapilandirma"]', function() {
-    setTimeout(function() {
-      const dropdown = document.querySelector('#settings_yapilandirma_module-model_selection');
-      if (dropdown) {
-        settingsObserver.observe(dropdown.parentNode, {
-          childList: true,
-          subtree: true
-        });
-      }
-    }, 100);
-  });
-
   // Karartma önleyici (Anti-dimming)
   (function antiDim() {
     if (document.getElementById('anti-dim-style')) return;
@@ -69,18 +45,22 @@ $(document).ready(function() {
     document.head.appendChild(style);
   })();
 
-  // Uygulama markalaması (Başlık ve Favicon)
-  (function setBranding() {
-    document.title = 'MERGEN Bilge';
-    const linkId = 'app-favicon';
-    let link = document.getElementById(linkId);
-    if (!link) {
-      link = document.createElement('link');
-      link.id = linkId;
-      link.rel = 'icon';
-      link.type = 'image/png';
-      document.head.appendChild(link);
-    }
-    link.href = 'img/mergen_avatar.png';
-  })();
+  // Uygulama başlığı; sekme simgesi ui.R'deki statik marka işaretidir.
+  document.title = 'MERGEN Bilge';
+
+  // "Sade pencere": başlıklı ve Esc/perde ile zaten kapanabilen Shiny
+  // pencerelerine küçük yuvarlak kapat düğmesi eklenir. Sunucu kararı
+  // bekleyen pencereler (data-keyboard="false") olduğu gibi kalır.
+  $(document).on('show.bs.modal', '#shiny-modal', function() {
+    if (this.getAttribute('data-keyboard') === 'false') return;
+    const baslik = this.querySelector('.modal-header');
+    if (!baslik || baslik.querySelector('.close')) return;
+    const kapat = document.createElement('button');
+    kapat.type = 'button';
+    kapat.className = 'close';
+    kapat.setAttribute('data-dismiss', 'modal');
+    kapat.setAttribute('aria-label', 'Kapat');
+    kapat.textContent = '\u00d7';
+    baslik.appendChild(kapat);
+  });
 });

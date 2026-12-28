@@ -282,7 +282,7 @@ Ayrıca senaryo şablonları yer alır:
 
 **Yerel klasör kopyalama:** Bilge Yolaç'ta "yerel klasör" düğmesi, seçilen klasörü bilgisayardan çalışma alanına kopyalar. Bu işlem basit bir yükleme değil, çalışma ortamına aktarmadır.
 
-Bilge Yolaç sol kenar çubuğunda bir **Eklentiler** paneli bulunur. Bu panel varsayılan olarak daraltılmış gelir. Kullanıcı başlığa tıklayarak paneli açabilir ve yüklü eklentileri görebilir. Eklentiler, kod odaklı ajana farklı uzmanlık alanları kazandırır.
+Bilge Yolaç’ta komut yazma alanındaki **Eklentiler** düğmesi yüklü eklentileri gösterir. Eklentiler, kod odaklı ajana farklı uzmanlık alanları kazandırır.
 
 Bu sayfa anlatılırken, kullanıcının seçili klasör üzerinde çalışan daha araç odaklı bir ajan deneyimi yaşadığı vurgulanmalıdır.
 
@@ -292,7 +292,7 @@ Bu sayfa anlatılırken, kullanıcının seçili klasör üzerinde çalışan da
 
 Bilge Yolaç, çevrimdışı çalışan bir eklenti sistemine sahiptir. Eklentiler, kod ajanına belirli görevler için özelleşmiş rehberlik ve hazır kod şablonları sağlar. Kullanıcı internete veya harici bir servise bağlanmak zorunda kalmaz.
 
-Eklentiler Bilge Yolaç sol kenar çubuğundaki **Eklentiler** panelinde listelenir. Panel varsayılan olarak kapalı gelir; kullanıcı başlığa tıklayarak açabilir.
+Yüklü eklentileri listelemek için komut yazma alanındaki **Eklentiler** düğmesine tıklayın.
 
 Mevcut eklenti aileleri şunlardır:
 
@@ -352,12 +352,12 @@ Ayrıca kullanıcıya, yüklenen dosyalar ve seçilen bağlamın sayfa yenileme/
 
 ## 7.7 Ayarlar - Kişiselleştirme
 
-Bu sayfa:
+Ayarlar, üst çubuktaki dişli simgesinden açılan tek bir sayfadır; solda bölüm listesi (Genel, Persona, Araçlar, Bilge Yolaç, Arayüz, Ses, API anahtarı) bulunur. Kişiselleştirme, bu listedeki **Persona** bölümüdür ve:
 - asistan persona seçimi,
 - deneyim modu seçimi,
 - kişisel kullanım stilinin belirlenmesi
 
-için kullanılır.
+için kullanılır. Değişiklikler "Ayarları Kaydet" ile uygulanır.
 
 AI Uzman bu sayfayı açıklarken, persona seçiminin yalnızca kozmetik bir seçim olmadığını; ton, yaklaşım ve rehberlik stilini etkilediğini anlatmalıdır. Persona'lar (Emre, Selin, Deniz, Can, İpek) farklı çalışma tarzlarını temsil eder.
 
@@ -365,7 +365,7 @@ AI Uzman bu sayfayı açıklarken, persona seçiminin yalnızca kozmetik bir se�
 
 ## 7.8 Ayarlar - Yapılandırma
 
-Bu sayfa teknik ve işlevsel tercihlerin merkezidir. Kullanıcı burada:
+Yapılandırma, Ayarlar sayfasındaki Persona dışındaki bölümlerdir ve teknik ve işlevsel tercihlerin merkezidir. Kullanıcı burada:
 - model seçebilir,
 - belirli analiz araçlarını etkinleştirebilir,
 - yazı boyutu ve animasyon gibi arayüz tercihlerini ayarlayabilir,
@@ -378,9 +378,13 @@ Bu sayfa anlatılırken, ihtiyaçlara göre sistem davranışının buradan öze
 
 ## 7.9 Destek - Yardım Merkezi
 
-Yardım Merkezi şu iki ana parçadan oluşur:
-- iletişim kanalları
-- yardım chatbotu
+Yardım Merkezi tek bir destek merkezidir:
+- en üstte "Nasıl yardımcı olabiliriz?" başlığı ve Yardım Asistanı soru alanı (yanıtlar alanın hemen altında açılır),
+- "Bize ulaşın" grubu: e-posta ve telefon desteği,
+- "Bildir" grubu: geri bildirim gönderme ve hata bildirme (her satır ilgili formu açar),
+- "MERGEN Bilge" grubu: Yenilikler ve Hakkında sayfaları.
+
+Alt sayfaların sol üstündeki "Yardım Merkezi" bağlantısı merkeze geri döner.
 
 İletişim bilgileri:
 - E-posta: destek@mergen.ai

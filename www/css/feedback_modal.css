@@ -1,19 +1,20 @@
 /* www/css/feedback_modal.css
-   Geri bildirim modalı stilleri */
+   Geri bildirim penceresi ("Sade pencere"): ortak modal kabuğuyla aynı dil.
+   Başlık + tek satır açıklama, küçük yuvarlak kapat, etiket çipleri, yorum
+   alanı; sessiz "İptal" ve hap biçimli "Gönder". Renkler tema belirteçlerinden
+   gelir; iki temada aynı kurallar geçerlidir. */
 
 .feedback-modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(8px);
+  inset: 0;
+  z-index: 1050;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 9999;
-  animation: fadeIn 0.2s ease;
+  padding: 16px;
+  background: oklch(18% 0.03 262 / 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 .feedback-modal-overlay.hidden {
@@ -21,216 +22,200 @@
 }
 
 .feedback-modal-content {
-  background: linear-gradient(145deg, #1a1a1a 0%, #252525 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  width: 90%;
-  max-width: 520px;
+  position: relative;
+  width: 100%;
+  max-width: 480px;
   max-height: 85vh;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-  animation: slideUp 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: var(--color-text-soft);
+  box-shadow: var(--shadow-elevated);
 }
 
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
+@media (prefers-reduced-motion: no-preference) {
+  .feedback-modal-content {
+    animation: feedbackIn 0.2s ease both;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+}
+
+@keyframes feedbackIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .feedback-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 22px 60px 4px 24px;
 }
 
 .feedback-modal-header h3 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  color: #ffffff;
-  font-family: var(--font-primary), system-ui, -apple-system, sans-serif;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  color: var(--color-text);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  line-height: 1.35;
 }
 
+.feedback-alt {
+  margin: 6px 0 0;
+  color: var(--color-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* Kapat: küçük yuvarlak sessiz simge düğmesi */
 .feedback-close-btn {
-  background: transparent !important;
-  border: none !important;
-  color: #999 !important;
-  font-size: 20px;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-grid !important;
+  place-items: center;
   width: 32px;
   height: 32px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  transition: all 0.2s ease;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: var(--color-text-dim) !important;
+  font-size: 15px;
+  box-shadow: none !important;
 }
 
-.feedback-close-btn:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
-  color: #fff !important;
+.feedback-close-btn:hover,
+.feedback-close-btn:focus-visible {
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
 }
 
 .feedback-modal-body {
-  padding: 24px;
-  max-height: calc(85vh - 140px);
+  padding: 16px 24px 4px;
   overflow-y: auto;
-}
-
-.feedback-info-note {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  background: rgba(86, 102, 255, 0.15);
-  border: 1px solid rgba(86, 102, 255, 0.3);
-  border-radius: 10px;
-  color: #a8b5ff;
-  font-size: 14px;
-  margin-bottom: 24px;
-}
-
-.feedback-info-note i {
-  color: #5666ff;
-  font-size: 16px;
-}
-
-.feedback-tags-section,
-.feedback-comment-section {
-  margin-bottom: 24px;
-}
-
-.feedback-tags-section h4,
-.feedback-comment-section h4 {
-  font-size: 16px;
-  font-weight: 600;
-  color: #a8b5ff;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(86, 102, 255, 0.2);
-  display: inline-block;
-  width: 100%;
 }
 
 .feedback-tag-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-bottom: 20px;
 }
 
 .feedback-tag-btn {
-  padding: 8px 16px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c0c0c0;
-  font-size: 14px;
+  min-height: 30px;
+  padding: 0 13px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-soft);
+  font-size: 13px;
+  line-height: 1.4;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .feedback-tag-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.25);
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
-.feedback-tag-btn.tag-like.active {
-  background: rgba(13, 122, 13, 0.25);
-  border-color: #0d7a0d;
-  color: #66ff66;
-  box-shadow: 0 0 12px rgba(13, 122, 13, 0.4);
+.feedback-tag-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
-.feedback-tag-btn.tag-dislike.active {
-  background: rgba(164, 30, 60, 0.25);
-  border-color: #a41e3c;
-  color: #ff6b8a;
-  box-shadow: 0 0 12px rgba(164, 30, 60, 0.4);
+/* Seçili etiket: uygulamanın seçim tonu; beğeni/eleştiri ayrımı başlıkta. */
+.feedback-tag-btn.active {
+  border-color: var(--color-selection-line);
+  background: var(--color-selection-soft);
+  color: var(--color-selection-ink);
+  font-weight: 600;
 }
 
+.feedback-etiket {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Yorum alanı ortak .form-control görünümünü kullanır; burada yalnız ölçü. */
 .feedback-textarea {
+  display: block;
   width: 100%;
-  padding: 12px 16px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.05);
-  color: #e0e0e0;
-  font-family: var(--font-primary);
-  font-size: 14px;
+  min-height: 96px !important;
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
   resize: vertical;
-  transition: all 0.2s ease;
-}
-
-.feedback-textarea:focus {
-  outline: none;
-  border-color: #5666ff;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 0 0 3px rgba(86, 102, 255, 0.15);
-}
-
-.feedback-textarea::placeholder {
-  color: #666;
 }
 
 .feedback-modal-footer {
   display: flex;
-  gap: 12px;
-  padding: 16px 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  align-items: center;
   justify-content: flex-end;
+  gap: 10px;
+  padding: 22px 24px 24px;
 }
 
 .btn-feedback-cancel,
 .btn-feedback-submit {
-  padding: 10px 24px;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 500;
+  min-height: 38px;
+  border-radius: 999px !important;
+  font-size: 14px;
+  box-shadow: none !important;
   cursor: pointer;
-  transition: all 0.2s ease;
-  border: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
+/* İptal: sessiz metin düğmesi */
 .btn-feedback-cancel {
-  background: rgba(255, 255, 255, 0.08);
-  color: #c0c0c0;
+  padding: 0 12px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--color-text-soft) !important;
+  font-weight: 600 !important;
 }
 
-.btn-feedback-cancel:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+.btn-feedback-cancel:hover,
+.btn-feedback-cancel:focus {
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
 }
 
 .btn-feedback-submit {
-  background: linear-gradient(135deg, #5666ff, #4a56e2);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(86, 102, 255, 0.3);
+  padding: 0 20px !important;
+  border: 1px solid var(--color-accent-fill) !important;
+  background: var(--color-accent-fill) !important;
+  color: var(--color-accent-fg) !important;
+  font-weight: 650 !important;
 }
 
-.btn-feedback-submit:hover {
-  background: linear-gradient(135deg, #6575ff, #5666ff);
-  box-shadow: 0 6px 16px rgba(86, 102, 255, 0.4);
-  transform: translateY(-1px);
+.btn-feedback-submit:hover,
+.btn-feedback-submit:focus {
+  background: color-mix(in oklab, var(--color-accent-fill) 88%, black) !important;
+  color: var(--color-accent-fg) !important;
+}
+
+.btn-feedback-cancel:focus-visible,
+.btn-feedback-submit:focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 2px;
 }
 
 @media (max-width: 600px) {
-  .feedback-modal-content {
-    width: 95%;
-    max-width: none;
+  .feedback-modal-header {
+    padding: 20px 56px 4px 18px;
   }
-  
+
   .feedback-modal-body {
-    padding: 20px 16px;
+    padding: 14px 18px 4px;
+  }
+
+  .feedback-modal-footer {
+    padding: 18px;
   }
 }

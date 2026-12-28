@@ -1,293 +1,400 @@
-/* www/css/chat_messages.css - Sohbet Mesajları ve Baloncuk Stilleri */
+/* www/css/chat_messages.css - Söyleşi iletileri (kurumsal okuma sütunu)
+ * Yanıtlar kart değil belge düzenindedir; kullanıcı istemi sağa yaslı
+ * seçim tonunda balondur. Renkler yalnız theme_tokens.css belirteçlerinden
+ * gelir; açık/koyu tema aynı kurallarla çalışır. */
 
-/* Mesaj Baloncukları */
-.message-bubble {
-  margin: 20px 0;
-  animation: fadeIn 0.3s ease;
-  max-width: 100%;
-}
-
-/* Mesaj baloncuğunun düzgün yerleşimi */
+/* İleti sarmalayıcısı */
 .message-bubble {
   display: block !important;
   visibility: visible !important;
+  margin: 0 0 6px;
+  max-width: 100%;
+  animation: fadeIn 0.24s ease;
 }
 
+/* Ortak gövde: kart çerçevesi yoktur. */
 .user-message,
 .ai-message {
-  background: var(--background-light);
-  border-radius: 16px;
+  position: relative;
   padding: 0;
-  overflow: hidden;
-  box-shadow: var(--shadow-md);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  color: var(--color-text);
 }
 
-.user-message {
-  margin-left: auto;
-  max-width: 70%;
-  background: linear-gradient(145deg, #263245 0%, #1e2736 100%);
-  border: 1px solid #304159;
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: var(--shadow-md);
-}
-
-.ai-message {
-  margin-right: auto;
-  max-width: 85%;
-  background: linear-gradient(145deg, #1a1a1a 0%, #252525 100%);
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: var(--shadow-md);
-}
-
-/* Uygun boşluklarla geliştirilmiş mesaj içeriği */
+/* İleti metni: belge tipografisi */
 .message-content {
-  padding: 20px 24px;
-  font-size: 16px;
-  line-height: 1.6;
-  font-family: var(--font-primary) !important;
+  padding: 0;
+  font-family: var(--font-sans) !important;
+  font-size: 15px;
+  line-height: 1.68;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 
-.system-message {
-  background: linear-gradient(145deg, #1e3a5f, #15304e);
-  color: var(--text-secondary);
-  padding: 16px 24px;
-  border-radius: 16px;
-  margin: 16px auto;
-  max-width: 60%;
-  text-align: center;
-  border: 1px solid #2a4a6e;
+.message-content > :first-child { margin-top: 0; }
+.message-content > :last-child { margin-bottom: 0; }
+
+.message-content p {
+  margin: 0 0 12px;
 }
 
-/* Mesaj Başlığı */
-.message-header {
+.message-content h1,
+.message-content h2,
+.message-content h3,
+.message-content h4 {
+  margin: 18px 0 8px;
+  font-family: var(--font-sans);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  color: var(--color-text);
+}
+
+.message-content h1 { font-size: 21px; }
+.message-content h2 { font-size: 18.5px; }
+.message-content h3 { font-size: 16.5px; }
+.message-content h4 { font-size: 15px; }
+
+.message-content a {
+  color: var(--color-selection-ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--color-selection-line) 45%, transparent);
+  text-underline-offset: 2px;
+}
+
+.message-content a:hover {
+  text-decoration-color: currentColor;
+}
+
+.message-content blockquote {
+  margin: 12px 0;
+  padding: 8px 14px;
+  border-left: 3px solid var(--color-selection-line);
+  background: var(--color-selection-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--color-text-soft);
+}
+
+.message-content hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 18px 0;
+}
+
+/* Kullanıcı istemi: sağa yaslı balon, yanında küçük fotoğraf; işlemler ve
+   zaman balonun altındadır. */
+.user-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 28px;
+  column-gap: 10px;
+  row-gap: 4px;
+  margin-left: auto;
+  max-width: 78%;
+}
+
+.user-message .message-header { display: contents; }
+
+.user-message .user-avatar {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+}
+
+.user-message .message-content,
+.user-message > :not(.message-header) {
+  grid-column: 1 / 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.user-message .message-header > .message-actions {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: end;
+}
+
+.user-message .message-info {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+}
+
+.user-message .message-content {
+  padding: 10px 14px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  background: var(--color-selection-soft);
+  border: 1px solid color-mix(in oklab, var(--color-selection-line) 24%, transparent);
+  border-radius: 16px 16px 4px;
+}
+
+/* Kullanıcının adı ekran okuyucuda kalır, görsel olarak gizlenir. */
+.user-message .message-author {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Yapay zekâ yanıtı: avatar + yazar satırı, ardından belge gövdesi */
+.ai-message {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 8px;
+  max-width: 100%;
+}
+
+.ai-message .message-header { display: contents; }
+
+.ai-message .ai-avatar {
+  grid-column: 1;
+  align-self: center;
+}
+
+.ai-message .message-info {
+  grid-column: 2;
+  align-self: center;
   display: flex;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
 }
 
-/* Kullanıcı avatar temel stilleri */
+.ai-message > :not(.message-header) {
+  grid-column: 1 / -1;
+}
+
+/* Avatarlar: satır içi 40px stilini bilinçli olarak geçersiz kılar. */
 .user-avatar,
 .ai-avatar {
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
-  max-width: 40px !important;
-  min-height: 40px !important;
-  max-height: 40px !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  max-width: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
   border-radius: 50% !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  margin-right: 12px !important;
-  font-size: 18px !important;
-  color: white !important;
+  margin: 0 !important;
+  font-size: 13px !important;
+  color: #ffffff !important;
   flex-shrink: 0 !important;
   overflow: hidden !important;
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
+  box-shadow: 0 0 0 1px var(--color-border);
 }
 
-/* AI avatar görselinin kapsandığından emin ol */
-.ai-avatar img {
-  width: 60px !important;
-  height: 60px !important;
-  max-width: 60px !important;
-  max-height: 60px !important;
-  object-fit: cover !important;
-  border-radius: 50% !important;
-}
-
-/* Avatar içindeki görselin kapsandığından emin ol */
+.ai-avatar img,
 .user-avatar img {
-  width: 40px !important;
-  height: 40px !important;
-  max-width: 40px !important;
-  max-height: 40px !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
   object-fit: cover !important;
   border-radius: 50% !important;
 }
 
-/* Görsel varsa gradyan arka planı kaldır */
 .ai-avatar:has(img),
 .user-avatar:has(img) {
   background: transparent !important;
 }
 
-/* Görsel yüklenemediğinde yedek stil */
-.user-avatar img[src*="data:image/svg"] {
-  background: linear-gradient(135deg, #667eea, #764ba2);
+/* Fotoğraf yoksa ya da yüklenemezse baş harfler / marka işareti görünür. */
+.user-avatar { background: var(--color-selection-fill) !important; }
+
+.user-avatar-initials {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1;
 }
 
-.gradient-user {
-  background: linear-gradient(135deg, #667eea, #764ba2);
-}
+.ai-avatar { background: var(--mb-brand-primary) !important; }
+.ai-avatar-mark { display: grid; place-items: center; }
+.ai-avatar-mark .mb-brand-mark-svg { width: 20px; height: 20px; }
 
-.gradient-ai {
-  background: linear-gradient(135deg, #ff6b35, #f7931e);
-}
+.user-avatar:has(img) .user-avatar-initials,
+.ai-avatar:has(img) .ai-avatar-mark { display: none; }
 
 .message-info {
   flex-grow: 1;
+  min-width: 0;
 }
 
 .message-author {
-  font-weight: 600;
-  font-size: 16px;
-  margin-bottom: 2px;
-  color: #a8b2d1 !important;
+  font-weight: 650;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: var(--color-text) !important;
 }
 
-.message-author .brand-text-primary {
-  color: #a8b2d1 !important;
+/* Karakter adı (yapılandırmada büyük harf) sakin bir etiket olarak durur. */
+.message-author .message-author-name {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
 }
 
 .message-author .brand-text-secondary {
-  color: #999999 !important;
+  color: var(--color-text-dim) !important;
 }
 
 .message-time {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--color-text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Mesaj İşlemleri */
+/* İleti işlemleri: sakin düğmeler. Son istem ve yanıtında her zaman,
+   eski iletilerde fareyle veya klavyeyle görünür olur. */
 .message-actions {
   display: flex;
-  gap: 8px;
+  gap: 2px;
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.18s ease;
 }
 
-.message-bubble:hover .message-actions {
+.message-bubble:hover .message-actions,
+.message-bubble:focus-within .message-actions {
+  opacity: 1;
+}
+
+#chat_content_container > .mergen-son-istem .message-actions,
+#chat_content_container > .mergen-son-istem ~ * .message-actions {
   opacity: 1;
 }
 
 .message-action-btn {
-  background: rgba(255, 255, 255, 0.1) !important;
-  border: none !important;
-  color: var(--text-muted) !important;
-  width: 32px !important;
-  height: 32px !important;
-  border-radius: 8px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: var(--color-text-dim) !important;
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 7px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.3s ease !important;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
   padding: 0 !important;
+  font-size: 13px;
+  box-shadow: none !important;
 }
 
 .message-action-btn:hover {
-  background: rgba(255, 255, 255, 0.2) !important;
-  color: var(--text-primary) !important;
-  transform: translateY(-2px);
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
+}
+
+.message-action-btn:focus-visible {
+  outline: 2px solid var(--color-selection-line) !important;
+  outline-offset: 1px;
 }
 
 .message-action-btn.active {
-  background: var(--primary-color) !important;
-  color: white !important;
+  background: var(--color-selection-soft) !important;
+  color: var(--color-selection-ink) !important;
 }
 
-/* Mesaj İçeriği */
-.message-content {
-  padding: 20px;
-  font-size: 16px;
-  line-height: 1.6;
-  transition: all 0.3s ease;
+/* Seçili beğeni dolu simgeyle gösterilir (çizgi -> dolgu). */
+.message-action-btn.active > .far { font-weight: 900; }
+
+/* Sistem iletisi: ortalanmış sakin bilgi şeridi */
+.system-message {
+  margin: 4px auto;
+  max-width: min(640px, 100%);
+  padding: 10px 16px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--color-text-soft);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
+.system-message .message-content {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
 
-
-/* Zengin Metin Biçimlendirme Stilleri */
-
-/* Kalın metin stili */
+/* Zengin metin */
 .message-content strong,
 .message-content b,
 .streaming-content strong {
-  color: var(--text-primary);
-  font-weight: 600;
+  color: var(--color-text);
+  font-weight: 650;
 }
 
-.streaming-content strong {
-  text-shadow: 0 0 1px rgba(255, 107, 53, 0.3);
-}
-
-/* İtalik metin stili */
 .message-content em,
-.message-content i,
+.message-content i:not([class*="fa"]),
 .streaming-content em {
-  color: #c7d2fe;
+  color: inherit;
   font-style: italic;
 }
 
-/* Altı çizili metin stili (<u> etiketi kullanılarak) */
 .message-content u {
   text-decoration: underline;
-  text-decoration-color: var(--primary-color);
+  text-decoration-color: var(--color-accent-ink);
   text-decoration-thickness: 2px;
 }
 
-/* Madde işaretleri ve numaralı listeler için stil */
 .message-content ul,
 .message-content ol,
 .streaming-content ul,
 .streaming-content ol {
-  padding-left: 24px;
-  margin-top: 12px;
-  margin-bottom: 12px;
+  padding-left: 22px;
+  margin: 6px 0 14px;
 }
 
 .message-content li,
 .streaming-content li {
-  margin-bottom: 8px;
-  line-height: 1.7;
+  margin: 4px 0;
+  line-height: 1.65;
 }
 
-/* Madde işareti işaretçilerinin stili */
 .message-content ul li::marker {
-  color: var(--primary-color);
-  font-size: 1.2em;
+  color: var(--color-accent-ink);
 }
 
-/* Numaralı liste işaretçilerinin stili */
 .message-content ol li::marker {
-  color: var(--primary-color);
-  font-weight: 600;
+  color: var(--color-accent-ink);
+  font-weight: 650;
 }
 
-/* Tablo sarmalayıcı - yatay ve dikey kaydırma desteği */
+/* Tablolar: kurumsal alt başlık şeridi */
 .message-table-wrapper {
-  overflow-x: auto;
-  overflow-y: auto;
+  overflow: auto;
   max-height: 500px;
-  margin: 16px 0;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
+  margin: 8px 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
   position: relative;
 }
 
-/* Tablo sarmalayıcı özel kaydırma çubuğu */
 .message-table-wrapper::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 .message-table-wrapper::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 3px;
+  background: transparent;
 }
 
 .message-table-wrapper::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--color-border-strong);
   border-radius: 3px;
-}
-
-.message-table-wrapper::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
 }
 
 .message-content table {
@@ -298,52 +405,55 @@
   border: none;
   border-radius: 0;
   overflow: visible;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Sabit tablo başlığı (sticky header) - dikey kaydırmada başlık sabit kalır */
+/* Sabit tablo başlığı - dikey kaydırmada başlık sabit kalır */
 .message-table-wrapper thead th {
   position: sticky;
   top: 0;
   z-index: 1;
-  background-color: #1a2744 !important;
-  color: #e2e8f0 !important;
+  background-color: var(--color-table-subhead-bg) !important;
+  color: var(--color-table-subhead-fg) !important;
   font-weight: 600;
-  box-shadow: 0 1px 0 rgba(99, 140, 255, 0.25);
+  box-shadow: 0 1px 0 var(--color-border);
 }
 
 .message-content th,
 .message-content td {
-  padding: 12px 15px;
+  padding: 8px 12px;
   text-align: left;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
 }
 
 .message-content th {
-  background-color: var(--background-light);
+  background-color: var(--color-table-subhead-bg);
+  color: var(--color-table-subhead-fg);
   font-weight: 600;
-  color: var(--text-primary);
 }
 
 .message-content tr:last-child td {
   border-bottom: none;
 }
 
-.message-content tr:nth-child(even) {
-  background-color: rgba(255, 255, 255, 0.02);
+.message-content tbody tr:hover td {
+  background-color: var(--color-hover);
 }
 
-/* <pre> etiketi içinde OLMAYAN <code> etiketlerini hedefle */
+/* <pre> dışındaki satır içi kod */
 .message-content :not(pre) > code {
-  background-color: var(--background-medium);
-  color: #a7b3c0;
-  border: 1px solid var(--border-color);
+  background-color: var(--color-surface-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
   border-radius: 5px;
-  padding: 2px 6px;
-  font-size: 0.9em;
-  font-family: var(--font-mono);
+  padding: 1px 6px;
+  font-size: 0.88em;
+  font-family: var(--font-code);
 }
 
-/* Akış (Streaming) mesaj stilleri */
+/* Akış (streaming) ileti stilleri */
 .streaming-content {
   min-height: 20px;
   padding: 0;
@@ -358,13 +468,12 @@
 .streaming-content h1,
 .streaming-content h2,
 .streaming-content h3 {
-  color: var(--text-primary);
+  color: var(--color-text);
   margin: 12px 0 8px 0;
-  font-weight: 600;
-  line-height: 1.4;
+  font-weight: 650;
+  line-height: 1.35;
 }
 
-/* Ekstra boşluk olmayan başlıklar için düzeltme */
 .streaming-content h1:first-child,
 .streaming-content h2:first-child,
 .streaming-content h3:first-child {
@@ -377,20 +486,18 @@
   margin-bottom: 0;
 }
 
-/* Akış sonrası işlem butonları için düzeltme */
 .message-action-btn:not(.streaming-hidden) {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
 }
 
-/* Akış sırasında geliştirilmiş kopyala butonu durumu */
 .streaming-message .message-action-btn[id^="copy_"] {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-/* Akış sırasında işlem butonlarını gizle */
+/* Akış sırasında işlem düğmeleri gizlenir */
 .streaming-hidden {
   display: none !important;
   opacity: 0 !important;
@@ -406,37 +513,35 @@
   display: none !important;
 }
 
-
-/* Akış sırasında mesaj baloncuğu düzeltmesi */
 .ai-message.streaming-message {
   position: relative;
 }
 
+/* Akış göstergesi: yanıtın altında ince seçim çizgisi */
 .ai-message.streaming-message::after {
   content: '';
   position: absolute;
-  bottom: 0;
+  bottom: -6px;
   left: 0;
-  right: 0;
+  width: 96px;
   height: 2px;
-  background: linear-gradient(90deg, 
-    transparent 0%, 
-    var(--primary-color) 20%, 
-    var(--primary-color) 80%, 
+  border-radius: 2px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    var(--color-selection-line) 30%,
+    var(--color-selection-line) 70%,
     transparent 100%);
   animation: slideProgress 2s ease-in-out infinite;
 }
 
-/* Akış sırasında mesaj içeriği görünürlüğü */
 .message-content[data-streaming="true"] {
   display: block !important;
   visibility: visible !important;
   min-height: 20px;
 }
 
-/* Akış mesajları için uygun boşluklandırma */
 .ai-message.streaming-message .message-content {
-  padding-bottom: 10px;
+  padding-bottom: 6px;
 }
 
 .chat-loading {
@@ -445,38 +550,35 @@
   cursor: wait;
 }
 
-
-/* Takip eden soru önerileri kutusu */
+/* Takip eden soru önerileri */
 .followup-suggestions-box {
-  margin-top: 18px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #11131c, #1c1f2b);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-  transition: all 0.25s ease;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  transition: opacity 0.2s ease;
 }
 
 .followup-suggestions-box.pending {
   opacity: 0.65;
-  filter: grayscale(0.15);
   border-style: dashed;
-  transition: opacity 0.2s ease;
 }
 
 .followup-suggestions-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1.35;
-  letter-spacing: 0.08em;
-  color: #a5b4ff;
+  color: var(--color-text-soft);
   margin-bottom: 10px;
 }
 
 .followup-suggestions-title i {
-  color: #f6c343;
+  color: var(--color-accent-ink);
   font-size: 0.9rem;
 }
 
@@ -487,48 +589,51 @@
 }
 
 .followup-option {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
-  color: #f4f6ff;
-  font-size: inherit;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font-size: 13px;
   line-height: 1.4;
-  padding: 6px 14px;
+  padding: 6px 13px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   text-align: left;
 }
 
 .followup-option:hover {
-  background: rgba(86, 102, 255, 0.25);
-  border-color: #5666ff;
-  box-shadow: 0 6px 20px rgba(86, 102, 255, 0.2);
-  transform: translateY(-1px);
+  background: var(--color-selection-soft);
+  border-color: var(--color-selection-line);
+}
+
+.followup-option:focus-visible {
+  outline: 2px solid var(--color-selection-line);
+  outline-offset: 2px;
 }
 
 .followup-option i {
   font-size: 0.85rem;
-  opacity: 0.8;
+  color: var(--color-selection-ink);
 }
 
-/* TTS ses oynatıcı stilleri */
+/* Sesli okuma oynatıcısı */
 .tts-audio-wrapper {
-  margin-top: 10px;
+  margin-top: 4px;
   padding: 10px 12px;
-  background: #0b1220;
-  border: 1px solid #1f2937;
-  border-radius: 10px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
 }
 
 .tts-audio-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #9ca3af;
+  color: var(--color-text-dim);
   font-size: 13px;
   margin-bottom: 6px;
 }
@@ -538,30 +643,37 @@
   outline: none;
 }
 
-/* DÜZELTME #15: Sadece mesaj içeriği için yazı tipi boyutu */
+/* DÜZELTME #15: Sadece ileti içeriği için yazı tipi boyutu */
 .message-content.font-small { font-size: 14px !important; }
 .message-content.font-medium { font-size: 16px !important; }
 .message-content.font-large { font-size: 18px !important; }
 .message-content.font-xlarge { font-size: 20px !important; }
 
-
-
-
-/* Duyarlı Tasarım - Mesajlar için */
+/* Duyarlı tasarım */
 @media (max-width: 768px) {
   .message-bubble {
-    max-width: 95% !important;
+    max-width: 100% !important;
   }
-  
+
   .user-message {
-    max-width: 85% !important;
+    max-width: 88% !important;
+  }
+
+  .message-actions {
+    opacity: 1;
   }
 }
 
 @media (prefers-contrast: high) {
-  .message-bubble {
+  .user-message .message-content,
+  .system-message {
     border-width: 2px;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-bubble { animation: none; }
+  .ai-message.streaming-message::after { animation: none; }
 }
 
 @media print {
@@ -573,10 +685,12 @@
     display: none !important;
   }
 }
+
 /* Alternatif yanıt yalnızca son kullanıcı isteminden sonraki yanıtlarda görünür. */
-@supports selector(:has(~ .mergen-kullanici-istemi)) {
-  #chat_content_container > :not(.mergen-kullanici-istemi ~ *) .mergen-alternatif-yanit,
-  #chat_content_container > :has(~ .mergen-kullanici-istemi) .mergen-alternatif-yanit {
-    display: none !important;
-  }
+#chat_content_container .mergen-alternatif-yanit {
+  display: none !important;
+}
+
+#chat_content_container > .mergen-son-istem ~ * .mergen-alternatif-yanit:not(.streaming-message *) {
+  display: inline-flex !important;
 }

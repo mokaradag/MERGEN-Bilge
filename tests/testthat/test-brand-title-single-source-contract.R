@@ -8,9 +8,9 @@
 #   2. Tek-kaynak mekanizmasi PAYLASILAN TOKENLARDIR: --mergen-brand-* token
 #      ailesi :root'ta (koyu varsayilan) ve html[data-theme="light"]
 #      override'inda tanimlanir.
-#   3. Uc canli marka yuzeyi — navbar (.brand-text), acilis ekrani
-#      (.alo-wordmark) ve deep-space (.deep-space-title) — hizalamayi bu
-#      tokenlari TUKETEREK saglar (var(--mergen-brand-font-stack)).
+#   3. Iki canli marka yuzeyi — navbar (.brand-text) ve acilis ekrani
+#      (.alo-wordmark) — hizalamayi bu tokenlari TUKETEREK saglar
+#      (var(--mergen-brand-font-stack)).
 #
 # Not: Eski testin sabitledigi .mergen-brand-title* siniflari DOM'da hicbir
 # zaman var olmamis hayalet bir paralel API idi ve kaldirildi. Sozlesme,
@@ -98,7 +98,7 @@ test_that("brand_title.css ortak token tanimlarini icerir", {
   )
 })
 
-test_that("uc canli marka yuzeyi paylasilan font-stack tokenini tuketir", {
+test_that("iki canli marka yuzeyi paylasilan font-stack tokenini tuketir", {
   txt <- .read_brand_title_file("www/css/brand_title.css")
   expect_true(nzchar(txt), info = "www/css/brand_title.css okunamadi.")
 
@@ -114,20 +114,20 @@ test_that("uc canli marka yuzeyi paylasilan font-stack tokenini tuketir", {
     info = "Brand title CSS acilis ekrani .alo-wordmark icin hizalama kurallari icermeli."
   )
 
-  # Deep-space marka yazisi (.deep-space-title)
-  expect_true(
+  # Kaldirilan derin uzay girisinin marka yazisi geri gelmemeli.
+  expect_false(
     grepl(".deep-space-title", txt, fixed = TRUE, useBytes = TRUE),
-    info = "Brand title CSS deep-space .deep-space-title icin hizalama kurallari icermeli."
+    info = "Kaldirilan .deep-space-title kurallari brand_title.css'e geri donmemeli."
   )
 
-  # Hizalamanin gercek kaniti: uc yuzey de ayni font-stack tokenini tuketir.
+  # Hizalamanin gercek kaniti: iki yuzey de ayni font-stack tokenini tuketir.
   token_uses <- gregexpr("var(--mergen-brand-font-stack)", txt, fixed = TRUE)[[1]]
   token_use_count <- if (identical(token_uses[1], -1L)) 0L else length(token_uses)
 
   expect_true(
-    token_use_count >= 3L,
+    token_use_count >= 2L,
     info = sprintf(
-      "Uc canli marka yuzeyi var(--mergen-brand-font-stack) tuketmelidir (bulunan: %d).",
+      "Iki canli marka yuzeyi var(--mergen-brand-font-stack) tuketmelidir (bulunan: %d).",
       token_use_count
     )
   )

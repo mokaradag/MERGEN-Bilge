@@ -122,3 +122,108 @@ test_that("process_message_content uzunluğu sıfır içeriği güvenle boş str
   expect_false(isTRUE(sonuc$has_code))
   expect_true(is.character(sonuc$html))
 })
+
+test_that("uzun yanıtta kaynak ve takip sorusu eylem düğmelerinden önce gezilir", {
+  mesaj <- list(id = "ornek", type = "assistant", timestamp = "12:00", content = "Kaynak",
+                html_content = paste0('<a href="#bilgi">Kaynak</a>', strrep("<p>Yanıt</p>", 55)),
+                followups = "Devam?")
+  balon <- .msg_env$render_message_bubble_ui(mesaj, list(user_config = list()))
+  belge <- xml2::read_html(as.character(balon))
+  odaklar <- xml2::xml_find_all(belge, "//a | //button")
+  expect_identical(xml2::xml_attr(odaklar[1], "href"), "#bilgi")
+  expect_identical(xml2::xml_attr(odaklar[2], "class"), "followup-option")
+  expect_identical(xml2::xml_attr(odaklar[3], "id"), "like_ornek")
+})
+
+test_that("eski satır ayraçları düzyazıyı açar ve kod kaçışlarını korur", {
+  girdi <- 'Önce\\n`x\\ny`\\n```python\\nprint("\\n")\\n```\\nSonra'
+  beklenen <- 'Önce\n`x\\ny`\n```python\nprint("\\n")\n```\nSonra'
+  expect_identical(.msg_env$mb_mesaj_satirlari(girdi), beklenen)
+  expect_identical(.msg_env$mb_mesaj_satirlari(beklenen), beklenen)
+  for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+    sonuc <- isle(girdi)
+    expect_true(sonuc$has_code)
+    expect_match(sonuc$html, 'data-lang="python"', fixed = TRUE)
+    expect_match(sonuc$html, '\\n', fixed = TRUE)
+  }
+})
+
+test_that("kaçırılan ters tırnak düzyazıyı kapatmaz, çok satırlı kod aynen kalır", {
+  girdi <- "Önce\\nİşaret: \\`\\n- Sonra"
+  expect_identical(.msg_env$mb_mesaj_satirlari(girdi), "Önce\nİşaret: \\`\n- Sonra")
+  expect_identical(.msg_env$mb_mesaj_satirlari("a\\\\nb"), "a\\\\nb")
+  for (cit in c("~~~", "```")) {
+    govde <- paste0('işaret = "', cit, '"\nmetin = "İş\\nb"')
+    ileti <- paste0(cit, "python\n", govde, "\n", cit)
+    expect_identical(.msg_env$mb_mesaj_satirlari(ileti), ileti)
+    for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+      sonuc <- if (identical(isle, .msg_env$process_message_content)) isle(ileti, "ai") else isle(ileti)
+      belge <- xml2::read_html(sonuc$html, encoding = "UTF-8")
+      expect_identical(trimws(xml2::xml_text(xml2::xml_find_first(belge, "//textarea | //code"))), govde)
+      expect_match(isle(girdi)$html, "<li>Sonra", fixed = TRUE)
+    }
+  }
+})
+
+test_that("eski kodun komutları ayrılır, kopyalanan metinde tırnak içi kaçış korunur", {
+  eski <- 'Örnek\\n```python\\nx = 1\\nprint(x)\\nprint("a\\nb")\\n```\\nBitti'
+  for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+    belge <- xml2::read_html(isle(eski)$html, encoding = "UTF-8")
+    expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "//textarea")), 'x = 1\nprint(x)\nprint("a\\nb")')
+  }
+})
+
+test_that("çit uzunluğu ve liste girintisi kopyalanan kodun sınırını bozmaz", {
+  for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+    for (girdi in c('Örnek\n```r\n1 + 2\n````\n**Sonuç**',
+                     '1. Örnek\n\n    ```r\n    1 + 2\n    ```\n\n**Sonuç**')) {
+      sonuc <- isle(girdi)
+      expect_true(sonuc$has_code)
+      belge <- xml2::read_html(sonuc$html, encoding = "UTF-8")
+      expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "//textarea")), "1 + 2")
+      expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "//strong")), "Sonuç")
+    }
+    govde <- '  x <- "A\\n\\nB"\n```\n  print(x)'
+    sonuc <- isle(paste0('````r\n', govde, '\n````'))
+    expect_identical(xml2::xml_text(xml2::xml_find_first(xml2::read_html(sonuc$html), '//textarea')), govde)
+  }
+})
+
+test_that("eski yorum kesmeleri komutu gizlemez ve satır içi çift kaçış korunur", {
+  ornek <- 'Önce\\nÖrnek: `print("A\\n\\nB")` kullanın.\\nSonra'
+  expect_identical(.msg_env$mb_mesaj_satirlari(ornek), 'Önce\nÖrnek: `print("A\\n\\nB")` kullanın.\nSonra')
+  kod <- "# Don't change this setting\nprint(123)\n# It's done"
+  eski <- gsub("\n", "\\n", paste0('Örnek\n```python\n', kod, '\n```\nSonra'), fixed = TRUE)
+  belge <- xml2::read_html(.msg_env$process_message_content(eski, 'ai')$html)
+  expect_identical(xml2::xml_text(xml2::xml_find_first(belge, '//textarea')), kod)
+  expect_identical(.msg_env$mb_mesaj_satirlari('Örnek\n\n    x = "A\\nB"'), 'Örnek\n\n    x = "A\\nB"')
+})
+
+test_that("eski girintili kodda dize içindeki kaçışlar bloğu bölmez", {
+  tek <- "Örnek\\n```r\\n'a\\nb'\\n```\\nSonra"
+  expect_identical(.msg_env$mb_mesaj_satirlari(tek), "Örnek\n```r\n'a\\nb'\n```\nSonra")
+  kod <- 'x <- "A\\n\\nB"\nstopifnot(identical(x, "A\\n\\nB"))'
+  eski <- 'Örnek\\n\\n    x <- "A\\n\\nB"\\n    stopifnot(identical(x, "A\\n\\nB"))\\n\\nBitti'
+  for (isle in list(.msg_env$process_message_content, .msg_env$parse_ai_response_robustly)) {
+    belge <- xml2::read_html(isle(eski)$html, encoding = "UTF-8")
+    kopya <- xml2::xml_text(xml2::xml_find_first(belge, "//textarea"))
+    expect_identical(kopya, kod)
+    expect_length(parse(text = kopya), 2L)
+    expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "(//p)[last()]")), "Bitti")
+  }
+})
+
+test_that("eski ayırıcılar satır içi kodu ve kapanış çitini bozmaz", {
+  satirlar <- .msg_env$mb_mesaj_satirlari
+  ornek <- "Örnek: \x60\x60\x60x\x60\x60y\\nz\x60\x60\x60 yazın."
+  expect_identical(satirlar(ornek), ornek)
+  for (on in c("", "f", "r")) {
+    kod <- paste0("print(", on, "'A\\nB')")
+    expect_identical(satirlar(paste("Örnek", "~~~python", kod, "~~~", "Sonra", sep = "\\n")),
+                     paste("Örnek", "~~~python", kod, "~~~", "Sonra", sep = "\n"))
+  }
+  for (satir in list(c("~~~python", 'x = 27 # 27" ekran', "print(x)", "~~~", 'Son "x"'),
+                     c("~~~vb", "' Başla", "A.Clear", "' Bitti", "~~~"))) {
+    expect_identical(satirlar(paste(satir, collapse = "\\n")), paste(satir, collapse = "\n"))
+  }
+})

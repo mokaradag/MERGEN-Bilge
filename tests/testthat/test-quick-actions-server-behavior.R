@@ -147,10 +147,8 @@ testthat::test_that("quick_template kodlama eylemi araç modunu, modeli ve intro
     testthat::expect_true(isTRUE(kodlama$active))
     testthat::expect_false(is.null(.sonOzelMesaj(session, "syncCodingDeepThinkingToChat")))
 
-    # Sunucu otoriter arka plan ailesi sinyali doğru aileyi taşır
-    aile <- .sonOzelMesaj(session, "setToolBackgroundFamily")
-    testthat::expect_identical(aile$family, "coding")
-    testthat::expect_identical(aile$action_id, "coding-support")
+    # Akan kod arka planı kaldırıldı; sunucu artık arka plan sinyali göndermez
+    testthat::expect_null(.sonOzelMesaj(session, "setToolBackgroundFamily"))
 
     # Panelli araç: model kilidi serbest bırakılır
     kilit <- .sonOzelMesaj(session, "setToolModelLock")

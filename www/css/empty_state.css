@@ -1,51 +1,26 @@
-/* www/css/empty_state.css - Boş Durum (Veri Yok) Stilleri */
+/* www/css/empty_state.css - Yükleme durumları (galeri ve dosya tablosu) */
 
-/* Boş durum stili düzeltmesi */
-.empty-state {
-  padding: 40px 20px;
-}
-
-.empty-state h4 {
-  font-size: 18px;
-  margin-bottom: 10px;
-}
-
-.empty-state p {
-  font-size: 14px;
-  color: var(--text-muted);
-}
-
-/* --- Yükleme durumu (galeri / dosya tabloları arka planda taranırken) --- */
 .mergen-loading-state {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 14px;
-  padding: 56px 20px;
-  text-align: center;
-  color: var(--text-muted, #9aa4b2);
-}
-
-.mergen-loading-state h4 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text, #e8ecf3);
+  padding: 72px 24px;
+  color: var(--color-muted);
+  font-size: 13.5px;
 }
 
 .mergen-loading-state p {
   margin: 0;
-  font-size: 13px;
-  color: var(--text-muted, #9aa4b2);
 }
 
-.mergen-loading-spinner {
-  width: 42px;
-  height: 42px;
+.mergen-loading-spinner,
+.mb-table-loading::before {
+  width: 28px;
+  height: 28px;
+  border: 2.5px solid var(--color-border-strong);
+  border-top-color: var(--color-selection-line);
   border-radius: 50%;
-  border: 3px solid rgba(124, 77, 255, 0.18);
-  border-top-color: var(--primary-color, #7c4dff);
   animation: mergen-loading-spin 0.9s linear infinite;
 }
 
@@ -56,50 +31,23 @@
 /* Tablo üstü yükleme örtüsü: kapsayıcıya .mb-table-loading sınıfı eklenir */
 .mb-table-loading {
   position: relative;
+  min-height: 96px;
   pointer-events: none;
 }
 
 .mb-table-loading::after {
-  content: "";
   position: absolute;
-  inset: 0;
-  border-radius: 12px;
-  background:
-    radial-gradient(circle at center, rgba(15, 18, 30, 0.55), rgba(15, 18, 30, 0.75));
   z-index: 5;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--color-bg) 72%, transparent);
+  content: "";
 }
 
 .mb-table-loading::before {
-  content: "";
   position: absolute;
-  top: calc(50% - 21px);
-  left: calc(50% - 21px);
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 3px solid rgba(124, 77, 255, 0.25);
-  border-top-color: var(--primary-color, #7c4dff);
-  animation: mergen-loading-spin 0.9s linear infinite;
   z-index: 6;
-}
-
-/* Açık tema karşılıkları */
-html[data-theme="light"] .mergen-loading-state h4 {
-  color: #1d2733;
-}
-
-html[data-theme="light"] .mergen-loading-state,
-html[data-theme="light"] .mergen-loading-state p {
-  color: #5b6b7c;
-}
-
-html[data-theme="light"] .mergen-loading-spinner,
-html[data-theme="light"] .mb-table-loading::before {
-  border-color: rgba(7, 119, 128, 0.2);
-  border-top-color: var(--mb-brand-support-teal, #077780);
-}
-
-html[data-theme="light"] .mb-table-loading::after {
-  background:
-    radial-gradient(circle at center, rgba(255, 255, 255, 0.6), rgba(244, 246, 249, 0.82));
+  top: calc(50% - 14px);
+  left: calc(50% - 14px);
+  content: "";
 }

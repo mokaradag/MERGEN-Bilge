@@ -28,15 +28,16 @@ admin_gb_prepare_kullanici_table_data <- function(data) {
 .admin_gb_nps_display <- function(puan) {
   if (is.na(puan)) return("-")
 
+  # Nokta rengi NPS segmentini izler: destekçi / pasif / eleştirmen
   renk <- if (puan >= 9) {
-    "#10b981"
+    admin_grafik_renk$olumlu
   } else if (puan >= 7) {
-    "#f59e0b"
+    admin_grafik_renk$diger
   } else {
-    "#ef4444"
+    admin_grafik_renk$olumsuz
   }
 
-  sprintf('<span style="color:%s; font-weight:bold;">%d</span>', renk, puan)
+  admin_nokta_etiket(sprintf("%d", as.integer(puan)), renk)
 }
 
 .admin_gb_mailto_icon <- function(row) {
@@ -98,11 +99,7 @@ admin_gb_prepare_detay_table_data <- function(data) {
     ifelse(!is.na(data$Gelistirme) & nzchar(data$Gelistirme), data$Gelistirme, "-")
   )
 
-  data$iletisim_display <- ifelse(
-    data$IletisimIzni == 1,
-    '<span style="color:#10b981;"><i class="fas fa-check-circle"></i> Evet</span>',
-    '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> Hayır</span>'
-  )
+  data$iletisim_display <- ifelse(data$IletisimIzni == 1, "Evet", "Hayır")
 
   data$eposta_display <- vapply(seq_len(nrow(data)), function(i) {
     .admin_gb_mailto_icon(data[i, , drop = FALSE])

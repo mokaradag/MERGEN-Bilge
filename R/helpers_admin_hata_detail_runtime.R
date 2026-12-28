@@ -6,23 +6,11 @@
 #           içinde kalmaz; detay runtime sorumluluğu burada sınırlandırılır.
 # ==============================================================================
 
-admin_ha_badge_text_color <- function(bg_hex) {
-  rgb_vals <- col2rgb(bg_hex)
-  parlaklik <- (0.299 * rgb_vals[1] + 0.587 * rgb_vals[2] + 0.114 * rgb_vals[3]) / 255
-  if (parlaklik > 0.55) "#1a1a1a" else "#ffffff"
-}
-
+# Durum/öncelik hücresi: dolu rozet yerine renk noktası + etiket
 admin_ha_badge_html <- function(value, colors, labels) {
-  renk <- if (value %in% names(colors)) colors[[value]] else "#94a3b8"
-  metin_renk <- admin_ha_badge_text_color(renk)
+  renk <- if (value %in% names(colors)) colors[[value]] else admin_grafik_renk$diger
   label <- ifelse(value %in% names(labels), labels[[value]], value)
-
-  sprintf(
-    '<span style="background:%s; color:%s; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600;">%s</span>',
-    renk,
-    metin_renk,
-    label
-  )
+  admin_nokta_etiket(label, renk)
 }
 
 admin_ha_prepare_detail_table_data <- function(data,
@@ -34,19 +22,10 @@ admin_ha_prepare_detail_table_data <- function(data,
     return(data.frame())
   }
 
-  oncelik_renkler <- c(
-    "dusuk" = "#3b82f6",
-    "orta" = "#f59e0b",
-    "yuksek" = "#f97316",
-    "kritik" = "#ef4444"
-  )
-
-  durum_renkler <- c(
-    "acik" = "#f59e0b",
-    "inceleme" = "#3b82f6",
-    "cozuldu" = "#10b981",
-    "kapandi" = "#64748b",
-    "reddedildi" = "#ef4444"
+  oncelik_renkler <- admin_ha_priority_colors()
+  durum_renkler <- stats::setNames(
+    admin_grafik_renk$seri,
+    c("acik", "inceleme", "cozuldu", "kapandi", "reddedildi")
   )
 
   data$row_num <- seq_len(nrow(data))
@@ -106,7 +85,7 @@ admin_ha_prepare_detail_table_data <- function(data,
     if (!is.na(data$EkDosyaYollari[i]) && nzchar(data$EkDosyaYollari[i])) {
       dosya_sayisi <- length(strsplit(data$EkDosyaYollari[i], ",")[[1]])
       sprintf(
-        '<a href="#" onclick="Shiny.setInputValue(\'%s\', %d, {priority: \'event\'}); return false;" style="color: #06b6d4; text-decoration: underline;">%d dosya</a>',
+        '<a href="#" onclick="Shiny.setInputValue(\'%s\', %d, {priority: \'event\'}); return false;" class="admin-tablo-baglanti">%d dosya</a>',
         ns("dosya_goster"),
         data$HataBildirimID[i],
         dosya_sayisi
@@ -118,7 +97,7 @@ admin_ha_prepare_detail_table_data <- function(data,
 
   data$islem_display <- vapply(seq_len(nrow(data)), function(i) {
     sprintf(
-      '<a href="#" onclick="Shiny.setInputValue(\'%s\', %d, {priority: \'event\'}); return false;" style="color: #f59e0b;" title="Durum güncelle"><i class="fas fa-edit"></i></a>',
+      '<a href="#" onclick="Shiny.setInputValue(\'%s\', %d, {priority: \'event\'}); return false;" class="admin-tablo-islem" title="Durum güncelle" aria-label="Durum güncelle"><i class="fas fa-pen" aria-hidden="true"></i></a>',
       ns("durum_guncelle"),
       data$HataBildirimID[i]
     )
@@ -157,7 +136,7 @@ admin_ha_prepare_detail_table_data <- function(data,
 
 admin_ha_detail_datatable <- function(display_data) {
   if (is.null(display_data) || !is.data.frame(display_data) || nrow(display_data) == 0) {
-    return(DT::datatable(data.frame()))
+    return(admin_bos_tablo())
   }
 
   DT::datatable(
@@ -191,15 +170,8 @@ admin_ha_attachment_download_button <- function(gorsel_yol, dosya_adi) {
     href = gorsel_yol,
     download = dosya_adi,
     target = "_blank",
-    class = "btn btn-sm",
-    style = paste(
-      "display: inline-flex; align-items: center; gap: 6px;",
-      "margin-top: 10px; padding: 6px 16px;",
-      "background: linear-gradient(135deg, #06b6d4, #3b82f6);",
-      "color: #fff; border: none; border-radius: 8px;",
-      "font-size: 12px; font-weight: 600; text-decoration: none;",
-      "transition: all 0.3s ease;"
-    ),
+    class = "btn btn-sm btn-primary",
+    style = "display: inline-flex; align-items: center; gap: 6px; margin-top: 10px;",
     shiny::icon("download"),
     dosya_adi
   )
@@ -222,7 +194,7 @@ admin_ha_attachment_item <- function(dosya_yolu, urls = character(0)) {
       shiny::icon(if (uzanti %in% c("png", "jpg", "jpeg", "gif")) "image" else if (uzanti == "mp4") "video" else "file"),
       " ",
       dosya_adi,
-      style = "color: #ccc; margin: 0;"
+      style = "color: var(--color-text); margin: 0;"
     ),
     indir_btn
   )
@@ -233,7 +205,7 @@ admin_ha_attachment_item <- function(dosya_yolu, urls = character(0)) {
       header,
       shiny::div(
         class = "admin-attachment-zoom-container",
-        style = "position: relative; overflow: hidden; border-radius: 8px; border: 1px solid #333; cursor: zoom-in;",
+        style = "position: relative; overflow: hidden; border-radius: 8px; border: 1px solid var(--color-border); cursor: zoom-in;",
         onclick = "this.classList.toggle('zoomed'); this.style.cursor = this.classList.contains('zoomed') ? 'zoom-out' : 'zoom-in';",
         shiny::tags$img(
           src = gorsel_yol,
@@ -260,7 +232,7 @@ admin_ha_attachment_item <- function(dosya_yolu, urls = character(0)) {
   shiny::div(
     class = "admin-attachment-item",
     header,
-    shiny::p(style = "color: #999;", "Bu dosya türü önizlenemez.")
+    shiny::p(style = "color: var(--color-text-soft);", "Bu dosya türü önizlenemez.")
   )
 }
 

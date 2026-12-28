@@ -2,7 +2,7 @@
 # Dosya Yolu: tests/testthat/test-admin-zaman-analizi-outputs-behavior.R
 # Açıklama: R/module_admin_zaman_analizi.R admin_time_analysis_outputs()
 #           render fonksiyonlarının davranışsal testleri. Haftalık trend
-#           areaspline, çift eksenli aylık büyüme (turkish_months) ve yeni
+#           areaspline, iki panelli aylık büyüme (turkish_months) ve yeni
 #           kullanıcı aktivasyon tablosu doğrulanır.
 #           Gerçek DB/tarayıcı yoktur; analytics_data reaktifi stub'lanır.
 # ==============================================================================
@@ -14,6 +14,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 }
 
 .za_env <- new.env(parent = globalenv())
+# Yönetici grafik dili yardımcıları (admin_renderHighchart, admin_grafik_renk,
+# oran çubuğu) üretim sırasıyla modülden önce yüklenir.
+.za_env$JS <- htmlwidgets::JS
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+       encoding = "UTF-8", local = .za_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "helpers_chartlab.R"),
   encoding = "UTF-8",
@@ -67,19 +72,19 @@ source(
   jsonlite::fromJSON(as.character(output_value), simplifyVector = FALSE)$x$hc_opts
 }
 
-test_that("haftalık trend grafiği 'Söyleşi' serisini yeşil renkle ve doğru sayılarla üretir", {
+test_that("haftalık trend grafiği 'Söyleşi' serisini ana marka tonuyla ve doğru sayılarla üretir", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
   shiny::testServer(.za_server(.za_full), args = list(id = "za"), {
     seri <- .za_opts(output$weekly_trend_chart)$series
     expect_identical(seri[[1]]$name, "Söyleşi")
-    expect_identical(seri[[1]]$color, "#22c55e")
+    expect_identical(seri[[1]]$color, "var(--chart-1)")
     expect_equal(vapply(seri[[1]]$data, function(p) as.numeric(p$y), numeric(1)), c(4, 9))
   })
 })
 
-test_that("aylık büyüme grafiği iki seri (Söyleşi + Benzersiz Kullanıcı) ve Türkçe ay etiketleri üretir", {
+test_that("aylık büyüme iki ölçüyü üst üste ayrı panellerde gösterir, çift eksen kullanmaz", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
@@ -87,15 +92,18 @@ test_that("aylık büyüme grafiği iki seri (Söyleşi + Benzersiz Kullanıcı)
     opts <- .za_opts(output$monthly_growth_chart)
     seri <- opts$series
     expect_length(opts$yAxis, 2L)
-    expect_identical(opts$yAxis[[1]]$title$text, "Söyleşi Sayısı")
-    expect_identical(opts$yAxis[[2]]$title$text, "Benzersiz Kullanıcı")
-    expect_true(opts$yAxis[[2]]$opposite)
+    expect_identical(opts$yAxis[[1]]$title$text, "Söyleşi")
+    expect_identical(opts$yAxis[[2]]$title$text, "Kullanıcı")
+    # Eksenler karşılıklı değil, alt alta ayrı panellerdedir.
+    expect_null(opts$yAxis[[2]]$opposite)
+    expect_identical(opts$yAxis[[1]]$height, "56%")
+    expect_identical(opts$yAxis[[2]]$top, "66%")
     expect_equal(vapply(seri, function(s) s$yAxis, numeric(1)), c(0, 1))
     isimler <- vapply(seri, function(s) s$name, character(1))
     renkler <- vapply(seri, function(s) s$color, character(1))
 
     expect_identical(isimler, c("Söyleşi", "Benzersiz Kullanıcı"))
-    expect_identical(renkler, c("#3b82f6", "#f59e0b"))
+    expect_identical(renkler, c("var(--chart-1)", "var(--chart-1)"))
 
     # Ay etiketleri turkish_months ile üretilir: "Ocak 2026", "Şubat 2026".
     kategoriler <- unlist(opts$xAxis$categories)

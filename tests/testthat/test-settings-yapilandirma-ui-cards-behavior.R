@@ -34,6 +34,11 @@ suppressMessages(library(shiny))
 .syap_cards_env$`%||%` <- function(a, b) if (is.null(a)) b else a
 
 source(
+  file.path(resolve_repo_root_for_tests(), "R", "module_settings_bolum_ui.R"),
+  encoding = "UTF-8",
+  local = .syap_cards_env
+)
+source(
   file.path(resolve_repo_root_for_tests(), "R", "module_settings_yapilandirma_advanced_ui.R"),
   encoding = "UTF-8",
   local = .syap_cards_env
@@ -75,7 +80,7 @@ test_that(".syap_header_row başlık + kaydet/sıfırla butonlarını üretir", 
   r <- .syap_card_html(".syap_header_row")
   testthat::expect_s3_class(r$tag, "shiny.tag")
   .syap_expect_ids(r$html, c("settings_header", "save_settings", "reset_settings"))
-  testthat::expect_true(grepl("Yapılandırma", r$html, fixed = TRUE))
+  testthat::expect_true(grepl(">Ayarlar<", r$html, fixed = TRUE))
   testthat::expect_true(grepl("Ayarları Kaydet", r$html, fixed = TRUE))
   testthat::expect_true(grepl("Varsayılana Dön", r$html, fixed = TRUE))
   # Başka kartların kimlikleri bu satırda olmamalı.
@@ -87,31 +92,39 @@ test_that(".syap_model_card model/öneri kimliklerini ve data-model-meta üretir
   .syap_expect_ids(r$html, c(
     "model_selection", "model_info_panel", "model_info_desc", "enable_followups"
   ))
-  testthat::expect_true(grepl("Model Ayarları", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("Varsayılan model", r$html, fixed = TRUE))
+  # Seçim kutusu yerel select'tir; ad ekran okuyucuya gizli etiketle verilir.
+  testthat::expect_true(grepl("sr-only", r$html, fixed = TRUE))
   # Dinamik model meta JSON özniteliği ve stub model kimliği korunmalı.
   testthat::expect_true(grepl("data-model-meta", r$html, fixed = TRUE))
   testthat::expect_true(grepl("model-a", r$html, fixed = TRUE))
   .syap_expect_no_ids(r$html, c("update_api_key_btn", "music_volume"))
 })
 
-test_that(".syap_api_key_card güncelle butonu + rate-limit bağlantısını üretir", {
+test_that(".syap_api_key_card güncelle butonu + sınır artışı bağlantısını üretir", {
   r <- .syap_card_html(".syap_api_key_card")
-  .syap_expect_ids(r$html, "update_api_key_btn")
-  testthat::expect_true(grepl("API Anahtarı Yönetimi", r$html, fixed = TRUE))
-  testthat::expect_true(grepl("Rate Limit", r$html, fixed = TRUE))
+  .syap_expect_ids(r$html, c("update_api_key_btn", "show_api_key_onboarding"))
+  testthat::expect_true(grepl("Kişisel API anahtarı", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("Artış talep et", r$html, fixed = TRUE))
+  # Dış bağlantı yeni sekmede ve opener sızdırmadan açılır.
+  testthat::expect_true(grepl('rel="noopener noreferrer"', r$html, fixed = TRUE))
+  testthat::expect_true(grepl("yeni sekmede açılır", r$html, fixed = TRUE))
   .syap_expect_no_ids(r$html, c("model_selection", "image_size"))
 })
 
-test_that(".syap_tools_card yedi araç checkbox'ı + buton/desc kapsayıcılarını üretir", {
+test_that(".syap_tools_card yedi gizli araç checkbox'ı + satır kapsayıcısını üretir", {
   r <- .syap_card_html(".syap_tools_card")
   .syap_expect_ids(r$html, c(
     "enable_rdata_tools", "enable_mcp_tools", "enable_summarization_tools",
     "enable_coding_tools", "enable_process_tools", "enable_app_expert_tools",
-    "enable_image_tools", "tool_buttons", "tool_desc_text"
+    "enable_image_tools", "tool_buttons"
   ))
-  testthat::expect_true(grepl("Analiz Araçları", r$html, fixed = TRUE))
-  testthat::expect_true(grepl("tool-selector-card", r$html, fixed = TRUE))
-  .syap_expect_no_ids(r$html, c("claude_code_timeout", "enable_ai_expert"))
+  testthat::expect_true(grepl("Uzman araçları", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("tool-selector-buttons", r$html, fixed = TRUE))
+  # Onay kutuları gizlidir; görünür satırları settings_tools.js üretir.
+  testthat::expect_true(grepl("mb-gizli-girdiler", r$html, fixed = TRUE))
+  # Eski yazma animasyonlu açıklama alanı kaldırıldı.
+  .syap_expect_no_ids(r$html, c("claude_code_timeout", "enable_ai_expert", "tool_desc_text"))
 })
 
 test_that(".syap_claude_code_card zaman aşımı + bağlantı testi + CLI durumu kimliklerini üretir", {
@@ -119,8 +132,11 @@ test_that(".syap_claude_code_card zaman aşımı + bağlantı testi + CLI durumu
   .syap_expect_ids(r$html, c(
     "claude_code_timeout", "cc_test_connection", "cc_test_result_ui", "cc_cli_status_info"
   ))
-  # Kart başlığı "Claude Code" yerine "Bilge Yolaç" kullanır (issue #5).
-  testthat::expect_true(grepl("Bilge Yolaç Yapılandırma", r$html, fixed = TRUE))
+  # Görünür metin "Claude Code" yerine "Bilge Yolaç" kullanır (issue #5).
+  testthat::expect_true(grepl("Bilge Yolaç zaman aşımı", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("Bağlantı testi", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("CLI durumu", r$html, fixed = TRUE))
+  testthat::expect_false(grepl("Claude Code", r$html, fixed = TRUE))
   # claude_code_config$timeout_seconds stub değeri numericInput'a yansımalı.
   testthat::expect_true(grepl("120", r$html, fixed = TRUE))
   .syap_expect_no_ids(r$html, c("enable_image_tools", "summary_focus_mode"))
@@ -130,20 +146,24 @@ test_that(".syap_interface_shortcuts_row arayüz checkbox'ları + kısayol kart�
   r <- .syap_card_html(".syap_interface_shortcuts_row")
   .syap_expect_ids(r$html, c(
     "enable_timestamps", "enable_typing_indicator", "enable_animations",
-    "enable_widescreen", "enable_streaming", "enable_tool_backgrounds",
-    "font_size", "show_intro_animation", "show_api_key_onboarding"
+    "enable_widescreen", "enable_streaming", "font_size"
   ))
-  testthat::expect_true(grepl("Arayüz Ayarları", r$html, fixed = TRUE))
+  # Akan kod (araç arka plan) ayarı kaldırıldı; geri gelmemeli. API anahtarı
+  # seçimi kendi bölümünde üretilir.
+  .syap_expect_no_ids(r$html, c("enable_tool_backgrounds", "show_api_key_onboarding"))
+  testthat::expect_true(grepl("Görünüm", r$html, fixed = TRUE))
   testthat::expect_true(grepl("Kısayollar", r$html, fixed = TRUE))
-  # Eşit yükseklik satırı sınıfı korunmalı.
-  testthat::expect_true(grepl("settings-equal-height-row", r$html, fixed = TRUE))
+  # Kısayollar ayar satırı düzeninde klavye tuşu olarak gösterilir.
+  testthat::expect_true(grepl("<kbd>Enter</kbd>", r$html, fixed = TRUE))
+  testthat::expect_false(grepl("settings-equal-height-row", r$html, fixed = TRUE))
   .syap_expect_no_ids(r$html, c("model_selection", "ai_expert_talk_style"))
 })
 
 test_that(".syap_audio_card TTS/müzik/ses-seviyesi kimliklerini üretir", {
   r <- .syap_card_html(".syap_audio_card")
   .syap_expect_ids(r$html, c("enable_tts_audio", "enable_background_music", "music_volume"))
-  testthat::expect_true(grepl("Ses Ayarları", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("Yanıtları seslendir", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("Arka plan müziği", r$html, fixed = TRUE))
   .syap_expect_no_ids(r$html, c("enable_ai_expert", "analysis_deep_thinking"))
 })
 
@@ -160,7 +180,7 @@ test_that(".syap_ai_expert_card AI uzman kart + dört ayar kimliğini üretir", 
 test_that(".syap_image_card görsel boyut/kalite kimliklerini üretir", {
   r <- .syap_card_html(".syap_image_card")
   .syap_expect_ids(r$html, c("image_settings_card", "image_size", "image_quality_hd"))
-  testthat::expect_true(grepl("Görsel Oluşturma Ayarları", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("Görsel oluşturma", r$html, fixed = TRUE))
   .syap_expect_no_ids(r$html, c("summary_focus_mode", "analysis_detail_level"))
 })
 
@@ -169,7 +189,7 @@ test_that(".syap_summarization_card detay/odak kimliklerini üretir", {
   .syap_expect_ids(r$html, c(
     "summarization_settings_card", "summary_detail_level", "summary_focus_mode"
   ))
-  testthat::expect_true(grepl("Özetleme Ayarları", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("Dosya özetleme", r$html, fixed = TRUE))
   .syap_expect_no_ids(r$html, c("image_size", "analysis_deep_thinking"))
 })
 
@@ -178,8 +198,44 @@ test_that(".syap_analysis_card derin düşünme + detay kimliklerini üretir", {
   .syap_expect_ids(r$html, c(
     "analysis_settings_card", "analysis_deep_thinking", "analysis_detail_level"
   ))
-  testthat::expect_true(grepl("Proje ve Kaynak Analizi Ayarları", r$html, fixed = TRUE))
-  # Derin düşünme anahtarı özel sınıfı korunmalı.
-  testthat::expect_true(grepl("deep-thinking-switch", r$html, fixed = TRUE))
+  testthat::expect_true(grepl("Proje ve kaynak analizi", r$html, fixed = TRUE))
+  # Çoklu sorgu anahtarı ayar sayfasının anahtar görünümünü kullanır.
+  testthat::expect_true(grepl("mb-anahtar-yalin", r$html, fixed = TRUE))
+  testthat::expect_false(grepl("deep-thinking-switch", r$html, fixed = TRUE))
   .syap_expect_no_ids(r$html, c("summary_detail_level", "enable_tts_audio"))
+})
+
+test_that("bölüm listesi yedi bölümü doğru sekmeye bağlar ve etkin bölümü işaretler", {
+  html <- as.character(.syap_cards_env$mb_ayar_gezinme("araclar"))
+  ogeler <- regmatches(html, gregexpr('data-mb-ayar-bolum-git="[a-z_]+"', html))[[1]]
+  testthat::expect_identical(
+    sub('.*="([a-z_]+)"', "\\1", ogeler),
+    c("genel", "persona", "araclar", "bilge_yolac", "arayuz", "ses", "api")
+  )
+  # Persona Kişiselleştirme sekmesinde, diğerleri Yapılandırma'dadır.
+  testthat::expect_true(grepl(
+    'data-mb-ayar-bolum-git="persona" data-mb-ayar-sekme="settings_kisisel"', html, fixed = TRUE
+  ))
+  testthat::expect_identical(lengths(regmatches(html, gregexpr('aria-current="true"', html))), 1L)
+  testthat::expect_true(grepl(
+    'data-mb-ayar-bolum-git="araclar" data-mb-ayar-sekme="settings_yapilandirma" aria-current="true"',
+    html, fixed = TRUE
+  ))
+})
+
+test_that("Yapılandırma sayfasında yalnız Genel bölümü açık başlar", {
+  html <- as.character(.syap_cards_env$mb_ayar_bolum("genel", "Genel", "x"))
+  testthat::expect_false(grepl("hidden", html, fixed = TRUE))
+  gizli <- as.character(.syap_cards_env$mb_ayar_bolum("ses", "Ses", "x", gizli = TRUE))
+  testthat::expect_true(grepl("<section class=\"mb-ayar-bolum\" data-mb-ayar-bolum=\"ses\" hidden>", gizli, fixed = TRUE))
+})
+
+test_that("durum iletileri tema sınıflarıyla ve satır içi renk olmadan üretilir", {
+  tamam <- as.character(.syap_cards_env$mb_ayar_durum("tamam", "CLI bulundu", "yol"))
+  testthat::expect_true(grepl("mb-ayar-durum--tamam", tamam, fixed = TRUE))
+  testthat::expect_true(grepl('role="status"', tamam, fixed = TRUE))
+  hata <- as.character(.syap_cards_env$mb_ayar_durum("hata", "Olmadı"))
+  testthat::expect_true(grepl('role="alert"', hata, fixed = TRUE))
+  testthat::expect_false(grepl("mb-ayar-durum-ayrinti", hata, fixed = TRUE))
+  testthat::expect_false(grepl("style=", paste(tamam, hata), fixed = TRUE))
 })

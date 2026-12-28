@@ -47,6 +47,19 @@ testthat::test_that("create_code_block_html iskelet, dil etiketi ve data-lang ü
   testthat::expect_true(grepl("x &lt;- 1", out, fixed = TRUE))
 })
 
+testthat::test_that("create_code_block_html etiketli Kopyala ve erişilebilir Daralt düğmeleri üretir", {
+  .create_code_block_source_once()
+  testthat::skip_if_not_installed("stringr")
+  testthat::skip_if_not_installed("htmltools")
+
+  out <- as.character(create_code_block_html("x <- 1", language = "r"))
+
+  testthat::expect_true(grepl('<span class="code-btn-label">Kopyala</span>', out, fixed = TRUE))
+  testthat::expect_true(grepl('aria-label="Kodu daralt veya genişlet"', out, fixed = TRUE))
+  # Düğmeler form gönderimi tetiklemez.
+  testthat::expect_identical(lengths(regmatches(out, gregexpr('type="button"', out, fixed = TRUE))), 2L)
+})
+
 testthat::test_that("create_code_block_html kod içeriğini kaçışlar (XSS koruması)", {
   .create_code_block_source_once()
   testthat::skip_if_not_installed("stringr")

@@ -1,12 +1,12 @@
 # ==============================================================================
 # Dosya Yolu: tests/testthat/test-api-key-choice-modal-builders-behavior.R
 # Açıklama: API anahtarı seçim/onboarding modalı UI üreticilerinin davranışsal
-#           testleri: api_key_choice_request_url, .api_key_choice_personal_card,
-#           .api_key_choice_corporate_card, api_key_choice_modal_dialog.
+#           testleri: api_key_choice_request_url, .api_key_choice_key_entry,
+#           .api_key_choice_row, .api_key_choice_radio, api_key_choice_modal_dialog.
 #           Korumalı input kimlikleri (api_key_plain_input, api_key_save_btn,
-#           api_key_clear_btn, api_key_use_default_btn) ve varsayılan-anahtar
-#           durumuna göre tekli/çiftli kart düzeni doğrulanır. Sır/secret
-#           kullanılmaz; ağ/DB/LLM/tarayıcı GEREKMEZ.
+#           api_key_use_default_btn) ve varsayılan-anahtar durumuna göre iki
+#           satırlı/tek yollu liste düzeni doğrulanır. Sır/secret kullanılmaz;
+#           ağ/DB/LLM/tarayıcı GEREKMEZ.
 # ==============================================================================
 
 suppressMessages(library(shiny))
@@ -109,50 +109,95 @@ testthat::test_that("api_key_pref_user_tag kullanıcıya özgü, kararlı ve kim
   testthat::expect_null(env$api_key_pref_user_tag(NA_character_))
 })
 
-testthat::test_that(".api_key_choice_personal_card korumalı input kimliklerini üretir", {
+testthat::test_that(".api_key_choice_key_entry korumalı anahtar alanını ve güvenlik notunu üretir", {
   env <- .akc_src()
-  txt <- .akc_text(env$.api_key_choice_personal_card(NS("a")))
+  txt <- .akc_text(env$.api_key_choice_key_entry(NS("a")))
 
-  # Sunucu observer'larının bağımlı olduğu korumalı kimlikler.
+  # Sunucu gözlemcisinin bağımlı olduğu korumalı kimlik ve parola formu.
   testthat::expect_true(grepl("a-api_key_plain_input", txt, fixed = TRUE))
-  testthat::expect_true(grepl("a-api_key_save_btn", txt, fixed = TRUE))
-  testthat::expect_true(grepl("a-api_key_clear_btn", txt, fixed = TRUE))
+  testthat::expect_true(grepl("data-akc-password-form=\"1\"", txt, fixed = TRUE))
+  testthat::expect_true(grepl("Şifrelenerek saklanır; ekranda gösterilmez.", txt, fixed = TRUE))
+  # Talep bağlantısı yalnız adres varken ve yeni sekmede güvenli açılır.
+  testthat::expect_false(grepl("akc-link", txt, fixed = TRUE))
+  talepli <- .akc_text(env$.api_key_choice_key_entry(NS("a"), "http://intranet/talep"))
+  testthat::expect_true(grepl("Talep edin", talepli, fixed = TRUE))
+  testthat::expect_true(grepl("rel=\"noopener noreferrer\"", talepli, fixed = TRUE))
 })
 
-testthat::test_that(".api_key_choice_corporate_card kurumsal kart işaretini üretir", {
+testthat::test_that("seçim satırı gizli radyoya bağlı etiket, radyo ise Shiny girdisi olmayan yerel seçimdir", {
   env <- .akc_src()
-  txt <- .akc_text(env$.api_key_choice_corporate_card(NS("a")))
-  testthat::expect_true(grepl("akc-card--corporate", txt, fixed = TRUE))
+  satir <- .akc_text(env$.api_key_choice_row(NS("a"), "kurum", "Kurum anahtarı", "Hemen başlayın; kota paylaşımlı."))
+  testthat::expect_true(grepl("<label class=\"akc-satir akc-satir--kurum\" for=\"a-akc_secim_kurum\">", satir, fixed = TRUE))
+  testthat::expect_true(grepl("<span class=\"akc-radyo\" aria-hidden=\"true\"></span>", satir, fixed = TRUE))
+
+  radyo <- .akc_text(env$.api_key_choice_radio(NS("a"), "kisisel", checked = TRUE))
+  testthat::expect_true(grepl("type=\"radio\"", radyo, fixed = TRUE))
+  testthat::expect_true(grepl("id=\"a-akc_secim_kisisel\"", radyo, fixed = TRUE))
+  testthat::expect_true(grepl("name=\"a-akc_secim\"", radyo, fixed = TRUE))
+  testthat::expect_true(grepl("checked", radyo, fixed = TRUE))
+  # Radyo Shiny girdi sınıfı taşımaz; seçim sunucuya gönderilmez.
+  testthat::expect_false(grepl("shiny-input", radyo, fixed = TRUE))
+  testthat::expect_false(grepl("checked", .akc_text(env$.api_key_choice_radio(NS("a"), "kurum")), fixed = TRUE))
 })
 
-testthat::test_that("api_key_choice_modal_dialog varsayılan anahtar VARKEN çiftli kart sunar", {
+testthat::test_that("api_key_choice_modal_dialog varsayılan anahtar VARKEN iki satır sunar ve kurumu önceden seçer", {
   env <- .akc_src()
   txt <- .akc_text(env$api_key_choice_modal_dialog(NS("a"), default_available = TRUE))
 
-  testthat::expect_true(grepl("akc-cards--dual", txt, fixed = TRUE))
-  testthat::expect_true(grepl("Daha Sonra Karar Ver", txt, fixed = TRUE))
+  testthat::expect_true(grepl("Hangi anahtarla başlayalım?", txt, fixed = TRUE))
+  testthat::expect_true(grepl("akc-satir--kurum", txt, fixed = TRUE))
+  testthat::expect_true(grepl("akc-satir--kisisel", txt, fixed = TRUE))
+  testthat::expect_true(grepl("role=\"radiogroup\"", txt, fixed = TRUE))
+  testthat::expect_true(grepl("aria-labelledby=\"a-api_key_choice_title\"", txt, fixed = TRUE))
+  # Kurum radyosu işaretli, kişisel işaretsiz gelir.
+  testthat::expect_match(txt, "id=\"a-akc_secim_kurum\"[^>]*checked")
+  testthat::expect_false(grepl("id=\"a-akc_secim_kisisel\"[^>]*checked", txt))
+  testthat::expect_true(grepl("Daha sonra", txt, fixed = TRUE))
+  testthat::expect_true(grepl("Bir daha sorma", txt, fixed = TRUE))
   # Kurumsal anahtar yolu mevcutken use_default düğmesi görünür.
   testthat::expect_true(grepl("a-api_key_use_default_btn", txt, fixed = TRUE))
+  testthat::expect_true(grepl("a-api_key_save_btn", txt, fixed = TRUE))
+  testthat::expect_true(grepl("data-akc-default=\"1\"", txt, fixed = TRUE))
 })
 
-testthat::test_that("api_key_choice_modal_dialog varsayılan anahtar YOKKEN tekli kart sunar", {
+testthat::test_that("api_key_choice_modal_dialog varsayılan anahtar YOKKEN yalnız kişisel yolu sunar", {
   env <- .akc_src()
   txt <- .akc_text(env$api_key_choice_modal_dialog(NS("a"), default_available = FALSE))
 
-  testthat::expect_true(grepl("akc-cards--single", txt, fixed = TRUE))
+  testthat::expect_true(grepl("API anahtarınızı ekleyin", txt, fixed = TRUE))
   testthat::expect_true(grepl("Kapat", txt, fixed = TRUE))
-  # Varsayılan anahtar yokken kurumsal "use_default" düğmesi gösterilmez.
+  testthat::expect_match(txt, "id=\"a-akc_secim_kisisel\"[^>]*checked")
+  # Varsayılan anahtar yokken kurum satırı, "Bir daha sorma" ve use_default düğmesi yoktur.
+  testthat::expect_false(grepl("akc-satir--kurum", txt, fixed = TRUE))
+  testthat::expect_false(grepl("akc-dontshow", txt, fixed = TRUE))
   testthat::expect_false(grepl("a-api_key_use_default_btn", txt, fixed = TRUE))
+  testthat::expect_true(grepl("data-akc-default=\"0\"", txt, fixed = TRUE))
 })
 
-testthat::test_that("api_key_choice_modal_dialog çağıranın başlığını korur", {
+testthat::test_that("seçim penceresi kart, etiket ve temizle düğmesi gibi kalabalık öğe taşımaz", {
+  env <- .akc_src()
+  iki_yol <- .akc_text(env$api_key_choice_modal_dialog(NS("a"), default_available = TRUE))
+  for (eski in c("akc-card", "akc-tag", "Önerilen", "api_key_clear_btn", "akc-cards--")) {
+    testthat::expect_false(grepl(eski, iki_yol, fixed = TRUE), info = eski)
+  }
+  # Kişisel düğme küçük pencerede "Kaydet"tir; kurulum adımında istemci "Devam" yazar.
+  testthat::expect_match(iki_yol, "id=\"a-api_key_save_btn\"[^>]*><span class=\"action-label\">Kaydet</span>")
+  testthat::expect_match(iki_yol, "id=\"a-api_key_use_default_btn\"[^>]*><span class=\"action-label\">Devam</span>")
+})
+
+testthat::test_that("api_key_choice_modal_dialog çağıranın başlığını korur ve kurulum adımına dönüşmez", {
   env <- .akc_src()
   txt <- .akc_text(env$api_key_choice_modal_dialog(NS("a"), default_available = TRUE,
                                                    title = "API Anahtarı Güncelleme"))
   testthat::expect_true(grepl("API Anahtarı Güncelleme", txt, fixed = TRUE))
-  testthat::expect_false(grepl("API Anahtarı Seçimi", txt, fixed = TRUE))
+  testthat::expect_false(grepl("Hangi anahtarla başlayalım?", txt, fixed = TRUE))
+  # Ayarlar'dan açılan pencere her zaman küçük penceredir.
+  testthat::expect_true(grepl("data-akc-onboarding=\"0\"", txt, fixed = TRUE))
   varsayilan <- .akc_text(env$api_key_choice_modal_dialog(NS("a"), default_available = TRUE))
-  testthat::expect_true(grepl("MERGEN Bilge için API Anahtarı Seçimi", varsayilan, fixed = TRUE))
+  testthat::expect_true(grepl("data-akc-onboarding=\"1\"", varsayilan, fixed = TRUE))
+  # Boş başlık çağıran başlığı sayılmaz.
+  bos <- .akc_text(env$api_key_choice_modal_dialog(NS("a"), default_available = TRUE, title = "  "))
+  testthat::expect_true(grepl("data-akc-onboarding=\"1\"", bos, fixed = TRUE))
 })
 
 # --- llm_worker_extract_preview_df (Türkçe alan adı toleranslı önizleme) -------

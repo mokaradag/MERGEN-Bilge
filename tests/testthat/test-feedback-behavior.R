@@ -53,13 +53,23 @@ testthat::test_that("feedbackUI ad alanlı modal yapısını ve Türkçe butonla
   testthat::expect_true(grepl("fb-tag_buttons", html, fixed = TRUE))
   testthat::expect_true(grepl("Gönder", html, fixed = TRUE))
   testthat::expect_true(grepl("İptal", html, fixed = TRUE))
-  testthat::expect_true(grepl("Geri Bildirim", html, fixed = TRUE))
+  testthat::expect_true(grepl("Geri bildirim", html, fixed = TRUE))
+  # Sade pencere: erişilebilir iletişim kutusu, adlı kapat düğmesi, etiketli yorum alanı.
+  testthat::expect_true(grepl('role="dialog"', html, fixed = TRUE))
+  testthat::expect_true(grepl('aria-modal="true"', html, fixed = TRUE))
+  testthat::expect_true(grepl('aria-labelledby="fb-modal_title"', html, fixed = TRUE))
+  testthat::expect_true(grepl('aria-label="Kapat"', html, fixed = TRUE))
+  testthat::expect_true(grepl('<label for="fb-feedback_comment"', html, fixed = TRUE))
+  testthat::expect_true(grepl("mb-belirtec-yuzey", html, fixed = TRUE))
+  # Başlıkta simge ve eski bilgi kutusu yoktur.
+  testthat::expect_false(grepl("fa-comment-dots", html, fixed = TRUE))
+  testthat::expect_false(grepl("feedback-info-note", html, fixed = TRUE))
 })
 
 # ------------------------------------------------------------------------------
 # open_modal: like / dislike karar mantığı
 # ------------------------------------------------------------------------------
-testthat::test_that("feedbackServer open() beğeni türünde 'Beğendiniz' başlığı ve like etiketleri kurar", {
+testthat::test_that("feedbackServer open() beğeni türünde soru başlığını düz metin ve beğeni etiketleriyle kurar", {
   testthat::skip_if_not_installed("shiny")
   testthat::skip_if_not_installed("shinyjs")
   suppressMessages({ library(shiny); library(shinyjs) })
@@ -73,19 +83,23 @@ testthat::test_that("feedbackServer open() beğeni türünde 'Beğendiniz' başl
 
   baslik <- .msg_of_type(rec, "updateFeedbackTitle")
   testthat::expect_false(is.null(baslik))
-  testthat::expect_true(grepl("Bu Yanıtı Beğendiniz", baslik$html, fixed = TRUE))
-  testthat::expect_true(grepl("fa-thumbs-up", baslik$html, fixed = TRUE))
+  testthat::expect_identical(baslik$text, "Bu yanıtta neyi beğendiniz?")
+  # Başlık HTML taşımaz; istemci textContent ile yazar.
+  testthat::expect_null(baslik$html)
+  testthat::expect_false(grepl("<", baslik$text, fixed = TRUE))
 
   etiketler <- .msg_of_type(rec, "updateFeedbackTags")
   testthat::expect_false(is.null(etiketler))
-  testthat::expect_true(grepl("tag-like", etiketler$html, fixed = TRUE))
+  testthat::expect_true(grepl('type="button"', etiketler$html, fixed = TRUE))
+  testthat::expect_true(grepl('aria-pressed="false"', etiketler$html, fixed = TRUE))
+  testthat::expect_false(grepl("tag-like", etiketler$html, fixed = TRUE))
   # Beğeni etiket seti Türkçe değerlerini içermeli.
   testthat::expect_true(grepl("Açık ve net", etiketler$html, fixed = TRUE))
   testthat::expect_true(grepl("Faydalı", etiketler$html, fixed = TRUE))
   testthat::expect_false(grepl("Yanıltıcı", etiketler$html, fixed = TRUE))  # dislike etiketi olmamalı
 })
 
-testthat::test_that("feedbackServer open() beğenmeme türünde 'Geri Bildirim' başlığı ve dislike etiketleri kurar", {
+testthat::test_that("feedbackServer open() beğenmeme türünde soru başlığını düz metin ve eleştiri etiketleriyle kurar", {
   testthat::skip_if_not_installed("shiny")
   testthat::skip_if_not_installed("shinyjs")
   suppressMessages({ library(shiny); library(shinyjs) })
@@ -98,11 +112,12 @@ testthat::test_that("feedbackServer open() beğenmeme türünde 'Geri Bildirim' 
   })
 
   baslik <- .msg_of_type(rec, "updateFeedbackTitle")
-  testthat::expect_true(grepl("Bu Yanıt Hakkında Geri Bildirim", baslik$html, fixed = TRUE))
-  testthat::expect_true(grepl("fa-comment-dots", baslik$html, fixed = TRUE))
+  testthat::expect_identical(baslik$text, "Bu yanıtta ne eksikti?")
+  testthat::expect_null(baslik$html)
 
   etiketler <- .msg_of_type(rec, "updateFeedbackTags")
-  testthat::expect_true(grepl("tag-dislike", etiketler$html, fixed = TRUE))
+  testthat::expect_true(grepl('aria-pressed="false"', etiketler$html, fixed = TRUE))
+  testthat::expect_false(grepl("tag-dislike", etiketler$html, fixed = TRUE))
   testthat::expect_true(grepl("Yanıltıcı", etiketler$html, fixed = TRUE))
   testthat::expect_true(grepl("Eksik bilgi", etiketler$html, fixed = TRUE))
   testthat::expect_false(grepl("Faydalı", etiketler$html, fixed = TRUE))  # like etiketi olmamalı

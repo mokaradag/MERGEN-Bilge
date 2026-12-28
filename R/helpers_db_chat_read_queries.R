@@ -125,7 +125,7 @@ db_history_rows_query_sql <- function(placeholder, scoped) {
     # Her soru son tamamlanmış yanıtıyla, yoksa son tanı bildirimiyle eşlenir.
     "SELECT u.ChatID, u.ChatTitle, u.MessageTimestamp, ",
     "       LEFT(u.MessageContent, 100) AS Soru, ",
-    "       LEFT(a.MessageContent, 100) AS Cevap, ",
+    "       LEFT(a.MessageContent, 101) AS Cevap, ",
     "       u.rn AS PairOrder ",
     "  FROM user_msgs u ",
     # OUTER APPLY: CROSS APPLY, yanıtı olmayan soruyu tamamen düşürüyor ve

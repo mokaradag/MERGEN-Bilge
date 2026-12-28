@@ -203,7 +203,7 @@ fm_create_file_action_helpers <- function(
 
     if (isTRUE(generate_message)) {
       html_message <- sprintf(
-        "\U0001F4CE <b>%s</b> yüklendi. Yapay zekâya eklemek için <i>Model Bağlamı</i> sütunundaki kutucuğu işaretleyin. Önizlemek için <a href='#' class='file-link js-file-action' data-action='view' data-file-id='%s'>tıklayın</a>.",
+        "\U0001F4CE <b>%s</b> yüklendi. Yapay zekâya eklemek için Dosya Yönetimi'nde dosyanın solundaki <i>Model Bağlamı</i> kutusunu işaretleyin. Önizlemek için <a href='#' class='file-link js-file-action' data-action='view' data-file-id='%s'>tıklayın</a>.",
         htmltools::htmlEscape(file_name),
         file_id
       )

@@ -59,6 +59,13 @@ create_akis_yardimcilari <- function(session, ns, rv) {
       # HTML kaçışı tüm metin parçaları için tek yerde, istemci sink'inde yapılır.
       icerik <- parca$icerik %||% ""
       if (nzchar(icerik)) {
+        # Yeni model iletisinin ilk metni öncekine yapışmasın; Markdown
+        # başlığı/paragrafı ayrı satırda başlamalıdır.
+        if (isTRUE(env$metin_ayraci_bekliyor)) {
+          icerik <- paste0("\n\n", icerik)
+          env$metin_ayraci_bekliyor <- FALSE
+        }
+        env$metin_gonderildi <- TRUE
         send_chunk("text_delta", icerik)
       }
 
@@ -104,7 +111,11 @@ create_akis_yardimcilari <- function(session, ns, rv) {
         }
       }
 
-    } else if (tip == "message_start" || tip == "message_delta" || tip == "message_stop") {
+    } else if (tip == "message_start") {
+      # Araç turundan sonra yeni ileti başlıyor: sonraki metin ayrı paragraftır.
+      if (isTRUE(env$metin_gonderildi)) env$metin_ayraci_bekliyor <- TRUE
+
+    } else if (tip == "message_delta" || tip == "message_stop") {
       # Mesaj seviyesi olaylar - şimdilik yoksay
       NULL
 
@@ -180,7 +191,8 @@ create_akis_yardimcilari <- function(session, ns, rv) {
         status = durum_metin,
         statusIcon = durum_ikon,
         statusColor = durum_renk,
-        duration = if (!is.null(sure)) paste0(sure, " sn") else ""
+        # Türkçe ondalık ayırıcı: 2.1 -> "2,1 sn"
+        duration = if (!is.null(sure)) paste0(sub(".", ",", as.character(sure), fixed = TRUE), " sn") else ""
       )
     )
 

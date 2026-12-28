@@ -7,19 +7,19 @@
    ============================================================================== */
 
 .admin-attachment-modal .modal-content {
-  background: var(--background-medium, #1a1a1a);
-  border: 1px solid var(--border-color, #333);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-card);
 }
 
 .admin-attachment-modal .modal-header {
-  border-bottom: 1px solid var(--border-color, #333);
+  border-bottom: 1px solid var(--color-border);
   padding: 15px 20px;
 }
 
 .admin-attachment-modal .modal-title {
-  color: #fff;
+  color: var(--color-text);
   font-size: 16px;
   font-weight: 600;
 }
@@ -33,9 +33,9 @@
 .admin-attachment-item {
   margin-bottom: 20px;
   padding: 15px;
-  background: var(--background-dark, #0f0f0f);
+  background: var(--color-surface-2);
   border-radius: 10px;
-  border: 1px solid var(--border-color, #333);
+  border: 1px solid var(--color-border);
 }
 
 .admin-attachment-item:last-child {
@@ -74,68 +74,26 @@
 }
 
 /* ==============================================================================
-   NPS GAUGE ÖZELLEŞTİRMELERİ
-   ============================================================================== */
-
-.highcharts-pane {
-  fill: rgba(51, 51, 51, 0.3) !important;
-}
-
-/* ==============================================================================
-   HEATMAP ÖZELLEŞTİRMELERİ
-   ============================================================================== */
-
-.highcharts-color-axis {
-  stroke: #333;
-}
-
-/* ==============================================================================
    DURUM GÜNCELLEME MODALI
    ============================================================================== */
 
-.admin-analytics-container .modal .form-group label {
-  color: #ccc;
+.admin-durum-modal .form-group label {
+  color: var(--color-text-soft);
   font-weight: 500;
 }
 
-.admin-analytics-container .modal .form-control {
-  background: var(--background-dark, #0f0f0f);
-  color: #fff;
-  border: 1px solid var(--border-color, #333);
+.admin-durum-modal .form-control {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
 }
 
-.admin-analytics-container .modal .form-control:focus {
-  border-color: var(--primary-color, #ff6b35);
-  box-shadow: 0 0 0 2px rgba(255, 107, 53, 0.2);
-}
-
-/* ==============================================================================
-   TREEMAP ÖZELLEŞTİRMELERİ
-   ============================================================================== */
-
-.highcharts-treemap-series .highcharts-point {
-  stroke: var(--background-medium, #1a1a1a) !important;
-  stroke-width: 2px;
-}
-
-/* ==============================================================================
-   BUBBLE GRAFİK ÖZELLEŞTİRMELERİ
-   ============================================================================== */
-
-.highcharts-bubble-series .highcharts-point {
-  fill-opacity: 0.7;
-  stroke-width: 1px;
-}
-
-/* ==============================================================================
-   DETAY TABLOSU ROZETLERİ
-   ============================================================================== */
-
-.admin-datatable td span[style*="border-radius"] {
-  font-weight: 500;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
+.admin-durum-modal .form-control:focus {
+  border-color: var(--color-focus);
+  box-shadow: none;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
 }
 
 /* ==============================================================================
@@ -151,36 +109,33 @@
 }
 
 .admin-attachment-modal .modal-body::-webkit-scrollbar-thumb {
-  background: #444;
+  background: var(--color-border-strong);
   border-radius: 3px;
 }
 
-.admin-attachment-modal .modal-body::-webkit-scrollbar-thumb:hover {
-  background: #555;
-}
-
 /* ==============================================================================
-   E-POSTA İKONU (Geri Bildirim tablosu)
+   E-POSTA İKONU (Geri Bildirim tablosu): tablodaki sessiz işlem düğmesiyle aynı
    ============================================================================== */
 
 .admin-mail-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #3b82f6, #6366f1);
-  color: #fff !important;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-muted) !important;
   text-decoration: none !important;
-  transition: all 0.2s ease;
-  font-size: 13px;
+  font-size: 12px;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
-.admin-mail-icon:hover {
-  background: linear-gradient(135deg, #2563eb, #4f46e5);
-  transform: scale(1.15);
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
+.admin-mail-icon:hover,
+.admin-mail-icon:focus-visible {
+  border-color: var(--color-border-strong);
+  color: var(--color-text) !important;
 }
 
 /* ==============================================================================

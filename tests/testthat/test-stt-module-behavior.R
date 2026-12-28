@@ -10,6 +10,8 @@ testthat::local_edition(3)
 suppressMessages(library(promises))
 
 .stt_env <- new.env(parent = globalenv())
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_api_key_identity.R"),
+       encoding = "UTF-8", local = .stt_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_stt.R"),
   encoding = "UTF-8",
@@ -24,6 +26,7 @@ source(
   ud <- new.env()
   ud$auth_initialized <- user_id > 0L
   ud$user_id <- as.integer(user_id)
+  ud$system_username <- "ses_sinama"
   # Gerçek kimlik yazıcısı (write_identity) gibi oturum sahibini kaydeder.
   if (user_id > 0L) ud$kimlik_sahibi <- as.integer(user_id)
   list(userData = ud)
@@ -107,10 +110,12 @@ test_that("start_session: modal-active 'true' yayını ve ns önekli initSTT mes
 
       session$returned$start_session()
 
-      # initSTT mesajı doğru ns öneki ve canvas id'siyle gitmeli.
+      # initSTT mesajı doğru ns öneki ve ses çubuğu kabı id'siyle gitmeli.
       expect_true("initSTT" %in% names(kayit$msgs))
       expect_equal(kayit$msgs$initSTT$nsPrefix, "stt")
-      expect_equal(kayit$msgs$initSTT$canvasId, "stt-visualizer_canvas")
+      expect_equal(kayit$msgs$initSTT$barsId, "stt-stt_bars")
+      expect_null(kayit$msgs$initSTT$canvasId)
+      expect_null(kayit$msgs$initSTT$dbId)
 
       # Modal açıldığında stt_modal_active TRUE yayını yapılmalı.
       aktif_kod <- kayit$codes[grepl("stt_modal_active", kayit$codes, fixed = TRUE)]
@@ -135,6 +140,8 @@ test_that("accept_btn: kırpılmış metni final_text'e aktarır ve modal-active
         .package = "shinyjs"
       )
 
+      session$returned$start_session()
+      rv$is_recording <- FALSE
       session$setInputs(transcribed_text = "  selam dünya  ")
       session$setInputs(accept_btn = 1)
 
@@ -277,7 +284,7 @@ test_that("Durdur sonrası çözülen STT parçası geçmişe eklenir (düşür�
         .package = "shiny"
       )
 
-      session$userData$ai_api_key <- "sk-test"
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
       session$returned$start_session()
       session$setInputs(audio_chunk = "ZHVtbXk=") # parça dispatch edildi, henüz çözülmedi
 
@@ -331,7 +338,7 @@ test_that("Durdur sonrası kayıtçının gönderdiği TEK final parça kapıdan
         .package = "shinyjs"
       )
 
-      session$userData$ai_api_key <- "sk-test"
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
       rv$is_recording <- TRUE
       rv$accept_chunks <- TRUE
 
@@ -359,6 +366,12 @@ test_that("Durdur sonrası kayıtçının gönderdiği TEK final parça kapıdan
       # Olası bir SONRAKİ (beklenmeyen) parça artık normal şekilde reddedilmeli.
       session$setInputs(audio_chunk = "c2Vjb25k") # base64 "second"
       expect_identical(dispatch_count, 1L)
+      # Önceki kodlama düz paketi tüketse bile yalnız bu duraklamanın son kaydı alınır.
+      duraklama <- list(token = rv$duraklama, veri = "Yg==")
+      session$setInputs(audio_chunk = duraklama)
+      session$setInputs(audio_chunk = duraklama)
+      expect_identical(dispatch_count, 2L)
+      expect_null(rv$duraklama)
     }
   )
 })
@@ -397,9 +410,8 @@ test_that("Onayla sonrası kayıtçının gönderdiği TEK final parça beklenip
         .package = "shinyjs"
       )
 
-      session$userData$ai_api_key <- "sk-test"
-      rv$is_recording <- TRUE
-      rv$accept_chunks <- TRUE
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
+      session$returned$start_session()
 
       session$setInputs(transcribed_text = "önceki metin")
       session$setInputs(accept_btn = 1)
@@ -412,8 +424,17 @@ test_that("Onayla sonrası kayıtçının gönderdiği TEK final parça beklenip
       expect_true(isolate(rv$expect_final_chunk))
       expect_identical(session$returned$final_text(), "")
 
-      # Kayıtçının final parçası (Onayla sonrası) gelir.
-      session$setInputs(audio_chunk = "ZHVtbXk=")
+      # Yoldaki önceki parça onayı bitirmemeli.
+      session$setInputs(audio_chunk = "YQ==")
+      resolve_fn("ara")
+      for (i in seq_len(50)) later::run_now(timeout = 0)
+      session$flushReact()
+      expect_identical(session$returned$final_text(), "")
+      session$setInputs(audio_chunk = list(token = "eski", veri = "Yg=="))
+      expect_identical(isolate(rv$pending_stt_chunks), 0L)
+      son <- list(token = rv$onay, veri = "ZHVtbXk=")
+      session$setInputs(audio_chunk = son)
+      session$setInputs(audio_chunk = son)
       expect_identical(isolate(rv$pending_stt_chunks), 1L)
 
       # Final parça çözülür; artık bekleyen kalmadığı için tamamlanmalı.
@@ -424,7 +445,7 @@ test_that("Onayla sonrası kayıtçının gönderdiği TEK final parça beklenip
       }
       session$flushReact()
 
-      expect_identical(session$returned$final_text(), "önceki metin son parça")
+      expect_identical(session$returned$final_text(), "önceki metin ara son parça")
     }
   )
 })
@@ -459,7 +480,7 @@ test_that("Elle düzenlenen metin, bekleyen bir STT parçası eklenirken korunur
         .package = "shinyjs"
       )
 
-      session$userData$ai_api_key <- "sk-test"
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
       rv$is_recording <- TRUE
       rv$accept_chunks <- TRUE
 
@@ -520,7 +541,7 @@ test_that("Ardışık hızlı parça çözümlerinde henüz yansımamış istemc
         .package = "shinyjs"
       )
 
-      session$userData$ai_api_key <- "sk-test"
+      .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
       rv$is_recording <- TRUE
       rv$accept_chunks <- TRUE
 
@@ -562,7 +583,8 @@ test_that("audio_chunk: kabul açık olsa bile API anahtarı yoksa STT çağrıs
   withr::local_envvar(c(
     LOCAL_STT_ENDPOINT = "",
     LOCAL_STT_MODEL = "",
-    LOCAL_STT_API_KEY = ""
+    LOCAL_STT_API_KEY = "",
+    MERGEN_ALLOW_DEFAULT_API_KEY = "FALSE"
   ))
 
   shiny::testServer(
@@ -599,7 +621,76 @@ test_that("audio_chunk: kabul açık olsa bile API anahtarı yoksa STT çağrıs
   )
 })
 
+test_that("audio_chunk: kurum anahtarı izinsiz ve kişisel anahtar yoksa kayıt durur, oturum açık kalır", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("httr")
+
+  kayit <- new.env()
+  kayit$post <- 0L
+
+  withr::local_envvar(c(
+    LOCAL_STT_ENDPOINT = "",
+    LOCAL_STT_MODEL = "",
+    LOCAL_STT_API_KEY = "",
+    MERGEN_ALLOW_DEFAULT_API_KEY = "FALSE"
+  ))
+
+  shiny::testServer(
+    .stt_env$sttServer,
+    args = list(id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()),
+    {
+      # Kişisel anahtar girilmedi: yuva hiç atanmaz (NULL).
+      expect_null(session$userData$ai_api_key)
+
+      testthat::local_mocked_bindings(
+        runjs = function(code, ...) invisible(NULL),
+        delay = function(ms, expr) expr,
+        .package = "shinyjs"
+      )
+      testthat::local_mocked_bindings(
+        showModal = function(...) invisible(NULL),
+        .package = "shiny"
+      )
+      testthat::local_mocked_bindings(
+        POST = function(...) {
+          kayit$post <- kayit$post + 1L
+          structure(list(), class = "response")
+        },
+        .package = "httr"
+      )
+
+      hatalar <- character()
+      session$onUnhandledError(function(e) hatalar <<- c(hatalar, conditionMessage(e)))
+
+      session$returned$start_session()
+      # Eskiden burada "argument is of length zero" ile oturum düşüyordu.
+      expect_no_error(session$setInputs(audio_chunk = "ZHVtbXk="))
+      expect_identical(hatalar, character())
+      expect_false(session$isClosed())
+      expect_false(rv$is_recording)
+      expect_false(rv$accept_chunks)
+      expect_identical(kayit$post, 0L)
+    }
+  )
+})
+
 # ------------------------------------------------------------------------------
+test_that("kişisel anahtar yokken izinli kurum anahtarıyla ses parçası gönderilir", {
+  skip_if_not_installed("shiny")
+  withr::local_envvar(LOCAL_STT_API_KEY = "", MERGEN_ALLOW_DEFAULT_API_KEY = "TRUE",
+                      MERGEN_REQUIRE_PERSONAL_API_KEY = "FALSE", MERGEN_DEFAULT_API_KEY = "ses-sinama")
+  .stt_askida_gonderim()
+  shiny::testServer(.stt_env$sttServer,
+    args = list(id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+      expect_null(kimlik_oturumu$userData$ai_api_key)
+      rv$is_recording <- TRUE
+      rv$accept_chunks <- TRUE
+      session$setInputs(audio_chunk = "ZHVtbXk=")
+      expect_identical(rv$pending_stt_chunks, 1L)
+      expect_true(rv$is_recording)
+    })
+})
+
 # Kabul sınırları: parça boyutu ve uçuştaki iş sayısı
 # ------------------------------------------------------------------------------
 test_that("audio_chunk: boyut sınırını aşan parça worker'a gönderilmez", {
@@ -971,7 +1062,7 @@ test_that("kimlik değişiminden sonra kuyruktaki eski onay yeni kimlikle yayın
     .stt_env$sttServer,
     args = list(id = "stt", parent_session = ebeveyn, settings = .stt_settings()),
     {
-      testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(ms, expr) expr,
+      testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(ms, expr) NULL,
                                       .package = "shinyjs")
       testthat::local_mocked_bindings(showModal = function(...) NULL, removeModal = function(...) NULL,
                                       showNotification = function(...) NULL, .package = "shiny")
@@ -979,6 +1070,7 @@ test_that("kimlik değişiminden sonra kuyruktaki eski onay yeni kimlikle yayın
       session$returned$start_session()
       session$setInputs(transcribed_text = "merhaba")
       session$setInputs(accept_btn = 1)
+      session$setInputs(audio_final = list(token = rv$onay, ok = TRUE))
       expect_identical(session$returned$final_text(), "merhaba")
 
       jeton <- session$returned$oturum_jetonu()
@@ -990,6 +1082,7 @@ test_that("kimlik değişiminden sonra kuyruktaki eski onay yeni kimlikle yayın
       expect_identical(session$returned$oturum_jetonu(), jeton)
       session$setInputs(transcribed_text = "merhaba")
       session$setInputs(accept_btn = 4)
+      session$setInputs(audio_final = list(token = rv$onay, ok = TRUE))
       expect_identical(session$returned$final_text(), "merhaba")
 
       # A modalı yeniden açar, metin yazar; onay işlenmeden kimlik B'ye geçer.
@@ -1008,6 +1101,7 @@ test_that("kimlik değişiminden sonra kuyruktaki eski onay yeni kimlikle yayın
       session$returned$start_session()
       session$setInputs(transcribed_text = "merhaba")
       session$setInputs(accept_btn = 3)
+      session$setInputs(audio_final = list(token = rv$onay, ok = TRUE))
       expect_identical(session$returned$final_text(), "merhaba")
     }
   )
@@ -1066,8 +1160,8 @@ test_that("kimlik düşünce kuyruktaki çeviri işi sesi STT ucuna göndermez",
   # Worker yardımcısı: iptal işareti varsa dönüştürme/POST yapılmaz; POST'tan
   # hemen önce de yeniden bakılır.
   calisan <- new.env(parent = globalenv())
-  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_stt_transcription.R"),
-             envir = calisan, keep.source = FALSE)
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_stt_transcription.R"),
+         local = calisan, encoding = "UTF-8", keep.source = FALSE)
   post_sayisi <- 0L
   isaret <- withr::local_tempfile()
   testthat::local_mocked_bindings(POST = function(...) { post_sayisi <<- post_sayisi + 1L; NULL },
@@ -1086,7 +1180,9 @@ test_that("kimlik düşünce kuyruktaki çeviri işi sesi STT ucuna göndermez",
   testthat::local_mocked_bindings(av_audio_convert = function(input, output, ...) {
     writeBin(as.raw(rep(1L, 4000L)), output); output
   }, .package = "av")
-  calisan$mergen_stt_transcribe_chunk(ses, "http://stt.test/v1", "m", "k", iptal_dosyasi = isaret)
+  expect_error(calisan$mergen_stt_transcribe_chunk(
+    ses, "http://stt.test/v1", "m", "k", iptal_dosyasi = isaret
+  ), "Ses hizmeti isteği başarısız")
   expect_identical(post_sayisi, 1L)
 
   # Son denetimden SONRA, POST sürerken gelen kilit: POST'a verilen curl ilerleme
@@ -1248,4 +1344,246 @@ test_that("kilitten sonra gelen geç 'Devam Et' kayıt kabulünü yeni açılı�
       expect_identical(sayac$n, 1L)
     }
   )
+})
+
+test_that("ses onayı zaman aşımında veya eski bitiş bildirimiyle metin yayımlamaz", {
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    kayit <- new.env()
+    testthat::local_mocked_bindings(runjs = function(...) NULL, delay = .stt_gecikme_biriktir(kayit),
+                                    .package = "shinyjs")
+    testthat::local_mocked_bindings(showNotification = function(...) NULL, .package = "shiny")
+    session$returned$start_session()
+    session$setInputs(transcribed_text = "yarım")
+    session$setInputs(accept_btn = 1L)
+    session$setInputs(audio_final = list(token = "eski", ok = TRUE))
+    expect_true(rv$accept_after_pending)
+    for (geri in kayit$fns) geri()
+    expect_false(rv$accept_after_pending)
+    expect_identical(session$returned$final_text(), "")
+    expect_identical(rv$transcription_history, "yarım")
+    .stt_env$mb_api_key_set_session_key(kimlik_oturumu, "ses-sinama")
+    .stt_askida_gonderim()
+    .stt_env$tracked_future_promise <- function(...) promises::promise_reject(simpleError("Dönüşüm başarısız"))
+    rv$is_recording <- TRUE
+    session$setInputs(accept_btn = 2L)
+    session$setInputs(audio_chunk = list(token = rv$onay, veri = "YQ=="))
+    for (i in 1:20) later::run_now(timeout = 0)
+    expect_false(rv$accept_after_pending)
+    expect_identical(session$returned$final_text(), "")
+    expect_identical(rv$transcription_history, "yarım")
+  })
+})
+
+test_that("erken onay mikrofon açmaz ve ara parça hatası son sesi düşürmez", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama")
+  isler <- list()
+  onceki <- .stt_env$tracked_future_promise
+  withr::defer(.stt_env$tracked_future_promise <- onceki)
+  .stt_env$tracked_future_promise <- function(...) promises::promise(function(resolve, reject) {
+    isler[[length(isler) + 1L]] <<- list(coz = resolve, reddet = reject)
+  })
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    kayit <- new.env()
+    root <- .subset2(session, "parent")
+    root$sendCustomMessage <- function(type, message) if (type == "initSTT") kayit$acildi <- TRUE
+    testthat::local_mocked_bindings(runjs = function(...) NULL, delay = .stt_gecikme_biriktir(kayit),
+                                    .package = "shinyjs")
+    testthat::local_mocked_bindings(showModal = function(...) NULL, showNotification = function(...) NULL,
+                                    .package = "shiny")
+    session$returned$start_session()
+    session$setInputs(accept_btn = 1L)
+    session$setInputs(audio_final = list(token = rv$onay, ok = FALSE))
+    kayit$fns[[1]]()
+    expect_null(kayit$acildi)
+    session$returned$start_session()
+    session$setInputs(audio_chunk = "YQ==")
+    session$setInputs(audio_chunk = "Yg==")
+    session$setInputs(transcribed_text = "ilk")
+    session$setInputs(accept_btn = 2L)
+    jeton <- rv$onay
+    isler[[1]]$reddet(simpleError("Ara parça hatası"))
+    for (i in 1:10) later::run_now(0)
+    expect_identical(rv$onay, jeton)
+    son <- list(token = jeton, veri = "Yw==")
+    session$setInputs(audio_chunk = son)
+    session$setInputs(audio_chunk = son)
+    expect_length(isler, 3L)
+    isler[[3]]$coz("son")
+    isler[[2]]$coz("ara")
+    for (i in 1:20) later::run_now(0)
+    expect_identical(rv$transcription_history, "ilk ara son")
+    expect_false(rv$accept_after_pending)
+    expect_identical(session$returned$final_text(), "")
+  })
+})
+
+test_that("ardışık duraklamaların uçuşta kalan jetonları tek kez ve yalnız aynı açılışta geçer", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama")
+  sayac <- .stt_gonderim_sayaci()
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    testthat::local_mocked_bindings(runjs = function(...) NULL, .package = "shinyjs")
+    rv$is_recording <- TRUE
+    mikrofonu_baslat()
+    session$setInputs(toggle_record_btn = 1L)
+    bir <- list(token = rv$duraklama, veri = "YQ==")
+    session$setInputs(toggle_record_btn = 2L)
+    session$setInputs(toggle_record_btn = 3L)
+    iki <- list(token = tail(rv$duraklama, 1), veri = "Yg==")
+    session$setInputs(toggle_record_btn = 4L)
+    session$setInputs(audio_chunk = bir)
+    session$setInputs(audio_chunk = bir)
+    session$setInputs(audio_chunk = iki)
+    expect_identical(sayac$n, 2L)
+    expect_null(rv$duraklama)
+    session$setInputs(toggle_record_btn = 5L)
+    eski <- list(token = rv$duraklama, veri = "Yw==")
+    session$setInputs(dismiss_btn = 1L)
+    session$setInputs(audio_chunk = eski)
+    expect_identical(sayac$n, 2L)
+  })
+})
+
+test_that("ara HTTP veya okuma hatasında son metin korunur ve yeniden onay gerekir", {
+  skip_if_not_installed("av")
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama", LOCAL_STT_ENDPOINT = "http://stt.test/v1")
+  calisan <- new.env(parent = globalenv())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_stt_transcription.R"),
+         local = calisan, encoding = "UTF-8")
+  testthat::local_mocked_bindings(av_audio_convert = function(input, output, ...) {
+    writeBin(raw(4000L), output)
+  }, .package = "av")
+  yanit <- list2env(list(durum = 200L, metin = ""))
+  testthat::local_mocked_bindings(POST = function(...) {
+    structure(list(status_code = yanit$durum, url = "http://stt.test/v1",
+                   headers = list(`content-type` = "application/json"),
+                   content = charToRaw(jsonlite::toJSON(list(text = yanit$metin), auto_unbox = TRUE))),
+              class = "response")
+  }, .package = "httr")
+  expect_identical(calisan$mergen_stt_transcribe_chunk("YQ==", "http://stt.test", "m", "k"), "")
+  .stt_askida_gonderim()
+  .stt_env$mergen_stt_transcribe_chunk <- calisan$mergen_stt_transcribe_chunk
+  withr::defer(rm("mergen_stt_transcribe_chunk", envir = .stt_env))
+  .stt_env$tracked_future_promise <- function(task_fn, ...) {
+    promises::promise(function(resolve, reject) resolve(task_fn()))
+  }
+  for (hata in c("hizmet", "okuma")) {
+    shiny::testServer(.stt_env$sttServer, args = list(
+      id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+      testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(...) NULL,
+                                      .package = "shinyjs")
+      testthat::local_mocked_bindings(showNotification = function(...) NULL, .package = "shiny")
+      session$returned$start_session()
+      if (hata == "hizmet") {
+        yanit$durum <- 500L
+        session$setInputs(audio_chunk = "YQ==")
+      }
+      session$setInputs(accept_btn = 1L)
+      yanit$durum <- 200L
+      yanit$metin <- "son"
+      session$setInputs(audio_chunk = list(token = rv$onay, veri = "Yg==", ok = hata != "okuma"))
+      for (i in 1:20) later::run_now(0)
+      expect_false(rv$accept_after_pending)
+      expect_identical(rv$transcription_history, "son")
+      expect_identical(session$returned$final_text(), "")
+      session$setInputs(transcribed_text = "düzenlenmiş son")
+      session$setInputs(accept_btn = 2L)
+      expect_identical(session$returned$final_text(), "düzenlenmiş son")
+    })
+  }
+})
+
+test_that("dördüncü duruş ilk üç parçayı düşürmez, temizleme yalnız yeni metni gönderir", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama")
+  sayac <- .stt_gonderim_sayaci()
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    testthat::local_mocked_bindings(runjs = function(...) NULL, .package = "shinyjs")
+    session$returned$start_session()
+    mikrofonu_baslat()
+    for (i in 1:5) session$setInputs(toggle_record_btn = i)
+    ilk <- rv$duraklama
+    for (i in 6:7) session$setInputs(toggle_record_btn = i)
+    expect_identical(rv$duraklama, ilk)
+    for (jeton in ilk) session$setInputs(audio_chunk = list(token = jeton, veri = "YQ=="))
+    expect_identical(sayac$n, 3L)
+    session$setInputs(clear_btn = 1L)
+    session$setInputs(transcribed_text = "Yeni metin")
+    session$setInputs(accept_btn = 1L)
+    expect_identical(session$returned$final_text(), "Yeni metin")
+    session$setInputs(transcribed_text = "Geç gelen eski değer")
+    session$setInputs(accept_btn = 2L)
+    expect_identical(session$returned$final_text(), "Yeni metin")
+    session$returned$start_session()
+    session$setInputs(dismiss_btn = 1L)
+    session$setInputs(accept_btn = 3L)
+    expect_identical(session$returned$final_text(), "")
+  })
+})
+
+test_that("başarılı sessiz son parça önceki metni ek onay istemeden yayımlar", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama")
+  .stt_askida_gonderim()
+  .stt_env$tracked_future_promise <- function(...) promises::promise_resolve("")
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(...) NULL, .package = "shinyjs")
+    session$returned$start_session()
+    session$setInputs(transcribed_text = "Önceki konuşma")
+    session$setInputs(accept_btn = 1L)
+    session$setInputs(audio_chunk = list(token = rv$onay, veri = "YQ=="))
+    for (i in 1:20) later::run_now(0)
+    expect_identical(session$returned$final_text(), "Önceki konuşma")
+  })
+})
+
+test_that("erken duruş ve dolu kuyruk kullanılmış duruş jetonu bırakmaz", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama", MERGEN_STT_MAX_PENDING_CHUNKS = "1")
+  .stt_askida_gonderim()
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(...) NULL, .package = "shinyjs")
+    session$returned$start_session()
+    session$setInputs(toggle_record_btn = 1L)
+    expect_null(rv$duraklama)
+    expect_false(rv$expect_final_chunk)
+    session$setInputs(toggle_record_btn = 2L)
+    session$setInputs(audio_chunk = "YQ==")
+    for (i in c(3L, 5L, 7L)) {
+      session$setInputs(toggle_record_btn = i)
+      expect_length(rv$duraklama, 1L)
+      session$setInputs(audio_chunk = list(token = rv$duraklama, veri = "Yg=="))
+      expect_null(rv$duraklama)
+      session$setInputs(toggle_record_btn = i + 1L)
+      expect_true(rv$is_recording)
+    }
+    expect_true(rv$accept_failed)
+  })
+})
+
+test_that("son ses onayı eski metni engeller ve hata sonrası açıkça devam edilebilir", {
+  withr::local_envvar(LOCAL_STT_API_KEY = "ses-sinama")
+  .stt_askida_gonderim()
+  shiny::testServer(.stt_env$sttServer, args = list(
+    id = "stt", parent_session = .stt_yetkili_ebeveyn(), settings = .stt_settings()), {
+    testthat::local_mocked_bindings(runjs = function(...) NULL, delay = function(...) NULL, .package = "shinyjs")
+    session$returned$start_session(list(jeton = "eski", metin = "Önceki"))
+    mikrofonu_baslat()
+    session$setInputs(transcribed_text = "", accept_btn = 1L)
+    session$setInputs(onceki_btn = 1L)
+    expect_identical(rv$transcription_history, "")
+    expect_null(tekrar_jetonu)
+    jeton <- rv$onay
+    session$setInputs(audio_final = list(token = jeton, ok = FALSE))
+    expect_false(rv$is_recording)
+    expect_false(rv$accept_after_pending)
+    session$setInputs(toggle_record_btn = 1L)
+    expect_true(rv$is_recording)
+    expect_false(mikrofon_bekliyor)
+    session$setInputs(audio_final = list(token = jeton, ok = TRUE))
+    expect_true(rv$is_recording)
+    expect_identical(session$returned$final_text(), "")
+  })
 })

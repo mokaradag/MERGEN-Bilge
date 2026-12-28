@@ -545,7 +545,7 @@ test_that("production true streaming abort path remains wired to cleanup and res
 		"values$is_sending <- FALSE",
 		"values$typing <- FALSE",
 		"removeUI(selector = \"#typing-animation-wrapper\")",
-		"$('#send_stop_btn i').attr('class', 'fa-solid fa-paper-plane')",
+		"$('#send_stop_btn i').attr('class', 'fa-solid fa-arrow-up')",
 		"$('#send_stop_btn').removeClass('stop-mode')",
 		"$('#send_stop_btn').attr('title',"
 	  ),

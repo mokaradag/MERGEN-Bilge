@@ -14,6 +14,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 }
 
 .aip_env <- new.env(parent = globalenv())
+# Yönetici grafik dili yardımcıları (admin_renderHighchart, admin_grafik_renk,
+# oran çubuğu) üretim sırasıyla modülden önce yüklenir.
+.aip_env$JS <- htmlwidgets::JS
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+       encoding = "UTF-8", local = .aip_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_admin_yz_performans.R"),
   encoding = "UTF-8",

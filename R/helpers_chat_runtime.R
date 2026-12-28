@@ -8,7 +8,7 @@ chat_reset_state <- function(session, values) {
 
   removeUI(selector = "#typing-animation-wrapper")
 
-  shinyjs::runjs("$('#send_stop_btn i').attr('class', 'fa-solid fa-paper-plane');")
+  shinyjs::runjs("$('#send_stop_btn i').attr('class', 'fa-solid fa-arrow-up');")
   shinyjs::runjs("$('#send_stop_btn').removeClass('stop-mode');")
   shinyjs::runjs("$('#send_stop_btn').attr('title', 'Gönder (Enter)').attr('aria-label', 'Mesajı gönder');")
   shinyjs::runjs("const chatInput = $('.chat-input')[0]; if (chatInput) { window.adjustTextareaHeight(chatInput); }")

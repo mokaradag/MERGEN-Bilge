@@ -142,7 +142,6 @@ build_main_actions_data_from_config <- function(config = api_config) {
       message = cfg$message %||% "",
       description = cfg$description %||% "",
       icon_name = cfg$icon_name %||% "bolt",
-      themeColor = cfg$themeColor %||% "#6366f1",
       model_value = model_value
     )
   })

@@ -124,12 +124,7 @@ get_claude_code_document_support_dir <- function(user_id = NULL,
   kok <- as.character(base_dir %||% "")[1]
 
   if (!nzchar(kok)) {
-    kok <- file.path(
-      tempdir(),
-      "claude_code_runtime",
-      paste0("user_", as.character(user_id %||% "default")),
-      "document_support"
-    )
+    kok <- file.path(cc_runtime_user_dir(user_id), "document_support")
   }
 
   token <- as.character(request_id %||% "")[1]

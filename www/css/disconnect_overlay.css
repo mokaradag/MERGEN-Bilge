@@ -23,6 +23,7 @@
   padding: 40px;
   border-radius: 16px;
   background: var(--background-light);
+  color: var(--color-text);
 }
 
 .disconnect-message h3 {

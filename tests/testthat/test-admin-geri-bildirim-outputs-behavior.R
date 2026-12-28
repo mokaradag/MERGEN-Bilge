@@ -2,8 +2,8 @@
 # Dosya Yolu: tests/testthat/test-admin-geri-bildirim-outputs-behavior.R
 # Açıklama: R/module_admin_geri_bildirim_outputs.R içindeki admin_gb_outputs()
 #           highcharter/DT render fonksiyonlarının davranışsal "golden"
-#           testleri. Günlük çift-eksenli trend, memnuniyet pastası, NPS solid
-#           gauge hesabı ve etiket treemap'inin seri adı, verisi, renk eşlemesi
+#           testleri. Tek eksenli günlük trend, memnuniyet ve NPS oran çubukları,
+#           NPS gösterge hesabı ve etiket sıklığı çubuğunun seri adı, verisi, renk eşlemesi
 #           ve boş-veri koruması doğrulanır. Renderer'lar modülden BİREBİR
 #           çıkarıldığı için bu sözleşme grafik davranışının korunduğunu kanıtlar.
 #           Gerçek DB/tarayıcı yoktur; veri reaktifleri stub'lanır.
@@ -16,6 +16,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 }
 
 .gbo_env <- new.env(parent = globalenv())
+# Yönetici grafik dili yardımcıları (admin_renderHighchart, admin_grafik_renk,
+# oran çubuğu) üretim sırasıyla modülden önce yüklenir.
+.gbo_env$JS <- htmlwidgets::JS
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_admin_analytics.R"),
+       encoding = "UTF-8", local = .gbo_env)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "helpers_chartlab.R"),
   encoding = "UTF-8",
@@ -95,87 +100,136 @@ source(
 }
 .gbo_series <- function(output_value) .gbo_opts(output_value)$series
 
-test_that("günlük trend çift eksenli: 'Bildirim Sayısı' sütun + 'Ort. Memnuniyet' spline", {
+test_that("günlük trend tek eksenli tek tonlu sütun, ortalama memnuniyet ipucunda", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
   shiny::testServer(.gbo_server(.gbo_full, .gbo_etiket), args = list(id = "gb"), {
     opts <- .gbo_opts(output$gb_gunluk_trend_chart)
     seri <- opts$series
-    expect_length(opts$yAxis, 2L)
-    expect_identical(opts$yAxis[[1]]$title$text, "Bildirim Sayısı")
-    expect_identical(opts$yAxis[[2]]$title$text, "Ort. Memnuniyet")
-    expect_true(opts$yAxis[[2]]$opposite)
-    expect_equal(opts$yAxis[[2]]$min, 1)
-    expect_equal(opts$yAxis[[2]]$max, 5)
-    expect_equal(unlist(opts$yAxis[[2]]$tickPositions), 1:5)
-    expect_equal(vapply(seri, function(s) s$yAxis, numeric(1)), c(0, 1))
-
+    # Çift eksen kalktı: tek y ekseni ve tek seri.
+    expect_identical(opts$yAxis$title$text, "Bildirim Sayısı")
+    expect_length(seri, 1L)
     expect_identical(seri[[1]]$name, "Bildirim Sayısı")
     expect_identical(seri[[1]]$type, "column")
-    expect_identical(seri[[1]]$color, "#06b6d4")
-    expect_equal(as.numeric(unlist(seri[[1]]$data)), c(4, 7, 5))
-
-    expect_identical(seri[[2]]$name, "Ort. Memnuniyet")
-    expect_identical(seri[[2]]$type, "spline")
-    expect_identical(seri[[2]]$color, "#f59e0b")
-    expect_equal(as.numeric(unlist(seri[[2]]$data)), c(3.5, 4.2, 4.0))
+    expect_identical(seri[[1]]$color, "var(--chart-1)")
+    expect_equal(vapply(seri[[1]]$data, function(p) as.numeric(p$y), numeric(1)), c(4, 7, 5))
+    expect_equal(vapply(seri[[1]]$data, function(p) as.numeric(p$memnuniyet), numeric(1)), c(3.5, 4.2, 4.0))
+    expect_true(grepl("{point.memnuniyet}", opts$tooltip$pointFormat, fixed = TRUE))
   })
 })
 
-test_that("memnuniyet pastası 5 seviye için Türkçe etiket, renk ve cnt eşlemesini korur", {
+test_that("memnuniyet oran çubuğu 5 seviyeyi ıraksak tonlarla ve sayılarla gösterir", {
   skip_if_not_installed("shiny")
-  skip_if_not_installed("highcharter")
 
   shiny::testServer(.gbo_server(.gbo_full, .gbo_etiket), args = list(id = "gb"), {
-    pts <- .gbo_series(output$gb_memnuniyet_polar_chart)[[1]]$data
-    isimler <- vapply(pts, function(p) p$name, character(1))
-    renkler <- vapply(pts, function(p) p$color, character(1))
-    yvals <- vapply(pts, function(p) as.numeric(p$y), numeric(1))
-
-    expect_identical(isimler, c("Çok Kötü", "Kötü", "Orta", "İyi", "Çok İyi"))
-    expect_identical(renkler, c("#ef4444", "#f97316", "#f59e0b", "#22c55e", "#10b981"))
-    # Memnuniyet 1->2, 3->6, 5->12; 2 ve 4 boş (0).
-    expect_equal(yvals, c(2, 0, 6, 0, 12))
+    html <- as.character(output$gb_memnuniyet_polar_chart$html)
+    # Memnuniyet 1->2, 3->6, 5->12; 2 ve 4 boş (0) ama açıklamada yer alır.
+    expect_true(grepl(
+      'aria-label="Çok Kötü 2 (%10), Kötü 0 (%0), Orta 6 (%30), İyi 0 (%0), Çok İyi 12 (%60)"',
+      html, fixed = TRUE
+    ))
+    expect_true(grepl("flex-grow: 2; background: var(--chart-2);", html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 6; background: var(--chart-other);", html, fixed = TRUE))
+    expect_true(grepl("flex-grow: 12; background: var(--chart-3);", html, fixed = TRUE))
+    # Boş parça çubukta yer kaplamaz.
+    expect_false(grepl("flex-grow: 0;", html, fixed = TRUE))
   })
 })
 
-test_that("NPS solid gauge değeri (promoter-detractor)/toplam*100 olarak hesaplanır", {
+test_that("NPS göstergesi değeri (promoter-detractor)/toplam*100, rengi tek marka tonu", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
   shiny::testServer(.gbo_server(.gbo_full, .gbo_etiket), args = list(id = "gb"), {
     seri <- .gbo_series(output$gb_nps_gauge_chart)
-    # (12 - 3) / 20 * 100 = 45 -> sarı eşik (>=0, <50) -> #f59e0b
+    # (12 - 3) / 20 * 100 = 45
     nps_pt <- seri[[1]]$data[[1]]
     expect_equal(as.numeric(nps_pt$y), 45)
-    expect_identical(nps_pt$color, "#f59e0b")
+    expect_identical(nps_pt$color, "var(--chart-1)")
+    # Göstergede ızgara/çentik çizgisi çizilmez; iz ızgara tonundadır.
+    opts <- jsonlite::fromJSON(as.character(output$gb_nps_gauge_chart), simplifyVector = FALSE)$x$hc_opts
+    expect_equal(opts$yAxis$gridLineWidth, 0)
+    expect_equal(opts$yAxis$minorTickWidth, 0)
+    expect_identical(opts$pane$background$backgroundColor, "var(--chart-grid)")
   })
 })
 
-test_that("etiket treemap adlarını etiket_tr'den ve değerleri cnt'den üretir", {
+test_that("haftalık NPS trendi segmentleri üst üste sütunla, sabit segment renkleriyle gösterir", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("highcharter")
+
+  veri <- function() {
+    d <- .gbo_full()
+    d$nps_trend <- data.frame(
+      yil = c(2026, 2026), hafta = c(1, 2),
+      hafta_basi = c("2026-01-05", "2026-01-12"),
+      promoter = c(3, 4), passive = c(1, 2), detractor = c(2, 0),
+      stringsAsFactors = FALSE
+    )
+    d
+  }
+  shiny::testServer(.gbo_server(veri, .gbo_etiket), args = list(id = "gb"), {
+    opts <- jsonlite::fromJSON(as.character(output$gb_nps_trend_chart), simplifyVector = FALSE)$x$hc_opts
+    expect_identical(opts$chart$type, "column")
+    expect_identical(opts$plotOptions$column$stacking, "normal")
+    renkler <- vapply(opts$series, function(s) s$color, character(1))
+    expect_identical(renkler, c("var(--chart-3)", "var(--chart-other)", "var(--chart-2)"))
+    # Yumuşatılmış alan dolgusu kalmaz.
+    expect_true(all(vapply(opts$series, function(s) is.null(s$fillOpacity), logical(1))))
+  })
+})
+
+test_that("yanıtsız NPS toplamı ile eksik dağılım ayrılır", {
+  skip_if_not_installed("shiny")
+  for (adet in c(0L, 1L)) {
+    veri <- function() {
+      d <- .gbo_full()
+      d$nps_dagilim <- data.frame(toplam = adet, promoter = NA_real_, passive = NA_real_, detractor = NA_real_)
+      d
+    }
+    shiny::testServer(.gbo_server(veri, .gbo_etiket), args = list(id = "gb"), {
+      beklenen <- if (adet == 0L) "Henüz veri yok" else "Veri eksik"
+      expect_match(as.character(output$gb_nps_pie_chart$html), beklenen, fixed = TRUE)
+    })
+  }
+})
+
+test_that("NPS segment oran çubuğu destekçi oranını vurgular", {
+  skip_if_not_installed("shiny")
+
+  shiny::testServer(.gbo_server(.gbo_full, .gbo_etiket), args = list(id = "gb"), {
+    html <- as.character(output$gb_nps_pie_chart$html)
+    expect_true(grepl('class="admin-oran-deger">%60<', html, fixed = TRUE))
+    expect_true(grepl('aria-label="Destekçi (9-10) 12 (%60), Pasif (7-8) 5 (%25), Eleştirmen (0-6) 3 (%15)"',
+                      html, fixed = TRUE))
+  })
+})
+
+test_that("etiket sıklığı çoktan aza sıralı tek tonlu çubuk üretir", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
   shiny::testServer(.gbo_server(.gbo_full, .gbo_etiket), args = list(id = "gb"), {
-    pts <- .gbo_series(output$gb_etiket_treemap_chart)[[1]]$data
-    isimler <- vapply(pts, function(p) p$name, character(1))
-    degerler <- vapply(pts, function(p) as.numeric(p$value), numeric(1))
-    expect_identical(isimler, c("Tasarım Önerisi", "Performans"))
-    expect_equal(degerler, c(9, 4))
+    opts <- .gbo_opts(output$gb_etiket_bar_chart)
+    expect_identical(unlist(opts$xAxis$categories), c("Tasarım Önerisi", "Performans"))
+    expect_identical(opts$series[[1]]$color, "var(--chart-1)")
+    expect_equal(as.numeric(unlist(opts$series[[1]]$data)), c(9, 4))
   })
 })
 
-test_that("boş veri grafikleri hatasız boş highchart döndürür", {
+test_that("boş veri grafikleri hatasız boş highchart, oran çubukları boş durum metni döndürür", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("highcharter")
 
   shiny::testServer(.gbo_server(.gbo_empty, .gbo_etiket_empty), args = list(id = "gb"), {
-    for (out in list(output$gb_gunluk_trend_chart, output$gb_memnuniyet_polar_chart,
-                     output$gb_nps_gauge_chart, output$gb_etiket_treemap_chart)) {
+    for (out in list(output$gb_gunluk_trend_chart, output$gb_nps_gauge_chart, output$gb_etiket_bar_chart)) {
       expect_error(force(out), NA)
       j <- jsonlite::fromJSON(as.character(out), simplifyVector = FALSE)
       expect_true(is.null(j$x$hc_opts$series) || length(j$x$hc_opts$series) == 0)
+    }
+    for (out in list(output$gb_memnuniyet_polar_chart, output$gb_nps_pie_chart)) {
+      expect_true(grepl("Henüz veri yok", as.character(out$html), fixed = TRUE))
     }
   })
 })
@@ -190,4 +244,16 @@ test_that("kullanıcı memnuniyet tablosu dolu ve boş veride hatasız render ol
   shiny::testServer(.gbo_server(.gbo_empty, .gbo_etiket_empty), args = list(id = "gb"), {
     expect_error(force(output$gb_kullanici_tablo), NA)
   })
+})
+
+test_that("toplamı okunamayan NPS dağılımında yanıltıcı oran çizilmez", {
+  for (adet in list(NULL, NA_real_, 0L)) {
+    veri <- .gbo_full()
+    veri$nps_dagilim$toplam <- adet
+    shiny::testServer(.gbo_server(function() veri, .gbo_etiket), args = list(id = "gb"), {
+      html <- as.character(output$gb_nps_pie_chart$html)
+      expect_match(html, "admin-oran-bos", fixed = TRUE)
+      expect_match(html, if (identical(adet, 0L)) "Henüz veri yok" else "Veri eksik", fixed = TRUE)
+    })
+  }
 })

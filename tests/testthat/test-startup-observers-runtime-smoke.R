@@ -1695,7 +1695,7 @@ testthat::test_that("kimlik düşüp aynı kullanıcı dönse de eski nesle ait 
   sonuc <- new.env()
   shiny::testServer(function(input, output, session) {
     cizim <- 0L
-    session$userData$deep_space_dismissed <- TRUE
+    session$userData$startup_screen_dismissed <- TRUE
     values <- shiny::reactiveValues(show_welcome = TRUE, saved_chats = list())
     startupObserversInit(input = input, session = session, values = values,
                          render_welcome_screen = function(...) { cizim <<- cizim + 1L; invisible(NULL) },
@@ -1873,8 +1873,55 @@ testthat::test_that("giriş kapanmadan tamamlanan ön izleme bağlı karşılama
     session$setInputs(startup_lane_resolved = list(lane = "fast_lane"))
     session$setInputs(welcome_client_ready = list(fast_lane = TRUE))
     for (i in 1:5) later::run_now(0.02)
-    testthat::expect_false(isTRUE(session$userData$deep_space_dismissed))
+    testthat::expect_false(isTRUE(session$userData$startup_screen_dismissed))
     testthat::expect_identical(rec$gosterilen, "10")
+    testthat::expect_identical(rec$preview, 1L)
+    testthat::expect_identical(rec$full, 1L)
+  })
+})
+
+testthat::test_that("geç gelen kimlik boş söyleşi listesinde yalnızca selamlamayı yeniler", {
+  .startup_observers_source_once()
+  env <- new.env(parent = globalenv())
+  for (dosya in c("helpers_user_session_identity", "welcome_screen_modern",
+                  "server_welcome_handlers", "server_observers_startup")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0(dosya, ".R")),
+           local = env, encoding = "UTF-8")
+  }
+  iletiler <- list()
+  shiny::testServer(function(input, output, session) {
+    session$userData$sso_active <- TRUE
+    session$userData$welcome_screen_attached <- TRUE
+    session$sendCustomMessage <- function(type, message) {
+      if (grepl("html", type, fixed = TRUE)) iletiler[[length(iletiler) + 1L]] <<- message
+    }
+    durum <- shiny::reactiveValues(show_welcome = TRUE, saved_chats = list())
+    env$welcomeHandlersInit(session, durum, NULL, NULL, NULL, 7L, NULL)
+    env$startupObserversInit(input, session, durum, function(...) NULL, 7L,
+                             sso_state = shiny::reactiveValues(authenticated = FALSE))
+  }, {
+    session$flushReact()
+    session$userData$user_first_name <- "Ayşe <örnek>"
+    env$mergen_session_owner_transition(session$userData, 0L, 7L)
+    session$flushReact()
+    testthat::expect_length(iletiler, 1L)
+    testthat::expect_match(iletiler[[1]]$html, "Ayşe &lt;örnek&gt;", fixed = TRUE)
+    testthat::expect_length(durum$saved_chats, 0L)
+  })
+})
+
+testthat::test_that("yeniden bağlanmada şerit hazırsa ön izleme bir kez yüklenir", {
+  .startup_observers_source_once()
+  rec <- new.env()
+  rec$preview_result <- list(ilk = list(title = "Kayıtlı söyleşi", message_count = 1L))
+  stubs <- .with_startup_db_stubs(rec)
+  on.exit(stubs$restore(), add = TRUE)
+  shiny::testServer(function(input, output, session) {
+    session$setInputs(startup_lane_resolved = list(lane = "rich_lane", source = "stored"))
+    values <- shiny::reactiveValues(show_welcome = TRUE, saved_chats = list())
+    startupObserversInit(input, session, values, function(...) NULL, function() 42L)
+  }, {
+    session$flushReact()
     testthat::expect_identical(rec$preview, 1L)
     testthat::expect_identical(rec$full, 1L)
   })

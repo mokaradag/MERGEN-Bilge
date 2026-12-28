@@ -38,7 +38,14 @@ cc_log_warn <- function(message) {
   invisible(NULL)
 }
 
+# Hazırlık tek kullanımlık bir işçi sürecinde koşar ve o sürecin tempdir()'i
+# süreç bitince silinir. Bu yüzden kök, ana (sahip) süreçten istekle taşınır;
+# işçi görevi süresince bu seçenek ana sürecin kökünü gösterir.
+CC_RUNTIME_OWNER_BASE_OPTION <- "mergen.cc_runtime_owner_base"
+
 cc_runtime_base_dir <- function() {
+  devralinan <- as.character(getOption(CC_RUNTIME_OWNER_BASE_OPTION, "") %||% "")[1]
+  if (!is.na(devralinan) && nzchar(devralinan)) return(devralinan)
   file.path(tempdir(), "claude_code_runtime")
 }
 
@@ -47,6 +54,18 @@ cc_runtime_user_dir <- function(user_id = NULL) {
     cc_runtime_base_dir(),
     paste0("user_", as.character(user_id %||% "default"))
   )
+}
+
+# Geçmiş ve canlı devir aynı süreç ve kullanıcı kökünü gerektirir.
+cc_runtime_handoff_eligible <- function(root, user_id) {
+  parent <- cc_runtime_user_dir(user_id)
+  metadata <- file.path(root, "metadata")
+  startsWith(.cc_scan_key(basename(root)), "run_") && dir.exists(parent) && dir.exists(metadata) &&
+    !dir.exists(file.path(metadata, "runtime-owner")) &&
+    identical(.cc_scan_key(.cc_scan_norm(dirname(root))), .cc_scan_key(.cc_scan_norm(parent))) &&
+    !cc_path_is_reparse_link(cc_runtime_base_dir()) && !cc_path_is_reparse_link(parent) &&
+    !cc_path_is_reparse_link(root) && !cc_path_is_reparse_link(metadata) &&
+    !cc_path_is_reparse_link(file.path(metadata, "runtime-owner"))
 }
 
 #' İzole runtime çalışma alanı düzenini hesapla

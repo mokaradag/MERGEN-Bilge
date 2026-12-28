@@ -236,12 +236,6 @@ apiKeyServer <- function(id, serviceDesk, api_config) {
       })
     }, ignoreInit = TRUE)
 
-    # --- Temizleme işleyicisi ---
-    observeEvent(input$api_key_clear_btn, {
-      try(updateTextInput(session, "api_key_plain_input", value = ""), silent = TRUE)
-      shinyjs::runjs(sprintf("$('#%s').val('');", ns("api_key_plain_input")))
-    }, ignoreInit = TRUE)
-
     # --- "Varsayılan kurum anahtarı ile devam et" işleyicisi ---
     # Varsayılan kurum anahtarı tamamen sunucu tarafında (MERGEN_DEFAULT_API_KEY)
     # yönetilir. Burada hiçbir anahtar saklanmaz, yazılmaz, loglanmaz veya
@@ -270,7 +264,7 @@ apiKeyServer <- function(id, serviceDesk, api_config) {
       removeModal()
       modal_sahibi <<- NULL
       showToast(session, "Varsayılan kurum API anahtarıyla devam ediyorsunuz.", "info")
-      # Seçim ekranı yalnız kullanıcı "Bu ekranı bir daha gösterme"yi
+      # Seçim ekranı yalnız kullanıcı "Bir daha sorma"yı
       # işaretlediyse o kullanıcı için hatırlanır (Ayarlar > Yapılandırma'dan
       # geri açılır). "Hatırlanacak" onayı tarayıcı kaydı doğruladıktan sonra verilir.
       # Kutunun değeri yalnız bu modal jetonu ve bu kullanıcının etiketiyle

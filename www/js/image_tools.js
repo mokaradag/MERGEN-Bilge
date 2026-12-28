@@ -527,9 +527,11 @@ if (window.Shiny) {
     
     if (chatSize && data.size) {
       chatSize.value = data.size;
+      Shiny.setInputValue('chat_image_size', data.size);
     }
     if (chatQuality && typeof data.quality_hd !== 'undefined') {
       chatQuality.checked = data.quality_hd;
+      Shiny.setInputValue('chat_image_quality_hd', data.quality_hd);
     }
   });
   

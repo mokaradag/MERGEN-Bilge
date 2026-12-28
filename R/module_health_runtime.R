@@ -50,7 +50,6 @@ health_worker_core_visual <- function(worker_value) {
     class = "health-worker-visual-card",
     div(
       class = "health-cpu-orb",
-      div(class = "health-cpu-orb-ring"),
       div(class = "health-cpu-orb-inner", span(paste0(pct, "%")), tags$small("aktif kullanım"))
     ),
     div(
@@ -73,18 +72,17 @@ health_runtime_ui <- function(checks, worker_html = NULL) {
 
   tagList(
     div(
-      class = "health-metrics-grid",
-      health_metric_tile("Bellek", subset$value[match("runtime.memory", subset$id)] %||% "N/A", "memory", subset$status[match("runtime.memory", subset$id)] %||% "unknown", "R sürecinin yaklaşık bellek kullanımı"),
-      health_metric_tile("Aktif Oturum (bu süreç)", subset$value[match("runtime.sessions", subset$id)] %||% "N/A", "users", subset$status[match("runtime.sessions", subset$id)] %||% "unknown", "Yalnız mevcut R sürecindeki aktif oturum sayısı"),
-      health_metric_tile("R Sürümü", subset$value[match("runtime.r_version", subset$id)] %||% "N/A", "r-project", "ok", "Çalışan R runtime sürümü"),
-      health_metric_tile("Paketler", subset$value[match("runtime.packages", subset$id)] %||% "N/A", "box", subset$status[match("runtime.packages", subset$id)] %||% "unknown", "Kritik R paketlerinin yüklenebilirlik durumu")
+      class = "metrics-grid",
+      health_metric_tile("Bellek", subset$value[match("runtime.memory", subset$id)] %||% "N/A", subset$status[match("runtime.memory", subset$id)] %||% "unknown", "R sürecinin yaklaşık bellek kullanımı"),
+      health_metric_tile("Aktif Oturum (bu süreç)", subset$value[match("runtime.sessions", subset$id)] %||% "N/A", subset$status[match("runtime.sessions", subset$id)] %||% "unknown", "Yalnız mevcut R sürecindeki aktif oturum sayısı"),
+      health_metric_tile("R Sürümü", subset$value[match("runtime.r_version", subset$id)] %||% "N/A", "ok", "Çalışan R runtime sürümü"),
+      health_metric_tile("Paketler", subset$value[match("runtime.packages", subset$id)] %||% "N/A", subset$status[match("runtime.packages", subset$id)] %||% "unknown", "Kritik R paketlerinin yüklenebilirlik durumu")
     ),
     fluidRow(
       column(
         12,
         health_section_card(
           "İşçi İzleyici (bu süreç)",
-          "cogs",
           div(
             class = "health-worker-grid",
             div(class = "health-worker-panel-left", worker_html %||% div(class = "health-empty", "Worker HTML bilgisi alınamadı.")),
@@ -99,7 +97,6 @@ health_runtime_ui <- function(checks, worker_html = NULL) {
         12,
         health_section_card(
           "Çalışma Zamanı Detayları",
-          "server",
           health_checks_table(subset, max_height = 380),
           tooltip = "R süreci, işletim sistemi, saat, paket ve Bilge Yolaç çalışma zamanı kontrolleri."
         )

@@ -20,7 +20,7 @@
 #' @param timeout_sec HTTP zaman aşımı (saniye)
 #' @param iptal_dosyasi Varsa ses gönderilmez: kimlik düştükten sonra kuyrukta
 #'   bekleyen iş POST yapmadan biter (yol yalnızca sunucuda üretilir).
-#' @return Temizlenmiş metin ("" boş/başarısız durumlarda)
+#' @return Temizlenmiş metin. Sessizlik ve iptalde boş metin, işlem başarısızsa hata.
 mergen_stt_transcribe_chunk <- function(chunk_b64, api_url, api_model, api_key,
                                         timeout_sec = 30, iptal_dosyasi = NULL) {
   iptal_edildi <- function() {
@@ -28,7 +28,7 @@ mergen_stt_transcribe_chunk <- function(chunk_b64, api_url, api_model, api_key,
   }
   if (iptal_edildi()) return("")
   if (is.null(chunk_b64) || !nzchar(chunk_b64) || !nzchar(api_url)) {
-    return("")
+    stop("Ses verisi veya hizmet adresi eksik.", call. = FALSE)
   }
 
   audio_binary <- tryCatch(
@@ -36,7 +36,7 @@ mergen_stt_transcribe_chunk <- function(chunk_b64, api_url, api_model, api_key,
     error = function(e) NULL
   )
   if (is.null(audio_binary) || length(audio_binary) == 0) {
-    return("")
+    stop("Ses verisi çözülemedi.", call. = FALSE)
   }
 
   input_file <- tempfile(fileext = ".webm")
@@ -55,7 +55,7 @@ mergen_stt_transcribe_chunk <- function(chunk_b64, api_url, api_model, api_key,
   }, error = function(e) FALSE)
 
   if (!isTRUE(converted) || !file.exists(wav_file)) {
-    return("")
+    stop("Ses dönüştürülemedi.", call. = FALSE)
   }
 
   # Dosya boyutu kontrolü (sessizlik filtresi 2. katman)
@@ -85,8 +85,9 @@ mergen_stt_transcribe_chunk <- function(chunk_b64, api_url, api_model, api_key,
     error = function(e) NULL
   )
 
+  if (iptal_edildi()) return("")
   if (is.null(res) || httr::status_code(res) != 200) {
-    return("")
+    stop("Ses hizmeti isteği başarısız oldu.", call. = FALSE)
   }
 
   content_json <- tryCatch(
@@ -96,8 +97,8 @@ mergen_stt_transcribe_chunk <- function(chunk_b64, api_url, api_model, api_key,
   parsed <- tryCatch(jsonlite::fromJSON(content_json), error = function(e) NULL)
   text_segment <- if (is.list(parsed)) parsed$text else NULL
 
-  if (is.null(text_segment) || length(text_segment) == 0 || !nzchar(text_segment)) {
-    return("")
+  if (!is.character(text_segment) || length(text_segment) != 1L || is.na(text_segment)) {
+    stop("Ses hizmeti geçersiz yanıt verdi.", call. = FALSE)
   }
 
   Encoding(text_segment) <- "UTF-8"

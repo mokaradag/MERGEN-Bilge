@@ -10,6 +10,6 @@ if (!exists("createModernWelcomeScreen", mode = "function", inherits = TRUE)) {
 
 MAIN_ACTIONS_DATA <- build_main_actions_data_from_config(api_config)
 
-createWelcomeScreen <- function(saved_chats) {
-  createModernWelcomeScreen(saved_chats, MAIN_ACTIONS_DATA)
+createWelcomeScreen <- function(saved_chats, first_name = "") {
+  createModernWelcomeScreen(saved_chats, MAIN_ACTIONS_DATA, first_name)
 }

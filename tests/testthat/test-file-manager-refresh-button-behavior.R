@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dosya Yolu: tests/testthat/test-file-manager-refresh-button-behavior.R
 # Açıklama: Dosya Yönetimi sayfasındaki "Yenile" butonunun UI sözleşmesini
-#           doğrular. Buton, "Tümünü Temizle" ile aynı başlık grubunda yer alır,
-#           refresh_files girişine bağlıdır ve btn-refresh sınıfını taşır.
+#           doğrular. Buton, "Tümünü Temizle" ile aynı araç grubunda yer alır,
+#           refresh_files girişine bağlıdır ve adını erişilebilir etikette taşır.
 #           Gerçek Shiny oturumu/DB GEREKMEZ; yalnızca UI HTML'i incelenir.
 # ==============================================================================
 
@@ -28,21 +28,24 @@ testthat::test_that("Dosya Yönetimi UI'sinde Yenile butonu refresh_files giriş
   testthat::expect_true(grepl('id="fm-refresh_files"', html, fixed = TRUE))
 })
 
-testthat::test_that("Yenile butonu btn-refresh sınıfını ve yenileme ikonunu taşır", {
+testthat::test_that("Yenile simge düğmesi ikonunu ve erişilebilir adını taşır", {
   html <- .fm_ui_html()
-  testthat::expect_true(grepl("btn-refresh", html, fixed = TRUE))
+  dugme <- regmatches(html, regexpr('<button[^>]*id="fm-refresh_files"[^>]*>', html, perl = TRUE))
+  testthat::expect_match(dugme, "mb-ikon-btn", fixed = TRUE)
+  testthat::expect_match(dugme, 'aria-label="Yenile"', fixed = TRUE)
   # FontAwesome sürümüne göre sync-alt -> fa-rotate / fa-sync olabilir; toleranslı doğrula.
   testthat::expect_true(
-    grepl("fa-rotate", html, fixed = TRUE) ||
+    grepl("fa-arrows-rotate", html, fixed = TRUE) ||
+      grepl("fa-rotate", html, fixed = TRUE) ||
       grepl("fa-sync", html, fixed = TRUE) ||
       grepl("sync-alt", html, fixed = TRUE)
   )
   testthat::expect_true(grepl("Yenile", html, fixed = TRUE))
 })
 
-testthat::test_that("Yenile ve Tümünü Temizle aynı buton grubunda (files-header-actions) yer alır", {
+testthat::test_that("Yenile ve Tümünü Temizle aynı buton grubunda yer alır", {
   html <- .fm_ui_html()
-  testthat::expect_true(grepl("files-header-actions", html, fixed = TRUE))
+  testthat::expect_true(grepl("mb-liste-araclar-son", html, fixed = TRUE))
   testthat::expect_true(grepl('id="fm-clear_files"', html, fixed = TRUE))
 })
 
@@ -54,8 +57,8 @@ testthat::test_that("Yenile butonu Tümünü Temizle butonundan ÖNCE gelir", {
   testthat::expect_lt(poz_refresh, poz_clear)
 })
 
-testthat::test_that("Tümünü Temizle butonu kırmızı (btn-danger) kimliğini korur", {
+testthat::test_that("Tümünü temizle düğmesi sessiz ama yıkıcı kimliğini korur", {
   html <- .fm_ui_html()
-  testthat::expect_true(grepl("btn-danger", html, fixed = TRUE))
-  testthat::expect_true(grepl("Tümünü Temizle", html, fixed = TRUE))
+  testthat::expect_true(grepl("mb-sessiz-btn-tehlike", html, fixed = TRUE))
+  testthat::expect_true(grepl("Tümünü temizle", html, fixed = TRUE))
 })

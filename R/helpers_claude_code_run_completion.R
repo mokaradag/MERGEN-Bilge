@@ -397,12 +397,10 @@ cc_process_run_outputs <- function(request) {
     "üretilmedi. On-prem LLM proxy araç olaylarını üretmiyor olabilir."
   ))
 
+  # Görünüm claude_code.css'teki tema belirteçlerinden gelir (iki temada okunur).
   paste0(
-    '<div class="cc-tool-warning" ',
-    'style="margin-top:12px; padding:10px 14px; border-left:3px solid #FFB74D; ',
-    'background:rgba(255,183,77,0.08); color:#FFB74D; ',
-    'border-radius:6px; font-size:13px;">',
-    '<i class="fas fa-triangle-exclamation"></i> ',
+    '<div class="cc-tool-warning" role="note">',
+    '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ',
     'Model bir dosya oluşturma/değiştirme isteğine yanıt verdi ancak ',
     'gerçekte hiçbir araç (Read/Write/Edit vb.) çağrısı yapılmadı ve ',
     'çalışma dizininde yeni bir dosya algılanmadı. Yanıttaki bilgiler ',

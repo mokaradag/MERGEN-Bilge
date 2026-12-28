@@ -1,243 +1,209 @@
-/* www/css/stt.css */
+/* ============================================================
+ * Başlık: Sesli giriş penceresi ("Sade pencere")
+ * Dosya: www/css/stt.css
+ * Açıklama: Ortak modal kabuğu üzerinde durum satırı (persona, beş ses
+ *           çubuğu, durum, süre) ve metin alanı. Alt satır düğmeleri ortak
+ *           hap biçimini kullanır. Renkler iki temada tema belirteçlerinden
+ *           gelir; dalga çizimi, parıltı ve sabit renk yoktur.
+ * ============================================================ */
 
-.stt-modal-dialog .modal-content {
-    background-color: #1a1a1a; 
-    border: 1px solid #333;
-    border-radius: 16px;
-    box-shadow: 0 15px 40px rgba(0,0,0,0.6);
-    color: #f0f0f0;
-    /* Font ailesi düzeltildi: Segoe UI, sans-serif */
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-}
-
-.stt-modal-header {
-    font-size: 1.4rem;
-    font-weight: 600;
-    color: #fff;
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid #333;
-    padding-bottom: 12px;
-    margin-bottom: 8px;
-}
-
-.stt-modal-body {
-    padding: 5px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-/* --- YENİ GÖRSELLEŞTİRİCİ DÜZENİ --- */
+/* --- Durum satırı --- */
 .stt-visualizer-wrapper {
     display: flex;
-    height: 130px;
-    background: #111;
-    border: 1px solid #333;
-    border-radius: 12px;
-    overflow: hidden;
-    transition: border-color 0.3s;
-}
-
-.stt-visualizer-wrapper.paused-mode {
-    opacity: 0.7;
-    filter: grayscale(0.5);
-}
-
-.stt-vis-canvas-container {
-    flex-grow: 1;
-    position: relative;
-    width: 100%; /* Tam genişlik */
-    background: #09090b; /* SonicPulse arka planıyla uyumlu */
-    overflow: hidden;
-}
-
-.stt-vis-canvas-container canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-}
-
-/* Sağdaki Panel (Karakter & Stats) */
-.stt-vis-info-panel {
-    width: 240px;
-    min-width: 240px;
-    background: #181818;
-    border-left: 1px solid #2a2a2a;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 15px;
-    box-shadow: -5px 0 15px rgba(0,0,0,0.2);
-}
-
-.stt-char-badge {
-    display: flex;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 12px;
+    gap: 10px;
+    min-height: 52px;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface-2);
 }
 
 .stt-avatar {
-    width: 54px; /* Biraz daha büyük */
-    height: 54px;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
+    border: 1px solid var(--color-border);
     border-radius: 50%;
-    /* Kenarlık rengi JS ile dinamik ayarlanır */
-    border: 3px solid #7C4DFF; 
     object-fit: cover;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.4);
-}
-
-.stt-char-text {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    justify-content: center;
 }
 
 .stt-char-name {
-    font-size: 20px; /* 22px'den düşürüldü */
-    font-weight: 700;
-    /* Renk satır içi stil (inline style) ile R tarafından yönetiliyor */
-    margin-bottom: 4px;
-    font-family: 'Segoe UI', sans-serif;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text);
+    font-size: 13.5px;
+    font-weight: 650;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
-.stt-char-status {
-    font-size: 14px; /* 16px'den düşürüldü */
-    color: #aaa;
-    font-weight: 400;
+/* Ses çubukları: konuşan persona etiketiyle aynı ince turkuaz çubuklar;
+   yükseklik mikrofon düzeyini izler (stt_client.js). */
+.stt-cubuklar {
+    --stt-turkuaz: var(--mb-brand-motif-teal);
+
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 3px;
+    height: 18px;
+    margin-left: 2px;
 }
 
-.stt-tech-stats {
-    display: flex;
-    justify-content: space-between;
-    margin-top: auto;
-    background: rgba(0,0,0,0.3);
-    padding: 8px 12px;
-    border-radius: 8px;
-    font-size: 14px; 
-    color: #888;
+html[data-theme="light"] .stt-cubuklar {
+    --stt-turkuaz: var(--mb-brand-support-teal);
 }
 
-.stt-stat-item i {
-    margin-right: 5px;
-    color: #444;
+.stt-cubuklar i {
+    display: block;
+    width: 3px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--stt-turkuaz);
+    transform: scaleY(0.22);
+    transform-origin: center;
 }
 
-/* --- DURUM METNİ --- */
-#stt_status {
-    text-align: center;
-    font-weight: 600;
-    font-size: 0.9rem;
-    padding: 6px;
-    border-radius: 6px;
-    background: #222;
-    margin-top: -8px;
-    letter-spacing: 0.5px;
+/* Hareket kapalıyken dinleme durumu sabit, farklı yükseklikte çubuklarla okunur */
+@media (prefers-reduced-motion: reduce) {
+    .stt-visualizer-wrapper:not(.paused-mode) .stt-cubuklar i:nth-child(1) { transform: scaleY(0.45); }
+    .stt-visualizer-wrapper:not(.paused-mode) .stt-cubuklar i:nth-child(2) { transform: scaleY(0.9); }
+    .stt-visualizer-wrapper:not(.paused-mode) .stt-cubuklar i:nth-child(3) { transform: scaleY(0.6); }
+    .stt-visualizer-wrapper:not(.paused-mode) .stt-cubuklar i:nth-child(4) { transform: scaleY(1); }
+    .stt-visualizer-wrapper:not(.paused-mode) .stt-cubuklar i:nth-child(5) { transform: scaleY(0.5); }
 }
 
-.stt-status.recording { color: #ff4d4d; animation: pulse-red 2s infinite; }
-.stt-status.paused { color: #ffa500; }
-
-@keyframes pulse-red {
-    0% { text-shadow: 0 0 0 rgba(255, 77, 77, 0); }
-    50% { text-shadow: 0 0 8px rgba(255, 77, 77, 0.4); }
-    100% { text-shadow: 0 0 0 rgba(255, 77, 77, 0); }
+/* Duraklatılınca çubuklar soluklaşır */
+.stt-visualizer-wrapper.paused-mode .stt-cubuklar {
+    opacity: 0.4;
 }
 
-/* --- EDİTÖR --- */
+/* Durum: kayıtta kırmızı nokta, duraklatınca gri nokta */
+.stt-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-left: auto;
+    color: var(--color-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.stt-status::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--color-text-dim);
+}
+
+.stt-status.recording::before {
+    background: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    body.animations-enabled .stt-status.recording::before {
+        animation: sttNokta 1.6s ease-in-out infinite;
+    }
+}
+
+@keyframes sttNokta {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+.stt-sure {
+    color: var(--color-text-dim);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Metin alanı: ortak .form-control görünümü, yalnız ölçü --- */
+.stt-editor-container .form-group {
+    margin-bottom: 0;
+}
+
 .stt-editor-container textarea {
-    background-color: #252525 !important;
-    color: #e0e0e0 !important;
-    border: 1px solid #444 !important;
-    border-radius: 8px;
+    min-height: 140px;
+    padding: 10px 12px !important;
     line-height: 1.6;
-    padding: 12px;
-    font-family: 'Segoe UI', sans-serif !important;
+    font-family: var(--font-sans) !important;
 }
 
-.stt-editor-container textarea:focus {
-    border-color: #7C4DFF !important;
-    box-shadow: 0 0 0 2px rgba(124, 77, 255, 0.2);
-}
-
-/* Font Boyutu Sınıfları (Ayarlardan gelen) */
+/* Yazı boyutu sınıfları (Ayarlardan gelir) */
 .stt-font-small textarea { font-size: 13px !important; }
 .stt-font-medium textarea { font-size: 15px !important; }
 .stt-font-large textarea { font-size: 17px !important; }
 .stt-font-xlarge textarea { font-size: 19px !important; }
 
-/* --- KONTROLLER --- */
-.stt-controls {
+/* --- Alt satır: kayıt eylemleri solda, İptal ve Gönder sağda --- */
+.stt-kayit-eylemleri {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-top: 15px;
-    border-top: 1px solid #333;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
-.stt-controls-left, .stt-controls-right {
-    display: flex;
-    gap: 12px;
+/* Durdur/Devam et, Temizle, Önceki metin ve İptal: sessiz metin düğmeleri */
+.modal-footer .btn.btn-stt-record,
+.modal-footer .btn.btn-stt-clear,
+.modal-footer .btn.btn-stt-cancel {
+    padding: 0 12px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    color: var(--color-text-soft) !important;
+    font-weight: 600 !important;
 }
 
-/* BUTONLAR - Header Stili Flat Butonlar */
-
-/* Temel Buton Stili */
-.btn-stt-clear, .btn-stt-record, .btn-stt-cancel, .btn-stt-confirm {
-    border: none !important;
-    border-radius: 4px;
-    padding: 6px 16px;
-    font-size: 14px;
-    font-weight: 600;
-    transition: background-color 0.2s ease-in-out;
-    /* Remove all shine effects */
-    box-shadow: none !important;
-    background-image: none !important;
-    text-shadow: none !important;
-    color: #fff !important;
+.modal-footer .btn.btn-stt-record:hover,
+.modal-footer .btn.btn-stt-record:focus,
+.modal-footer .btn.btn-stt-clear:hover,
+.modal-footer .btn.btn-stt-clear:focus,
+.modal-footer .btn.btn-stt-cancel:hover,
+.modal-footer .btn.btn-stt-cancel:focus {
+    background: var(--color-hover) !important;
+    color: var(--color-text) !important;
 }
 
-/* Temizle - Gri */
-.btn-stt-clear {
-    background-color: #6c757d !important;
-}
-.btn-stt-clear:hover {
-    background-color: #5a6268 !important;
+/* Durdur düğmesi kayıt sürerken ince çerçeveyle öne çıkar */
+.modal-footer .btn.btn-stt-record.recording {
+    border-color: var(--color-border-strong) !important;
 }
 
-/* Durdur / Devam Et Genel */
-.btn-stt-record { width: 130px; }
-
-/* Durdur - Turuncu */
-.btn-stt-record.recording { 
-    background-color: #fd7e14 !important; 
-}
-.btn-stt-record.recording:hover {
-    background-color: #e37213 !important;
+.btn-stt-record.recording i {
+    color: var(--color-danger-ink);
 }
 
-/* Devam Et - Mavi */
-.btn-stt-record.paused { 
-    background-color: #0d6efd !important; 
-}
-.btn-stt-record.paused:hover {
-    background-color: #0b5ed7 !important;
-}
-
-/* İptal - Kırmızı */
-.btn-stt-cancel {
-    background-color: #dc3545 !important;
-}
-.btn-stt-cancel:hover {
-    background-color: #bb2d3b !important;
+/* Gönder: tek birincil eylem */
+.modal-footer .btn.btn-stt-confirm {
+    border: 1px solid transparent !important;
+    background: var(--color-accent-fill) !important;
+    color: var(--color-accent-fg) !important;
 }
 
-/* Onayla ve Gönder - Yeşil */
-.btn-stt-confirm {
-    background-color: #198754 !important;
+.modal-footer .btn.btn-stt-confirm:hover,
+.modal-footer .btn.btn-stt-confirm:focus {
+    background: color-mix(in oklab, var(--color-accent-fill) 88%, black) !important;
+    color: var(--color-accent-fg) !important;
 }
-.btn-stt-confirm:hover { 
-    background-color: #157347 !important; 
+
+.btn-stt-clear:focus-visible,
+.btn-stt-record:focus-visible,
+.btn-stt-cancel:focus-visible,
+.btn-stt-confirm:focus-visible {
+    outline: 2px solid var(--color-focus) !important;
+    outline-offset: 2px;
+}
+
+@media (width <= 600px) {
+    .stt-visualizer-wrapper {
+        flex-wrap: wrap;
+    }
+
+    .stt-kayit-eylemleri {
+        width: 100%;
+    }
 }

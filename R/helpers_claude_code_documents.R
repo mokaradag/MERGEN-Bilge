@@ -294,19 +294,15 @@ prepare_claude_code_document_context <- function(prompt,
   )
 
   dokumanlar <- dokuman_secimi$files
-
-  if (!length(dokumanlar)) {
-    return(sonuc)
-  }
-
+  if (!length(dokumanlar)) return(sonuc)
   sonuc$has_binary_docs <- TRUE
   sonuc$document_selection <- dokuman_secimi
 
-  destek_dizini <- get_claude_code_document_support_dir(
-    user_id = user_id,
-    request_id = request_id,
-    base_dir = support_base_dir
-  )
+  destek_dizini <- get_claude_code_document_support_dir(user_id, request_id, base_dir = support_base_dir)
+  if (exists("cc_bind_doc_support_extract_lease", mode = "function", inherits = TRUE)) {
+    destek_kira <- cc_bind_doc_support_extract_lease(destek_dizini, support_base_dir)
+    if (!is.null(destek_kira)) on.exit(cc_release_runtime_lease(destek_kira), add = TRUE)
+  }
   reader_template_path <- get_office_document_reader_template_path()
 
   hazir_dosyalar <- list()

@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dosya Yolu: tests/testthat/test-version-single-source-contract.R
-# Açıklama: Sistem Durumu > Genel Bakış > Sürüm karti ile sidebar, Hakkında
-#           ve karşılama ekranlarinin AYNI tek dogru sürüm kaynagindan
-#           gelmesi sözleşmesini korur (config_version_history.R).
+# Açıklama: Sistem Durumu > Genel Bakış > Sürüm karti ile Hakkında
+#           ekranının AYNI tek dogru sürüm kaynagindan gelmesi sözleşmesini
+#           korur (config_version_history.R); kenar çubuğu sürüm taşımaz.
 #
 # Karsi koruma: helpers_health_runtime_checks.R icinde
 #   version <- getOption("mergen.version", Sys.getenv("MERGEN_APP_VERSION", "N/A"))
@@ -128,18 +128,14 @@ test_that("Sürüm health_result etiketi 'Sürüm' veya 'Sürüm / Git Commit'",
   )
 })
 
-test_that("Sidebar UI get_app_version_label / get_current_version kullanir", {
+test_that("Kenar çubuğu sabit sürüm metni taşımaz", {
   txt <- .read_version_file("R/module_sidebar_user_panel.R")
   expect_true(nzchar(txt), info = "R/module_sidebar_user_panel.R okunamadi.")
 
-  expect_true(
-    grepl("get_app_version_label()", txt, fixed = TRUE, useBytes = TRUE) ||
-      grepl("get_current_version()", txt, fixed = TRUE, useBytes = TRUE),
-    info = paste(
-      "Sidebar versiyon etiketi tek dogru kaynaktan (config_version_history.R)",
-      "alinmalidir."
-    )
-  )
+  # Sürüm satırı kenar çubuğundan kaldırıldı; sürüm Destek > Yenilikler ve
+  # Sistem Durumu'nda tek kaynaktan gösterilir. Elle yazılmış sürüm dönmemeli.
+  expect_false(grepl("sidebar-version", txt, fixed = TRUE, useBytes = TRUE))
+  expect_false(grepl("v[0-9]+\\.[0-9]+", txt, perl = TRUE))
 })
 
 test_that("config_version_history.R get_current_version + get_app_version_label tanimlar", {

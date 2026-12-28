@@ -241,15 +241,6 @@ imageGalleryObserversInit <- function(input, session, values, settings_data,
 
     # Karşılama ekranını temizle
     shinyjs::runjs("
-      if(window.WelcomeVideoPlayer && window.WelcomeVideoPlayer.destroy) {
-        window.WelcomeVideoPlayer.destroy();
-      }
-      if(window.WelcomeNeuralNetwork && window.WelcomeNeuralNetwork.destroy) {
-        window.WelcomeNeuralNetwork.destroy();
-      }
-      if(window.WelcomeGreeting && window.WelcomeGreeting.destroy) {
-        window.WelcomeGreeting.destroy();
-      }
       $('#welcome_fullscreen_container').addClass('hidden').empty();
       $('#chat_content_container').show().empty();
     ")

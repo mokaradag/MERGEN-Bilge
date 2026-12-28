@@ -49,14 +49,11 @@ chatOutputsInit <- function(output, settings_data) {
       title_text <- paste0(title_text, " (Derin Düşünme: ", runtime_hint, ")")
     }
 
+    # Renkler chat_header.css belirteçlerinden gelir (iki tema).
     div(
       class = "header-stat-item",
       title = title_text,
-      style = "background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.1);",
-      span(
-        style = "font-weight: 500; color: #b0b0b0;",
-        paste0("Model: ", display_name)
-      )
+      span(paste0("Model: ", display_name))
     )
   })
   
@@ -133,11 +130,16 @@ chatOutputsInit <- function(output, settings_data) {
         tags$a(
           class = paste0("dropdown-item model-option", if(is_active) " active" else ""),
           href = "#",
-          title = desc, 
+          `aria-current` = if (is_active) "true" else NULL,
           onclick = sprintf("Shiny.setInputValue('quick_action_model_change', '%s', {priority: 'event'}); return false;", m_id),
           div(
             class = "model-item-content",
-            span(class = "model-name", m_name),
+            # Ad ve kısa açıklama alt alta; açıklama addan farklıysa gösterilir.
+            span(
+              class = "model-item-text",
+              span(class = "model-name", m_name),
+              if (nzchar(desc) && !identical(desc, m_name)) span(class = "model-desc", desc)
+            ),
             if(is_active) icon("check", class = "selected-icon") else NULL
           )
         )
@@ -155,20 +157,8 @@ chatOutputsInit <- function(output, settings_data) {
         up = TRUE,           
         width = "250px",     
         
-        div(
-          class = "dropdown-menu-header",
-          style = "padding: 8px 12px; margin-bottom: 4px;",
-          icon("layer-group"),
-          tags$span(
-            style = "font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;",
-            "Model Kataloğu"
-          )
-        ),
-        tags$ul(
-          class = "dropdown-menu-custom-list",
-          style = "list-style: none; padding: 0; margin: 0;",
-          menu_items
-        )
+        div(class = "dropdown-menu-header", "Model"),
+        tags$ul(class = "dropdown-menu-custom-list", menu_items)
       )
     )
   })

@@ -527,9 +527,11 @@ source_manifest_sections <- list(
     "R/module_summarization.R"
   ),
 
-  # module_settings_api_key: Ayarlar modülleri: Kişiselleştirme, Yapılandırma
-  # UI/server, ayar koordinatörü ve API anahtarı seçim modalı/modülü.
+  # module_settings_api_key: Ayarlar modülleri: ortak bölüm listesi iskeleti,
+  # Kişiselleştirme, Yapılandırma UI/server, ayar koordinatörü ve API anahtarı
+  # seçim modalı/modülü.
   module_settings_api_key = c(
+    "R/module_settings_bolum_ui.R",
     "R/module_settings_kisisel.R",
     "R/module_settings_yapilandirma_advanced_ui.R",
     "R/module_settings_yapilandirma_ui.R",
@@ -547,8 +549,7 @@ source_manifest_sections <- list(
     "R/module_tts.R",
     "R/module_tts_visualizer.R",
     "R/helpers_stt_transcription.R",
-    "R/module_stt.R",
-    "R/module_character_video.R"
+    "R/module_stt.R"
   ),
 
   # module_identity_startup: Kimlik/başlangıç modülleri: SSO, oturum zaman
@@ -568,7 +569,9 @@ source_manifest_sections <- list(
     "R/module_startup_screen_ui.R",
     "R/module_startup_screen.R",
     "R/module_app_loading.R",
-    "R/module_tool_background_settings.R",
+    "R/helpers_brand_motif.R",
+    "R/helpers_shell_chrome.R",
+    "R/helpers_liste_sayfasi_ui.R",
     "R/helpers_sidebar_user_display.R",
     "R/module_sidebar_user_panel.R",
     "R/module_quick_actions.R"

@@ -1,8 +1,9 @@
 # ==============================================================================
 # Dosya Yolu: tests/testthat/test-welcome-modern-builders-behavior.R
 # Açıklama: R/welcome_screen_modern.R saf UI oluşturucularının davranışsal
-#           testleri: create_modern_tooltip ve create_modern_preview_button.
-#           Üretilen HTML yapısı, veri öznitelikleri ve Türkçe metin doğrulanır.
+#           testleri: selamlama metni, create_modern_preview_button ve sade
+#           karşılama iskeleti. Üretilen HTML yapısı, veri öznitelikleri ve
+#           Türkçe metin doğrulanır.
 # ==============================================================================
 
 testthat::local_edition(3)
@@ -18,14 +19,31 @@ source(
   local = .wm_env
 )
 
-test_that("create_modern_tooltip data-tooltip-text ve açıklama metnini içeren tooltip üretir", {
+test_that("mergen_welcome_greeting İstanbul saatine göre selamlar ve adı ekler", {
+  saat <- function(h) as.POSIXct(sprintf("2026-12-19 %02d:30:00", h), tz = "Europe/Istanbul")
+  expect_identical(.wm_env$mergen_welcome_greeting("Ayşe", saat(8)), "Günaydın, Ayşe")
+  expect_identical(.wm_env$mergen_welcome_greeting("Ayşe", saat(14)), "İyi günler, Ayşe")
+  expect_identical(.wm_env$mergen_welcome_greeting("Ayşe", saat(19)), "İyi akşamlar, Ayşe")
+  expect_identical(.wm_env$mergen_welcome_greeting("", saat(2)), "İyi geceler")
+})
+
+test_that("createModernWelcomeScreen sade iskeleti üretir; video, nöral ve yazı animasyonu yoktur", {
   skip_if_not_installed("shiny")
+  .wm_env$mb_hept_contour <- function(...) tags$span(class = "mb-hept")
+  .wm_env$mb_brand_mark_svg <- function() tags$svg(class = "mb-brand-mark-svg")
+  eylemler <- list(list(id = "genel", title = "Genel söyleşi", description = "Serbest soru",
+                        icon_name = "comments", model_value = "m1"))
+  html <- paste(as.character(.wm_env$createModernWelcomeScreen(list(), eylemler, "Ayşe")), collapse = "\n")
 
-  html <- paste(as.character(.wm_env$create_modern_tooltip("Süreç yönetimi açıklaması")), collapse = "\n")
-
-  expect_true(grepl("modern-tooltip", html, fixed = TRUE))
-  expect_true(grepl("data-tooltip-text", html, fixed = TRUE))
-  expect_true(grepl("Süreç yönetimi açıklaması", html, fixed = TRUE))
+  expect_true(grepl("modern-welcome-greeting", html, fixed = TRUE))
+  expect_true(grepl("Ayşe", html, fixed = TRUE))
+  expect_true(grepl('aria-label="Hızlı başlangıç"', html, fixed = TRUE))
+  expect_true(grepl("modern-welcome-recent-slot", html, fixed = TRUE))
+  expect_true(grepl("modern-welcome-motif", html, fixed = TRUE))
+  for (eski in c("modern-welcome-video", "neural-canvas", "dynamic-greeting-text",
+                 "modern-tooltip", "modern-welcome-card")) {
+    expect_false(grepl(eski, html, fixed = TRUE), info = eski)
+  }
 })
 
 test_that("create_modern_preview_button sohbet id'si, yükleme tetikleyici ve başlığı içerir", {

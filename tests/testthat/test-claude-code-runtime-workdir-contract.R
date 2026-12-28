@@ -212,23 +212,21 @@ test_that("runtime workdir aynalama çalışma başına benzersiz dizin kullanı
 })
 
 test_that("çalışma request kimliği runtime workdir token olarak geçirilir", {
-  # Hazırlık ana Shiny sürecinden arka plan worker'ına taşındığı için bu
-  # çağrı artık hazırlık görevi dosyasında yaşar.
-  module_text <- .read_repo_text_cc_runtime_workdir_contract(
-    "R/helpers_claude_code_run_prepare_task.R"
-  )
-
-  expect_true(
-    grepl(
-      "prepare_claude_runtime_workdir\\s*\\([\\s\\S]*runtime_token\\s*=\\s*request\\$request_id",
-      module_text,
-      perl = TRUE
-    ),
-    info = paste(
-      "R/helpers_claude_code_run_prepare_task.R prepare_claude_runtime_workdir()",
-      "çağrısında runtime_token = request$request_id geçmelidir."
-    )
-  )
+  env <- .source_cc_runtime_workdir_for_test()
+  yukle_calisma_alani_kilidi(env)
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_claude_code_run_prepare_task.R"),
+         local = env, encoding = "UTF-8")
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  istek <- env$cc_build_run_prepare_request("incele", withr::local_tempdir(), 7L, "istek-42")
+  jeton <- NULL
+  env$prepare_claude_runtime_workdir <- function(runtime_token, ...) {
+    jeton <<- runtime_token
+    stop("Jeton alındı")
+  }
+  expect_error(env$cc_prepare_run_workspace(istek), "Jeton alındı")
+  expect_identical(jeton, istek$request_id)
+  env$cc_reserve_fresh_runtime <- function(...) stop("Alan ayrılamadı")
+  expect_error(env$cc_prepare_run_workspace(istek), "Alan ayrılamadı")
 })
 
 test_that("prepare_claude_runtime_workdir mevcut runtime workdir verildiğinde yeniden kullanır", {

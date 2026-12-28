@@ -64,7 +64,7 @@ testthat::test_that("kayıt defteri beklenen grupları ve temel belgeleri içeri
   testthat::expect_equal(
     vapply(groups, function(g) g$id, character(1)),
     c("baslangic", "mimari", "operasyon", "kalite", "ozellikler",
-      "konusma", "varliklar", "urun")
+      "konusma", "urun")
   )
 
   docs <- env$admin_doc_all_docs()

@@ -164,7 +164,11 @@
   # attempts + 1: son tur, beklemeler sırasında eskiyen kilidin kırılmasından
   # sonra bir kez daha denemeyi sağlar.
   for (i in seq_len(attempts + 1L)) {
-    .cc_codex_guard_check(guard)
+    if (exists(".cc_codex_guard_check", mode = "function", inherits = TRUE)) {
+      .cc_codex_guard_check(guard)
+    } else if (is.function(guard)) {
+      guard()
+    }
 
     olustu <- try(dir.create(lock_dir, showWarnings = FALSE), silent = TRUE)
     if (!inherits(olustu, "try-error") && isTRUE(olustu)) {

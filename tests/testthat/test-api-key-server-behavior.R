@@ -280,7 +280,7 @@ testthat::test_that("api_key_use_default_btn kurum anahtarı varsa devam eder, y
     testthat::expect_true(any(vapply(.toastlarTip(env, "warning"), function(t)
       grepl("Kimlik doğrulaması geçerli değil", t$message, fixed = TRUE), logical(1))))
 
-    # 3) "Bu ekranı bir daha gösterme" işaretsiz: yalnız bu oturum için devam edilir.
+    # 3) "Bir daha sorma" işaretsiz: yalnız bu oturum için devam edilir.
     env$.durum$owner <- list(username = "yonetici")
     session$getReturned()$open()
     session$setInputs(api_key_use_default_btn = 4)

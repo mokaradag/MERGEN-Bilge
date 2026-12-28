@@ -216,7 +216,7 @@ chart is actually rendered).
 
 What is / is not part of fast-lane readiness now: **in** = `connect`, `auth_ready`,
 `welcome_client_ready`. **out (deferred, background)** = saved-chat preview hydration,
-full saved-chat list, file index, image gallery, character/cinematic media.
+full saved-chat list, file index, image gallery.
 
 Validation (cloud, `LC_ALL=C.UTF-8` — no real LLM/DB/browser/VM here):
 `test-startup-observers-runtime-smoke.R` (69), `test-startup-chat-preview-behavior.R`

@@ -2,6 +2,7 @@
 # Dosya Yolu: tests/testthat/test-sidebar-user-panel-server-behavior.R
 # Açıklama: R/module_sidebar_user_panel.R davranış testleri:
 #           - mb_sidebar_theme_switch(): tema butonu UI sözleşmesi,
+#           - mb_sidebar_user_panel_ui(): tek satırlık alt panel (sürüm yok),
 #           - mb_sidebar_handle_logout_event(): logout olayında oturum kapatma
 #             ve kimlik bilgisini loglama,
 #           - mb_sidebar_user_panel_server(): kimlik durumlarına göre rozet
@@ -19,7 +20,11 @@ suppressMessages({
   env <- new.env(parent = globalenv())
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
   # Saf görünüm yardımcıları manifest sırasına uygun olarak modülden önce
-  # yüklenir (R/helpers_sidebar_user_display.R).
+  # yüklenir (R/helpers_shell_chrome.R, R/helpers_sidebar_user_display.R).
+  suppressMessages(source(
+    file.path(resolve_repo_root_for_tests(), "R", "helpers_shell_chrome.R"),
+    encoding = "UTF-8", local = env
+  ))
   suppressMessages(source(
     file.path(resolve_repo_root_for_tests(), "R", "helpers_sidebar_user_display.R"),
     encoding = "UTF-8", local = env
@@ -33,16 +38,27 @@ suppressMessages({
 
 # --- mb_sidebar_theme_switch --------------------------------------------------
 
-test_that("mb_sidebar_theme_switch tema butonu sözleşmesini üretir", {
+test_that("mb_sidebar_theme_switch yalnız simgeli tema düğmesi üretir", {
   env <- .sidebar_env()
   html <- paste(as.character(env$mb_sidebar_theme_switch()), collapse = "")
   expect_true(grepl("mb-theme-switch-btn", html, fixed = TRUE))
   expect_true(grepl("data-mergen-theme-toggle", html, fixed = TRUE))
-  expect_true(grepl("Temayı değiştir", html, fixed = TRUE))
-  expect_true(grepl("Koyu Tema", html, fixed = TRUE))
-  # Güneş + ay ikonları mevcut olmalı.
-  expect_true(grepl("theme-switch-sun", html, fixed = TRUE))
-  expect_true(grepl("theme-switch-moon", html, fixed = TRUE))
+  # Varsayılan koyu temada erişilebilir ad bir sonraki adımı söyler.
+  expect_true(grepl('aria-label="Açık temaya geç"', html, fixed = TRUE))
+  expect_true(grepl("fa-circle-half-stroke", html, fixed = TRUE))
+  # Büyük "Koyu Tema" etiketi ve güneş/ay ikilisi kaldırıldı.
+  expect_false(grepl("Koyu Tema", html, fixed = TRUE))
+  expect_false(grepl("theme-switch-label", html, fixed = TRUE))
+})
+
+test_that("mb_sidebar_user_panel_ui sabitleme düğmesini içerir, sürüm satırı taşımaz", {
+  env <- .sidebar_env()
+  html <- paste(as.character(env$mb_sidebar_user_panel_ui("sidebar_user_panel")), collapse = "")
+  expect_true(grepl("mb-sidebar-pin-btn", html, fixed = TRUE))
+  expect_true(grepl("mb-sidebar-controls-skeleton", html, fixed = TRUE))
+  expect_false(grepl("sidebar-version", html, fixed = TRUE))
+  expect_false(grepl("sidebar-copyright", html, fixed = TRUE))
+  expect_false(grepl("Tüm hakları saklıdır", html, fixed = TRUE))
 })
 
 # --- mb_sidebar_handle_logout_event -------------------------------------------

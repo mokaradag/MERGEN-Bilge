@@ -55,8 +55,8 @@ ttsHandlersInit <- function(session, values, settings_data, tts_processor, tts_v
     audio_ui <- build_tts_audio_ui(message_id, audio_src, voice_used)
     if (!is.null(audio_ui)) {
       shiny::insertUI(
-        selector = sprintf("#message_wrapper_%s .ai-message", message_id),
-        where = "beforeEnd",
+        selector = sprintf("#message_wrapper_%s .ai-message > .message-content", message_id),
+        where = "afterEnd",
         ui = audio_ui,
         immediate = TRUE
       )

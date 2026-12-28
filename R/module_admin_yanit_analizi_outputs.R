@@ -7,8 +7,8 @@
 #            etiket_sayilari), refresh tetikleyicisi ve global admin yardımcıları
 #            (JS, admin_turkish_dt_language, admin_dt_header_callback,
 #            admin_format_turkish_date, admin_turkish_days) çağrı anında çözülür.
-#            ya_saat_gun_heatmap ve ya_saatlik_chart, yenile butonuna açık
-#            bağımlılık için refresh$trigger() çağırır.
+#            ya_saatlik_chart, yenile butonuna açık bağımlılık için
+#            refresh$trigger() çağırır.
 #
 #            Koruyan testler:
 #              - tests/testthat/test-admin-yanit-analizi-outputs-behavior.R
@@ -25,46 +25,39 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # ============================================================
 
     # Günlük trend (beğeni / beğenmeme yığılmış alan)
-    output$ya_gunluk_trend_chart <- mergen_renderHighchart({
+    output$ya_gunluk_trend_chart <- admin_renderHighchart({
       data <- ya_data()$gunluk_trend
+      if (!NROW(data)) return(highcharter::highchart())
 
       tum_gunler <- data.frame(
         tarih = seq(Sys.Date() - 29, Sys.Date(), by = "day")
       )
 
-      if (nrow(data) > 0) {
-        data$tarih <- as.Date(data$tarih)
-        data$begeni <- as.numeric(data$begeni)
-        data$begenmeme <- as.numeric(data$begenmeme)
+      data$tarih <- as.Date(data$tarih)
+      data$begeni <- as.numeric(data$begeni)
+      data$begenmeme <- as.numeric(data$begenmeme)
 
-        data <- merge(
-          tum_gunler,
-          data[, c("tarih", "begeni", "begenmeme")],
-          by = "tarih",
-          all.x = TRUE,
-          sort = TRUE
-        )
-      } else {
-        data <- tum_gunler
-        data$begeni <- 0
-        data$begenmeme <- 0
-      }
+      data <- merge(
+        tum_gunler,
+        data[, c("tarih", "begeni", "begenmeme")],
+        by = "tarih",
+        all.x = TRUE,
+        sort = TRUE
+      )
 
       data$begeni[is.na(data$begeni)] <- 0
       data$begenmeme[is.na(data$begenmeme)] <- 0
       data$tarih_label <- vapply(data$tarih, admin_format_turkish_date, character(1))
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(backgroundColor = "transparent") %>%
+        highcharter::hc_chart() %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
-          categories = data$tarih_label,
-          labels = list(style = list(color = "#999"))
+          categories = data$tarih_label
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Geri Bildirim Sayısı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444", min = 0
+          title = list(text = "Geri Bildirim Sayısı"),
+          min = 0
         ) %>%
         highcharter::hc_plotOptions(
           areaspline = list(
@@ -75,69 +68,33 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
         ) %>%
         highcharter::hc_add_series(
           name = "Beğeni", data = as.list(data$begeni), type = "areaspline",
-          color = "#10b981",
-          fillColor = list(
-            linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-            stops = list(list(0, "rgba(16, 185, 129, 0.4)"), list(1, "rgba(16, 185, 129, 0.05)"))
-          )
+          color = admin_grafik_renk$olumlu,
+          fillOpacity = 0.12
         ) %>%
         highcharter::hc_add_series(
           name = "Beğenmeme", data = as.list(data$begenmeme), type = "areaspline",
-          color = "#ef4444",
-          fillColor = list(
-            linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-            stops = list(list(0, "rgba(239, 68, 68, 0.4)"), list(1, "rgba(239, 68, 68, 0.05)"))
-          )
+          color = admin_grafik_renk$olumsuz,
+          fillOpacity = 0.12
         ) %>%
         highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"), shared = TRUE
+          shared = TRUE
         ) %>%
-        highcharter::hc_legend(itemStyle = list(color = "#999")) %>%
+        highcharter::hc_legend() %>%
         highcharter::hc_credits(enabled = FALSE)
     })
 
-    # Beğeni / beğenmeme dağılım pastası
-    output$ya_tip_pie_chart <- mergen_renderHighchart({
+    # Beğeni / beğenmeme dağılımı (oran çubuğu)
+    output$ya_tip_pie_chart <- renderUI({
       data <- ya_data()$tip_dagilim
-      if (nrow(data) == 0) return(highcharter::highchart())
-
-      tip_renkler <- c("like" = "#10b981", "dislike" = "#ef4444")
-      tip_etiketler <- c("like" = "Beğeni", "dislike" = "Beğenmeme")
-
-      chart_data <- lapply(1:nrow(data), function(i) {
-        tip <- data$FeedbackType[i]
-        list(
-          name = ifelse(tip %in% names(tip_etiketler), tip_etiketler[tip], tip),
-          y = data$cnt[i],
-          color = ifelse(tip %in% names(tip_renkler), tip_renkler[tip], "#94a3b8")
-        )
-      })
-
-      highcharter::highchart() %>%
-        highcharter::hc_chart(type = "pie", backgroundColor = "transparent") %>%
-        highcharter::hc_title(text = NULL) %>%
-        highcharter::hc_plotOptions(
-          pie = list(
-            innerSize = "65%", borderWidth = 0,
-            dataLabels = list(
-              enabled = TRUE,
-              format = "<b>{point.name}</b>: {point.percentage:.1f}%",
-              style = list(color = "#fff", textOutline = "none")
-            )
-          )
-        ) %>%
-        highcharter::hc_add_series(name = "Geri Bildirim", data = chart_data) %>%
-        highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"),
-          pointFormat = "<b>{point.y}</b> geri bildirim ({point.percentage:.1f}%)"
-        ) %>%
-        highcharter::hc_credits(enabled = FALSE)
+      admin_oran_cubugu_kod(
+        data$FeedbackType, data$cnt,
+        sira = c("like", "dislike"), etiketler = c("Beğeni", "Beğenmeme"),
+        renkler = c(admin_grafik_renk$olumlu, admin_grafik_renk$olumsuz), vurgu = 1L
+      )
     })
 
     # Yanıt uzunluğuna göre beğeni (yığılmış yatay çubuk)
-    output$ya_uzunluk_chart <- mergen_renderHighchart({
+    output$ya_uzunluk_chart <- admin_renderHighchart({
       data <- ya_data()$uzunluk_analiz
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -151,34 +108,32 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
       data$begeni_oran <- ifelse(data$toplam > 0, round((data$begeni / data$toplam) * 100, 1), 0)
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "bar", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "bar") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
           categories = as.character(data$uzunluk_grubu),
-          labels = list(style = list(color = "#ccc", fontSize = "12px"))
+          labels = list(style = list(fontSize = "12px"))
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Geri Bildirim Sayısı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444",
-          stackLabels = list(enabled = TRUE, style = list(color = "#fff", textOutline = "none"))
+          title = list(text = "Geri Bildirim Sayısı"),
+          stackLabels = list(enabled = TRUE, style = list(textOutline = "none"))
         ) %>%
         highcharter::hc_plotOptions(
           bar = list(stacking = "normal", borderWidth = 0, borderRadius = 3)
         ) %>%
-        highcharter::hc_add_series(name = "Beğeni", data = as.list(as.numeric(data$begeni)), color = "#10b981") %>%
-        highcharter::hc_add_series(name = "Beğenmeme", data = as.list(as.numeric(data$begenmeme)), color = "#ef4444") %>%
+        highcharter::hc_add_series(name = "Beğeni", data = as.list(as.numeric(data$begeni)), color = admin_grafik_renk$olumlu) %>%
+        highcharter::hc_add_series(name = "Beğenmeme", data = as.list(as.numeric(data$begenmeme)), color = admin_grafik_renk$olumsuz) %>%
         highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"), shared = TRUE
+          shared = TRUE
         ) %>%
-        highcharter::hc_legend(itemStyle = list(color = "#999")) %>%
+        highcharter::hc_legend() %>%
         highcharter::hc_credits(enabled = FALSE)
     })
 
     # Yanıt süresine göre beğeni (yığılmış yatay çubuk)
-    output$ya_sure_chart <- mergen_renderHighchart({
+    output$ya_sure_chart <- admin_renderHighchart({
       data <- ya_data()$sure_analiz
+      if (!NROW(data)) return(highcharter::highchart())
       sira <- c("0-5 sn", "5-10 sn", "10-20 sn", "20+ sn")
 
       tam <- data.frame(
@@ -188,41 +143,36 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
         stringsAsFactors = FALSE
       )
 
-      if (nrow(data) > 0) {
-        data$sure_grubu <- as.character(data$sure_grubu)
-        data$begeni <- as.numeric(data$begeni)
-        data$begenmeme <- as.numeric(data$begenmeme)
+      data$sure_grubu <- as.character(data$sure_grubu)
+      data$begeni <- as.numeric(data$begeni)
+      data$begenmeme <- as.numeric(data$begenmeme)
 
-        idx <- match(data$sure_grubu, tam$sure_grubu)
-        gecerli <- !is.na(idx)
+      idx <- match(data$sure_grubu, tam$sure_grubu)
+      gecerli <- !is.na(idx)
 
-        tam$begeni[idx[gecerli]] <- data$begeni[gecerli]
-        tam$begenmeme[idx[gecerli]] <- data$begenmeme[gecerli]
-      }
+      tam$begeni[idx[gecerli]] <- data$begeni[gecerli]
+      tam$begenmeme[idx[gecerli]] <- data$begenmeme[gecerli]
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "bar", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "bar") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
           categories = tam$sure_grubu,
-          labels = list(style = list(color = "#ccc", fontSize = "12px"))
+          labels = list(style = list(fontSize = "12px"))
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Geri Bildirim Sayısı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444",
-          stackLabels = list(enabled = TRUE, style = list(color = "#fff", textOutline = "none"))
+          title = list(text = "Geri Bildirim Sayısı"),
+          stackLabels = list(enabled = TRUE, style = list(textOutline = "none"))
         ) %>%
         highcharter::hc_plotOptions(
           bar = list(stacking = "normal", borderWidth = 0, borderRadius = 3)
         ) %>%
-        highcharter::hc_add_series(name = "Beğeni", data = as.list(tam$begeni), color = "#10b981") %>%
-        highcharter::hc_add_series(name = "Beğenmeme", data = as.list(tam$begenmeme), color = "#ef4444") %>%
+        highcharter::hc_add_series(name = "Beğeni", data = as.list(tam$begeni), color = admin_grafik_renk$olumlu) %>%
+        highcharter::hc_add_series(name = "Beğenmeme", data = as.list(tam$begenmeme), color = admin_grafik_renk$olumsuz) %>%
         highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"), shared = TRUE
+          shared = TRUE
         ) %>%
-        highcharter::hc_legend(itemStyle = list(color = "#999")) %>%
+        highcharter::hc_legend() %>%
         highcharter::hc_credits(enabled = FALSE)
     })
 
@@ -231,7 +181,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # ============================================================
 
     # Model bazlı beğeni performansı (diverging bar chart)
-    output$ya_model_bar_chart <- mergen_renderHighchart({
+    output$ya_model_bar_chart <- admin_renderHighchart({
       data <- ya_data()$model_performans
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -248,35 +198,32 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
       })
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "bar", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "bar") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
           categories = as.list(data$model_kisa),
-          labels = list(style = list(color = "#ccc", fontSize = "12px"))
+          labels = list(style = list(fontSize = "12px"))
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Geri Bildirim Sayısı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444",
-          stackLabels = list(enabled = TRUE, style = list(color = "#fff", textOutline = "none"))
+          title = list(text = "Geri Bildirim Sayısı"),
+          stackLabels = list(enabled = TRUE, style = list(textOutline = "none"))
         ) %>%
         highcharter::hc_plotOptions(
           bar = list(stacking = "normal", borderWidth = 0, borderRadius = 4)
         ) %>%
-        highcharter::hc_add_series(name = "Beğeni", data = as.list(data$begeni), color = "#10b981") %>%
-        highcharter::hc_add_series(name = "Beğenmeme", data = as.list(data$begenmeme), color = "#ef4444") %>%
+        highcharter::hc_add_series(name = "Beğeni", data = as.list(data$begeni), color = admin_grafik_renk$olumlu) %>%
+        highcharter::hc_add_series(name = "Beğenmeme", data = as.list(data$begenmeme), color = admin_grafik_renk$olumsuz) %>%
         highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"), shared = TRUE,
+          shared = TRUE,
           headerFormat = "<b>{point.key}</b><br/>",
           pointFormat = "{series.name}: <b>{point.y}</b><br/>"
         ) %>%
-        highcharter::hc_legend(itemStyle = list(color = "#999")) %>%
+        highcharter::hc_legend() %>%
         highcharter::hc_credits(enabled = FALSE)
     })
 
     # Haftalık beğeni oranı trendi (areaspline)
-    output$ya_haftalik_oran_chart <- mergen_renderHighchart({
+    output$ya_haftalik_oran_chart <- admin_renderHighchart({
       data <- ya_data()$model_haftalik_trend
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -302,16 +249,15 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
       })
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "areaspline", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "areaspline") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
-          categories = as.list(data$label),
-          labels = list(style = list(color = "#999"))
+          categories = as.list(data$label)
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Beğeni Oranı (%)", style = list(color = "#999")),
-          labels = list(style = list(color = "#999"), format = "{value}%"),
-          gridLineColor = "#444", min = 0, max = 100
+          title = list(text = "Beğeni Oranı (%)"), allowDecimals = TRUE,
+          labels = list(format = "{value}%"),
+          min = 0, max = 100
         ) %>%
         highcharter::hc_plotOptions(
           areaspline = list(
@@ -321,18 +267,10 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
         ) %>%
         highcharter::hc_add_series(
           name = "Beğeni Oranı", data = chart_data,
-          color = "#6366f1",
-          fillColor = list(
-            linearGradient = list(x1 = 0, y1 = 0, x2 = 0, y2 = 1),
-            stops = list(
-              list(0, "rgba(99, 102, 241, 0.3)"),
-              list(1, "rgba(99, 102, 241, 0)")
-            )
-          )
+          color = admin_grafik_renk$ana,
+          fillOpacity = 0.12
         ) %>%
         highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"),
           formatter = JS("function() {
             return '<b>Hafta başlangıcı:</b> ' + this.point.hafta_basi +
               '<br/><b>Beğeni Oranı:</b> ' + this.y + '%' +
@@ -348,7 +286,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # Model karşılaştırma tablosu
     output$ya_model_tablo <- DT::renderDT({
       data <- ya_data()$model_performans
-      if (nrow(data) == 0) return(DT::datatable(data.frame()))
+      if (nrow(data) == 0) return(admin_bos_tablo())
 
       data$toplam_yanit <- as.numeric(data$toplam_yanit)
       data$begeni <- as.numeric(data$begeni)
@@ -358,11 +296,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
       data$begeni_oran <- ifelse(data$toplam_yanit > 0, round((data$begeni / data$toplam_yanit) * 100, 1), 0)
       data$ort_sure <- round(data$ort_sure, 1)
 
-      # Beğeni oranı renkli gösterim
-      data$oran_display <- sapply(data$begeni_oran, function(o) {
-        renk <- if (o >= 80) "#10b981" else if (o >= 60) "#f59e0b" else "#ef4444"
-        sprintf('<span style="color:%s; font-weight:bold;">%.1f%%</span>', renk, o)
-      })
+      data$oran_display <- sprintf("%.1f%%", data$begeni_oran)
 
       # Model adı yapılandırmadan gelir ama tabloya girmeden önce kaçırılır;
       # escape = FALSE yalnızca uygulama üretimi oran hücresi içindir.
@@ -394,44 +328,8 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # GRAFİKLER: ETİKET & YORUM ANALİZİ
     # ============================================================
 
-    # Etiket treemap
-    output$ya_etiket_treemap_chart <- mergen_renderHighchart({
-      data <- etiket_sayilari()
-      if (nrow(data) == 0) return(highcharter::highchart())
-
-      treemap_renkler <- c("#6366f1", "#8b5cf6", "#06b6d4", "#f59e0b", "#ef4444", "#22c55e", "#ec4899")
-
-      chart_data <- lapply(1:nrow(data), function(i) {
-        list(
-          name = data$etiket[i],
-          value = data$cnt[i],
-          color = treemap_renkler[((i - 1) %% length(treemap_renkler)) + 1]
-        )
-      })
-
-      highcharter::highchart() %>%
-        highcharter::hc_chart(type = "treemap", backgroundColor = "transparent") %>%
-        highcharter::hc_title(text = NULL) %>%
-        highcharter::hc_add_series(
-          data = chart_data,
-          layoutAlgorithm = "squarified",
-          borderWidth = 2, borderColor = "#1a1a1a",
-          dataLabels = list(
-            enabled = TRUE,
-            format = "<b>{point.name}</b><br/>{point.value}",
-            style = list(color = "#fff", textOutline = "none", fontSize = "13px")
-          )
-        ) %>%
-        highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"),
-          pointFormat = "<b>{point.name}</b>: {point.value} kez seçildi"
-        ) %>%
-        highcharter::hc_credits(enabled = FALSE)
-    })
-
     # Etiket bazlı beğeni / beğenmeme (diverging bar chart)
-    output$ya_etiket_diverging_chart <- mergen_renderHighchart({
+    output$ya_etiket_diverging_chart <- admin_renderHighchart({
       data <- etiket_sayilari()
       if (nrow(data) == 0) return(highcharter::highchart())
 
@@ -439,43 +337,40 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
       data <- head(data, 15)
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "bar", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "bar") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
           categories = data$etiket,
-          labels = list(style = list(color = "#ccc", fontSize = "12px"))
+          labels = list(style = list(fontSize = "12px"))
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Seçilme Sayısı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444",
-          stackLabels = list(enabled = TRUE, style = list(color = "#fff", textOutline = "none"))
+          title = list(text = "Seçilme Sayısı"),
+          stackLabels = list(enabled = TRUE, style = list(textOutline = "none"))
         ) %>%
         highcharter::hc_plotOptions(
           bar = list(stacking = "normal", borderWidth = 0, borderRadius = 3)
         ) %>%
-        highcharter::hc_add_series(name = "Beğenide Seçilen", data = data$begeni_cnt, color = "#10b981") %>%
-        highcharter::hc_add_series(name = "Beğenmemede Seçilen", data = data$begenmeme_cnt, color = "#ef4444") %>%
+        highcharter::hc_add_series(name = "Beğenide Seçilen", data = data$begeni_cnt, color = admin_grafik_renk$olumlu) %>%
+        highcharter::hc_add_series(name = "Beğenmemede Seçilen", data = data$begenmeme_cnt, color = admin_grafik_renk$olumsuz) %>%
         highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"), shared = TRUE
+          shared = TRUE
         ) %>%
-        highcharter::hc_legend(itemStyle = list(color = "#999")) %>%
+        highcharter::hc_legend() %>%
         highcharter::hc_credits(enabled = FALSE)
     })
 
     # Son kullanıcı yorumları tablosu
     output$ya_yorum_tablo <- DT::renderDT({
       data <- ya_data()$son_yorumlar
-      if (nrow(data) == 0) return(DT::datatable(data.frame()))
+      if (nrow(data) == 0) return(admin_bos_tablo())
 
       data$row_num <- 1:nrow(data)
 
-      # Geri bildirim tipi ikonu
+      # Geri bildirim tipi (renk noktalı etiket)
       data$tip_display <- ifelse(
         data$FeedbackType == "like",
-        '<span style="color:#10b981;"><i class="fas fa-thumbs-up"></i> Beğeni</span>',
-        '<span style="color:#ef4444;"><i class="fas fa-thumbs-down"></i> Beğenmeme</span>'
+        admin_nokta_etiket("Beğeni", admin_grafik_renk$olumlu),
+        admin_nokta_etiket("Beğenmeme", admin_grafik_renk$olumsuz)
       )
 
       # Tarih sütununu görünür Türkçe biçim + DT için sıralanabilir ISO data-order ile sar
@@ -532,92 +427,8 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
     # GRAFİKLER: ZAMAN & KULLANICI ANALİZİ
     # ============================================================
 
-    # Saat \U00D7 Gün ısı haritası
-    output$ya_saat_gun_heatmap <- mergen_renderHighchart({
-      # Yenile butonuna açık bağımlılık
-      refresh$trigger()
-
-      saatlik <- ya_data()$saatlik_dagilim
-      gunluk <- ya_data()$gunluk_dagilim
-
-      # Saatlik ve günlük verileri çapraz tablo için birleştir
-      # SQL Server'da DATEPART(WEEKDAY, ...) 1=Pazar olarak döner
-      # Saat \U00D7 gün ısı haritası için ayrı bir sorgu lazım
-      # Mevcut verilerden oluşturabiliriz ancak ideal olan ayrı sorgu
-      # Şimdilik saatlik veriyi kullan
-
-      if (nrow(saatlik) == 0) return(highcharter::highchart())
-
-      gun_isimleri <- admin_turkish_days
-      saat_etiketleri <- sprintf("%02d:00", 0:23)
-
-      # Basit saat bazlı polar grafik (beğeni vs beğenmeme)
-      tam <- data.frame(saat = 0:23, begeni = 0, begenmeme = 0, toplam = 0)
-      for (i in 1:nrow(saatlik)) {
-        idx <- saatlik$saat[i] + 1
-        if (idx >= 1 && idx <= 24) {
-          tam$begeni[idx] <- saatlik$begeni[i]
-          tam$begenmeme[idx] <- saatlik$begenmeme[i]
-          tam$toplam[idx] <- saatlik$toplam[i]
-        }
-      }
-
-      # Polar area chart (gül diyagramı)
-      chart_data <- lapply(1:24, function(i) {
-        list(
-          y = tam$toplam[i],
-          begeni = tam$begeni[i],
-          begenmeme = tam$begenmeme[i],
-          color = if (tam$toplam[i] == 0) "#333"
-                  else if (tam$begeni[i] >= tam$begenmeme[i]) {
-                    oran <- tam$begeni[i] / max(tam$toplam[i], 1)
-                    sprintf("rgba(16, 185, 129, %.2f)", max(0.3, oran))
-                  } else {
-                    oran <- tam$begenmeme[i] / max(tam$toplam[i], 1)
-                    sprintf("rgba(239, 68, 68, %.2f)", max(0.3, oran))
-                  }
-        )
-      })
-
-      highcharter::highchart() %>%
-        highcharter::hc_chart(polar = TRUE, type = "column", backgroundColor = "transparent") %>%
-        highcharter::hc_title(text = NULL) %>%
-        highcharter::hc_xAxis(
-          categories = saat_etiketleri,
-          labels = list(style = list(color = "#999", fontSize = "10px")),
-          tickmarkPlacement = "on", lineWidth = 0
-        ) %>%
-        highcharter::hc_yAxis(
-          gridLineColor = "#333",
-          labels = list(style = list(color = "#999")),
-          min = 0
-        ) %>%
-        highcharter::hc_plotOptions(
-          column = list(
-            borderWidth = 0,
-            pointPadding = 0,
-            groupPadding = 0
-          )
-        ) %>%
-        highcharter::hc_add_series(
-          name = "Geri Bildirim", data = chart_data
-        ) %>%
-        highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"),
-          formatter = JS("function() {
-            return '<b>' + this.x + '</b><br/>' +
-              'Toplam: ' + this.y + '<br/>' +
-              'Beğeni: ' + this.point.begeni + '<br/>' +
-              'Beğenmeme: ' + this.point.begenmeme;
-          }")
-        ) %>%
-        highcharter::hc_legend(enabled = FALSE) %>%
-        highcharter::hc_credits(enabled = FALSE)
-    })
-
     # Saatlik dağılım (çubuk grafik)
-    output$ya_saatlik_chart <- mergen_renderHighchart({
+    output$ya_saatlik_chart <- admin_renderHighchart({
       refresh$trigger()
       data <- ya_data()$saatlik_dagilim
       if (nrow(data) == 0) return(highcharter::highchart())
@@ -633,35 +444,33 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
       }
 
       highcharter::highchart() %>%
-        highcharter::hc_chart(type = "column", backgroundColor = "transparent") %>%
+        highcharter::hc_chart(type = "column") %>%
         highcharter::hc_title(text = NULL) %>%
         highcharter::hc_xAxis(
           categories = sprintf("%02d:00", 0:23),
-          labels = list(style = list(color = "#999", fontSize = "10px"), rotation = -45)
+          labels = list(style = list(fontSize = "10px"), rotation = -45)
         ) %>%
         highcharter::hc_yAxis(
-          title = list(text = "Sayı", style = list(color = "#999")),
-          labels = list(style = list(color = "#999")),
-          gridLineColor = "#444", min = 0,
+          title = list(text = "Sayı"),
+          min = 0,
           stackLabels = list(enabled = FALSE)
         ) %>%
         highcharter::hc_plotOptions(
           column = list(stacking = "normal", borderWidth = 0, borderRadius = 2)
         ) %>%
-        highcharter::hc_add_series(name = "Beğeni", data = tam$begeni, color = "#10b981") %>%
-        highcharter::hc_add_series(name = "Beğenmeme", data = tam$begenmeme, color = "#ef4444") %>%
+        highcharter::hc_add_series(name = "Beğeni", data = tam$begeni, color = admin_grafik_renk$olumlu) %>%
+        highcharter::hc_add_series(name = "Beğenmeme", data = tam$begenmeme, color = admin_grafik_renk$olumsuz) %>%
         highcharter::hc_tooltip(
-          backgroundColor = "#1a1a1a", borderColor = "#333",
-          style = list(color = "#fff"), shared = TRUE
+          shared = TRUE
         ) %>%
-        highcharter::hc_legend(itemStyle = list(color = "#999")) %>%
+        highcharter::hc_legend() %>%
         highcharter::hc_credits(enabled = FALSE)
     })
 
     # Kullanıcı bazlı geri bildirim tablosu
     output$ya_kullanici_tablo <- DT::renderDT({
       data <- ya_data()$kullanici_ozet
-      if (nrow(data) == 0) return(DT::datatable(data.frame()))
+      if (nrow(data) == 0) return(admin_bos_tablo())
 
       data$row_num <- 1:nrow(data)
       data$begeni_oran <- ifelse(data$toplam > 0, round((data$begeni / data$toplam) * 100, 1), 0)
@@ -671,11 +480,7 @@ admin_yanit_outputs <- function(output, ya_data, etiket_sayilari, refresh) {
         ifelse(!is.na(data$KullaniciAdi) & nzchar(data$KullaniciAdi), data$KullaniciAdi, "-")
       )
 
-      # Beğeni oranı renkli gösterim
-      data$oran_display <- sapply(data$begeni_oran, function(o) {
-        renk <- if (o >= 80) "#10b981" else if (o >= 60) "#f59e0b" else "#ef4444"
-        sprintf('<span style="color:%s; font-weight:bold;">%.1f%%</span>', renk, o)
-      })
+      data$oran_display <- sprintf("%.1f%%", data$begeni_oran)
 
       display_data <- data[, c("row_num", "kullanici", "toplam", "begeni", "begenmeme", "oran_display", "son_bildirim")]
       colnames(display_data) <- c("#", "Kullanıcı", "Toplam", "Beğeni", "Beğenmeme", "Oran", "Son Bildirim")

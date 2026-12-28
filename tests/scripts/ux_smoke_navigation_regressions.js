@@ -31,7 +31,6 @@ async function runCase(initialWelcome, replaceOnReturn = false) {
   const otherSessionFiles = { report: 'other-session-file' };
   let fileStore = otherSessionFiles;
   let welcome = initialWelcome ? new Element() : null;
-  let video = { initCount: 1, destroyCount: 0, isInitialized: initialWelcome, hasContainer: initialWelcome };
   const body = new Element();
   const labels = [];
   const actions = [];
@@ -55,11 +54,12 @@ async function runCase(initialWelcome, replaceOnReturn = false) {
         const tab = anchor[1]; actions.push(tab); state.active = tab;
         // Üretim sözleşmesi: sekme değiştirmek show_welcome değerini açmaz.
         if (tab === 'chat' && state.showWelcome && replaceOnReturn) {
-          welcome = new Element(); video.initCount++; video.destroyCount++;
+          welcome = new Element();
         }
         if (welcome) welcome.offsetWidth = state.active === 'chat' ? 1 : 0;
       } };
       if (selector === '.modern-welcome-root') return state.showWelcome ? welcome : null;
+      if (selector === '.modern-welcome-greeting') return state.showWelcome && welcome ? {} : null;
       if (selector === '#chat_content_container .message-bubble') return state.showWelcome ? null : {};
       if (selector === '.claude-code-container' || selector === '#shiny-tab-claude_code') return yolac;
       if (selector === '#shiny-tab-chat.active') return state.active === 'chat' ? chat : null;
@@ -69,8 +69,7 @@ async function runCase(initialWelcome, replaceOnReturn = false) {
     querySelectorAll: () => []
   };
   const win = {
-    document: doc, location: { hash: '' }, localStorage: { getItem: () => '{}' },
-    MergenWelcomeVideoSmoke: { getState: () => ({ ...video }) }
+    document: doc, location: { hash: '' }, localStorage: { getItem: () => '{}' }
   };
   const context = vm.createContext({ window: win });
   vm.runInContext(source, context);
@@ -86,8 +85,7 @@ async function runCase(initialWelcome, replaceOnReturn = false) {
   assert.equal(fileStore, otherSessionFiles);
   assert.equal(fileStore.report, 'other-session-file');
   assert.equal(state.showWelcome, true);
-  assert.ok(labels.includes('Ana Söyleşi dönüşü welcome video gereksiz destroy etmez'));
-  assert.ok(labels.includes('Ana Söyleşi dönüşü welcome video gereksiz reinit etmez'));
+  assert.ok(labels.includes('Ana Söyleşi dönüşü karşılamayı gereksiz yeniden çizmez'));
   assert.ok(labels.includes('File Manager synthetic refresh sonrası Türkçe adı korur'));
 }
 

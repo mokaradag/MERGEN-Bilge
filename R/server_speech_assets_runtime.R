@@ -32,9 +32,9 @@
   )
 }
 
-#' Kişisel önek gecikme sınırı (ms). Önek sentezi artık "Başlayalım" anında
-#' (seçim videosu oynarken) başladığı için bu sınır çoğunlukla hiç beklenmez;
-#' yine de statik karşılamayı en fazla bu kadar geciktirebilir.
+#' Kişisel önek gecikme sınırı (ms). Önek sentezi deneyim modu ekranındaki
+#' "Başla" anında başladığı için bu sınır çoğunlukla hiç beklenmez; yine de
+#' statik karşılamayı en fazla bu kadar geciktirebilir.
 .speech_prefix_deadline_ms <- function() {
   ms <- suppressWarnings(as.numeric(Sys.getenv("VOXCPM2_PREFIX_DEADLINE_MS", "4000")))
   if (is.na(ms) || ms < 0) ms <- 4000

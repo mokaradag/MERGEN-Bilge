@@ -13,11 +13,10 @@ health_diagnostics_ui <- function(checks) {
         12,
         health_section_card(
           "Uyarılar ve İyileştirme Önerileri",
-          "tools",
           if (nrow(warnings)) health_checks_table(warnings) else div(class = "health-empty", "Aktif kritik uyarı yok.")
         )
       )
     ),
-    health_section_card("Tüm Kontrol Sonuçları", "clipboard-list", health_checks_table(ordered))
+    health_section_card("Tüm Kontrol Sonuçları", health_checks_table(ordered))
   )
 }

@@ -88,21 +88,6 @@
     }
   }
 
-  // ============================================================
-  // Sinematik açılış koyu-tema kilidi
-  // ============================================================
-  // Zengin Deneyim başlangıç akışı (derin uzay girişi, Yenilikler rozeti/
-  // modalı, Keşfet, mod seçimi ve Bütünleşik karakter adımı) HER ZAMAN koyu
-  // sinematik görünümde kalmalıdır — kullanıcının uygulama teması açık olsa
-  // bile. Kilit aktifken <html data-theme> görsel olarak "dark" tutulur;
-  // kullanıcının gerçek tercihi (pendingTheme) korunur ve sinematik akış
-  // kapandığında (body.app-ready / deep-space-active kaldırılınca) geri
-  // uygulanır. Böylece hiçbir html[data-theme="light"] kuralı sinematik
-  // açılış yüzeylerine sızamaz; uygulama açılış sonrası açık temada
-  // çalışmaya devam eder.
-  var cinematicDarkHold = false;
-  var pendingTheme = null;
-
   function applyThemeAttribute(theme) {
     if (!isValidTheme(theme)) {
       theme = DEFAULT_THEME;
@@ -113,66 +98,10 @@
       return DEFAULT_THEME;
     }
 
-    if (cinematicDarkHold) {
-      // Kilit aktif: tercih hatırlanır, görünür tema koyu kalır.
-      pendingTheme = theme;
-      html.setAttribute('data-theme', 'dark');
-      html.classList.remove('theme-dark', 'theme-light');
-      html.classList.add('theme-dark');
-      return theme;
-    }
-
     html.setAttribute('data-theme', theme);
     html.classList.remove('theme-dark', 'theme-light');
     html.classList.add('theme-' + theme);
     return theme;
-  }
-
-  function holdCinematicDark() {
-    if (cinematicDarkHold) return;
-    cinematicDarkHold = true;
-    var html = document.documentElement;
-    if (!html) return;
-    var current = html.getAttribute('data-theme');
-    pendingTheme = isValidTheme(current) ? current : DEFAULT_THEME;
-    html.setAttribute('data-theme', 'dark');
-    html.classList.remove('theme-dark', 'theme-light');
-    html.classList.add('theme-dark');
-  }
-
-  function releaseCinematicDark() {
-    if (!cinematicDarkHold) return;
-    cinematicDarkHold = false;
-    var restore = isValidTheme(pendingTheme) ? pendingTheme : DEFAULT_THEME;
-    pendingTheme = null;
-    // Kullanıcı temasına animasyonsuz dön; tercih zaten kalıcı olduğundan
-    // yeniden persist edilmez, sunucu bilgilendirilmez (görsel geri dönüş).
-    applyThemeAttribute(restore);
-    dispatchThemeChange(restore);
-  }
-
-  // Sinematik akış sinyalleri body sınıflarından izlenir:
-  //   deep-space-active eklendi  -> koyu kilit
-  //   app-ready eklendi veya deep-space-active kalktı -> kilidi bırak
-  function watchCinematicLifecycle() {
-    var body = document.body;
-    if (!body || typeof MutationObserver !== 'function') return;
-    if (window.__mergenCinematicThemeWatch) return;
-    window.__mergenCinematicThemeWatch = true;
-
-    function evaluate() {
-      var active = body.classList.contains('deep-space-active') &&
-        !body.classList.contains('app-ready');
-      if (active) {
-        holdCinematicDark();
-      } else {
-        releaseCinematicDark();
-      }
-    }
-
-    var observer = new MutationObserver(evaluate);
-    observer.observe(body, { attributes: true, attributeFilter: ['class'] });
-    evaluate();
   }
 
   function dispatchThemeChange(theme) {
@@ -246,13 +175,6 @@
   window.MergenTheme = {
     DEFAULT: DEFAULT_THEME,
     get: function () {
-      // Sinematik koyu kilit yalnızca GÖRSEL data-theme özniteliğini zorlar;
-      // raporlanan tema kullanıcının gerçek tercihidir (pendingTheme). Aksi
-      // halde shiny:connected sırasında sunucuya 'dark' bildirilir ve sonraki
-      // "Ayarları Kaydet" açık tema tercihini sessizce kaybederdi.
-      if (cinematicDarkHold && isValidTheme(pendingTheme)) {
-        return pendingTheme;
-      }
       var html = document.documentElement;
       var attr = html ? html.getAttribute('data-theme') : null;
       return isValidTheme(attr) ? attr : DEFAULT_THEME;
@@ -268,12 +190,6 @@
     },
     isDark: function () {
       return window.MergenTheme.get() === 'dark';
-    },
-    // Sinematik açılış koyu-tema kilidi (Zengin Deneyim başlangıç akışı).
-    holdCinematicDark: holdCinematicDark,
-    releaseCinematicDark: releaseCinematicDark,
-    isCinematicDarkHeld: function () {
-      return cinematicDarkHold;
     }
   };
 
@@ -303,38 +219,24 @@
 
     try {
       window.Shiny.addCustomMessageHandler('saveSettings', function (data) {
-        try {
-          if (!data || typeof data !== 'object') return;
-          var current = {};
-          var raw = window.localStorage.getItem(SETTINGS_KEY);
-          if (raw) {
-            try {
-              var parsed = JSON.parse(raw);
-              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                current = parsed;
-              }
-            } catch (eParse) { /* bozuksa baştan başla */ }
-          }
-          Object.keys(data).forEach(function (k) {
-            current[k] = data[k];
-          });
-          window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(current));
-        } catch (e) { /* sessiz geç */ }
+        if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+        var acilis = data.experience_mode_chosen === true;
+        if (acilis && !window.MergenModEkrani?.kayitGuncel(data)) return;
+        var current = readSettingsObject() || {};
+        Object.keys(data).forEach(function (k) {
+          if (k !== 'startup_timestamp') current[k] = data[k];
+        });
+        var saved = writeSettingsObject(current);
+        if (data.experience_mode_chosen === true && window.MergenModEkrani) {
+          window.MergenModEkrani.kayitSonucu(saved, data);
+        }
       });
     } catch (e) { /* önceden kayıtlıysa yoksay */ }
 
     try {
-      window.Shiny.addCustomMessageHandler('loadSettings', function () {
-        var loaded = null;
-        try {
-          var raw = window.localStorage.getItem(SETTINGS_KEY);
-          if (raw) {
-            loaded = JSON.parse(raw);
-          }
-        } catch (e) {
-          loaded = null;
-        }
-        if (loaded && typeof loaded === 'object' && !Array.isArray(loaded)) {
+      window.Shiny.addCustomMessageHandler('loadSettings', function (_mesaj) {
+        var loaded = readSettingsObject();
+        if (loaded) {
           try {
             window.Shiny.setInputValue('loaded_settings', loaded, {
               priority: 'event'
@@ -345,7 +247,7 @@
     } catch (e) { /* önceden kayıtlıysa yoksay */ }
 
     try {
-      window.Shiny.addCustomMessageHandler('clearSettings', function () {
+      window.Shiny.addCustomMessageHandler('clearSettings', function (_mesaj) {
         try {
           // Tüm ayarları sıfırlamak yerine yalnızca uygulama tercihlerini
           // sıfırlıyoruz; tema gibi tercih edilen değerleri de varsayılana
@@ -369,7 +271,7 @@
   }
 
   // Yeniden Shiny bağlandığında sunucuya mevcut tema bilgisini gönder
-  document.addEventListener('shiny:connected', function () {
+  function onConnected() {
     if (window.Shiny && typeof window.Shiny.setInputValue === 'function') {
       try {
         window.Shiny.setInputValue('mergen_theme_initial', {
@@ -382,7 +284,7 @@
     }
     registerSettingsBridge();
     syncThemeToggleVisuals(window.MergenTheme.get());
-  });
+  }
 
   // Bazı durumlarda Shiny zaten bağlıdır; bu yüzden Shiny global'i hazırsa
   // hemen kayıt eder, aksi halde DOM hazır olunca dener.
@@ -417,6 +319,13 @@
     }
     window.__mergenThemeDelegatedBound = true;
 
+    var slot = document.getElementById('sidebar_user_panel_controls');
+    if (slot && window.MutationObserver) {
+      new window.MutationObserver(function () {
+        syncThemeToggleVisuals(window.MergenTheme.get());
+      }).observe(slot, { childList: true });
+    }
+
     // Capture phase: sidebar/diğer ebeveynlerin stopPropagation hatalarına karşı dayanıklı
     document.addEventListener('click', handleToggleEvent, true);
     document.addEventListener('touchend', function (ev) {
@@ -447,24 +356,15 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       bindDelegatedToggle();
-      watchCinematicLifecycle();
       syncThemeToggleVisuals(window.MergenTheme.get());
     });
   } else {
     bindDelegatedToggle();
-    watchCinematicLifecycle();
     syncThemeToggleVisuals(window.MergenTheme.get());
   }
 
-  // Sidebar yeniden render edildiğinde görsel senkronizasyon
-  document.addEventListener('shiny:value', function (event) {
-    if (event && event.name === 'sidebar_user_panel') {
-      window.setTimeout(function () {
-        syncThemeToggleVisuals(window.MergenTheme.get());
-      }, 30);
-    }
-  });
-
+  // Shiny olayları jQuery ile yayılır. Denetimler kimlik kartından ayrı çizilir.
+  if (window.jQuery) window.jQuery(document).on('shiny:connected', onConnected);
   window.addEventListener('mergen:themechange', function (event) {
     var t = (event && event.detail && event.detail.theme) || window.MergenTheme.get();
     syncThemeToggleVisuals(t);
@@ -483,20 +383,6 @@
         isLight ? 'Koyu temaya geç' : 'Açık temaya geç');
       btn.setAttribute('title',
         isLight ? 'Koyu temaya geç' : 'Açık temaya geç');
-
-      var sunIcon = btn.querySelector('.theme-switch-sun');
-      var moonIcon = btn.querySelector('.theme-switch-moon');
-      if (sunIcon && moonIcon) {
-        // Anahtar görseli aktif simgeyi vurgular
-        sunIcon.classList.toggle('is-active', isLight);
-        moonIcon.classList.toggle('is-active', !isLight);
-      }
-
-      var label = btn.querySelector('.theme-switch-label');
-      if (label) {
-        // Açık temadayken sonraki adım "Koyu Tema"; koyu temadayken "Açık Tema".
-        label.textContent = isLight ? 'Açık Tema' : 'Koyu Tema';
-      }
     });
   }
 })();

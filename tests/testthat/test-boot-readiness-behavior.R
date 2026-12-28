@@ -49,7 +49,7 @@ testthat::test_that("bootReadinessInit beklenen 6 zorunlu kontrol noktasını d�
   testthat::expect_identical(
     ctrl$required,
     c("auth_ready", "saved_chats_preview_ready", "file_index_ready",
-      "character_media_ready", "welcome_client_ready", "management_pages_ready")
+      "welcome_client_ready", "management_pages_ready")
   )
   # Henüz hiçbir nokta işaretlenmedi.
   testthat::expect_identical(ctrl$done(), character(0))
@@ -176,7 +176,7 @@ testthat::test_that("Söyleşi Yönetimi alt sayfaları hazır olunca toplu kont
   sess <- .fake_boot_session()
   ctrl <- env$bootReadinessInit(sess)
   for (k in c("auth_ready", "saved_chats_preview_ready", "file_index_ready",
-              "character_media_ready", "welcome_client_ready")) ctrl$mark(k)
+              "welcome_client_ready")) ctrl$mark(k)
 
   ctrl$mark("saved_chats_full_loaded")
   # Geçmiş ilk sayfası hazır değilken zengin şerit açılışı hazır sayılmaz.

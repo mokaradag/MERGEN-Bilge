@@ -24,18 +24,18 @@ source(
 .ornek_dosya_df <- function(n = 1) {
   if (n == 0) {
     return(data.frame(
-      name = character(0), size = character(0), type = character(0),
-      uploaded = character(0), actions = character(0), context = character(0),
+      Dosya_Adi = character(0), Boyut = character(0), Tur = character(0),
+      Yuklenme_Tarihi = character(0), Islemler = character(0), Model_Baglam = character(0),
       stringsAsFactors = FALSE
     ))
   }
   data.frame(
-    name = paste0("rapor_", seq_len(n), ".pdf"),
-    size = rep("12 KB", n),
-    type = rep("PDF", n),
-    uploaded = rep("2026-01-01 10:00", n),
-    actions = rep("<a href='#'>Sil</a>", n),
-    context = rep("<input type='checkbox'/>", n),
+    Dosya_Adi = paste0("rapor_", seq_len(n), ".pdf"),
+    Boyut = rep("12 KB", n),
+    Tur = rep("PDF", n),
+    Yuklenme_Tarihi = rep("2026-01-01 10:00", n),
+    Islemler = rep("<a href='#'>Sil</a>", n),
+    Model_Baglam = rep("<input type='checkbox'/>", n),
     stringsAsFactors = FALSE
   )
 }
@@ -236,4 +236,29 @@ test_that("DT yeniden çiziminde dosya indirme bağlantıları yeniden bağlanı
   expect_match(runtime, "Shiny.unbindAll(body)", fixed = TRUE)
   expect_match(runtime, "drawCallback = DT::JS", fixed = TRUE)
   expect_match(runtime, "Shiny.bindAll(body)", fixed = TRUE)
+})
+
+testthat::test_that("dosyalar aynı dakikada saniye ve ekleme sırasına ya da Türkçe ada göre sıralanır", {
+  dosyalar <- .ornek_dosya_df(3L)
+  dosyalar$Dosya_Adi <- c("Z.txt", "Ç.txt", "A.txt")
+  dosyalar$Yuklenme_Tarihi <- paste0("2026-01-01 10:00:", c("38", "01", "38"))
+  siralar <- list(yeni = c(3L, 1L, 2L), az = 3:1, za = 1:3)
+  for (secim in names(siralar)) {
+    sira <- siralar[[secim]]
+    sonuc <- .fm_table_env$fm_sirali_dosyalar(dosyalar, secim)
+    expect_identical(sonuc$Dosya_Adi, dosyalar$Dosya_Adi[sira])
+    expect_identical(sonuc$Islemler, dosyalar$Islemler[sira])
+  }
+})
+
+test_that("yinelenen adlarda boyut ham bayt, tarih ise yıl sınırındaki zamanla sıralanır", {
+  dat <- .ornek_dosya_df(3L)
+  rownames(dat) <- c("a", "b", "c")
+  dat$Dosya_Adi <- c("checked-report.pdf", "İş & belge.txt", "İş & belge.txt")
+  dat$Yuklenme_Tarihi <- c("2027-01-01 00:00:00", "2026-12-31 23:59:59", "2027-01-01 00:00:01")
+  icerik <- list(a = list(size = 1027), b = list(size = 1028), c = list(size = 1026))
+  sirala <- function(yon) rownames(.fm_table_env$fm_sirali_dosyalar(dat, yon, icerik))
+  expect_identical(sirala("eski"), c("b", "a", "c"))
+  expect_identical(sirala("kucuk"), c("c", "a", "b"))
+  expect_identical(sirala("buyuk"), c("b", "a", "c"))
 })

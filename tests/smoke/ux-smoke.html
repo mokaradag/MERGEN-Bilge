@@ -91,9 +91,15 @@
       var settings = raw ? JSON.parse(raw) : {};
 
       // Browser smoke gerçek Ana Söyleşi welcome ekranını test eder.
-      // Deep Space intro insan etkileşimi gerektirdiği için smoke sırasında atlanır.
-      settings.skip_intro = true;
-      // Kalıcı profilin Hızlı Başlangıç/seçici tercihi video testini değiştirmesin.
+      // Deneyim modu ekranı insan etkileşimi gerektirdiği için smoke sırasında
+      // seçim yapılmış sayılır (ekran gösterilmez).
+      settings.experience_mode_chosen = true;
+      settings.experience_mode = "odak";
+      settings.enable_followups = false;
+      settings.enable_background_music = false;
+      settings.enable_tts_audio = false;
+      settings.enable_ai_expert = false;
+      // Kalıcı profilin Hızlı Başlangıç/seçici tercihi smoke akışını değiştirmesin.
       settings.startup_lane = "rich_lane";
 
       localStorage.setItem("mergen_settings", JSON.stringify(settings));
@@ -325,10 +331,20 @@
     }, "ana DOM anchor'ları hazır", 15000);
 
     await waitFor(function () {
-      return doc.querySelector(".modern-welcome-root") ||
-             doc.querySelector(".message-bubble");
+      // Hızlı eylem, karşılama hazır sinyalini ve kapak kapanışını geçmemeli.
+      return !doc.querySelector("#app-loading-overlay:not(.app-loading-hidden)") &&
+             (doc.querySelector(".modern-welcome-root") || doc.querySelector(".message-bubble"));
     }, "welcome veya chat görünümü hazır", 60000);
 
+    var serit = doc.querySelector("#mergen-lane-select[hidden]");
+    assert(!serit || !serit.getClientRects().length, "Gizli başlangıç seçicisi yer kaplamaz");
+    var kapat = doc.querySelector('.api-key-choice-modal-root [data-dismiss="modal"]');
+    if (kapat) {
+      kapat.click();
+      await waitFor(function () {
+        return !doc.querySelector(".api-key-choice-modal-root");
+      }, "Anahtar penceresi kapandı");
+    }
     return { win: win, doc: doc };
   }
 
@@ -438,9 +454,8 @@
 	var rect = welcome.getBoundingClientRect();
 
     assert(!!root, "Ana Söyleşi welcome root var");
-    assert(!!doc.querySelector(".modern-welcome-video-container"), "sol video alanı var");
-    assert(!!doc.querySelector(".modern-welcome-neural-canvas"), "neural canvas var");
-    assert(!!doc.querySelector("#dynamic-greeting-text"), "dynamic greeting anchor var");
+    assert(!!doc.querySelector(".modern-welcome-greeting"), "selamlama başlığı var");
+    assert(!root.querySelector("video, canvas"), "karşılamada video/tuval yok");
     assert(doc.querySelectorAll(".modern-welcome-action-btn").length >= 7, "hızlı işlem kartları var");
     assert(!!doc.querySelector(".modern-welcome-footer-section"), "son konuşmalar alanı kırılmadan render ediliyor");
     assert(Math.abs(rect.top) <= 2, "welcome üst boşluk regresyonu yok: top=" + rect.top);
@@ -576,8 +591,19 @@
 
     shinyEvents = [];
 
+    input.value = "Korunacak taslak";
+    for (var tus of ["Enter", "Escape"]) {
+      input.dispatchEvent(new app.win.KeyboardEvent("keyup", { key: tus, bubbles: true }));
+    }
+    assert(input.value === "Korunacak taslak" && eventCount("send_prompt_from_js") === 0,
+      "Pencereden dönen tuş bırakma olayı taslağı korur");
+    input.focus();
+    assert(doc.activeElement === input, "Gönderim öncesi odak söyleşi alanındadır");
     input.value = "Merhaba UX smoke";
     input.dispatchEvent(new app.win.Event("input", { bubbles: true }));
+    input.dispatchEvent(new app.win.KeyboardEvent("keydown", {
+      key: "Enter", bubbles: true, cancelable: true
+    }));
     input.dispatchEvent(new app.win.KeyboardEvent("keyup", {
       key: "Enter",
       bubbles: true,
@@ -1011,6 +1037,25 @@
 
   async function testNavigationAndFileManagerSmoke(app) {
     assert(!!window.MergenUxSmokeProbes, "UX smoke probe API var");
+
+    var doc = app.doc;
+    var kok = doc.documentElement.classList;
+    var dar = kok.contains("mb-sidebar-rail");
+    var acik = kok.contains("mb-sidebar-peek");
+    var baglanti = doc.querySelector(".sidebar-menu a[data-value='chat']");
+    if (app.win.matchMedia("(min-width: 768px)").matches) {
+      try {
+        kok.add("mb-sidebar-rail");
+        baglanti.focus();
+        assert(kok.contains("mb-sidebar-peek"), "Odak kenar çubuğunu genişletir");
+        baglanti.blur();
+        assert(!kok.contains("mb-sidebar-peek") || !!doc.querySelector(".main-sidebar:hover, .main-header .logo:hover"),
+          "Odak belgeye dönünce işaretçi dışarıdaysa kenar çubuğu daralır");
+      } finally {
+        kok.toggle("mb-sidebar-rail", dar);
+        kok.toggle("mb-sidebar-peek", acik);
+      }
+    }
 
     await window.MergenUxSmokeProbes.runNavigationAndFileManagerSmoke(app, {
       assert: assert,

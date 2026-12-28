@@ -22,6 +22,8 @@
     failed = "critical", fail = "critical", error = "critical",
     degraded = "warning", warning = "warning", warn = "warning",
     skipped = "not_configured", skip = "not_configured",
+    # Çalıştırılmayan kontrol başarı değil, nötr (gri) görünür
+    not_requested = "not_configured", not_run = "not_configured", not_attempted = "not_configured",
     not_found = "unknown", unknown = "unknown",
     "unknown"
   )
@@ -31,6 +33,7 @@
     failed = "Başarısız", fail = "Başarısız", error = "Başarısız",
     degraded = "Kısmi", warning = "Uyarı", warn = "Uyarı",
     skipped = "Atlandı", skip = "Atlandı",
+    not_requested = "İstenmedi", not_run = "Çalışmadı", not_attempted = "Denenmedi",
     not_found = "Bulunamadı", unknown = "Bilinmiyor",
     health_safe_value(evidence_status)
   )
@@ -83,7 +86,7 @@
   div(
     class = "health-summary-list health-release-error-contexts",
     `data-health-tooltip` = "ERROR satırlarının geliştirici bağlam etiketine göre dağılımı (içerik taşınmaz).",
-    div(strong("Hata kategorileri (bağlam):")),
+    div(strong("Hata kategorileri (bağlam)")),
     satirlar
   )
 }
@@ -99,16 +102,16 @@
   div(
     class = "health-summary-list health-release-ai-latency",
     `data-health-tooltip` = "AI çağrı loglarından çıkarılan istek süresi özeti (yalnızca sayısal; içerik taşınmaz).",
-    div(strong("AI çağrı gecikmesi (saniye):")),
-    div(strong("Çağrı sayısı:"),
+    div(strong("AI çağrı gecikmesi (saniye)")),
+    div(strong("Çağrı sayısı"),
         span(health_safe_value(as.integer(ai_call_latency$count %||% 0L)))),
-    div(strong("Medyan / Ortalama:"),
+    div(strong("Medyan / Ortalama"),
         span(health_safe_value(paste0(ai_call_latency$median %||% 0, " / ",
                                       ai_call_latency$mean %||% 0)))),
-    div(strong("En düşük / en yüksek:"),
+    div(strong("En düşük / en yüksek"),
         span(health_safe_value(paste0(ai_call_latency$min %||% 0, " / ",
                                       ai_call_latency$max %||% 0)))),
-    div(strong("Başarılı / başarısız:"),
+    div(strong("Başarılı / başarısız"),
         span(health_safe_value(paste0(as.integer(ai_call_latency$success_count %||% 0L), " / ",
                                       as.integer(ai_call_latency$fail_count %||% 0L)))))
   )
@@ -137,16 +140,16 @@
     div(class = "health-summary-list",
         # Bloklayan kapı (should_fail) kritik gösterilir; overall="unknown" +
         # should_fail=TRUE (no_checks) durumunun nötr görünmesini önler.
-        div(strong("Genel sonuç:"),
+        div(strong("Genel sonuç"),
             if (isTRUE(pds$should_fail)) {
               .health_release_pill("fail", label = "Başarısız")
             } else {
               .health_release_pill(pds$status)
             }),
-        div(strong("Üretim (UTC):"), span(health_safe_value(pds$generated_at_utc))),
-        div(strong("Değerlendirme:"), span(health_safe_value(pds$evaluated_at))),
-        div(strong("Kontrol sayısı:"), span(health_safe_value(as.integer(pds$total %||% 0L)))),
-        div(strong("Sayaçlar:"),
+        div(strong("Üretim (UTC)"), span(health_safe_value(pds$generated_at_utc))),
+        div(strong("Değerlendirme"), span(health_safe_value(pds$evaluated_at))),
+        div(strong("Kontrol sayısı"), span(health_safe_value(as.integer(pds$total %||% 0L)))),
+        div(strong("Sayaçlar"),
             span(sprintf("%d ok / %d uyarı / %d kritik",
                          as.integer(pds$pass_count %||% 0L),
                          as.integer(pds$warn_count %||% 0L),
@@ -155,7 +158,7 @@
       div(
         class = "health-summary-list health-release-pds-critical",
         `data-health-tooltip` = "Dağıtımı bloklayan kritik kontroller (yalnızca kimlik; içerik taşınmaz).",
-        div(strong("Kritik bozulmalar:"),
+        div(strong("Kritik bozulmalar"),
             span(health_escape(paste(kritik, collapse = ", "))))
       )
     } else {
@@ -197,8 +200,11 @@ health_release_ui <- function(overview, ns = NULL) {
     pass = "ok", degraded = "warning", fail = "critical",
     not_found = "unknown", "unknown")
 
-  hata_sayisi <- as.integer(log_saglik$error_count %||% 0L)
-  uyari_sayisi <- as.integer(log_saglik$warn_count %||% 0L)
+  log_adedi <- function(x) {
+    if (log_bulundu && is.numeric(x) && length(x) == 1L && is.finite(x) && x >= 0 && x == trunc(x)) x else NA_integer_
+  }
+  hata_sayisi <- log_adedi(log_saglik$error_count)
+  uyari_sayisi <- log_adedi(log_saglik$warn_count)
 
   # Mevcut kanıt koşuları (en yeni başta) ve gösterilen koşunun zaman damgası.
   mevcut_kosular <- as.character(vm$available_runs %||% character(0))
@@ -243,23 +249,24 @@ health_release_ui <- function(overview, ns = NULL) {
           span(icon("vial"), paste("VM profili:",
                                    health_safe_value(if (vm_bulundu) vm$profile_effective else "—"))))
     ),
+    # Kanıt bulunamayan gösterge başarı (yeşil) değil, bilinmiyor olarak görünür
     div(
-      class = "health-metrics-grid",
-      health_metric_tile("VM Geçti", if (vm_bulundu) vm$passed else "—", "check-circle",
+      class = "metrics-grid",
+      health_metric_tile("VM Geçti", if (vm_bulundu) vm$passed else "—",
                          if (vm_bulundu && isTRUE(vm$failed == 0L)) "ok" else "unknown",
                          "VM evidence gate geçen adım sayısı"),
-      health_metric_tile("VM Başarısız", if (vm_bulundu) vm$failed else "—", "times-circle",
-                         if (vm_bulundu && isTRUE(vm$failed > 0L)) "critical" else "ok",
+      health_metric_tile("VM Başarısız", if (vm_bulundu) vm$failed else "—",
+                         if (!vm_bulundu) "unknown" else if (isTRUE(vm$failed > 0L)) "critical" else "ok",
                          "VM evidence gate başarısız adım sayısı"),
-      health_metric_tile("VM Atlandı", if (vm_bulundu) vm$skipped else "—", "minus-circle",
+      health_metric_tile("VM Atlandı", if (vm_bulundu) vm$skipped else "—",
                          "not_configured", "Atlanan adımlar kanıt değildir"),
-      health_metric_tile("Log Hataları", if (log_bulundu) hata_sayisi else "—", "exclamation-circle",
-                         if (log_bulundu && hata_sayisi > 0L) "critical" else "ok",
+      health_metric_tile("Log Hataları", health_safe_value(hata_sayisi),
+                         if (is.na(hata_sayisi)) "unknown" else if (hata_sayisi > 0L) "critical" else "ok",
                          "Bugünkü logda ERROR satırı sayısı"),
-      health_metric_tile("Log Uyarıları", if (log_bulundu) uyari_sayisi else "—", "exclamation-triangle",
-                         if (log_bulundu && uyari_sayisi > 0L) "warning" else "ok",
+      health_metric_tile("Log Uyarıları", health_safe_value(uyari_sayisi),
+                         if (is.na(uyari_sayisi)) "unknown" else if (uyari_sayisi > 0L) "warning" else "ok",
                          "Bugünkü logda WARN satırı sayısı"),
-      health_metric_tile("Dağıtım Sonrası", pds_etiket, "heartbeat",
+      health_metric_tile("Dağıtım Sonrası", pds_etiket,
                          pds_tile_status, "Dağıtım sonrası duman testi genel sonucu")
     ),
     fluidRow(
@@ -267,14 +274,13 @@ health_release_ui <- function(overview, ns = NULL) {
         7,
         health_section_card(
           "VM Evidence Gate",
-          "shield-alt",
           if (vm_bulundu) {
             tagList(
               div(class = "health-summary-list",
-                  div(strong("Genel durum:"), .health_release_pill(vm$status)),
-                  div(strong("Profil:"), span(health_safe_value(vm$profile_effective))),
-                  div(strong("Üretim (UTC):"), span(health_safe_value(vm$generated_at_utc))),
-                  div(strong("Sayaçlar:"),
+                  div(strong("Genel durum"), .health_release_pill(vm$status)),
+                  div(strong("Profil"), span(health_safe_value(vm$profile_effective))),
+                  div(strong("Üretim (UTC)"), span(health_safe_value(vm$generated_at_utc))),
+                  div(strong("Sayaçlar"),
                       span(sprintf("%d geçti / %d başarısız / %d atlandı",
                                    as.integer(vm$passed %||% 0L),
                                    as.integer(vm$failed %||% 0L),
@@ -292,17 +298,16 @@ health_release_ui <- function(overview, ns = NULL) {
         5,
         health_section_card(
           "ai_validate Özeti",
-          "clipboard-check",
           if (ai_bulundu) {
             div(class = "health-summary-list",
-                div(strong("Çalışma durumu:"), span(health_safe_value(ai$validation_execution_status))),
-                div(strong("İstenen profil:"), span(health_safe_value(ai$profile_requested))),
-                div(strong("Etkin profil:"), span(health_safe_value(ai$profile_effective))),
-                div(strong("Başarısız adım:"),
+                div(strong("Çalışma durumu"), span(health_safe_value(ai$validation_execution_status))),
+                div(strong("İstenen profil"), span(health_safe_value(ai$profile_requested))),
+                div(strong("Etkin profil"), span(health_safe_value(ai$profile_effective))),
+                div(strong("Başarısız adım"),
                     span(health_safe_value(if (is.na(ai$failed_steps)) "—" else ai$failed_steps))),
-                div(strong("App source smoke:"), .health_release_pill(ai$app_source_smoke_status)),
-                div(strong("Shiny boot smoke:"), .health_release_pill(ai$shiny_boot_smoke_status)),
-                div(strong("Browser smoke:"), .health_release_pill(ai$browser_smoke_status)))
+                div(strong("App source smoke"), .health_release_pill(ai$app_source_smoke_status)),
+                div(strong("Shiny boot smoke"), .health_release_pill(ai$shiny_boot_smoke_status)),
+                div(strong("Browser smoke"), .health_release_pill(ai$browser_smoke_status)))
           } else {
             div(class = "health-empty", "ai-validation summary.json bulunamadı.")
           },
@@ -315,7 +320,6 @@ health_release_ui <- function(overview, ns = NULL) {
         12,
         health_section_card(
           "Dağıtım Sonrası Duman Testi",
-          "heartbeat",
           .health_release_post_deploy_card(pds),
           tooltip = "run_post_deploy_smoke.R tarafından üretilen en son post-deploy-smoke.json özeti (snapshot)."
         )
@@ -326,14 +330,13 @@ health_release_ui <- function(overview, ns = NULL) {
         12,
         health_section_card(
           "Günlük Log Sağlığı",
-          "file-medical-alt",
           if (log_bulundu) {
             tagList(
               div(class = "health-summary-list",
-                  div(strong("İncelenen satır:"), span(health_safe_value(log_saglik$window_lines))),
-                  div(strong("ERROR sayısı:"), span(health_safe_value(hata_sayisi))),
-                  div(strong("WARN sayısı:"), span(health_safe_value(uyari_sayisi))),
-                  div(strong("Son hata zamanı:"), span(health_safe_value(log_saglik$last_error_at)))),
+                  div(strong("İncelenen satır"), span(health_safe_value(log_saglik$window_lines))),
+                  div(strong("ERROR sayısı"), span(health_safe_value(hata_sayisi))),
+                  div(strong("WARN sayısı"), span(health_safe_value(uyari_sayisi))),
+                  div(strong("Son hata zamanı"), span(health_safe_value(log_saglik$last_error_at)))),
               # Yeni: ERROR satırlarının bağlam kategorisi dağılımı (secret-safe)
               .health_release_error_contexts(log_saglik$error_contexts),
               # Yeni: AI çağrı istek-süresi (latency) özeti (secret-safe, yalnızca sayısal)

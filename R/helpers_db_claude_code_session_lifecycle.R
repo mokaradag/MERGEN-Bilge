@@ -99,7 +99,7 @@
 #' IsDeleted = 0 yaparak oturumu normal listeye geri döndürür. Fiziksel veri
 #' değişmez; yalnızca arşiv bayrağı kaldırılır. Arşivleme ile simetriktir.
 cc_db_restore_session <- function(user_id, session_record_id, conn = NULL) {
-  user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
+  user_id <- mergen_canonical_user_id(user_id)
   session_record_id <- suppressWarnings(as.integer(session_record_id %||% 0L)[1])
 
   if (is.na(user_id) || user_id <= 0L ||
@@ -142,7 +142,7 @@ cc_db_restore_session <- function(user_id, session_record_id, conn = NULL) {
 #' alt çalıştırma kayıtları, en son oturum satırı silinir. Sahiplik
 #' doğrulanamazsa hiçbir satır silinmez (kullanıcı izolasyonu).
 cc_db_hard_delete_session <- function(user_id, session_record_id, conn = NULL) {
-  user_id <- suppressWarnings(as.integer(user_id %||% 0L)[1])
+  user_id <- mergen_canonical_user_id(user_id)
   session_record_id <- suppressWarnings(as.integer(session_record_id %||% 0L)[1])
 
   if (is.na(user_id) || user_id <= 0L ||

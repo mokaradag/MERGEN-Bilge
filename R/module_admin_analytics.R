@@ -21,62 +21,61 @@ adminAnalyticsUI <- function(id) {
 
   admin_page_layout(
     ns = ns,
-    page_title = "Genel Analiz",
-    page_icon = "chart-line",
+    page_title = "Genel Analiz",
     tab_panels = list(
       tabPanel(
         title = tags$span(
           title = "Genel sistem metrikleri ve özet istatistikler",
-          tagList(icon("chart-line"), " Genel Bakış")
+          "Genel Bakış"
         ),
         value = "overview"
       ),
       tabPanel(
         title = tags$span(
           title = "Kullanıcı aktiviteleri ve davranış analizi",
-          tagList(icon("users"), " Kullanıcı Analizi")
+          "Kullanıcı Analizi"
         ),
         value = "users"
       ),
       tabPanel(
         title = tags$span(
           title = "Yapay zeka model performansı ve hata oranları",
-          tagList(icon("robot"), " YZ Performansı")
+          "YZ Performansı"
         ),
         value = "ai_perf"
       ),
       tabPanel(
         title = tags$span(
           title = "Kullanıcı geri bildirimleri ve memnuniyet analizi",
-          tagList(icon("thumbs-up"), " Geri Bildirim")
+          "Geri Bildirim"
         ),
         value = "feedback"
       ),
       tabPanel(
         title = tags$span(
           title = "Söyleşi kalitesi ve içerik analizi",
-          tagList(icon("comments"), " Sohbet Kalitesi")
+          "Sohbet Kalitesi"
         ),
         value = "chat_quality"
       ),
       tabPanel(
         title = tags$span(
           title = "Zamana göre kullanım ve aktivite analizi",
-          tagList(icon("clock"), " Zaman Analizi")
+          "Zaman Analizi"
         ),
         value = "time_analysis"
       ),
       tabPanel(
         title = tags$span(
           title = "Gelişmiş sistem metrikleri ve detaylı analizler",
-          tagList(icon("chart-area"), " Gelişmiş Analizler")
+          "Gelişmiş Analizler"
         ),
         value = "advanced_analytics"
       ),
       tabPanel(
         title = tags$span(
           title = "Bilge Yolaç ajan oturumları ve çalıştırma istatistikleri",
-          tagList(icon("robot"), " Bilge Yolaç")
+          "Bilge Yolaç"
         ),
         value = "bilge_yolac"
       )

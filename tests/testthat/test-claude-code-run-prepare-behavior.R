@@ -12,6 +12,7 @@
 .cc_prepare_env <- function() {
   repo_root <- resolve_repo_root_for_tests()
   env <- new.env(parent = globalenv())
+  yukle_calisma_alani_kilidi(env)
 
   env$`%||%` <- function(x, y) if (is.null(x)) y else x
   env$log_info <- function(...) invisible(NULL)
@@ -745,11 +746,14 @@ test_that("eskiyen doküman destek dizinleri yaşa göre temizlenir", {
 test_that("aktif runtime klasörü yaş temizliğinden korunur", {
   env <- .cc_prepare_env()
 
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_run_prepare_task.R"), envir = env)
   kullanici_kok <- env$cc_runtime_user_dir(9912L)
   aktif <- file.path(kullanici_kok, "run_aktif")
   eski <- file.path(kullanici_kok, "run_eski")
-  dir.create(aktif, recursive = TRUE, showWarnings = FALSE)
-  dir.create(eski, recursive = TRUE, showWarnings = FALSE)
+  for (alan in c(aktif, eski)) {
+    dir.create(file.path(alan, "metadata"), recursive = TRUE, showWarnings = FALSE)
+    writeLines(sub("^run_", "", basename(alan)), env$cc_runtime_owner_file(alan))
+  }
   on.exit(unlink(kullanici_kok, recursive = TRUE, force = TRUE), add = TRUE)
 
   Sys.setFileTime(aktif, Sys.time() - 7200)
@@ -1149,16 +1153,21 @@ test_that("sert hazırlık iptali worker günlüğündeki çalışma kirasını 
   env <- .cc_dispatch_env()
   source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_runtime_lease.R"),
          encoding = "UTF-8", local = env)
-  env$cc_build_run_prepare_request <- function(...) list(request_id = "A")
+  yukle_calisma_alani_kilidi(env)
+  for (ad in c("bounded_scan", "runtime_prepare", "runtime_workdir", "run_prepare_task")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", ad, ".R")),
+           local = env, encoding = "UTF-8")
+  }
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
   env$cc_run_prepare_worker_globals <- function() list()
   env$cc_persist_run_result <- function(...) NULL
-  lease <- withr::local_tempfile()
-  file.create(lease)
+  lease <- NULL
   reject_worker <- NULL
   request <- NULL
   env$tracked_future_promise <- function(globals, ...) {
+    if (is.null(globals$istek)) return(promises::promise_resolve(TRUE))
     request <<- globals$istek
-    saveRDS(lease, request$lease_journal)
+    lease <<- env$cc_reserve_fresh_runtime(request)
     promises::promise(function(resolve, reject) reject_worker <<- reject)
   }
   rv <- new.env()
@@ -1187,7 +1196,7 @@ test_that("hazır doküman çalıştırması varsayılan domain olmadan bildirim
   env$cc_send_run_stage <- function(...) TRUE
   env$cc_bind_runtime_lease <- env$cc_release_runtime_lease <- function(...) NULL
   env$cc_persist_session_begin <- function(...) NULL
-  env$cc_handle_document_summary_run <- function(...) started <<- started + 1L
+  env$cc_handle_document_summary_run <- function(...) { started <<- started + 1L; TRUE }
   rv <- new.env()
   session <- list(token = "test", isClosed = function() FALSE,
     sendNotification = function(...) stop("websocket kapandı"))
@@ -1196,6 +1205,24 @@ test_that("hazır doküman çalıştırması varsayılan domain olmadan bildirim
     text_sidecars_ready = TRUE, prepared_files = list("dosya")))
   expect_true(shiny::withReactiveDomain(NULL, env$cc_start_streaming_run(ctx, prep)))
   expect_identical(started, 1L)
+  env$cc_handle_document_summary_run <- function(...) FALSE
+  expect_false(shiny::withReactiveDomain(NULL, env$cc_start_streaming_run(ctx, prep)))
+})
+
+test_that("süreç başlatılamazsa kayıt ve canlı bildirim aynı güvenli iletiyi taşır", {
+  env <- .cc_dispatch_env()
+  env$cc_send_run_stage <- env$cc_persist_session_begin <- env$cc_release_runtime_lease <- function(...) NULL
+  env$cc_policy_build_cli_args <- function(...) character()
+  env$resolve_claude_code_execution_model <- function(...) list(allow_run = TRUE, model = "model")
+  env$build_processx_command <- function(...) stop("İç dizin C:/özel/uygulama")
+  kayit <- bildirim <- NULL
+  env$cc_persist_run_result <- function(final_output, ...) kayit <<- final_output
+  env$cc_fail_run_preparation <- function(ctx, mesaj) bildirim <<- mesaj
+  ctx <- list(session = list(token = "test"), ns = identity, rv = new.env(), run_request_id = "ilk",
+              model = "model", workdir = tempdir(), prompt = "oku")
+  expect_false(env$cc_start_streaming_run(ctx, list()))
+  expect_identical(kayit, env$CC_RUN_START_FAILED_MESSAGE)
+  expect_identical(bildirim, kayit)
 })
 
 test_that("çıktı isteği kurulurken hata pending sahiplik veya kira bırakmaz", {
@@ -1272,4 +1299,79 @@ test_that("hazırlık deadline'ı reaktif bağlam dışında sonlandırır ve ye
     expect_no_error(shiny::maskReactiveContext(deadline()))
     expect_identical(finalized, if (successor) 0L else 1L)
   }
+})
+
+test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni alanı kaldırır", {
+  env <- .cc_dispatch_env()
+  yukle_calisma_alani_kilidi(env)
+  for (dosya in c("bounded_scan", "runtime_prepare", "runtime_lease", "runtime_workdir", "run_prepare_task")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", dosya, ".R")),
+           encoding = "UTF-8", local = env)
+  }
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(withr::local_tempdir(), "claude_code_runtime"))
+  env$cc_run_prepare_worker_globals <- function() list()
+  env$cc_fail_run_preparation <- function(...) NULL
+  env$cc_start_streaming_run <- function(...) FALSE
+  env$cc_persist_run_result <- function(...) NULL
+  session <- list(token = "test", userData = new.env(), sendCustomMessage = function(...) NULL)
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_output_sync.R"),
+         encoding = "UTF-8", local = env)
+  env$file.rename <- function(...) FALSE
+  env$file.copy <- function(...) FALSE
+  for (durum in c("iptal", "gec", "engel", "ret", "dolu", "zaman", "kilit")) {
+    rv <- new.env()
+    rv$is_running <- TRUE
+    rv$active_request_id <- durum
+    kok <- NULL
+    env$tracked_future_promise <- function(globals, task_fn, cancel_check, ...) {
+      if (is.null(globals$istek)) {
+        expect_true(cancel_check())
+        if (durum == "dolu") stop("Kuyruk dolu")
+        if (durum == "kilit") return(promises::promise_resolve(FALSE))
+        if (durum == "zaman") return(promises::promise_reject(simpleError("Kuyruk süresi doldu")))
+        environment(task_fn) <- list2env(globals, parent = env)
+        return(promises::promise_resolve(task_fn()))
+      }
+      kira <- env$cc_reserve_fresh_runtime(globals$istek)
+      kok <<- dirname(dirname(kira))
+      if (durum %in% c("iptal", "gec")) rv$active_request_id <- "yeni"
+      if (durum == "iptal") return(promises::promise_reject(simpleError("iptal")))
+      promises::promise_resolve(list(runtime_lease = kira, blocked = durum == "engel"))
+    }
+    ctx <- list(session = session, rv = rv, run_request_id = durum, ns = identity,
+                workdir = tempdir(), user_id = 7L, prompt = "oku")
+    expect_true(env$cc_dispatch_run_preparation(ctx))
+    expect_true(dir.exists(kok))
+    for (i in 1:30) later::run_now(0)
+    if (durum %in% c("dolu", "zaman", "kilit")) {
+      expect_true(dir.exists(kok))
+      kira <- env$cc_runtime_request_lease(kok, durum)
+      expect_identical(chartr("\\", "/", readRDS(paste0(kira, ".rds"))), chartr("\\", "/", kira))
+      expect_identical(env$cc_cleanup_stale_runtime_dirs(7L, max_age_sec = 86400), 1L)
+    }
+    expect_false(dir.exists(kok), info = durum)
+    if (durum %in% c("iptal", "gec")) expect_identical(rv$active_request_id, "yeni")
+  }
+})
+
+test_that("yarım günlük yayımlanmaz ve sağlam ilk kayıt yeniden kullanılabilir", {
+  env <- .cc_dispatch_env()
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_run_prepare_task.R"), envir = env)
+  env$cc_path_is_reparse_link <- function(...) FALSE
+  klasor <- withr::local_tempdir()
+  kira <- file.path(klasor, "aktif.lease")
+  kaynak <- file.path(klasor, "gunluk")
+  saveRDS(kira, kaynak)
+  env$file.rename <- function(...) FALSE
+  env$saveRDS <- function(x, bag) {
+    writeBin(as.raw(1), bag)
+    stop("Depolama kesintisi")
+  }
+  expect_false(env$cc_gunlugu_yerlestir(kira, kaynak))
+  expect_identical(list.files(klasor), "gunluk")
+  expect_identical(readRDS(kaynak), kira)
+  rm("saveRDS", envir = env)
+  expect_true(env$cc_gunlugu_yerlestir(kira, kaynak))
+  expect_identical(readRDS(paste0(kira, ".rds")), kira)
+  expect_false(env$cc_gunlugu_yerlestir(kira, kaynak))
 })

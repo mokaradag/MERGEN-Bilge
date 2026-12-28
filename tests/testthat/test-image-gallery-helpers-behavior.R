@@ -205,7 +205,7 @@ test_that("galeri silme düğmesi submit davranışına düşmez", {
   module_txt <- iconv(list(raw_txt), from = "UTF-8", to = "UTF-8", sub = "byte")[[1]]
   module_txt <- enc2utf8(module_txt %||% "")
 
-  expect_true(grepl('class = "gallery-delete-btn"', module_txt, fixed = TRUE))
+  expect_true(grepl('class = "mb-ikon-btn gallery-delete-btn"', module_txt, fixed = TRUE))
   expect_true(grepl('type = "button"', module_txt, fixed = TRUE))
   expect_false(grepl("decodeURIComponent", module_txt, fixed = TRUE))
 })

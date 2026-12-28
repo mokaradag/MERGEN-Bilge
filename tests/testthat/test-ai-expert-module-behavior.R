@@ -69,6 +69,10 @@ test_that("aiExpertSubtitleUI altyazı şeridini ns id'leri ve güvenli avatar p
   expect_true(grepl("ax-subtitle_text", html, fixed = TRUE))
   expect_true(grepl("ax-stop_ai_talk", html, fixed = TRUE))
   expect_true(grepl("AI konuşmasını durdur", html, fixed = TRUE))
+  # Kart "Uzman · Ad" etiketini ve konuşma hapıyla aynı ses çubuklarını taşır.
+  expect_true(grepl("ai-expert-subtitle-etiket", html, fixed = TRUE))
+  expect_true(grepl("ai-expert-subtitle-ad", html, fixed = TRUE))
+  expect_equal(lengths(regmatches(html, gregexpr("<i></i>", html, fixed = TRUE))), 5L)
   # Boş src yerine saydam 1x1 GIF placeholder kullanılmalı (konsol hijyeni).
   expect_true(grepl("data:image/gif;base64", html, fixed = TRUE))
   expect_false(grepl("src=\"\"", html, fixed = TRUE))

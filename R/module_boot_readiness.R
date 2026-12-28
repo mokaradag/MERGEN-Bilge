@@ -17,7 +17,6 @@ bootReadinessInit <- function(session, required = NULL) {
     "auth_ready",
     "saved_chats_preview_ready",
     "file_index_ready",
-    "character_media_ready",
     "welcome_client_ready",
     # Zengin Deneyim: Söyleşi Yönetimi sayfalarının verisi hazır (veya
     # kaynak kullanılamadığı dürüstçe bildirildi).
@@ -44,7 +43,7 @@ bootReadinessInit <- function(session, required = NULL) {
 
   # Soğuk açılış faz zamanlaması: her kontrol noktası, oturum başlangıcından
   # itibaren geçen süreyle loglanır. Böylece açılış süresinin hangi fazda
-  # harcandığı (kimlik, son konuşmalar, dosya envanteri, medya, karşılama
+  # harcandığı (kimlik, son konuşmalar, dosya envanteri, karşılama
   # istemcisi) log dosyasından doğrudan okunabilir. Tek satır/kontrol noktası
   # olduğu için üretimde gürültü oluşturmaz.
   boot_started_at <- Sys.time()

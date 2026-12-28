@@ -162,11 +162,11 @@ aiExpertHandlersInit <- function(input, session, values, settings_data,
     ""
   }
 
-  # Persona onaylandığı anda (Başlayalım düğmesi) kişisel karşılama önekini
-  # sentezlemeye başla ve seçilecek karşılama klibini tarayıcıya önden ısıt.
-  # Önek deterministiktir (LLM ÇAĞRILMAZ) ve statik karşılamayı asla
-  # geciktirmez; süre sınırını hibrit konuşma çalışma zamanı uygular.
-  # İptal edilen onay (Geri/Kapat/Esc) bekleyen önek sonucunu geçersiz kılar.
+  # Bütünleşik mod deneyim modu ekranında onaylandığı anda ("Başla") kişisel
+  # karşılama önekini sentezlemeye başla ve seçilecek karşılama klibini
+  # tarayıcıya önden ısıt. Önek deterministiktir (LLM ÇAĞRILMAZ) ve statik
+  # karşılamayı asla geciktirmez; süre sınırını hibrit konuşma çalışma zamanı
+  # uygular. cancel = TRUE bekleyen önek sonucunu geçersiz kılar.
   observeEvent(input$explore_preheat_initial_greeting, {
     req(is.list(input$explore_preheat_initial_greeting))
     req(identical(input$explore_preheat_initial_greeting$mode %||% "", "kesif"))
@@ -206,6 +206,8 @@ aiExpertHandlersInit <- function(input, session, values, settings_data,
   # --- Ayarlar ya da oturum sahibi değiştiğinde karşılama tetikleyicisi ---
   observe({
     if (is.function(kimlik_sinyali)) kimlik_sinyali()
+    karar <- input$startup_mode_screen
+    if (!is.list(karar) || isTRUE(karar$goster)) return()
     ai_on <- isTRUE(settings_data$enable_ai_expert)
     mode <- settings_data$experience_mode
     if (ai_on && identical(mode, "kesif") && !isTRUE(isolate(greeting_done()))) {
@@ -220,6 +222,8 @@ aiExpertHandlersInit <- function(input, session, values, settings_data,
   # Statik varlıklar üretilmemişse konuşma güvenle atlanır; başka bir sesle
   # karşılama SÖYLENMEZ (fail-closed) ve uygulama akışı bozulmaz.
   trigger_greeting <- function() {
+    karar <- isolate(input$startup_mode_screen)
+    if (!is.list(karar) || isTRUE(karar$goster)) return()
     if (isTRUE(greeting_done())) return()
     if (!isTRUE(settings_data$enable_ai_expert)) return()
     if (!identical(settings_data$experience_mode, "kesif")) return()

@@ -158,11 +158,7 @@ allowlisted_unmanifested_frontend_files <- c(
   # boyamada satır içine gömülür; bilinçli olarak UI manifestine eklenmez.
   "www/css/app_loading.css",
   "www/js/app_loading.js",
-  "www/js/app_loading_lane.js",
-  "www/js/app_loading_codestream.js",
-  "www/js/app_loading_snippets.js",
-  "www/js/app_loading_content.js",
-  "www/js/app_loading_media.js"
+  "www/js/app_loading_lane.js"
 )
 
 is_vendor_frontend_asset <- function(rel_path) {
@@ -300,7 +296,7 @@ light_theme_duplicate_selectors <- function(duplicate_data) {
 #      highcharts, CodeMirror, hljs, ...) ASLA hayalet sayılmaz.
 #   2. Dinamik üretilen sınıf aileleri ASLA hayalet sayılmaz. Bu liste,
 #      corpus genelinde "önek-ile-biten string literal" taramasının TEK TEK
-#      incelenmiş sonucudur (ör. paste0("destek-tag-", renk),
+#      incelenmiş sonucudur (ör. "destek-chatbot-message-" + tip,
 #      "alo-ch alo-tok-" + tok.c, paste0("cc-dir-", tip)). Yeni bir dinamik
 #      sınıf ailesi eklerseniz bu listeye önekini ekleyin.
 #   3. :not(...) içindeki sınıflar seçiciyi ölü yapmaz.
@@ -322,6 +318,9 @@ frontend_orphan_vendor_patterns <- c(
   "^js-irs", "^slider", "^noUi-", "^leaflet", "^html-?widget", "^htmlwidget_container$",
   "^hidden", "^visible", "^affix", "^carousel", "^jumbotron", "^media$",
   "^action-button$", "^stripe$", "^hover$", "^compact$", "^cell-border$",
+  # Shiny actionButton() simgeyi span.action-icon, etiketi span.action-label
+  # içinde üretir (kaynakta geçmez, çalışma zamanında DOM'dadır).
+  "^action-icon$", "^action-label$",
   "^hljs", "^language-", "^MathJax", "^katex",
   "^selected$", "^focus$", "^error$", "^success$", "^warning$", "^info$",
   "^ui-", "^clearfix$", "^lead$", "^small$", "^mark$",
@@ -336,8 +335,7 @@ frontend_orphan_vendor_patterns <- c(
 # tempfile pattern'leridir, sınıf üretimi değildir).
 frontend_orphan_constructed_prefixes <- c(
   "alo-tok-", "cc-dir-", "cc-message-",
-  "destek-cat-", "destek-cat-icon-", "destek-chatbot-message-",
-  "destek-dot-", "destek-tag-", "destek-tag-icon-",
+  "destek-chatbot-message-",
   "font-", "health-status-", "hept-", "mbdoc-",
   "settings_yapilandirma_module-", "sso_module-", "shiny-tab-",
   "theme-", "toast-"

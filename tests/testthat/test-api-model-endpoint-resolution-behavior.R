@@ -293,7 +293,7 @@ testthat::test_that("build_main_actions_data_from_config quick_action_id'siz gir
   testthat::expect_identical(actions[[1]]$id, "qa1")
   testthat::expect_identical(actions[[1]]$title, "Baslik 1")
   testthat::expect_identical(actions[[1]]$icon_name, "bolt")          # varsayılan ikon
-  testthat::expect_identical(actions[[1]]$themeColor, "#6366f1")      # varsayılan renk
+  testthat::expect_null(actions[[1]]$themeColor)                     # karşılama renk taşımaz
   testthat::expect_identical(actions[[1]]$model_value, "def-model")   # model_id yoksa ilk model
   testthat::expect_identical(actions[[1]]$message, "")                # mesaj yoksa boş dize
 })

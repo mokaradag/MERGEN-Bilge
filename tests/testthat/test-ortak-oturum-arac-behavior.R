@@ -518,10 +518,8 @@ test_that("Proje/Kaynak Analizi köprüsü ham tanılamayı odaya taşımaz (P2-
 })
 
 test_that("Langflow oturum kimliği ODA kapsamlıdır; katılımcıya göre bölünmez (P2-B)", {
-  repo_root <- resolve_repo_root_for_tests()
   if (!exists("mergen_langflow_config", mode = "function", inherits = TRUE)) {
-    source(file.path(repo_root, "R", "helpers_langflow_runtime.R"),
-           encoding = "UTF-8", local = globalenv())
+    local_kuresel_kaynak("helpers_langflow_runtime.R")
   }
 
   cfg <- .oo_arac_test_config()
@@ -577,10 +575,8 @@ test_that("soru metadata hazırlığı BilgeYolaç odasında araç/belge bağlam
 })
 
 test_that("Langflow çağrı hazırlığı akış seçimi ve eksik yapılandırma kurallarını taşır", {
-  repo_root <- resolve_repo_root_for_tests()
   if (!exists("mergen_langflow_config", mode = "function", inherits = TRUE)) {
-    source(file.path(repo_root, "R", "helpers_langflow_runtime.R"),
-           encoding = "UTF-8", local = globalenv())
+    local_kuresel_kaynak("helpers_langflow_runtime.R")
   }
 
   cfg <- .oo_arac_test_config()
@@ -601,12 +597,8 @@ test_that("Langflow çağrı hazırlığı akış seçimi ve eksik yapılandırm
 })
 
 test_that(".oo_langflow_yanit_metni Langflow yanıtına belge kaynak işaretleyici bloğunu ekler", {
-  repo_root <- resolve_repo_root_for_tests()
   if (!exists("mergen_langflow_kaynakca_marker_block", mode = "function", inherits = TRUE)) {
-    source(file.path(repo_root, "R", "helpers_langflow_runtime.R"),
-           encoding = "UTF-8", local = globalenv())
-    source(file.path(repo_root, "R", "helpers_langflow_sources.R"),
-           encoding = "UTF-8", local = globalenv())
+    local_kuresel_kaynak(c("helpers_langflow_runtime.R", "helpers_langflow_sources.R"))
   }
 
   # Kaynak taşıyan yanıt: düzyazı korunur, sonuna [KAYNAK n] işaretleyici bloğu eklenir.
@@ -656,7 +648,7 @@ test_that("statik kablolama: oda UI/sunucu, üretim motoru ve JS köprüsü yeni
   # Sohbeti temizleme açık onay modalı olmadan çalışmaz.
   expect_true(grepl("oda_sohbet_temizle_onay", temizle_modul, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl("showModal", temizle_modul, fixed = TRUE, useBytes = TRUE))
-  expect_true(grepl(enc2utf8("Kalıcı Olarak Temizle"), temizle_modul, fixed = TRUE, useBytes = TRUE))
+  expect_true(grepl(enc2utf8("Kalıcı olarak temizle"), temizle_modul, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl("ortak_db_sohbet_temizle", temizle_modul, fixed = TRUE, useBytes = TRUE))
 
   yz_motor <- oku(file.path(repo_root, "R", "module_ortak_oturum_yz.R"))

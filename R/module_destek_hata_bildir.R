@@ -19,6 +19,7 @@ destekHataBildirUI <- function(id) {
         tags$label(
           class = "destek-form-label destek-label-required",
           id = ns("konu_label"),
+          `for` = ns("konu_1"),
           "Konu"
         ),
         div(
@@ -47,7 +48,7 @@ destekHataBildirUI <- function(id) {
             type = "button",
             onclick = sprintf("destekAddKonu('%s')", ns("")),
             icon("plus"),
-            "Konu Ekle"
+            "Konu ekle"
           )
         ),
         div(id = ns("hata_konular"), class = "destek-error-msg", style = "display:none;",
@@ -56,34 +57,36 @@ destekHataBildirUI <- function(id) {
         )
       ),
 
-      # Kategori (Zorunlu - Çoklu seçim) - Animasyonlu ikonlar
+      # Kategori (Zorunlu - Çoklu seçim): sade seçim çipleri
       div(
         class = "destek-form-group",
         tags$label(
           class = "destek-form-label destek-label-required",
+          id = ns("kategori_etiket"),
           "Kategori"
         ),
         div(
           class = "destek-category-container",
           id = ns("kategori_container"),
+          role = "group",
+          `aria-labelledby` = ns("kategori_etiket"),
           lapply(list(
-            list(id = "arayuz", label = "Arayüz / Tasarım", icon = "palette", renk = "purple"),
-            list(id = "fonksiyonellik", label = "Fonksiyonellik", icon = "wrench", renk = "blue"),
-            list(id = "performans", label = "Performans", icon = "bolt", renk = "amber"),
-            list(id = "cokme", label = "Çökme / Hata", icon = "triangle-exclamation", renk = "red"),
-            list(id = "diger", label = "Diğer", icon = "ellipsis", renk = "cyan")
+            list(id = "arayuz", label = "Arayüz / Tasarım"),
+            list(id = "fonksiyonellik", label = "Fonksiyonellik"),
+            list(id = "performans", label = "Performans"),
+            list(id = "cokme", label = "Çökme / Hata"),
+            list(id = "diger", label = "Diğer")
           ), function(kat) {
-            div(
-              class = paste0("destek-category-btn destek-cat-", kat$renk),
+            tags$button(
+              type = "button",
+              class = "destek-category-btn",
               `data-category` = kat$id,
+              `aria-pressed` = "false",
               onclick = sprintf(
                 "destekToggleCategory(this, '%s')",
                 ns("secili_kategoriler")
               ),
-              div(class = paste0("destek-cat-icon-wrapper destek-cat-icon-", kat$renk),
-                icon(kat$icon)
-              ),
-              span(kat$label)
+              kat$label
             )
           })
         ),
@@ -99,28 +102,31 @@ destekHataBildirUI <- function(id) {
         )
       ),
 
-      # Öncelik Seviyesi (Opsiyonel - seçim iptal edilebilir)
+      # Öncelik Seviyesi (Opsiyonel - seçim iptal edilebilir): sözel ölçek
       div(
         class = "destek-form-group",
-        tags$label(class = "destek-form-label", "Öncelik Seviyesi"),
+        tags$label(class = "destek-form-label", id = ns("oncelik_etiket"), "Öncelik"),
         div(
           class = "destek-priority-container",
           id = ns("oncelik_container"),
+          role = "group",
+          `aria-labelledby` = ns("oncelik_etiket"),
           lapply(list(
-            list(id = "dusuk", label = "Düşük", renk = "blue"),
-            list(id = "orta", label = "Orta", renk = "amber"),
-            list(id = "yuksek", label = "Yüksek", renk = "orange"),
-            list(id = "kritik", label = "Kritik", renk = "red")
+            list(id = "dusuk", label = "Düşük"),
+            list(id = "orta", label = "Orta"),
+            list(id = "yuksek", label = "Yüksek"),
+            list(id = "kritik", label = "Kritik")
           ), function(onc) {
-            div(
+            tags$button(
+              type = "button",
               class = "destek-priority-btn",
               `data-priority` = onc$id,
+              `aria-pressed` = "false",
               onclick = sprintf(
                 "destekSelectPriority(this, '%s')",
                 ns("secili_oncelik")
               ),
-              span(class = paste0("destek-priority-dot destek-dot-", onc$renk)),
-              span(onc$label)
+              onc$label
             )
           })
         ),
@@ -137,7 +143,8 @@ destekHataBildirUI <- function(id) {
         class = "destek-form-group",
         tags$label(
           class = "destek-form-label destek-label-required",
-          "Açıklama & Yeniden Üretme Adımları"
+          `for` = ns("hata_aciklama"),
+          "Açıklama ve yeniden üretme adımları"
         ),
         div(
           class = "destek-textarea-wrapper",
@@ -164,6 +171,13 @@ destekHataBildirUI <- function(id) {
         div(
           id = ns("upload_zone"),
           class = "destek-upload-zone",
+          role = "button",
+          tabindex = "0",
+          `aria-label` = "Dosya ekleyin: sürükleyip bırakın veya göz atın",
+          onkeydown = sprintf(
+            "if(!event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); document.getElementById('%s').click(); }",
+            ns("dosya_input")
+          ),
           ondragover = "event.preventDefault(); this.classList.add('destek-drag-over');",
           ondragleave = "this.classList.remove('destek-drag-over');",
           ondrop = sprintf("destekHandleDrop(event, '%s')", ns("")),
@@ -196,14 +210,11 @@ destekHataBildirUI <- function(id) {
       # Gönder butonu
       div(
         class = "destek-form-actions",
-        div(
-          class = "destek-submit-wrapper",
-          actionButton(
-            ns("gonder_hata"),
-            label = tagList(icon("paper-plane"), "Gönder"),
-            class = "destek-submit-btn",
-            title = "Ctrl + Enter ile gönder"
-          )
+        actionButton(
+          ns("gonder_hata"),
+          label = "Gönder",
+          class = "btn-primary destek-submit-btn",
+          title = "Ctrl + Enter ile gönder"
         )
       )
     )

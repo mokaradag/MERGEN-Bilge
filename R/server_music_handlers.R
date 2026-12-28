@@ -2,9 +2,7 @@
 # Dosya Yolu: R/server_music_handlers.R
 # Açıklama: Arka plan müzik yönetimi için observer fonksiyonları.
 # Basit akış: Ana Tema (bir kez) -> Karakter Müziği (rastgele döngü)
-# Giriş ekranı için ayrı müzik yöneticisi: SpaceIntroMusic (www/music/intro/)
 # Klasör yapısı:
-#   www/music/intro/          -> Giriş ekranı uzay müzikleri
 #   www/music/Ana Tema/       -> Ana tema müzikleri (bir kez çalınır)
 #   www/music/Karakter/emre/  -> Emre Onat persona müzikleri
 #   www/music/Karakter/selin/ -> Selin Sezgin persona müzikleri
@@ -55,31 +53,13 @@ music_url_path_utf8 <- function(...) {
 #' @param settings_data Ayarlar modülünden dönen reaktif ayarlar
 musicHandlersInit <- function(input, session, settings_data) {
 
-  # Giriş müziğini öncelikli olarak gönder (gecikmeyi azalt)
   session$onFlushed(function() {
-    # Önce giriş ekranı intro müziğini gönder (en hızlı deneyim için)
-    intro_dir <- file.path("www", "music", "intro")
-    if (dir.exists(intro_dir)) {
-      intro_files <- list.files(intro_dir, pattern = "\\.mp3$", full.names = FALSE, ignore.case = TRUE)
-      if (length(intro_files) > 0) {
-        intro_urls <- vapply(intro_files, function(f) {
-          utils::URLencode(paste0("music/intro/", f))
-        }, character(1), USE.NAMES = FALSE)
-
-        cat(sprintf("[MUSIC] Giriş müzik playlist'i gönderiliyor: %d parça\n", length(intro_urls)))
-        session$sendCustomMessage("initSpaceIntroMusic", list(
-          files = I(intro_urls),
-          volume = shiny::isolate(settings_data$music_volume) %||% 0.25
-        ))
-      }
-    }
-
-    # Ana müzik yöneticisini hazırla (henüz çalmaya başlama)
-    # Müzik, mod seçiminden sonra toggleMusic ile başlatılır.
-    # Giriş ekranı atlandıysa (skip_intro) o zaman doğrudan başlat.
-    intro_atlanmis <- isTRUE(session$userData$deep_space_dismissed)
+    # Ana müzik yöneticisini hazırla (henüz çalmaya başlama). Müzik, açılış
+    # mod kararından sonra toggleMusic ile başlatılır; karar zaten verildiyse
+    # doğrudan başlatılır.
+    acilis_tamam <- isTRUE(session$userData$startup_screen_dismissed)
     session$sendCustomMessage("initMusicManager", list(
-      enabled = if (intro_atlanmis) isTRUE(shiny::isolate(settings_data$enable_background_music)) else FALSE,
+      enabled = if (acilis_tamam) isTRUE(shiny::isolate(settings_data$enable_background_music)) else FALSE,
       volume = shiny::isolate(settings_data$music_volume) %||% 0.3,
       character = normalize_character_id(shiny::isolate(settings_data$selected_character))
     ))

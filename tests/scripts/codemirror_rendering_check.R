@@ -163,7 +163,7 @@ cm_render_check_page <- function(repo_root, fixtures) {
   js <- c(assets$ui_asset_js_groups$codemirror_core,
           assets$ui_asset_js_groups$codemirror_modes,
           assets$ui_asset_js_groups$codemirror_addons,
-          "js/codemirror-manager.js")
+          "js/utils.js", "js/codemirror-manager.js")
 
   fixtures_json <- jsonlite::toJSON(fixtures, auto_unbox = TRUE)
   fixtures_json <- gsub("</", "<\\/", fixtures_json, fixed = TRUE)

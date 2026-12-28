@@ -15,33 +15,32 @@ adminYanitAnaliziUI <- function(id) {
   admin_page_layout(
     ns = ns,
     page_title = "Yanıt Geri Bildirimi Analizi",
-    page_icon = "thumbs-up",
     tab_panels = list(
       tabPanel(
         title = tags$span(
           title = "Genel geri bildirim metrikleri ve özet göstergeler",
-          tagList(icon("chart-line"), " Genel Bakış")
+          "Genel Bakış"
         ),
         value = "ya_overview"
       ),
       tabPanel(
         title = tags$span(
           title = "Model bazlı performans karşılaştırması ve analiz",
-          tagList(icon("robot"), " Model Performansı")
+          "Model Performansı"
         ),
         value = "ya_model"
       ),
       tabPanel(
         title = tags$span(
           title = "Etiket dağılımı ve kullanıcı yorumları detaylı analiz",
-          tagList(icon("tags"), " Etiket & Yorum Analizi")
+          "Etiket & Yorum Analizi"
         ),
         value = "ya_etiket"
       ),
       tabPanel(
         title = tags$span(
           title = "Zamana göre geri bildirim trendleri ve kullanıcı davranışları",
-          tagList(icon("clock"), " Zaman & Kullanıcı Analizi")
+          "Zaman & Kullanıcı Analizi"
         ),
         value = "ya_zaman"
       )

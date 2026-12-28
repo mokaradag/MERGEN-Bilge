@@ -23,7 +23,7 @@ ssoAuthUI <- function(id) {
     # SSO giriş bekleme/hata ekranı (JavaScript tarafından kontrol edilir)
     tags$div(
       id = ns("sso_overlay"),
-      class = "sso-auth-overlay",
+      class = "sso-auth-overlay mb-lacivert-yuzey",
       tags$div(
         class = "sso-auth-container",
         # Yükleniyor durumu

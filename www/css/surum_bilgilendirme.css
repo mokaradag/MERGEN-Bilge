@@ -1,685 +1,149 @@
-/* www/css/surum_bilgilendirme.css */
 /* Dosya Yolu: www/css/surum_bilgilendirme.css */
-/* Açıklama: Sürüm bilgilendirme sayfası ve giriş ekranı bildirim ikonu stilleri. */
 
-/* ============================================================= */
-/* GİRİŞ EKRANI BİLDİRİM İKONU                                   */
-/* ============================================================= */
+/* Açıklama: Destek > Yenilikler sayfası: sürüm seçici (ortak bölümlü seçici
+   görünümü) ve tek sade sürüm kartı. Renkler tema belirteçlerinden gelir. */
 
-.deep-space-version-badge {
-  position: fixed;
-  top: 24px;
-  right: 24px;
-  z-index: 10100;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 14px 7px 10px;
-  background: linear-gradient(135deg, rgba(10, 10, 30, 0.7), rgba(18, 16, 42, 0.6));
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  border: 1px solid rgba(129, 140, 248, 0.12);
-  border-radius: 50px;
-  cursor: pointer;
-  transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1);
-  animation: versionBadgeFadeIn 1.2s ease 2s both;
-  box-shadow:
-    0 2px 16px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 0 0 0 rgba(129, 140, 248, 0);
-  overflow: hidden;
-}
-
-/* İnce parlayan kenar çizgisi animasyonu */
-.deep-space-version-badge::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    rgba(129, 140, 248, 0.15),
-    rgba(139, 92, 246, 0.08),
-    rgba(52, 211, 153, 0.12),
-    rgba(129, 140, 248, 0.15)
-  );
-  background-size: 300% 300%;
-  animation: versionBorderGlow 6s ease-in-out infinite;
-
-  /* Standart mask modern tarayıcılar için; WebKit prefiksi
-   * Safari/Chromium border-only gradient uyumluluğu için korunur. */
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-
-  pointer-events: none;
-}
-
-@keyframes versionBorderGlow {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-
-@keyframes versionBadgeFadeIn {
-  0% { opacity: 0; transform: translateY(-12px) scale(0.95); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.deep-space-version-badge:hover {
-  background: linear-gradient(135deg, rgba(18, 16, 48, 0.85), rgba(30, 25, 65, 0.8));
-  border-color: rgba(129, 140, 248, 0.3);
-  transform: translateY(-2px);
-  box-shadow:
-    0 8px 32px rgba(129, 140, 248, 0.12),
-    0 2px 10px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 0 0 1px rgba(129, 140, 248, 0.08);
-}
-
-.deep-space-version-badge:active {
-  transform: translateY(0) scale(0.98);
-  transition-duration: 0.1s;
-}
-
-.version-badge-dot {
-  position: relative;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.5);
-  animation: versionBadgePulse 3s ease-in-out infinite;
-  flex-shrink: 0;
-}
-
-/* Nabız halkası efekti */
-.version-badge-dot::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 1px solid rgba(52, 211, 153, 0.3);
-  animation: versionDotRing 3s ease-in-out infinite;
-}
-
-@keyframes versionBadgePulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(1.2); }
-}
-
-@keyframes versionDotRing {
-  0%, 100% { transform: scale(1); opacity: 0.4; }
-  50% { transform: scale(1.8); opacity: 0; }
-}
-
-.version-badge-icon {
-  color: rgba(129, 140, 248, 0.65);
-  font-size: 12px !important;
-  transition: color 0.3s ease, transform 0.3s ease;
-}
-
-.deep-space-version-badge:hover .version-badge-icon {
-  color: rgba(129, 140, 248, 0.9);
-  transform: scale(1.1);
-}
-
-.version-badge-text {
-  font-family: 'Jura', 'Segoe UI', sans-serif !important;
-  font-size: 11px !important;
-  color: rgba(226, 232, 240, 0.7);
-  letter-spacing: 0.1em;
-  font-weight: 600;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transition: color 0.3s ease;
-}
-
-.deep-space-version-badge:hover .version-badge-text {
-  color: rgba(226, 232, 240, 0.92);
-}
-
-/* ============================================================= */
-/* SÜRÜM BİLGİLENDİRME MODALI (GİRİŞ EKRANINDAN)                 */
-/* ============================================================= */
-
-.surum-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: all 0.5s ease;
-}
-
-.surum-modal-overlay.active {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
-
-.surum-modal-container {
-  position: relative;
-  width: 100%;
-  max-width: 900px;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: rgba(10, 10, 20, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
-  transform: translateY(30px) scale(0.95);
-  opacity: 0;
-  transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 1px rgba(255, 255, 255, 0.1);
-}
-
-.surum-modal-overlay.active .surum-modal-container {
-  transform: translateY(0) scale(1);
-  opacity: 1;
-}
-
-/* Modal içerik sarmalayıcı - flex zincirini sürdür */
-#surum-modal-content {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* Modal donmuş üst kısım (başlık + sekmeler) */
-.surum-modal-header {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 28px 36px 0;
-  margin-bottom: 0;
-}
-
-.surum-modal-title-area {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.surum-modal-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(129, 140, 248, 0.2), rgba(52, 211, 153, 0.15));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(129, 140, 248, 0.9);
-  font-size: 18px !important;
-}
-
-.surum-modal-title {
-  font-family: 'Orbitron', 'Segoe UI', sans-serif !important;
-  font-size: 24px !important;
-  font-weight: 400;
-  color: #ffffff;
-  letter-spacing: 0.08em;
-  margin: 0;
-}
-
-.surum-modal-close {
-  padding: 10px;
-  background: transparent;
-  border: none;
-  color: rgba(148, 163, 184, 0.5);
-  font-size: 20px !important;
-  cursor: pointer;
-  border-radius: 50%;
-  transition: all 0.3s ease;
-  line-height: 1;
-}
-
-.surum-modal-close:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-/* Modal içerik donmuş sekmeler alanı */
-.surum-modal-tabs-bar {
-  flex-shrink: 0;
-  padding: 20px 36px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-/* Modal kaydırılan içerik alanı */
-.surum-modal-scroll-area {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px 36px 36px;
-  min-height: 0;
-}
-
-/* Kaydırma çubuğu stilleri */
-.surum-modal-scroll-area::-webkit-scrollbar {
-  width: 6px;
-}
-
-.surum-modal-scroll-area::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.surum-modal-scroll-area::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
-}
-
-.surum-modal-scroll-area::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
-
-/* ============================================================= */
-/* SÜRÜM KARTI (MODAL VE SAYFA İÇİN ORTAK)                       */
-/* ============================================================= */
-
-.surum-card {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 16px;
-  padding: 28px 32px;
-  margin-bottom: 20px;
-  transition: border-color 0.3s ease;
-}
-
-.surum-card:hover {
-  border-color: rgba(255, 255, 255, 0.1);
-}
-
-.surum-card.current {
-  border-color: rgba(129, 140, 248, 0.2);
-  background: rgba(129, 140, 248, 0.03);
-}
-
-/* Sürüm kartı başlık */
-.surum-card-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
-}
-
-.surum-card-version {
-  font-family: 'Orbitron', 'Segoe UI', sans-serif !important;
-  font-size: 24px !important;
-  font-weight: 500;
-  color: #ffffff;
-  letter-spacing: 0.05em;
-}
-
-.surum-card-badge {
-  font-size: 11px;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  background: linear-gradient(135deg, rgba(52, 211, 153, 0.2), rgba(129, 140, 248, 0.2));
-  color: rgba(52, 211, 153, 0.9);
-  border: 1px solid rgba(52, 211, 153, 0.2);
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.surum-card-date {
-  font-size: 14px;
-  color: rgba(148, 163, 184, 0.5);
-  margin-left: auto;
-}
-
-.surum-card-title {
-  font-size: 18px;
-  color: rgba(129, 140, 248, 0.95);
-  margin: 0 0 18px 0;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-/* Öne çıkan özellikler */
-.surum-highlights {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-
-.surum-highlight-tag {
-  font-size: 13px;
-  padding: 6px 14px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  color: rgba(226, 232, 240, 0.75);
-  line-height: 1.4;
-}
-
-/* Detay kategorileri */
-.surum-detail-section {
-  margin-bottom: 16px;
-}
-
-.surum-detail-section:last-child {
-  margin-bottom: 0;
-}
-
-.surum-detail-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  font-weight: 600;
-  color: rgba(52, 211, 153, 0.9);
-  margin-bottom: 12px;
-  letter-spacing: 0.04em;
-}
-
-.surum-detail-title i {
-  color: rgba(129, 140, 248, 0.8);
-  font-size: 14px !important;
-}
-
-.surum-detail-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.surum-detail-list li {
-  position: relative;
-  padding: 7px 0 7px 20px;
-  font-size: 14px;
-  color: rgba(226, 232, 240, 0.7);
-  line-height: 1.6;
-}
-
-.surum-detail-list li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 14px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(129, 140, 248, 0.4);
-}
-
-/* ============================================================= */
-/* DESTEK SAYFASI SÜRÜM GÖRÜNTÜLEME                              */
-/* ============================================================= */
-
-/* Yenilikler sayfasında scroll yalnızca sürüm kartı alanında çalışır.
- * Hero ve sürüm rozetleri üstte sabit kalır; kural tema bağımsızdır. */
-.destek-content-full-surum {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.destek-content-full-surum .destek-page-surum {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.destek-surum-container {
-  max-width: 100%;
-  width: 100%;
-  margin: 0 auto;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
-}
-
-/* Hero */
-.destek-surum-hero {
-  position: relative;
-  text-align: center;
-  padding: 40px 20px 32px;
-  margin-bottom: 24px;
-  overflow: hidden;
-  border-radius: 16px;
-  flex-shrink: 0;
-}
-
-.destek-surum-hero-bg {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(129, 140, 248, 0.05), rgba(52, 211, 153, 0.03));
-  border-radius: inherit;
-}
-
-.destek-surum-hero-content {
-  position: relative;
-  z-index: 1;
-}
-
-.destek-surum-hero-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  margin: 0 auto 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, rgba(129, 140, 248, 0.15), rgba(52, 211, 153, 0.1));
-  color: rgba(129, 140, 248, 0.9);
-  font-size: 24px;
-  animation: surumIconPulse 3s ease-in-out infinite;
-  position: relative;
-}
-
-.destek-surum-hero-icon::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, rgba(129, 140, 248, 0.3), rgba(52, 211, 153, 0.2));
-  opacity: 0;
-  animation: surumIconGlow 3s ease-in-out infinite;
-  z-index: -1;
-}
-
-@keyframes surumIconPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.1); }
-}
-
-@keyframes surumIconGlow {
-  0%, 100% { opacity: 0; transform: scale(0.8); }
-  50% { opacity: 0.6; transform: scale(1.2); }
-}
-
-.destek-surum-title {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 8px 0;
-}
-
-.destek-surum-subtitle {
-  font-size: 15px;
-  color: var(--text-muted);
-  margin: 0;
-}
-
-/* Sürüm sekmeleri - donmuş üst kısım */
+/* ===== Sürüm seçici ===== */
 .destek-surum-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 0;
-  padding: 0 4px 16px;
-  flex-wrap: wrap;
-  flex-shrink: 0;
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+  margin-bottom: 16px;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--mb-seg-track);
 }
 
 .destek-surum-tab {
-  padding: 8px 18px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  color: rgba(226, 232, 240, 0.6);
-  font-size: 13px;
-  font-weight: 500;
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-muted);
+  font: 500 13px/28px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .destek-surum-tab:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(226, 232, 240, 0.9);
+  color: var(--color-text);
 }
 
 .destek-surum-tab.active {
-  background: rgba(129, 140, 248, 0.12);
-  border-color: rgba(129, 140, 248, 0.3);
-  color: rgba(129, 140, 248, 0.95);
+  background: var(--mb-seg-on);
+  color: var(--color-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 0 0 1px var(--color-border);
 }
 
-/* Sürüm içerik - kaydırılabilir alan */
-.destek-surum-content {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-bottom: 40px;
-  padding-right: 4px;
-  overscroll-behavior: contain;
+.destek-surum-tab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
 }
 
-/* Sürüm içerik kaydırma çubuğu */
-.destek-surum-content::-webkit-scrollbar {
-  width: 6px;
+/* ===== Sürüm kartı ===== */
+.surum-card {
+  padding: 22px 24px 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
-.destek-surum-content::-webkit-scrollbar-track {
-  background: transparent;
+.surum-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
-.destek-surum-content::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
+.surum-card-version {
+  color: var(--color-text-soft);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.destek-surum-content::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.18);
+.surum-card-badge {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-selection-soft);
+  color: var(--color-selection-ink);
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
-/* ============================================================= */
-/* CONFETTI ANİMASYONU                                           */
-/* ============================================================= */
-
-.confetti-canvas {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 10700;
+.surum-card-date {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: 12.5px;
 }
 
-/* ============================================================= */
-/* RESPONSIVE                                                    */
-/* ============================================================= */
+.surum-card-title {
+  margin: 10px 0 0;
+  color: var(--color-text);
+  font: 650 20px/1.3 var(--font-display);
+  letter-spacing: -0.01em;
+}
 
-@media (max-width: 768px) {
-  .surum-modal-container {
-    max-height: 90vh;
-  }
+.surum-highlights {
+  margin: 14px 0 0;
+  padding-left: 18px;
+  color: var(--color-text-soft);
+  font-size: 14px;
+  line-height: 1.6;
+}
 
-  .surum-modal-header {
-    padding: 20px 20px 0;
-  }
+.surum-highlights li + li {
+  margin-top: 4px;
+}
 
-  .surum-modal-tabs-bar {
-    padding: 16px 20px 12px;
-  }
+.surum-highlights li::marker {
+  color: var(--color-muted);
+}
 
-  .surum-modal-scroll-area {
-    padding: 20px;
-  }
+/* Ayrıntılar: küçük başlık ve ince çizgili satırlar */
+.surum-detail-section {
+  margin-top: 22px;
+}
 
+.surum-detail-title {
+  margin: 0 0 4px;
+  color: var(--color-muted);
+  font: 600 13px/1.4 var(--font-sans);
+}
+
+.surum-detail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.surum-detail-list li {
+  padding: 8px 0;
+  border-top: 1px solid var(--color-divider);
+  color: var(--color-text-soft);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+@media (width <= 600px) {
   .surum-card {
-    padding: 20px;
+    padding: 18px 16px 20px;
   }
 
-  .deep-space-version-badge {
-    top: 14px;
-    right: 14px;
-    padding: 5px 10px 5px 8px;
-    gap: 6px;
+  .surum-card-title {
+    font-size: 18px;
   }
 }
 
-/* ============================================================= */
-/* AÇIK TEMA - Yalnızca Destek > Yenilikler sayfası düzeltmeleri */
-/* ============================================================= */
-/* Başlangıç ekranı sinematik yüzeylerinin (.deep-space-version-badge,
- * .version-badge-*, .surum-modal-*) açık tema override'ları kaldırıldı:
- * Zengin Deneyim başlangıç akışı theme_manager.js sinematik koyu-tema
- * kilidi ile HER ZAMAN koyu görünümde kalır. Aşağıdaki kurallar Destek >
- * Yenilikler sayfasında da kullanılan seçiciler (.destek-surum-tab,
- * .surum-card-badge) için korunur. */
-
-/* Sürüm seçim rozetleri (v1.1 / v1.0 / v0.9).
- * Gerçek buton sınıfı .destek-surum-tab olduğu için light tema burada
- * açıkça tanımlanır. */
-html[data-theme="light"] .destek-surum-tab,
-html[data-theme="light"] .surum-modal-tab {
-  background: #ffffff !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border: 1.5px solid rgba(0, 48, 135, 0.30) !important;
-  box-shadow: 0 1px 3px rgba(15, 28, 51, 0.06) !important;
-  font-weight: 700 !important;
+@media (prefers-reduced-motion: reduce) {
+  .destek-surum-tab {
+    transition: none;
+  }
 }
-
-html[data-theme="light"] .destek-surum-tab:hover,
-html[data-theme="light"] .surum-modal-tab:hover {
-  background: rgba(0, 48, 135, 0.06) !important;
-  color: var(--mb-brand-primary, #003087) !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  box-shadow: 0 4px 10px rgba(0, 48, 135, 0.12) !important;
-}
-
-html[data-theme="light"] .destek-surum-tab.active,
-html[data-theme="light"] .surum-modal-tab.active {
-  background: linear-gradient(135deg,
-    var(--mb-brand-primary, #003087) 0%,
-    var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border-color: var(--mb-brand-primary, #003087) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22) !important;
-  box-shadow: 0 4px 12px rgba(0, 48, 135, 0.28) !important;
-}
-
-/* Kart içindeki sürüm rozeti (örn. "Yeni") light temada da yüksek kontrastlı kalır. */
-html[data-theme="light"] .surum-card-badge {
-  background: linear-gradient(135deg,
-    var(--mb-brand-primary, #003087) 0%,
-    var(--mb-brand-primary-alt, #002D7A) 100%) !important;
-  color: #ffffff !important;
-  border: 1px solid var(--mb-brand-primary, #003087) !important;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22) !important;
-  box-shadow: 0 2px 6px rgba(0, 48, 135, 0.22) !important;
-}
-

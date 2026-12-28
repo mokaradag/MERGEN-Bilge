@@ -130,7 +130,8 @@ testthat::test_that("chat sekmesi ama karşılama kapalıyken galeri/geçmiş si
 
 testthat::test_that("smoke sohbetinden Yeni Söyleşi sonrası welcome sekme dönüşü tam render yapmaz", {
   env <- .source_navigation_for_test()
-  for (file in c("helpers_chat_runtime.R", "server_welcome_handlers.R", "server_observers_chat_ui.R")) {
+  # Selamlama yardımcısı açıkça yüklenir; başka testin bıraktığı tanıma dayanılmaz.
+  for (file in c("welcome_screen_modern.R", "helpers_chat_runtime.R", "server_welcome_handlers.R", "server_observers_chat_ui.R")) {
     source(file.path(resolve_repo_root_for_tests(), "R", file), local = env, encoding = "UTF-8")
   }
   rlang::local_bindings(file_store = list(), .env = globalenv())

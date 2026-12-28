@@ -6,7 +6,7 @@
 #           normalize_character_id() sınırında desteklenir. Test edilenler:
 #             - normalize_character_id (varsayılan/geçersiz/geçerli/eski-göç)
 #             - get_character_record (kayıt çözümleme + varsayılana düşme)
-#             - get_character_asset_paths (id/avatar/image/video_dir/music_dir)
+#             - get_character_asset_paths (id/avatar/image/music_dir)
 #             - get_characters_data (5 persona, varsayılan emre)
 #           Saf base R; ağ/DB/Shiny GEREKMEZ.
 # ==============================================================================
@@ -87,7 +87,6 @@ testthat::test_that("get_character_asset_paths kanonik id ve medya yollarını �
   .charid_source_once()
   ap <- get_character_asset_paths("deniz")
   testthat::expect_identical(ap$id, "deniz")
-  testthat::expect_identical(ap$video_dir, file.path("characters", "video", "deniz"))
   testthat::expect_identical(ap$music_dir, file.path("Karakter", "deniz"))
   testthat::expect_true(is.character(ap$avatar) && nzchar(ap$avatar))
   testthat::expect_true(is.character(ap$image) && nzchar(ap$image))
@@ -95,7 +94,7 @@ testthat::test_that("get_character_asset_paths kanonik id ve medya yollarını �
   # Eski kimlik göç edilerek kanonik klasör adına dönüşür.
   ap_legacy <- get_character_asset_paths("kayra")
   testthat::expect_identical(ap_legacy$id, "deniz")
-  testthat::expect_identical(ap_legacy$video_dir, file.path("characters", "video", "deniz"))
+  testthat::expect_identical(ap_legacy$music_dir, file.path("Karakter", "deniz"))
 })
 
 # ------------------------------------------------------------------------------

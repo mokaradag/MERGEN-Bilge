@@ -1314,7 +1314,7 @@ testthat::test_that("Bugün yenilemesi istemcinin aralık yankısıyla yeniden b
   env$showToast <- function(session, message, ...) kayit$toast <- c(kayit$toast, message)
   # Sabit gün: duvar saatine (gece yarısı/UTC farkı) bağlı değildir.
   sabit_gun <- as.Date("2026-07-01")
-  env$Sys.Date <- function() sabit_gun
+  env$Sys.time <- function() as.POSIXct("2026-06-30 21:15:00", tz = "UTC")
   bugun <- as.POSIXct("2026-07-01 12:00:00", tz = "UTC")
   sohbetler <- stats::setNames(lapply(seq_len(130L), function(i) list(
     title = paste("Söyleşi", i), timestamp = bugun, last_message_timestamp = bugun
@@ -1378,7 +1378,7 @@ testthat::test_that("Bugün aralığı tarayıcı yankısı gelene dek etkindir:
   kayit <- .yeni_gecmis_kaydi()
   env <- .gecmis_modul_ortami(kayit)
   sabit_gun <- as.Date("2026-07-01")
-  env$Sys.Date <- function() sabit_gun
+  env$Sys.time <- function() as.POSIXct("2026-06-30 21:15:00", tz = "UTC")
   zaman <- as.POSIXct("2026-07-01 12:00:00", tz = "UTC")
   sohbetler <- shiny::reactiveVal(stats::setNames(lapply(1:3, function(i) list(
     title = paste("Söyleşi", i), timestamp = zaman, last_message_timestamp = zaman)), as.character(1:3)))

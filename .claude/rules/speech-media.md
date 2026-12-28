@@ -6,7 +6,6 @@ paths:
   - "R/helpers_speech*.R"
   - "R/helpers_stt*.R"
   - "R/module_ai_expert.R"
-  - "R/module_character_video.R"
   - "R/module_stt.R"
   - "R/module_tts*.R"
   - "R/server_ai_expert_handlers.R"

@@ -1,428 +1,702 @@
 /* www/css/settings_page.css */
-/* Ayarlar Sayfası Stilleri */
 
-/* Ayarlar başlığı yapışkan konumlandırma */
-.settings-header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  background: var(--background-dark);
-  padding-top: 20px;
-  padding-bottom: 20px;
-  margin-top: -20px;
-  border-bottom: 1px solid var(--border-color);
-}
+/* Ayarlar sayfası: solda yapışkan bölüm listesi, sağda ince çizgilerle ayrılmış
+   ayar satırları (ad + tek satır açıklama solda, denetim sağda). Renkler
+   yalnızca tema belirteçlerinden gelir; iki tema aynı kurallarla çizilir. */
 
-/* Sabit başlık */
+/* Sayfa araç şeridi: diğer sayfalarla ortak sabit başlık */
 .settings-header-fixed {
   position: sticky !important;
   z-index: 100;
-  background: var(--background-light);
-  padding: 0 16px !important;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  padding: 0 24px !important;
   height: 50px;
   min-height: 50px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card);
   border-radius: 0;
   margin-bottom: 20px;
 }
 
-/* Ayarlar kapsayıcı */
-.settings-container {
-  position: relative;
-  height: 100%;
+/* ===== Sayfa düzeni ===== */
+.mb-ayar {
+  --mb-ayar-nav-w: 188px;
+  --mb-ayar-icerik-w: 680px;
+  --mb-ayar-aralik: 56px;
+
+  height: var(--mb-viewport-h);
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
-/* Kaydırılabilir içerik alanı */
-.settings-scrollable-content {
-  height: calc(100vh - 90px);
-  overflow-y: auto;
-  padding: 20px;
-  margin-top: 0;
-}
-
-/* Ayarlar kartı */
-.settings-card {
-  position: relative;
-  background: var(--background-light);
-  border-radius: 16px;
-  padding: 32px;
-  margin-bottom: 20px;
-  border: 1px solid var(--border-color);
-  box-shadow: var(--shadow-md);
-}
-
-.settings-card:first-child {
-  margin-top: 0px;
-}
-
-/* Arayüz Ayarları ve Kısayollar kartlarını eşit yükseklikte tut */
-.settings-equal-height-row {
-  display: flex;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-}
-
-.settings-equal-height-row > [class*="col-"] {
-  display: flex;
-}
-
-.settings-equal-height-card {
-  width: 100%;
-  height: 100%;
+.mb-ayar .settings-header-fixed {
   margin-bottom: 0;
 }
 
-@media (max-width: 767px) {
-  .settings-equal-height-row {
-    display: block;
-    margin-bottom: 0;
-  }
-
-  .settings-equal-height-row > [class*="col-"] {
-    display: block;
-  }
-
-  .settings-equal-height-card {
-    height: auto;
-    margin-bottom: 20px;
-  }
-}
-
-/* Ayarlar başlığı özel stil */
-.settings-title {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 24px;
-}
-
-.settings-title i {
-  margin-right: 8px;
-  color: var(--primary-color);
-}
-
-/* Ayarlar ızgara düzeni */
-.settings-grid {
+/* Gövde kayar; gezinme yapışkan kalır. Yan boşluk iki sütunu ortalar. */
+.mb-ayar-govde {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px;
+  grid-template-columns: var(--mb-ayar-nav-w) minmax(0, var(--mb-ayar-icerik-w));
+  column-gap: var(--mb-ayar-aralik);
+  align-items: start;
+  padding: 36px max(32px, calc((100% - var(--mb-ayar-nav-w) - var(--mb-ayar-icerik-w) - var(--mb-ayar-aralik)) / 2)) 72px;
+  scrollbar-gutter: stable;
 }
 
-.setting-item {
-  margin-bottom: 24px;
-}
-
-.setting-subtitle {
-  font-family: var(--font-primary) !important;
-  font-size: 16px !important;
-  font-weight: 600 !important;
-  color: var(--text-primary) !important;
-  margin-bottom: 12px !important;
-}
-
-.setting-description {
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-top: 8px;
-}
-
-/* Ayarlar sütun düzeni */
-.setting-column {
+/* ===== Bölüm listesi ===== */
+.mb-ayar-gezinme {
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 2px;
 }
 
-.setting-item .form-control,
-.setting-item select {
-  max-width: 280px !important;
-  width: 280px !important;
-}
-
-/* Yazı boyutu ve yanıt stili açılır menüleri */
-#font_size, #response_style, #model_selection {
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-  width: 100% !important;
-  max-width: 150px !important;
-}
-
-#font_size option, #response_style option, #model_selection option {
-  background-color: var(--background-medium) !important;
-  color: var(--text-secondary) !important;
-}
-
-/* Model seçimi dropdown (modül ad alanı ile) */
-[id$="model_selection"].form-control {
-  max-width: 280px !important;
-  width: 280px !important;
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-}
-
-[id$="model_selection"].form-control option {
-  background-color: var(--background-medium, #1a1a1a) !important;
-  color: var(--text-secondary) !important;
-}
-
-/* Model seçimi alanında emoji / unicode ikon fallback */
-[id$="model_selection"].form-control,
-[id$="model_selection"].form-control option {
-  font-family: var(--font-primary), "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", "Apple Color Emoji", sans-serif !important;
-}
-
-/* --------------------------------------------------------------------------
-   Ayar ipuçları (salt-CSS tooltip)
-   Yapılandırma sayfasındaki her denetimin açıklaması, dikey alanı tüketen
-   .setting-description paragrafı yerine hover/focus ipucu olarak gösterilir.
-   Bootstrap tooltip BİLİNÇLİ kullanılmaz: renderUI yeniden çizimlerinde
-   titreme ve bayat .tooltip DOM kalıntısı üretiyordu (admin paneliyle aynı
-   desen). Klavye erişimi için :focus-within de tetikler.
-   -------------------------------------------------------------------------- */
-[data-settings-tooltip] {
-  position: relative;
-}
-
-[data-settings-tooltip]::after {
-  content: attr(data-settings-tooltip);
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  transform: translateY(-4px);
-  max-width: 320px;
-  width: max-content;
-  white-space: normal;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  z-index: 9999;
-  padding: 8px 11px;
-  border-radius: 10px;
-  color: #f8fafc;
-  background: rgba(15, 23, 42, 0.97);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.4;
+.mb-ayar-gezinme-oge {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted);
+  font: 500 13.5px/1.35 var(--font-sans);
   text-align: left;
-  text-transform: none;
-  letter-spacing: normal;
-  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0.12s;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-[data-settings-tooltip]:hover::after,
-[data-settings-tooltip]:focus-within::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0s;
+.mb-ayar-gezinme-oge:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
-/* Açık bir selectize listesi ipucuyla aynı alanı paylaşır; liste açıkken ipucu
-   bastırılır. :has() desteklenmeyen tarayıcılarda kural yok sayılır ve önceki
-   davranış korunur (aşamalı iyileştirme). */
-[data-settings-tooltip]:has(.selectize-input.dropdown-active)::after,
-[data-settings-tooltip]:has(select:focus)::after {
-  opacity: 0 !important;
-  visibility: hidden !important;
+.mb-ayar-gezinme-oge[aria-current="true"] {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-weight: 600;
 }
 
-/* Açık temada ipucu koyu yüzeyde kalır; beyaz metinle kontrast korunur. */
-html[data-theme="light"] [data-settings-tooltip]::after {
-  background: rgba(15, 28, 51, 0.97);
-  border-color: rgba(0, 48, 135, 0.28);
-  box-shadow: 0 12px 28px rgba(15, 28, 51, 0.22);
-  color: #ffffff;
+.mb-ayar-gezinme-oge:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
 }
 
-/* Klavye kısayolları listesi */
-.shortcut-list {
-  background: var(--background-dark);
-  border-radius: 8px;
-  padding: 16px;
-  margin-top: 16px;
+/* ===== Bölüm, grup ve satırlar ===== */
+.mb-ayar-icerik {
+  min-width: 0;
 }
 
-.shortcut-item {
+body.animations-enabled .mb-ayar-bolum {
+  animation: mbAyarBolumGiris 0.22s ease both;
+}
+
+.mb-ayar-bolum[hidden] {
+  display: none;
+}
+
+@keyframes mbAyarBolumGiris {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.mb-ayar-bolum-baslik {
+  margin: 0 0 4px;
+  font: 650 20px/1.3 var(--font-sans);
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+}
+
+.mb-ayar-bolum-aciklama {
+  margin: 0 0 28px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.mb-ayar-grup + .mb-ayar-grup {
+  margin-top: 36px;
+}
+
+.mb-ayar-grup-baslik {
+  margin: 0 0 2px;
+  font: 600 14px/1.4 var(--font-sans);
+  color: var(--color-text);
+}
+
+.mb-ayar-grup-aciklama {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.mb-ayar-liste {
+  margin-top: 6px;
+  border-top: 1px solid var(--color-divider);
+}
+
+/* Başlıksız grup (ör. Persona) bölüm başlığının hemen altında açılır. */
+.mb-ayar-grup:not(:has(> .mb-ayar-grup-baslik)) > .mb-ayar-liste {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.mb-ayar-satir {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  font-size: 14px;
-  color: var(--text-secondary);
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 58px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-divider);
 }
 
-.checkbox-item {
-  margin-bottom: 30px !important;
-  width: 100%;
-}
-
-.checkbox-item .form-group,
-.checkbox-item .shiny-input-container,
-.checkbox-item .checkbox {
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
-  padding: 0 !important;
-}
-
-.checkbox-item .checkbox label {
-  display: flex !important;
-  align-items: center !important;
-  padding-left: 0 !important;
-  width: 100%;
-  cursor: pointer;
-}
-
-.checkbox-item input[type="checkbox"] {
-  margin: 0 14px 0 0 !important;
-  margin-top: 0 !important;
-  position: relative !important;
-  top: 0 !important;
-  flex-shrink: 0 !important;
-}
-
-.checkbox-item .checkbox label span {
-  line-height: 1.4 !important;
-  display: inline-block;
-  color: var(--text-secondary);
-}
-
-/* API Anahtarı girişi */
-#api_key {
-  background-color: var(--background-dark) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-secondary) !important;
-}
-
-/* --------------------------------------------------------------------------
-   Başlangıç şeridi (startup lane) ayar yüzeyleri
-   Hızlı Başlangıç etkinken (html.mergen-fast-lane) Kişiselleştirme'deki
-   Deneyim Modu kartları gizlenir ve bilgilendirme notu gösterilir; Zengin
-   Deneyim'de kartlar normal davranır. Yapılandırma'daki Başlangıç Deneyimi
-   kartının radyo seçenek açıklamaları da burada biçimlendirilir.
-   -------------------------------------------------------------------------- */
-
-.fast-lane-mode-note {
-  display: none;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 6px 0 10px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 178, 122, 0.28);
-  background: rgba(255, 122, 60, 0.08);
-  color: inherit;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.fast-lane-mode-note .fas {
-  margin-top: 2px;
-  color: #ff7a3c;
-}
-
-html.mergen-fast-lane .settings-mode-container {
-  display: none !important;
-}
-
-html.mergen-fast-lane .fast-lane-mode-note {
+.mb-ayar-satir-metin {
   display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
-.startup-lane-card .startup-lane-choices .radio {
-  margin-bottom: 12px;
+.mb-ayar-satir-baslik {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--color-text);
 }
 
-.startup-lane-card .startup-lane-choice-desc {
-  display: block;
-  margin-top: 2px;
-  font-weight: 400;
+.mb-ayar-satir-aciklama {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-muted);
 }
 
-/* Başlangıç Deneyimi radyo düğmeleri: onay kutusu temasıyla tutarlı özel
-   görünüm. Bootstrap 3'ün mutlak konumlu (absolute) radyo yerleşimi bazı
-   kart düzenlerinde işareti görünmez bırakabiliyordu; radyo statik akışa
-   alınır, appearance:none ile çizilir ve SEÇİLİ durum belirgin bir iç
-   nokta + vurgulu kenarlıkla gösterilir. Klavye erişilebilirliği için
-   :focus-visible halkası korunur. */
-.startup-lane-choices .radio label {
-  display: flex !important;
-  align-items: flex-start;
-  gap: 12px;
-  padding-left: 0 !important;
+.mb-ayar-satir-kontrol {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 55%;
+}
+
+/* Seçim kutuları ve sayı girdileri sabit, sakin genişlikte durur. */
+.mb-ayar-satir-kontrol:has(select),
+.mb-ayar-satir-kontrol:has(.mb-kaydirici) {
+  width: 240px;
+}
+
+.mb-ayar-satir-kontrol .form-group,
+.mb-ayar-satir-kontrol .shiny-input-container,
+.mb-ayar-satir-kontrol .setting-item {
+  margin: 0;
+  width: 100%;
+}
+
+.mb-ayar-satir-kontrol select.form-control,
+.mb-ayar-satir-kontrol input.form-control {
+  height: 34px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+}
+
+/* Denetim etiketleri yalnız ekran okuyucu içindir; görünür ad satır başlığıdır. */
+.mb-ayar .shiny-input-container > .control-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mb-dis-baglanti {
+  margin-left: 6px;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+/* Emoji simgeli model adları için yedek yazı tipleri */
+.mb-ayar [id$="model_selection"] {
+  font-family: var(--font-sans), "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", "Apple Color Emoji", sans-serif;
+}
+
+.mb-ayar-satir-kontrol .btn-modern {
+  white-space: nowrap;
+}
+
+/* Gizli onay kutuları: araç satırları bunları yönetir. */
+.mb-gizli-girdiler {
+  display: none;
+}
+
+/* ===== Açma/kapama anahtarı ===== */
+.mb-anahtar .form-group,
+.mb-anahtar .checkbox {
+  margin: 0;
+}
+
+.mb-anahtar .checkbox label,
+.mb-anahtar-yalin {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
   cursor: pointer;
 }
 
-.startup-lane-choices .radio input[type="radio"] {
-  -webkit-appearance: none;
-  -moz-appearance: none;
+/* Kapalı: çerçeveli iz ve küçük gri düğme; açık: dolu iz ve beyaz düğme.
+   Durum renk dışında düğmenin konumu ve boyutuyla da okunur. */
+.mb-anahtar input[type="checkbox"],
+.mb-anahtar-yalin input[type="checkbox"] {
   appearance: none;
-  position: static !important;
-  margin: 2px 0 0 0 !important;
-  width: 20px;
-  height: 20px;
-  min-width: 20px;
-  border: 2px solid var(--border-color);
-  border-radius: 50%;
-  background: transparent;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-3);
+  box-shadow: inset 0 0 0 1.5px var(--color-text-dim);
   cursor: pointer;
-  transition: all var(--transition-fast);
-  flex-shrink: 0;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.startup-lane-choices .radio input[type="radio"]:hover {
-  border-color: var(--primary-color);
+.mb-anahtar input[type="checkbox"]::after,
+.mb-anahtar-yalin input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-text-dim);
+  transform: scale(0.7);
+  transition: transform 0.18s ease, background-color 0.18s ease;
 }
 
-.startup-lane-choices .radio input[type="radio"]:checked {
-  border-color: var(--primary-color);
-  background: radial-gradient(
-    circle,
-    var(--primary-color) 0%,
-    var(--primary-color) 45%,
-    transparent 52%,
-    transparent 100%
-  );
+.mb-anahtar input[type="checkbox"]:hover,
+.mb-anahtar-yalin input[type="checkbox"]:hover {
+  border: 0;
+  box-shadow: inset 0 0 0 1.5px var(--color-text-soft);
 }
 
-.startup-lane-choices .radio input[type="radio"]:focus-visible {
-  outline: 2px solid var(--primary-color);
+.mb-anahtar input[type="checkbox"]:checked,
+.mb-anahtar-yalin input[type="checkbox"]:checked {
+  background: var(--color-selection-fill);
+  box-shadow: none;
+}
+
+.mb-anahtar input[type="checkbox"]:checked::after,
+.mb-anahtar-yalin input[type="checkbox"]:checked::after {
+  content: "";
+  top: 3px;
+  left: 3px;
+  background: #ffffff;
+  transform: translateX(16px);
+}
+
+.mb-anahtar input[type="checkbox"]:focus-visible,
+.mb-anahtar-yalin input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* Seçili seçeneğin metni de görünür biçimde vurgulanır. */
-.startup-lane-choices .radio input[type="radio"]:checked + span,
-.startup-lane-choices .radio input[type="radio"]:checked + span strong {
-  color: var(--primary-color);
+.mb-anahtar input[type="checkbox"]:disabled,
+.mb-anahtar-yalin input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-/* Açık tema: marka mavisi kenarlık/dolgu ve yeterli kontrast.
-   (Bileşen CSS dosyaları kendi seçicileri için scoped light kuralı taşıyabilir.) */
-html[data-theme="light"] .startup-lane-choices .radio input[type="radio"] {
-  border-color: var(--color-border, #b9c2d0);
-  background: #ffffff;
+/* ===== Kaydırıcı ve sayı girdisi ===== */
+.mb-kaydirici {
+  width: 100%;
 }
 
-html[data-theme="light"] .startup-lane-choices .radio input[type="radio"]:hover {
-  border-color: var(--mb-brand-primary, #003087);
+.mb-kaydirici .irs {
+  margin-top: -6px;
 }
 
-html[data-theme="light"] .startup-lane-choices .radio input[type="radio"]:checked {
-  border-color: var(--mb-brand-primary, #003087);
-  background: radial-gradient(
-    circle,
-    var(--mb-brand-primary, #003087) 0%,
-    var(--mb-brand-primary, #003087) 45%,
-    #ffffff 52%,
-    #ffffff 100%
-  );
+.mb-sayi-girdisi {
+  width: 120px;
 }
 
-html[data-theme="light"] .startup-lane-choices .radio input[type="radio"]:checked + span,
-html[data-theme="light"] .startup-lane-choices .radio input[type="radio"]:checked + span strong {
-  color: var(--mb-brand-primary, #003087);
+/* ===== Seçenek listeleri (açılış şeridi, deneyim modu) ===== */
+.mb-ayar-secenekler {
+  display: block;
+  padding: 6px 0;
+}
+
+.mb-ayar-secenekler .form-group,
+.mb-ayar-secenekler .shiny-options-group {
+  width: 100%;
+  margin: 0;
+}
+
+.mb-ayar-secenekler .radio {
+  margin: 0;
+}
+
+.mb-ayar-secenekler .radio + .radio {
+  border-top: 1px solid var(--color-divider);
+}
+
+.mb-ayar-secenekler .radio label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.mb-ayar-secenekler .radio label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mb-ayar-secenekler .radio input[type="radio"],
+.settings-mode-container .mode-card::before {
+  appearance: none;
+  -webkit-appearance: none;
+  position: static;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  border: 1.5px solid var(--color-text-dim);
+  border-radius: 50%;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mb-ayar-secenekler .radio input[type="radio"]:checked,
+.settings-mode-container .mode-card.selected::before {
+  border-color: var(--color-selection-fill);
+  box-shadow: inset 0 0 0 4px var(--color-surface), inset 0 0 0 9px var(--color-selection-fill);
+}
+
+@media (forced-colors: active) {
+  .mb-ayar-secenekler .radio input[type="radio"]:checked,
+  .settings-mode-container .mode-card.selected::before {
+    border: 5px solid CanvasText;
+  }
+}
+
+.mb-ayar-secenekler .radio input[type="radio"]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.mb-secenek-ad,
+.settings-mode-container .mode-card-title {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.mb-secenek-aciklama,
+.settings-mode-container .mode-card-desc {
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+/* Deneyim modu: radyo grubu olarak çizilen üç satır */
+.settings-mode-container {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+}
+
+.settings-mode-container .mode-card {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: start;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-mode-container .mode-card + .mode-card {
+  border-top: 1px solid var(--color-divider);
+}
+
+.settings-mode-container .mode-card::before {
+  content: "";
+  grid-row: 1 / span 2;
+  box-sizing: border-box;
+}
+
+.settings-mode-container .mode-card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Hızlı Başlangıç etkinken deneyim modları gizlenir, not gösterilir. */
+.fast-lane-mode-note {
+  display: none;
+  padding: 12px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+
+html.mergen-fast-lane .settings-mode-container {
+  display: none;
+}
+
+html.mergen-fast-lane .fast-lane-mode-note {
+  display: block;
+}
+
+/* ===== Persona ===== */
+.mb-persona-satiri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 16px 0 6px;
+}
+
+.mb-persona {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 64px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font: 500 12.5px/1.3 var(--font-sans);
+  cursor: pointer;
+}
+
+.mb-persona-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--color-surface-3);
+  color: var(--color-text-soft);
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--color-border);
+  transition: box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.mb-persona-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mb-persona:hover {
+  color: var(--color-text);
+}
+
+.mb-persona:hover .mb-persona-avatar {
+  transform: translateY(-1px);
+}
+
+.mb-persona.active {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.mb-persona.active .mb-persona-avatar {
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-selection-fill);
+}
+
+.mb-persona:focus-visible {
+  outline: none;
+}
+
+.mb-persona:focus-visible .mb-persona-avatar {
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus);
+}
+
+.mb-persona-bilgi {
+  padding: 12px 0 16px;
+}
+
+.mb-persona-bilgi strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.mb-persona-bilgi p {
+  max-width: 62ch;
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+/* ===== Klavye kısayolları ===== */
+.mb-ayar-satir.shortcut-item {
+  min-height: 46px;
+  padding: 10px 0;
+  font-size: 13.5px;
+  color: var(--color-text-soft);
+}
+
+.shortcut-item kbd {
+  padding: 3px 8px;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--color-surface-2);
+  box-shadow: none;
+  color: var(--color-text-soft);
+  font: 500 12px/1.4 var(--font-sans);
+  white-space: nowrap;
+}
+
+/* ===== Durum iletileri (Bilge Yolaç bağlantısı) ===== */
+.mb-ayar-durum {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+
+.mb-ayar-durum-ileti {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 550;
+}
+
+.mb-ayar-durum-ayrinti {
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.mb-ayar-durum-ayrinti code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--color-surface-3);
+  color: var(--color-text-soft);
+  font-size: 11.5px;
+}
+
+.mb-ayar-durum--tamam .mb-ayar-durum-ileti { color: var(--color-success-ink); }
+.mb-ayar-durum--uyari .mb-ayar-durum-ileti { color: var(--color-warning-ink); }
+.mb-ayar-durum--hata .mb-ayar-durum-ileti { color: var(--color-danger-ink); }
+.mb-ayar-durum--bekliyor .mb-ayar-durum-ileti { color: var(--color-muted); }
+
+/* ===== Dar alanlar =====
+   Kapsayıcı sorgusu: kenar çubuğu açık tablette de sayfa genişliğine göre
+   tek sütuna geçer. */
+.mb-ayar {
+  container: mb-ayar / inline-size;
+}
+
+@container mb-ayar (max-width: 900px) {
+  .mb-ayar-govde {
+    --mb-ayar-nav-w: 150px;
+    --mb-ayar-aralik: 32px;
+  }
+}
+
+@container mb-ayar (max-width: 720px) {
+  .mb-ayar-govde {
+    display: block;
+    padding: 0 16px 56px;
+    scroll-padding-top: 64px;
+  }
+
+  /* Bölüm listesi yatay kayan bir şeride dönüşür. */
+  .mb-ayar-gezinme {
+    z-index: 2;
+    flex-direction: row;
+    gap: 4px;
+    margin: 0 -16px 20px;
+    padding: 10px 16px;
+    overflow-x: auto;
+    scrollbar-width: auto;
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .mb-ayar-gezinme-oge {
+    width: auto;
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .mb-ayar-satir {
+    gap: 16px;
+  }
+
+  /* Seçim kutusu ve kaydırıcı satırın altına tam genişlikte iner. */
+  .mb-ayar-satir:has(select),
+  .mb-ayar-satir:has(.mb-kaydirici) {
+    flex-wrap: wrap;
+  }
+
+  .mb-ayar-satir-kontrol:has(select),
+  .mb-ayar-satir-kontrol:has(.mb-kaydirici) {
+    flex-basis: 100%;
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+@media (forced-colors: active) {
+  .mb-anahtar input[type="checkbox"],
+  .mb-anahtar-yalin input[type="checkbox"] {
+    appearance: auto;
+    width: 22px;
+  }
+
+  .mb-anahtar input[type="checkbox"]::after,
+  .mb-anahtar-yalin input[type="checkbox"]::after { content: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.animations-enabled .mb-ayar-bolum {
+    animation: none;
+  }
+
+  .mb-anahtar input[type="checkbox"],
+  .mb-anahtar input[type="checkbox"]::after,
+  .mb-anahtar-yalin input[type="checkbox"],
+  .mb-anahtar-yalin input[type="checkbox"]::after,
+  .mb-persona-avatar {
+    transition: none;
+  }
 }

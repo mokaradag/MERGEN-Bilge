@@ -25,14 +25,10 @@ ui_asset_flatten_groups <- function(groups) {
 
 ui_asset_css_groups <- list(
   critical = c(
-    "css/fonts.css",
     "css/welcome_modern.css",
-    "css/welcome_greeting_personal.css",
     "css/all.min.css",
     "css/model_selector.css",
     "css/codemirror-custom.css",
-    "css/character-selector.css",
-    "css/character_video.css",
     "css/premium_reasoning.css",
     "css/tts_visualizer.css",
     "css/stt.css",
@@ -59,14 +55,14 @@ ui_asset_css_groups <- list(
     #   1. core (kabuk: gövde, kenar çubuğu, üst şerit, genel widget'lar)
     #   2. welcome (karşılama cam yüzeyi, hızlı eylemler, son konuşmalar)
     #   3. chat (söyleşi konteyneri, baloncuklar, giriş alanı, reasoning)
-    #   4. modals (feedback / dosya önizleme / STT / arama / toast)
-    #   5. bilge_yolac (AJAN-karakter rozetleri, tool blokları, akış)
-    #   6. personalization (Kişiselleştirme + Yapılandırma kart yüzeyleri)
-    #   7. pages (Dosya Yönetimi, geçmiş/galeri, Destek, Yönetici, Sağlık)
+    #   4. bilge_yolac (AJAN-karakter rozetleri, tool blokları, akış)
+    #   5. personalization (Kişiselleştirme + Yapılandırma kart yüzeyleri)
+    #   6. pages (Dosya Yönetimi, geçmiş/galeri, Destek, Yönetici, Sağlık)
+    # Açılır pencereler iki temada components.css kabuğu ve kendi dosyalarıyla
+    # belirteçlerden çizilir; ayrı bir açık tema pencere katmanı yoktur.
     theme_light_modules = c(
       "css/theme_light_welcome.css",
       "css/theme_light_chat.css",
-      "css/theme_light_modals.css",
       "css/theme_light_bilge_yolac.css",
       "css/theme_light_personalization.css",
       "css/theme_light_pages.css"
@@ -77,35 +73,27 @@ ui_asset_css_groups <- list(
       "css/components.css",
       "css/brand_title.css",
       "css/sidebar_user_panel.css",
-      "css/tool_backgrounds.css",
       "css/code_highlighting.css",
-      "css/welcome_screen.css",
       "css/datatables.css",
       "css/chat_messages.css",
       "css/chat_input.css",
       "css/date_picker.css"
     ),
     navigation_and_tools = c(
-      "css/cinematic_intro.css",
-      "css/deep_space_intro.css",
-      "css/mode_selection.css",
-      "css/explore_cinematic.css",
+      "css/startup_mode_screen.css",
       "css/mcp_indicator.css",
       "css/file_manager.css",
-      "css/history_saved_chats.css",
+      "css/liste_sayfalari.css",
       "css/settings_page.css",
       "css/health_dashboard.css",
       "css/disconnect_overlay.css",
       "css/chat_header.css",
       "css/quick_templates.css",
-      "css/custom_buttons.css",
       "css/utilities.css",
       "css/responsive.css",
       "css/accessibility.css",
       "css/layout_overrides.css",
-      "css/pagination_custom.css",
       "css/modals_custom.css",
-      "css/welcome_styles.css",
       "css/empty_state.css",
       "css/animations_extra.css",
       "css/message_actions.css"
@@ -134,10 +122,8 @@ ui_asset_css_groups <- list(
       "css/admin_destek_analytics.css",
       "css/admin_yanit_analizi.css",
       "css/admin_documentation.css",
-      "css/explore_character_step.css",
       "css/surum_bilgilendirme.css",
       "css/ortak_oturumlar.css",
-      "css/ortak_oturumlar_light.css",
       "css/ortak_oturumlar_room.css",
       "css/ortak_oturumlar_bilge_yolac.css"
     ),
@@ -147,8 +133,7 @@ ui_asset_css_groups <- list(
       "css/claude_code_generated_files.css",
       "css/claude_code_streaming.css",
       "css/claude_code_plugins.css",
-      "css/claude_code_sessions.css",
-      "css/bilge_yolac_welcome.css"
+      "css/claude_code_sessions.css"
     )
   )),
   # Gerçek CodeMirror 5 (çevrimdışı; www/codemirror/README.md); renkler codemirror-custom.css.
@@ -186,18 +171,6 @@ ui_asset_js_groups <- list(
     "codemirror/addon/fold/xml-fold.js",
     "codemirror/addon/fold/markdown-fold.min.js"
   ),
-  threejs = c(
-    "lib/threejs/three.min.js",
-    "lib/threejs/OrbitControls.js",
-    "lib/threejs/CopyShader.js",
-    "lib/threejs/LuminosityHighPassShader.js",
-    "lib/threejs/Pass.js",
-    "lib/threejs/ShaderPass.js",
-    "lib/threejs/EffectComposer.js",
-    "lib/threejs/RenderPass.js",
-    "lib/threejs/UnrealBloomPass.js",
-    "lib/threejs/Lensflare.js"
-  ),
   sso = c(
     "js/sso_auth.js"
   ),
@@ -206,22 +179,18 @@ ui_asset_js_groups <- list(
     "js/encoding_utils.js",
     "js/theme_manager.js",
     "js/shiny_message_handlers.js",
-    "js/modern_welcome_handler.js",
     "js/ui_init.js",
     "js/chat_pending_message.js",
     "js/input_handlers.js",
     "js/button_busy_ack.js",
     "js/interaction_handlers.js",
     "js/app_core.js",
-    "js/welcome_tooltip_manager.js",
     "js/streaming_markdown_safety.js",
     "js/markdown-parser.js",
     "js/streaming_manager.js",
     "js/premium_reasoning.js",
     "js/toast.js",
-    "js/layout-manager.js",
-    "js/tool_backgrounds_snippets.js",
-    "js/tool_backgrounds.js"
+    "js/layout-manager.js"
   ),
   deferred = ui_asset_flatten_groups(list(
     code_and_tables = c(
@@ -229,23 +198,16 @@ ui_asset_js_groups <- list(
       "js/file_handlers.js",
       "js/chart_renderer.js",
       "js/table_scroll_handler.js",
+      "js/liste_tablo.js",
       "js/history_date_range.js",
       "js/codemirror-manager.js"
     ),
     welcome_and_media = c(
-      "js/cinematic_video.js",
-      "js/character_typing.js",
       "js/tts_visualizer.js",
       "js/music_manager.js",
       "js/audio_lifecycle_guard.js",
       "js/speech_controller.js",
       "js/stt_client.js",
-      "js/intro_animation.js",
-      "js/neural_welcome.js",
-      "js/welcome_video_player.js",
-      "js/welcome_neural_modern.js",
-      "js/welcome_greeting.js",
-      "js/welcome_greeting_personal.js",
       "js/tts_manager.js",
       "js/character_manager.js",
       "js/shortcuts_manager.js"
@@ -254,16 +216,12 @@ ui_asset_js_groups <- list(
       "js/feedback_modal.js",
       "js/api_key_choice_modal.js",
       "js/image_tools.js",
-      "js/image_gallery.js",
       "js/summarization_tools.js",
       "js/process_tools.js",
       "js/chat_search_modal.js",
-      "js/deep_space_intro_earth_shader.js",
-      "js/deep_space_intro_solar.js",
-      "js/deep_space_intro_lifecycle.js",
-      "js/deep_space_intro.js",
       "js/mode_selection.js",
-      "js/explore_cinematic.js",
+      "js/startup_mode_screen.js",
+      "js/settings_bolumler.js",
       "js/settings_tools.js",
       "js/settings_model_info.js",
       "js/analysis_tools.js",
@@ -278,13 +236,7 @@ ui_asset_js_groups <- list(
       "js/destek_yardim_chatbot.js",
       "js/health_dashboard.js",
       "js/admin_documentation.js",
-      "js/space_intro_music.js",
-      "js/explore_character_video.js",
-      "js/explore_character_step.js",
       "js/surum_bilgilendirme.js",
-      "js/claude_code_pixel_chars.js",
-      "js/pixel_sprite_render.js",
-      "js/bilge_yolac_karsilama.js",
       "js/claude_code.js",
       "js/claude_code_streaming.js",
       "js/claude_code_plugins.js",
@@ -294,14 +246,13 @@ ui_asset_js_groups <- list(
   ))
 )
 
-ui_asset_deferred_js_groups <- c("threejs", "deferred")
+ui_asset_deferred_js_groups <- c("deferred")
 
 ui_asset_js_render_plan <- list(
   list(group = "diagnostics", defer = FALSE),
   list(group = "codemirror_core", defer = FALSE),
   list(group = "codemirror_modes", defer = FALSE),
   list(group = "codemirror_addons", defer = FALSE),
-  list(group = "threejs", defer = TRUE),
   list(group = "sso", defer = FALSE),
   list(group = "critical", defer = FALSE),
   list(group = "deferred", defer = TRUE)
@@ -320,17 +271,6 @@ ui_asset_js_order_rules <- list(
   c("codemirror/addon/mode/simple.min.js", "codemirror/mode/rust.min.js"),
   c("codemirror/addon/mode/simple.min.js", "codemirror/mode/dockerfile.min.js"),
 
-  c("lib/threejs/three.min.js", "lib/threejs/OrbitControls.js"),
-  c("lib/threejs/three.min.js", "lib/threejs/Pass.js"),
-  c("lib/threejs/Pass.js", "lib/threejs/ShaderPass.js"),
-  c("lib/threejs/Pass.js", "lib/threejs/RenderPass.js"),
-  c("lib/threejs/Pass.js", "lib/threejs/UnrealBloomPass.js"),
-  c("lib/threejs/ShaderPass.js", "lib/threejs/EffectComposer.js"),
-  c("lib/threejs/ShaderPass.js", "lib/threejs/UnrealBloomPass.js"),
-  c("lib/threejs/LuminosityHighPassShader.js", "lib/threejs/UnrealBloomPass.js"),
-  c("lib/threejs/three.min.js", "lib/threejs/EffectComposer.js"),
-  c("lib/threejs/three.min.js", "lib/threejs/UnrealBloomPass.js"),
-
   c("js/sso_auth.js", "js/utils.js"),
   c("js/utils.js", "js/encoding_utils.js"),
   c("js/encoding_utils.js", "js/theme_manager.js"),
@@ -340,23 +280,12 @@ ui_asset_js_order_rules <- list(
   c("js/utils.js", "js/input_handlers.js"),
   c("js/chat_pending_message.js", "js/input_handlers.js"),
   c("js/input_handlers.js", "js/app_core.js"),
-  c("js/app_core.js", "js/welcome_tooltip_manager.js"),
-  c("js/welcome_tooltip_manager.js", "js/streaming_markdown_safety.js"),
+  c("js/app_core.js", "js/streaming_markdown_safety.js"),
   c("js/streaming_markdown_safety.js", "js/markdown-parser.js"),
   c("js/streaming_markdown_safety.js", "js/streaming_manager.js"),
   c("js/markdown-parser.js", "js/streaming_manager.js"),
-  c("js/welcome_tooltip_manager.js", "js/streaming_manager.js"),
-  c("js/app_core.js", "js/tool_backgrounds.js"),
 
   c("js/shiny_message_handlers.js", "js/health_dashboard.js"),
-  c("js/shiny_message_handlers.js", "js/neural_welcome.js"),
-  c("js/shiny_message_handlers.js", "js/modern_welcome_handler.js"),
-  c("js/modern_welcome_handler.js", "js/neural_welcome.js"),
-  c("js/modern_welcome_handler.js", "js/welcome_video_player.js"),
-  c("js/welcome_video_player.js", "js/welcome_neural_modern.js"),
-  c("js/welcome_neural_modern.js", "js/welcome_greeting.js"),
-  c("js/welcome_greeting.js", "js/welcome_greeting_personal.js"),
-
   c("js/streaming_manager.js", "js/claude_code_streaming.js"),
 
   c("js/tts_visualizer.js", "js/music_manager.js"),
@@ -364,7 +293,6 @@ ui_asset_js_order_rules <- list(
   c("js/audio_lifecycle_guard.js", "js/stt_client.js"),
   c("js/audio_lifecycle_guard.js", "js/tts_manager.js"),
   c("js/audio_lifecycle_guard.js", "js/ai_expert_manager.js"),
-  c("js/audio_lifecycle_guard.js", "js/space_intro_music.js"),
   # Konuşma denetleyicisi (token kaydı + PCM oynatıcı) tüketicilerinden önce
   c("js/audio_lifecycle_guard.js", "js/speech_controller.js"),
   c("js/speech_controller.js", "js/tts_manager.js"),
@@ -379,13 +307,6 @@ ui_asset_js_order_rules <- list(
   c("js/analysis_tools.js", "js/excel_coding_deep_thinking.js"),
   c("js/excel_coding_deep_thinking.js", "js/tools_model_lock.js"),
 
-  c("js/claude_code_pixel_chars.js", "js/claude_code.js"),
-  # Ortak piksel çizim yardımcısı persona verisinden sonra, tüketicilerden önce.
-  c("js/claude_code_pixel_chars.js", "js/pixel_sprite_render.js"),
-  c("js/pixel_sprite_render.js", "js/claude_code.js"),
-  c("js/pixel_sprite_render.js", "js/bilge_yolac_karsilama.js"),
-  # Retro karşılama sahnesi piksel persona verisine bağımlıdır.
-  c("js/claude_code_pixel_chars.js", "js/bilge_yolac_karsilama.js"),
   c("js/claude_code.js", "js/claude_code_streaming.js"),
   c("js/claude_code_streaming.js", "js/claude_code_plugins.js"),
   # Oturum hidrasyonu claude_code.js'in window.MergenClaudeCode köprüsüne bağlıdır.
@@ -396,8 +317,8 @@ ui_asset_js_order_rules <- list(
 # Kritik CSS katman/kaskad sırası kuralları.
 # Açık tema zinciri (variables -> tokens -> core -> welcome -> chat ->
 # modals -> bilge_yolac -> personalization -> pages) ve tema katmanlarından
-# SONRA gelmesi gereken yüzeyler (brand_title, sidebar_user_panel,
-# tool_backgrounds) kaskad sırasına bağımlıdır. Bilge Yolaç CSS zinciri de
+# SONRA gelmesi gereken yüzeyler (brand_title, sidebar_user_panel) kaskad
+# sırasına bağımlıdır. Bilge Yolaç CSS zinciri de
 # sıra bağımlıdır. Bu kurallar görünümü değiştirmez; manifest bakımında
 # yanlış sıralamayı JS kurallarıyla aynı şekilde erken yakalar.
 ui_asset_css_order_rules <- list(
@@ -406,14 +327,12 @@ ui_asset_css_order_rules <- list(
 
   c("css/theme_light_core.css", "css/theme_light_welcome.css"),
   c("css/theme_light_welcome.css", "css/theme_light_chat.css"),
-  c("css/theme_light_chat.css", "css/theme_light_modals.css"),
-  c("css/theme_light_modals.css", "css/theme_light_bilge_yolac.css"),
+  c("css/theme_light_chat.css", "css/theme_light_bilge_yolac.css"),
   c("css/theme_light_bilge_yolac.css", "css/theme_light_personalization.css"),
   c("css/theme_light_personalization.css", "css/theme_light_pages.css"),
 
   c("css/theme_light_pages.css", "css/brand_title.css"),
   c("css/theme_light_pages.css", "css/sidebar_user_panel.css"),
-  c("css/theme_light_pages.css", "css/tool_backgrounds.css"),
 
   c("css/welcome_modern.css", "css/theme_light_welcome.css"),
 

@@ -78,3 +78,17 @@ testthat::test_that("sessionTimeoutServer varsayılan idle_minutes ile de başla
     shiny::testServer(env$sessionTimeoutServer, args = list(), { session$flushReact() })
   )
 })
+
+testthat::test_that("süre uyarısında ilk klavye eylemi oturumu sürdürür", {
+  env <- .source_session_timeout_for_test()
+  pencere <- NULL
+  env$showModal <- function(ui, ...) pencere <<- as.character(ui)
+  shiny::testServer(env$sessionTimeoutServer, args = list(idle_minutes = 1), {
+    last_activity(Sys.time() - 120)
+    session$flushReact()
+    devam <- regexpr("continue_session", pencere, fixed = TRUE)
+    cikis <- regexpr("logout_session", pencere, fixed = TRUE)
+    testthat::expect_gt(as.integer(devam), 0L)
+    testthat::expect_gt(as.integer(cikis), as.integer(devam))
+  })
+})

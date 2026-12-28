@@ -10,6 +10,8 @@ repo_root_cc_path <- resolve_repo_root_for_tests()
 .cc_path_env <- new.env(parent = globalenv())
 source(file.path(repo_root_cc_path, "R/utils_common.R"), encoding = "UTF-8", local = .cc_path_env)
 source(file.path(repo_root_cc_path, "R/helpers_claude_code_process.R"), encoding = "UTF-8", local = .cc_path_env)
+source(file.path(repo_root_cc_path, "R/helpers_claude_code_bounded_scan.R"), encoding = "UTF-8", local = .cc_path_env)
+source(file.path(repo_root_cc_path, "R/helpers_claude_code_runtime_prepare.R"), encoding = "UTF-8", local = .cc_path_env)
 source(file.path(repo_root_cc_path, "R/helpers_claude_code_runtime_workdir.R"), encoding = "UTF-8", local = .cc_path_env)
 
 test_that("is_windows_single_slash_network_path Windows dışında her zaman FALSE döner", {
@@ -39,7 +41,8 @@ test_that(".cc_runtime_workdir_token boş token için benzersiz run_ değeri ür
 test_that(".cc_runtime_workdir_reusable yalnızca runtime alanı altındaki var olan klasörü kabul eder", {
   base <- tempfile("cc_runtime_test_")
   good <- file.path(base, "claude_code_runtime", "user_5", "run_x")
-  dir.create(good, recursive = TRUE)
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(base, "claude_code_runtime"))
+  dir.create(file.path(good, "metadata"), recursive = TRUE)
   on.exit(unlink(base, recursive = TRUE), add = TRUE)
 
   # Doğru kullanıcı + var olan klasör -> TRUE
@@ -48,6 +51,9 @@ test_that(".cc_runtime_workdir_reusable yalnızca runtime alanı altındaki var 
   expect_false(.cc_path_env$.cc_runtime_workdir_reusable(good, user_id = 9))
   # Runtime alanı dışında -> FALSE
   expect_false(.cc_path_env$.cc_runtime_workdir_reusable(file.path(base, "baska", "yer"), user_id = 5))
+  sahte <- file.path(base, "dis", "claude_code_runtime", "user_5", "run_x")
+  dir.create(file.path(sahte, "metadata"), recursive = TRUE)
+  expect_false(.cc_path_env$.cc_runtime_workdir_reusable(sahte, user_id = 5))
   # Var olmayan klasör -> FALSE
   expect_false(.cc_path_env$.cc_runtime_workdir_reusable(
     file.path(base, "claude_code_runtime", "user_5", "yok"), user_id = 5))
@@ -59,7 +65,8 @@ test_that(".cc_runtime_workdir_reusable yalnızca runtime alanı altındaki var 
 test_that(".cc_runtime_workdir_reusable default kullanıcı segmentini de destekler", {
   base <- tempfile("cc_runtime_def_")
   good <- file.path(base, "claude_code_runtime", "user_default", "run_y")
-  dir.create(good, recursive = TRUE)
+  withr::local_options(mergen.cc_runtime_owner_base = file.path(base, "claude_code_runtime"))
+  dir.create(file.path(good, "metadata"), recursive = TRUE)
   on.exit(unlink(base, recursive = TRUE), add = TRUE)
 
   expect_true(.cc_path_env$.cc_runtime_workdir_reusable(good, user_id = NULL))

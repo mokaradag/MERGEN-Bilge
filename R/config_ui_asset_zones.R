@@ -43,16 +43,6 @@ ui_asset_ownership_zones <- list(
     guard_tests = c("tests/testthat/test-ui-asset-manifest-contract.R")
   ),
 
-  vendor_threejs = list(
-    title = "Three.js (vendor)",
-    owner_seam = "frontend_varlik",
-    css_groups = character(0),
-    js_groups = c("threejs"),
-    css = character(0),
-    js = character(0),
-    guard_tests = c("tests/testthat/test-ui-asset-manifest-contract.R")
-  ),
-
   vendor_ikon_fontlari = list(
     title = "İkon fontları (vendor, çevrimdışı)",
     owner_seam = "frontend_varlik",
@@ -92,19 +82,16 @@ ui_asset_ownership_zones <- list(
     css_groups = character(0),
     js_groups = character(0),
     css = c(
-      "css/fonts.css",
       "css/animations.css",
       "css/layout.css",
       "css/components.css",
       "css/datatables.css",
       "css/date_picker.css",
       "css/disconnect_overlay.css",
-      "css/custom_buttons.css",
       "css/utilities.css",
       "css/responsive.css",
       "css/accessibility.css",
       "css/layout_overrides.css",
-      "css/pagination_custom.css",
       "css/modals_custom.css",
       "css/empty_state.css",
       "css/animations_extra.css"
@@ -135,7 +122,6 @@ ui_asset_ownership_zones <- list(
       "css/theme_light_core.css",
       "css/theme_light_welcome.css",
       "css/theme_light_chat.css",
-      "css/theme_light_modals.css",
       "css/theme_light_bilge_yolac.css",
       "css/theme_light_personalization.css",
       "css/theme_light_pages.css",
@@ -166,7 +152,7 @@ ui_asset_ownership_zones <- list(
     css_groups = character(0),
     js_groups = character(0),
     css = character(0),
-    js = c("js/shiny_message_handlers.js", "js/modern_welcome_handler.js"),
+    js = c("js/shiny_message_handlers.js"),
     guard_tests = c(
       "tests/testthat/test-ui-asset-manifest-contract.R",
       "tests/testthat/test-frontend-selector-contract.R"
@@ -224,58 +210,24 @@ ui_asset_ownership_zones <- list(
   ),
 
   karsilama_intro = list(
-    title = "Karşılama ekranı, intro ve persona deneyimi",
+    title = "Karşılama ekranı, deneyim modu ve persona",
     owner_seam = "kimlik_sso",
     css_groups = character(0),
     js_groups = character(0),
     css = c(
       "css/welcome_modern.css",
-      "css/welcome_greeting_personal.css",
-      "css/character-selector.css",
-      "css/character_video.css",
-      "css/welcome_screen.css",
-      "css/cinematic_intro.css",
-      "css/deep_space_intro.css",
-      "css/mode_selection.css",
-      "css/explore_cinematic.css",
-      "css/quick_templates.css",
-      "css/welcome_styles.css",
-      "css/explore_character_step.css"
+      "css/startup_mode_screen.css",
+      "css/quick_templates.css"
     ),
     js = c(
-      "js/welcome_tooltip_manager.js",
-      "js/cinematic_video.js",
-      "js/character_typing.js",
-      "js/intro_animation.js",
-      "js/neural_welcome.js",
-      "js/welcome_video_player.js",
-      "js/welcome_neural_modern.js",
-      "js/welcome_greeting.js",
-      "js/welcome_greeting_personal.js",
       "js/character_manager.js",
-      "js/deep_space_intro_earth_shader.js",
-      "js/deep_space_intro_solar.js",
-      "js/deep_space_intro_lifecycle.js",
-      "js/deep_space_intro.js",
       "js/mode_selection.js",
-      "js/explore_cinematic.js",
-      "js/explore_character_video.js",
-      "js/explore_character_step.js"
+      "js/startup_mode_screen.js"
     ),
     guard_tests = c(
       "tests/testthat/test-e2e-boot-welcome-regression.R",
       "tests/testthat/test-ux-regression-guardrails.R"
     )
-  ),
-
-  arac_arka_plan = list(
-    title = "Araç bağlamsal arka plan animasyonları",
-    owner_seam = "kimlik_sso",
-    css_groups = character(0),
-    js_groups = character(0),
-    css = c("css/tool_backgrounds.css"),
-    js = c("js/tool_backgrounds_snippets.js", "js/tool_backgrounds.js"),
-    guard_tests = c("tests/testthat/test-tool-backgrounds-contract.R")
   ),
 
   ses_yasam_dongusu = list(
@@ -297,8 +249,7 @@ ui_asset_ownership_zones <- list(
       "js/stt_client.js",
       "js/tts_manager.js",
       "js/ai_expert_manager.js",
-      "js/ai_expert_handlers.js",
-      "js/space_intro_music.js"
+      "js/ai_expert_handlers.js"
     ),
     guard_tests = c(
       "tests/testthat/test-e2e-media-audio-state-regression.R",
@@ -325,7 +276,7 @@ ui_asset_ownership_zones <- list(
     css_groups = character(0),
     js_groups = character(0),
     css = c("css/image_tools.css", "css/image_gallery.css"),
-    js = c("js/image_tools.js", "js/image_gallery.js"),
+    js = "js/image_tools.js",
     guard_tests = c("tests/testthat/test-generated-image-card-html-contract.R")
   ),
 
@@ -363,15 +314,15 @@ ui_asset_ownership_zones <- list(
     # Ortak Oturumlar yüzeyi (işbirlikçi çalışma odaları) bu bölgeye aittir:
     # paylaşılan sohbet/oda geçmişi de bir söyleşi-geçmişi yüzeyidir.
     css = c(
-      "css/history_saved_chats.css",
+      "css/liste_sayfalari.css",
       "css/chat_search_modal.css",
       "css/ortak_oturumlar.css",
-      "css/ortak_oturumlar_light.css",
       "css/ortak_oturumlar_room.css",
       "css/ortak_oturumlar_bilge_yolac.css"
     ),
     js = c(
       "js/history_date_range.js",
+      "js/liste_tablo.js",
       "js/chat_search_modal.js",
       "js/ortak_oturumlar.js"
     ),
@@ -394,6 +345,7 @@ ui_asset_ownership_zones <- list(
       "css/api_key_password_toggle.css"
     ),
     js = c(
+      "js/settings_bolumler.js",
       "js/settings_tools.js",
       "js/settings_model_info.js",
       "js/api_key_choice_modal.js"
@@ -449,13 +401,9 @@ ui_asset_ownership_zones <- list(
       "css/claude_code_generated_files.css",
       "css/claude_code_streaming.css",
       "css/claude_code_plugins.css",
-      "css/claude_code_sessions.css",
-      "css/bilge_yolac_welcome.css"
+      "css/claude_code_sessions.css"
     ),
     js = c(
-      "js/claude_code_pixel_chars.js",
-      "js/pixel_sprite_render.js",
-      "js/bilge_yolac_karsilama.js",
       "js/claude_code.js",
       "js/claude_code_streaming.js",
       "js/claude_code_plugins.js",
@@ -464,7 +412,6 @@ ui_asset_ownership_zones <- list(
     guard_tests = c(
       "tests/testthat/test-claude-code-stream-html-safety-contract.R",
       "tests/testthat/test-claude-code-sessions-module-contract.R",
-      "tests/testthat/test-persona-sprite-contract.R",
       "tests/testthat/test-frontend-maintainability-ratchet.R"
     )
   )
@@ -489,22 +436,6 @@ ui_asset_unmanifested_ownership <- list(
   "js/app_loading_lane.js" = list(
     owner_seam = "kimlik_sso",
     reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer (başlangıç şeridi çözümleyici + ilk açılış seçicisi)."
-  ),
-  "js/app_loading_codestream.js" = list(
-    owner_seam = "kimlik_sso",
-    reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer."
-  ),
-  "js/app_loading_snippets.js" = list(
-    owner_seam = "kimlik_sso",
-    reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer."
-  ),
-  "js/app_loading_content.js" = list(
-    owner_seam = "kimlik_sso",
-    reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer."
-  ),
-  "js/app_loading_media.js" = list(
-    owner_seam = "kimlik_sso",
-    reason = "R/module_app_loading.R başlangıç overlay'inde inline gömer."
   ),
   # optional_in_checkout = TRUE: dosya yalnızca on-prem VM çalışma kopyasında
   # bulunur (renv.lock provenance deseni). Cloud checkout'unda yokluğu hata

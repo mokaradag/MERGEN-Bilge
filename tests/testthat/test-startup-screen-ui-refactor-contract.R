@@ -1,11 +1,11 @@
 # ==============================================================================
 # Dosya Yolu: tests/testthat/test-startup-screen-ui-refactor-contract.R
-# Açıklama: Derin uzay giriş ekranı UI/sunucu ayrımı sözleşmesi ve veri-odaklı
-#           deneyim-modu kartı davranışı. createStartupScreenUI() ve saf
-#           .startup_*() yapıcıları R/module_startup_screen_ui.R içindedir;
-#           sunucu gözlemcileri R/module_startup_screen.R'de kalır. Üç mod kartı
-#           tek bir .startup_mode_card() üzerinden üretilir (tekrar yok).
-#           Gerçek Three.js/tarayıcı/müzik gerektirmez.
+# Açıklama: Deneyim modu ekranı UI/sunucu ayrımı ve istemci sözleşmesi.
+#           createStartupScreenUI() ve saf .startup_*() yapıcıları
+#           R/module_startup_screen_ui.R içindedir; sunucu gözlemcileri
+#           R/module_startup_screen.R'de kalır. Mod seçenekleri tek veri
+#           tablosundan üretilir; istemci akışı www/js/startup_mode_screen.js,
+#           görünüm www/css/startup_mode_screen.css içindedir.
 # ==============================================================================
 
 testthat::local_edition(3)
@@ -21,12 +21,19 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 # UI yapıcıları yalıtılmış ortama yüklenir.
 .startup_ui_env <- new.env(parent = globalenv())
 source(.startup_ui_path, encoding = "UTF-8", local = .startup_ui_env)
-.startup_ui_env$get_current_version <- function() "1.0"
 
 # ASCII çapaları için bayt-güvenli okuyucu (Windows VM'de geçersiz UTF-8'e dayanıklı).
 .startup_read_bytes <- function(path) {
   raw <- readBin(path, what = "raw", n = file.info(path)$size)
-  iconv(rawToChar(raw), from = "UTF-8", to = "UTF-8", sub = "byte")
+  gsub("\r\n?", "\n", iconv(rawToChar(raw), from = "UTF-8", to = "UTF-8", sub = "byte"))
+}
+
+.startup_js <- function() {
+  .startup_read_bytes(file.path(.startup_repo_root, "www", "js", "startup_mode_screen.js"))
+}
+
+.startup_css <- function() {
+  .startup_read_bytes(file.path(.startup_repo_root, "www", "css", "startup_mode_screen.css"))
 }
 
 # -----------------------------------------------------------------------------
@@ -35,14 +42,11 @@ source(.startup_ui_path, encoding = "UTF-8", local = .startup_ui_env)
 
 test_that("createStartupScreenUI ve saf .startup_* yapıcıları UI dosyasındadır", {
   expect_true(file.exists(.startup_ui_path))
-
-  expect_true(exists("createStartupScreenUI", envir = .startup_ui_env, inherits = FALSE))
-  expect_true(exists(".startup_mode_card", envir = .startup_ui_env, inherits = FALSE))
-  expect_true(exists(".startup_mode_card_defs", envir = .startup_ui_env, inherits = FALSE))
-  expect_true(exists(".startup_mode_feature_defs", envir = .startup_ui_env, inherits = FALSE))
-  expect_true(exists(".startup_mode_feature_icon", envir = .startup_ui_env, inherits = FALSE))
-  expect_true(exists(".startup_mode_modal", envir = .startup_ui_env, inherits = FALSE))
-  expect_true(exists(".startup_character_step", envir = .startup_ui_env, inherits = FALSE))
+  for (ad in c("createStartupScreenUI", "mb_deneyim_modu_ayarlari", ".startup_mod_secenekleri",
+               ".startup_mod_ozellikleri", ".startup_mod_secenegi", ".startup_persona_satiri",
+               ".startup_onizleme")) {
+    expect_true(exists(ad, envir = .startup_ui_env, inherits = FALSE), info = ad)
+  }
 })
 
 test_that("sunucu dosyası UI yapıcısını içermez, gözlemcileri içerir", {
@@ -53,9 +57,10 @@ test_that("sunucu dosyası UI yapıcısını içermez, gözlemcileri içerir", {
   expect_true(exists("startupScreenObserversInit", envir = srv_env, inherits = FALSE))
   expect_true(exists("apply_experience_mode", envir = srv_env, inherits = FALSE))
 
-  # Kaynak metninde de UI yapıcısı sunucu dosyasına geri taşınmamalı.
   srv_text <- .startup_read_bytes(.startup_srv_path)
   expect_false(grepl("createStartupScreenUI <- function", srv_text, fixed = TRUE, useBytes = TRUE))
+  # Mod ayarlarının tek kaynağı UI dosyasındaki tablodur (paralel harita yok).
+  expect_true(grepl("mb_deneyim_modu_ayarlari()[[mode]]", srv_text, fixed = TRUE, useBytes = TRUE))
 })
 
 test_that("manifest UI dosyasını sunucu dosyasından önce yükler", {
@@ -69,225 +74,105 @@ test_that("manifest UI dosyasını sunucu dosyasından önce yükler", {
   ))
 })
 
-test_that("üç mod kartı tek veri-odaklı yapıcı üzerinden üretilir (kopyalama yok)", {
+test_that("mod seçenekleri tek veri tablosundan üretilir (kopyalama yok)", {
   ui_text <- .startup_read_bytes(.startup_ui_path)
+  expect_true(grepl("lapply(.startup_mod_secenekleri(), .startup_mod_secenegi)", ui_text, fixed = TRUE))
+  hits <- gregexpr('class = "mb-mod-secenek"', ui_text, fixed = TRUE)[[1]]
+  expect_equal(length(hits), 1L)
 
-  # Kart kabuğu yalnızca .startup_mode_card içinde bir kez tanımlanmalı.
-  card_shell_hits <- length(gregexpr("cinematic-mode-card spotlight-card", ui_text, fixed = TRUE)[[1]])
-  expect_equal(card_shell_hits, 1L)
-
-  # Kartlar listeden üretilmeli (3 kez elle yazılmamalı).
-  expect_true(grepl("lapply(.startup_mode_card_defs(), .startup_mode_card)", ui_text, fixed = TRUE, useBytes = TRUE))
+  secenekler <- .startup_ui_env$.startup_mod_secenekleri()
+  expect_equal(vapply(secenekler, function(s) s$mod, character(1)), c("odak", "denge", "kesif"))
+  expect_equal(vapply(secenekler, function(s) s$ad, character(1)), c("Odak", "Dinamik", "Bütünleşik"))
 })
 
-# -----------------------------------------------------------------------------
-# Veri tabloları (saf)
-# -----------------------------------------------------------------------------
-
-test_that(".startup_mode_feature_defs beş özelliği doğru sırada tanımlar", {
-  defs <- .startup_ui_env$.startup_mode_feature_defs()
-  expect_equal(length(defs), 5L)
-  expect_equal(
-    vapply(defs, function(f) f$key, character(1)),
-    c("tts", "followup", "music", "sound", "character")
-  )
-  # Türkçe etiketler kullanıcıya görünür ipuçlarını besler.
-  expect_equal(defs[[1]]$label, "Sesli Yanıt")
-  expect_equal(defs[[5]]$label, "Asistan Karakteri")
-})
-
-test_that(".startup_mode_card_defs üç modu doğru sırada ve durumlarla tanımlar", {
-  defs <- .startup_ui_env$.startup_mode_card_defs()
-  expect_equal(vapply(defs, function(d) d$mode, character(1)), c("odak", "denge", "kesif"))
-  expect_equal(vapply(defs, function(d) d$title, character(1)), c("Odak", "Dinamik", "Bütünleşik"))
-
-  odak <- defs[[1]]$states
-  denge <- defs[[2]]$states
-  kesif <- defs[[3]]$states
-
-  expect_true(all(!odak))                       # Odak: tüm özellikler kapalı
-  expect_true(all(kesif))                        # Bütünleşik: tüm özellikler açık
-  expect_false(denge[["tts"]])
-  expect_true(denge[["followup"]])
-  expect_true(denge[["music"]])
-  expect_true(denge[["sound"]])
-  expect_false(denge[["character"]])
-})
-
-# -----------------------------------------------------------------------------
-# .startup_mode_feature_icon (dedup çekirdeği)
-# -----------------------------------------------------------------------------
-
-test_that(".startup_mode_feature_icon açık/kapalı durum sınıfı, ikon ve ipucunu doğru üretir", {
+test_that("mod seçeneği radyo semantiği ve ekran okuyucu özeti taşır", {
   skip_if_not_installed("shiny")
-  feat <- list(key = "tts", label = "Sesli Yanıt", icon_off = "fa-volume-mute", icon_on = "fa-volume-up")
-
-  off_html <- as.character(.startup_ui_env$.startup_mode_feature_icon(feat, FALSE))
-  on_html <- as.character(.startup_ui_env$.startup_mode_feature_icon(feat, TRUE))
-
-  expect_true(grepl('class="cinematic-feature-icon off"', off_html, fixed = TRUE))
-  expect_true(grepl('data-feature="tts"', off_html, fixed = TRUE))
-  expect_true(grepl('data-tooltip="Sesli Yanıt: Kapalı"', off_html, fixed = TRUE))
-  expect_true(grepl('class="fas fa-volume-mute"', off_html, fixed = TRUE))
-
-  expect_true(grepl('class="cinematic-feature-icon on"', on_html, fixed = TRUE))
-  expect_true(grepl('data-tooltip="Sesli Yanıt: Aktif"', on_html, fixed = TRUE))
-  expect_true(grepl('class="fas fa-volume-up"', on_html, fixed = TRUE))
-
-  # Özellik adı ve durumu ipucuna gizlenmeden satırda okunur.
-  expect_true(grepl('<span class="cinematic-feature-label">Sesli Yanıt</span>', on_html, fixed = TRUE))
-  expect_true(grepl('<span class="cinematic-feature-state">Aktif</span>', on_html, fixed = TRUE))
-  expect_true(grepl('<span class="cinematic-feature-state">Kapalı</span>', off_html, fixed = TRUE))
+  html <- as.character(.startup_ui_env$.startup_mod_secenegi(.startup_ui_env$.startup_mod_secenekleri()[[2]]))
+  expect_true(grepl('role="radio"', html, fixed = TRUE))
+  expect_true(grepl('aria-checked="false"', html, fixed = TRUE))
+  expect_true(grepl('type="button"', html, fixed = TRUE))
+  expect_true(grepl('id="mb-mod-ozet-denge" class="sr-only"', html, fixed = TRUE))
 })
 
-# -----------------------------------------------------------------------------
-# .startup_mode_card (tüm modlar için özellik durumları)
-# -----------------------------------------------------------------------------
-
-# Belirli bir modun kartını HTML'e çevirir.
-.startup_card_html <- function(mode) {
-  defs <- .startup_ui_env$.startup_mode_card_defs()
-  def <- Filter(function(d) d$mode == mode, defs)[[1]]
-  as.character(.startup_ui_env$.startup_mode_card(def))
-}
-
-test_that("Odak kartı tüm özellikleri kapalı ikon/sınıf/ipucu ile üretir", {
+test_that("önizleme dekoratiftir ve ekran okuyucudan gizlenir", {
   skip_if_not_installed("shiny")
-  html <- .startup_card_html("odak")
-
-  expect_true(grepl('data-mode="odak"', html, fixed = TRUE))
-  expect_true(grepl("Maksimum hız, mutlak sadelik.", html, fixed = TRUE))
-  expect_true(grepl('class="fas fa-bolt cinematic-card-icon"', html, fixed = TRUE))
-  # Tüm özellikler kapalı: kapalı ikonlar ve ": Kapalı" ipuçları.
-  expect_true(grepl('class="fas fa-volume-mute"', html, fixed = TRUE))   # tts off
-  expect_true(grepl('class="fas fa-bell-slash"', html, fixed = TRUE))    # sound off
-  expect_true(grepl('class="fas fa-user-slash"', html, fixed = TRUE))    # character off
-  expect_true(grepl('data-tooltip="Sesli Yanıt: Kapalı"', html, fixed = TRUE))
-  expect_false(grepl('cinematic-feature-icon on"', html, fixed = TRUE))  # hiç açık yok
-})
-
-test_that("Bütünleşik kartı tüm özellikleri açık ikon/ipucu ile üretir", {
-  skip_if_not_installed("shiny")
-  html <- .startup_card_html("kesif")
-
-  expect_true(grepl('data-mode="kesif"', html, fixed = TRUE))
-  expect_true(grepl("Tüm sistemlerin kilidini açın.", html, fixed = TRUE))
-  expect_true(grepl('class="fas fa-microchip cinematic-card-icon"', html, fixed = TRUE))
-  expect_true(grepl('class="fas fa-volume-up"', html, fixed = TRUE))         # tts on
-  expect_true(grepl('class="fas fa-bell"', html, fixed = TRUE))              # sound on (bell-slash değil)
-  expect_true(grepl('class="fas fa-user-astronaut"', html, fixed = TRUE))    # character on
-  expect_true(grepl('data-tooltip="Asistan Karakteri: Aktif"', html, fixed = TRUE))
-  expect_false(grepl('cinematic-feature-icon off"', html, fixed = TRUE))     # hiç kapalı yok
-})
-
-test_that("Dinamik kartı karışık durumları (takip/müzik/ses açık, tts/karakter kapalı) üretir", {
-  skip_if_not_installed("shiny")
-  html <- .startup_card_html("denge")
-
-  expect_true(grepl('data-mode="denge"', html, fixed = TRUE))
-  expect_true(grepl('class="fas fa-wand-magic-sparkles cinematic-card-icon"', html, fixed = TRUE))
-  # tts ve karakter kapalı
-  expect_true(grepl('data-tooltip="Sesli Yanıt: Kapalı"', html, fixed = TRUE))
-  expect_true(grepl('class="fas fa-user-slash"', html, fixed = TRUE))
-  expect_true(grepl('data-tooltip="Asistan Karakteri: Kapalı"', html, fixed = TRUE))
-  # takip/müzik/ses açık
-  expect_true(grepl('data-tooltip="Takip Soruları: Aktif"', html, fixed = TRUE))
-  expect_true(grepl('data-tooltip="Arka Plan Müziği: Aktif"', html, fixed = TRUE))
-  expect_true(grepl('class="fas fa-bell"', html, fixed = TRUE))  # ses açık
-})
-
-test_that("mod kartları klavyeyle seçilebilir ve hareket azaltma tercihine uyulur", {
-  skip_if_not_installed("shiny")
-  html <- .startup_card_html("odak")
-  expect_true(grepl('role="button"', html, fixed = TRUE))
-  expect_true(grepl('tabindex="0"', html, fixed = TRUE))
-  # Erişilebilir ad görünen eylem metnini içerir (sesli komutla seçilebilir).
-  etiket <- regmatches(html, regexpr('aria-label="[^"]*"', html))
-  expect_true(grepl("Odak", etiket, fixed = TRUE))
-  expect_true(grepl("Bu modu seç", etiket, fixed = TRUE))
-  # Açıklama ve özellik durumları ekran okuyucuya aria-describedby ile bağlanır.
-  expect_true(grepl('aria-describedby="mode-card-odak-short mode-card-odak-desc mode-card-odak-features"',
-                    html, fixed = TRUE))
-  for (kimlik in c("mode-card-odak-short", "mode-card-odak-desc", "mode-card-odak-features")) {
-    expect_true(grepl(sprintf('id="%s"', kimlik), html, fixed = TRUE), info = kimlik)
+  html <- as.character(.startup_ui_env$.startup_onizleme())
+  expect_true(grepl('class="mb-mod-pencere" aria-hidden="true"', html, fixed = TRUE))
+  expect_true(grepl('class="mb-mod-ozellikler" aria-hidden="true"', html, fixed = TRUE))
+  for (oz in c("takip", "muzik", "ses", "uzman")) {
+    expect_true(grepl(sprintf('data-ozellik="%s"', oz), html, fixed = TRUE), info = oz)
   }
-
-  js <- .startup_read_bytes(file.path(.startup_repo_root, "www", "js", "explore_cinematic.js"))
-  expect_true(grepl("on('keydown', '.cinematic-mode-card'", js, fixed = TRUE))
-  expect_true(grepl("e.key === 'Enter' || e.key === ' '", js, fixed = TRUE))
-  # Kapanmış kaplamadaki odaklı kart mod seçemez; kapanışta odak kaplamadan çıkar.
-  secim <- regmatches(js, regexpr("function selectMode\\(card\\) \\{[\\s\\S]*?classList\\.contains\\('active'\\)", js, perl = TRUE))
-  expect_length(secim, 1L)
-  expect_true(grepl("overlay.contains(document.activeElement)", js, fixed = TRUE))
-  # Aksanı olmayan persona önceki rengi devralmaz.
-  adim <- .startup_read_bytes(file.path(.startup_repo_root, "www", "js", "explore_character_step.js"))
-  expect_true(grepl("removeProperty('--char-accent')", adim, fixed = TRUE))
-
-  hareket_blogu <- function(css) {
-    regmatches(css, gregexpr("@media \\(prefers-reduced-motion: reduce\\) \\{[\\s\\S]*?\\n\\}", css, perl = TRUE))[[1]]
-  }
-  sinema <- gsub("\r\n?", "\n", .startup_read_bytes(file.path(.startup_repo_root, "www", "css", "explore_cinematic.css")))
-  expect_true(any(grepl(".cinematic-modal-overlay", hareket_blogu(sinema), fixed = TRUE)))
-  expect_true(any(grepl(".cinematic-modal-header", hareket_blogu(sinema), fixed = TRUE)))
-  # Giriş animasyonu bitince son kare .selected/.other-selected'ı ezmez.
-  expect_true(grepl("cinematicCardEnter 0.5s ease-out backwards", sinema, fixed = TRUE))
-  karakter <- gsub("\r\n?", "\n", .startup_read_bytes(file.path(.startup_repo_root, "www", "css", "explore_character_step.css")))
-  karakter_hareket <- hareket_blogu(karakter)
-  expect_true(any(grepl(".cinematic-character-step {\n    animation: none;", karakter_hareket, fixed = TRUE)))
-  expect_true(any(grepl(".cinematic-step-dot", karakter_hareket, fixed = TRUE)))
-  # Işık halkası, adım göstergesi ve portre geçişleri de kapatılır.
-  expect_true(any(grepl(".cinematic-mode-card.spotlight-card::before", hareket_blogu(sinema), fixed = TRUE)))
-  expect_true(any(grepl(".cinematic-step-indicator,", karakter_hareket, fixed = TRUE)))
-  expect_true(any(grepl("#cinematic-char-preview-img", karakter_hareket, fixed = TRUE)))
-  expect_true(grepl("prefers-reduced-motion: reduce)').matches", adim, fixed = TRUE))
-  # Genel kapatma karakter adımını temizler; iptal onay kilidini bırakır;
-  # kapanış sıfırlaması yeniden açılışta iptal edilir; metrikler textContent ile yazılır.
-  expect_true(grepl("window.CinematicCharacterStep.reset();", js, fixed = TRUE))
-  expect_true(grepl("clearTimeout(_closeResetTimer);", js, fixed = TRUE))
-  iptal <- regmatches(gsub("\r", "", adim), regexpr("function cancelPendingSelection\\(\\) \\{[\\s\\S]*?\\n  \\}", gsub("\r", "", adim), perl = TRUE))
-  expect_true(grepl("_confirmInProgress = false;", iptal, fixed = TRUE))
-  expect_true(grepl("if (nesil !== _selectionGeneration) return;", adim, fixed = TRUE))
-  expect_false(grepl("metricEl.innerHTML", adim, fixed = TRUE))
-  # Dar ekranda portre sütunu aşmaz (genişlik sınırlı, oran genişlikten).
-  expect_true(grepl("width: min(100%, calc(min(440px, 50vh) * 5 / 7));", karakter, fixed = TRUE))
-  # Başlık sarınca persona seçici daralabilir (sağdaki düğmeler kırpılmaz).
-  expect_true(grepl("min-width: 0;", karakter, fixed = TRUE))
-  expect_true(grepl("flex-shrink: 1;", karakter, fixed = TRUE))
 })
 
-test_that("Keşfet modalı kapanışta bekleyen seçimi iptal eder, odak ve gönderim güvenlidir", {
-  js <- gsub("\r", "", .startup_read_bytes(file.path(.startup_repo_root, "www", "js", "explore_cinematic.js")))
-  adim <- gsub("\r", "", .startup_read_bytes(file.path(.startup_repo_root, "www", "js", "explore_character_step.js")))
-  # Gecikmeli kesif geçişi ve odak/denge uygulaması modal nesliyle korunur.
-  expect_true(grepl("if (!modalStillOpen(kesifNesli)) return;", js, fixed = TRUE))
-  expect_true(grepl("if (!modalStillOpen(secimNesli)) return;", js, fixed = TRUE))
-  # Gönderim bayrağı yalnız başarılı setInputValue sonrası kalkar.
-  expect_false(grepl("modeSelectionSent = true;\n\n\t\t  if (typeof Shiny", js, fixed = TRUE))
-  expect_true(grepl("}, { priority: 'event' });\n\t\t\tmodeSelectionSent = true;", js, fixed = TRUE))
-  expect_true(grepl("}, { priority: 'event' });\n\t\t\t  selectionSent = true;", adim, fixed = TRUE))
-  # Odak modal içine taşınır ve Tab içeride tutulur.
-  expect_true(grepl("focusIntoModal(overlay);", js, fixed = TRUE))
-  expect_true(grepl("trapModalFocus(e);", js, fixed = TRUE))
-  # Kalıcı ayar yalnız seçim iptal edilemez olduğunda (nesil denetiminden sonra) yazılır.
-  onay <- regmatches(adim, regexpr("function confirmCharacterSelection\\(\\) \\{[\\s\\S]*?function onVideoComplete", adim, perl = TRUE))
-  expect_length(onay, 1L)
-  expect_false(grepl("localStorage.setItem", onay, fixed = TRUE))
-  tamam <- regmatches(adim, regexpr("function onVideoComplete\\(\\) \\{[\\s\\S]*?localStorage.setItem", adim, perl = TRUE))
-  expect_true(grepl("if (nesil !== _selectionGeneration) return;", tamam, fixed = TRUE))
-  # İptal sunucu ön hazırlığını geçersiz kılar; ön yükleme/portre zamanlayıcıları temizlenir.
-  expect_true(grepl("cancel: true", adim, fixed = TRUE))
-  expect_true(grepl("_preloadTimers.forEach(clearTimeout);", adim, fixed = TRUE))
-  expect_true(grepl("if (_selectedCharId !== charId) return;", adim, fixed = TRUE))
-  # Onay sürerken persona değişmez; hareket azaltmada metrikler kademesiz yazılır.
-  expect_true(grepl("if (_confirmInProgress) return;", adim, fixed = TRUE))
-  expect_true(grepl("if (azHareket) {\n          fill.style.width = yuzde + '%';", adim, fixed = TRUE))
+# -----------------------------------------------------------------------------
+# İstemci akışı (www/js/startup_mode_screen.js)
+# -----------------------------------------------------------------------------
+
+test_that("ekran yalnız ilk Zengin Deneyim açılışında gösterilir", {
+  js <- .startup_js()
+  expect_true(grepl("window.MergenModEkrani = { gerekliMi: gerekliMi, goster: goster, kaldir: kaldir, kayitGuncel: kayitGuncel, kayitSonucu: kayitSonucu };", js, fixed = TRUE))
+  expect_true(grepl("ayar.experience_mode_chosen !== true", js, fixed = TRUE))
+  expect_false(grepl("localStorage.setItem", js, fixed = TRUE))
+
+  kopru <- .startup_read_bytes(file.path(.startup_repo_root, "R", "module_startup_lane.R"))
+  expect_true(grepl("lane !== 'fast_lane' && !!ekran && ekran.gerekliMi()", kopru, fixed = TRUE))
+  expect_true(grepl("Shiny.setInputValue('startup_mode_screen'", kopru, fixed = TRUE))
 })
 
-test_that("mod seçim modalı diyalog semantiği taşır", {
-  html <- as.character(.startup_ui_env$.startup_mode_modal())
+test_that("Başla seçimi sunucuya olay önceliğiyle bildirilir", {
+  js <- .startup_js()
+  expect_true(grepl("shinyGonder('selected_experience_mode'", js, fixed = TRUE))
+  expect_true(grepl("shinyGonder('explore_preheat_initial_greeting'", js, fixed = TRUE))
+  expect_true(grepl("window.Shiny.setInputValue(ad, deger, { priority: 'event' });", js, fixed = TRUE))
+  # Shiny olayları jQuery üzerinden dinlenir (yerel dinleyici olay almaz).
+  # Bağlantı dinleyicisi ilk seçim ve tamamlanan ekranın eşitlenmesi için ortaktır.
+  expect_true(grepl(".on('shiny:connected', function ()", js, fixed = TRUE))
+  expect_true(grepl("else if (durum.baglantiBekliyor) secimiGonder();", js, fixed = TRUE))
+  expect_false(grepl("document.addEventListener('shiny:", js, fixed = TRUE))
+  # Çift tıklama ikinci kez göndermez.
+  expect_true(grepl("if (!el || durum.bitti || durum.bekliyor || !durum.mod) return;", js, fixed = TRUE))
+})
+
+test_that("klavye: ok tuşları radyo seçimini taşır, Tab ekranda kalır", {
+  js <- .startup_js()
+  expect_true(grepl("ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1", js, fixed = TRUE))
+  expect_true(grepl("d.tabIndex = secili ? 0 : -1;", js, fixed = TRUE))
+  expect_true(grepl("if (olay.key === 'Tab') {", js, fixed = TRUE))
+  # Persona satırı yalnız Bütünleşik modda erişilebilir.
+  expect_true(grepl("kap.setAttribute('inert', '');", js, fixed = TRUE))
+})
+
+test_that("ekran kabuk katmanlarının üstünde, zorunlu pencerelerin altında durur", {
+  js <- .startup_js()
+  css <- .startup_css()
+  # Gövdeye taşınır: içerik sarmalayıcısının yığın bağlamına takılmaz.
+  expect_true(grepl("if (el.parentNode !== document.body) document.body.appendChild(el);", js, fixed = TRUE))
+  # Üst çubuk (1000) üstünde, Bootstrap modal arka planı (1040) altında.
+  expect_true(grepl("z-index: 1035;", css, fixed = TRUE))
+  # Giriş hareketi açılış katmanı kalkınca başlar.
+  expect_true(grepl("var KAPI_SINIFI = 'mergen-boot-shell-gate';", js, fixed = TRUE))
+})
+
+test_that("hareket azaltma tercihine uyulur; dalga yalnız transform kullanır", {
+  css <- .startup_css()
+  expect_true(grepl("@media (prefers-reduced-motion: no-preference) {", css, fixed = TRUE))
+  azalt <- regmatches(css, regexpr("@media \\(prefers-reduced-motion: reduce\\) \\{[\\s\\S]*?\\n\\}", css, perl = TRUE))
+  expect_length(azalt, 1L)
+  expect_true(grepl("transition: none !important;", azalt, fixed = TRUE))
+
+  dalga <- regmatches(css, regexpr("@keyframes mbModDalga \\{[\\s\\S]*?\\n\\}", css, perl = TRUE))
+  expect_length(dalga, 1L)
+  expect_true(grepl("transform: scaleY", dalga, fixed = TRUE))
+  expect_false(grepl("height:", dalga, fixed = TRUE))
+  # Dalga yalnız Bütünleşik seçiliyken oynar.
+  expect_true(grepl('.mb-mod-ekrani[data-secili-mod="kesif"] .mb-mod-onizleme-dalga i {', css, fixed = TRUE))
+})
+
+test_that("ekran diyalog semantiği taşır ve varsayılan gizlidir", {
+  skip_if_not_installed("shiny")
+  html <- as.character(.startup_ui_env$createStartupScreenUI())
   expect_true(grepl('role="dialog"', html, fixed = TRUE))
   expect_true(grepl('aria-modal="true"', html, fixed = TRUE))
-  expect_true(grepl('aria-labelledby="mode-modal-title"', html, fixed = TRUE))
-  expect_true(grepl('id="mode-modal-title"', html, fixed = TRUE))
-  expect_true(grepl('aria-label="Kapat"', html, fixed = TRUE))
+  expect_true(grepl('id="mb-mod-baslik"', html, fixed = TRUE))
+  expect_true(grepl('hidden="hidden"', html, fixed = TRUE))
 })

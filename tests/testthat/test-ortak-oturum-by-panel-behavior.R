@@ -193,30 +193,34 @@ test_that("etkin çalışma dizini: geçerli özel dizin öncelikli, yoksa payla
   expect_false(isTRUE(bilgi_yok$ozel))
 })
 
-test_that("panel iskeleti varsayılan KAPALI gelir ve kart yuvalarını taşır", {
+test_that("çalışma alanı çekmece bölümü olarak gelir ve çıktı yuvalarını taşır", {
   ns <- shiny::NS("ortak_calismalar_module-oda")
   senaryolar <- list(list(id = "kod_inceleme", ikon = "magnifying-glass",
                           baslik = "Kod İnceleme", aciklama = "Kodu incele", sablon = "x"))
 
   html <- .oo_by_test_html(oo_by_panel_iskeleti_html(ns, senaryolar = senaryolar))
 
-  expect_true(grepl("oo-by-panel oo-by-panel-kapali", html, fixed = TRUE))
+  # Odak oda: bölüm çekmecededir; ayrı aç/kapa düğmesi ve kart ızgarası yoktur.
+  expect_true(grepl("oo-cekmece-bolum oo-by-panel", html, fixed = TRUE))
   expect_true(grepl("data-oo-by-panel", html, fixed = TRUE))
-  expect_true(grepl("data-oo-toggle-by", html, fixed = TRUE))
+  expect_false(grepl("data-oo-toggle-by", html, fixed = TRUE))
+  expect_false(grepl("oo-by-panel-kapali", html, fixed = TRUE))
+  expect_false(grepl("oo-by-kart-grid", html, fixed = TRUE))
 
-  # Kart/çıktı yuvaları: proje dizini, model, dizin içeriği, dosya eylemleri,
-  # eklentiler, çalıştırma geçmişi ve CLI durum rozeti.
-  for (yuva in c("by_proje_dizini_karti", "by_model_karti", "by_dizin_icerigi",
+  # Çıktı yuvaları: proje dizini, dizin içeriği, dosya eylemleri, eklentiler,
+  # çalıştırma geçmişi ve CLI durum rozeti.
+  for (yuva in c("by_proje_dizini_karti", "by_dizin_icerigi",
                  "by_dizin_yolu_alani", "by_dosya_eylem_karti", "by_eklentiler",
                  "by_calistirma_gecmisi", "by_durum_rozeti")) {
     expect_true(
       grepl(paste0("ortak_calismalar_module-oda-", yuva), html, fixed = TRUE),
-      info = sprintf("Panel iskeletinde %s yuvası bulunamadı.", yuva)
+      info = sprintf("Çalışma alanı bölümünde %s yuvası bulunamadı.", yuva)
     )
   }
 
+  # Model katmanı yalnızca yazma alanındadır; çekmecede yinelenmez.
+  expect_false(grepl("by_model_karti", html, fixed = TRUE))
   expect_true(grepl("ortak_calismalar_module-oda-by_senaryo_kod_inceleme", html, fixed = TRUE))
-  expect_true(grepl("oo-by-kart-grid", html, fixed = TRUE))
 })
 
 test_that("Proje Dizini kartı: yazma yetkisine göre düzenlenebilir girdi ve XSS escape", {
@@ -297,7 +301,6 @@ test_that("dinamik Bilge Yolaç kartları gizliyken askıya alınmaz", {
 
   dinamik_kartlar <- c(
     "by_proje_dizini_karti",
-    "by_model_karti",
     "by_dosya_eylem_karti"
   )
 
@@ -328,7 +331,7 @@ test_that("dinamik Bilge Yolaç kartları gizliyken askıya alınmaz", {
   }
 })
 
-test_that("iskelet yoklamadan bağımsızdır; aç/kapa tercihi JS köprüsünde korunur", {
+test_that("iskelet yoklamadan bağımsızdır; çekmece açıklığı yeniden çizimde korunur", {
   repo_root <- resolve_repo_root_for_tests()
   modul <- .oo_by_test_oku(file.path(
     repo_root,
@@ -340,9 +343,11 @@ test_that("iskelet yoklamadan bağımsızdır; aç/kapa tercihi JS köprüsünde
   expect_true(grepl("oo_by_panel_iskeleti_html(ns", modul, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl("by_odasi_sinyali", modul, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl("by_erisim_sinyali", modul, fixed = TRUE, useBytes = TRUE))
+  # Eski yinelenen model kartı tamamen kaldırıldı.
+  expect_false(grepl("by_model_karti", modul, fixed = TRUE, useBytes = TRUE))
 
-  # İskelet bloğu yoklama tetikleyicilerine bağlanmaz (panel her yoklamada
-  # yeniden çizilip aç/kapa tercihi sıfırlanmasın).
+  # İskelet bloğu yoklama tetikleyicilerine bağlanmaz (her yoklamada yeniden
+  # çizilip çekmece içeriği sıfırlanmasın).
   baslangic <- regexpr("output$by_alani <- renderUI({", modul, fixed = TRUE)
   bitis <- regexpr("output$by_durum_rozeti", modul, fixed = TRUE)
   expect_true(baslangic > 0 && bitis > baslangic)
@@ -351,21 +356,20 @@ test_that("iskelet yoklamadan bağımsızdır; aç/kapa tercihi JS köprüsünde
   expect_false(grepl("yenile_sayaci", iskelet_blogu, fixed = TRUE))
   expect_false(grepl("dizin_yenile(", iskelet_blogu, fixed = TRUE))
 
-  # Varsayılan KAPALI sınıfı iskelet üreticisindedir.
-  yardimci <- .oo_by_test_oku(file.path(repo_root, "R", "helpers_ortak_oturum_by_calisma_alani.R"))
-  expect_true(grepl("oo-by-panel oo-by-panel-kapali", yardimci, fixed = TRUE, useBytes = TRUE))
-
-  # JS köprüsü: tercih sessionStorage'da saklanır ve render sonrası geri uygulanır.
+  # Çekmece açıklığı çıktı dışındaki yerleşim kabuğunda (.oo-oda-yerlesim)
+  # tutulur; eski panel aç/kapa köprüsü ve tercih anahtarı kalmamıştır.
   js <- .oo_by_test_oku(file.path(repo_root, "www", "js", "ortak_oturumlar.js"))
-  expect_true(grepl("oo_by_panel_acik", js, fixed = TRUE, useBytes = TRUE))
-  expect_true(grepl("ooByPanelTercihiniUygula", js, fixed = TRUE, useBytes = TRUE))
-  expect_true(grepl("by_alani", js, fixed = TRUE, useBytes = TRUE))
+  expect_true(grepl("oo-cekmece-acik", js, fixed = TRUE, useBytes = TRUE))
+  expect_true(grepl("closest('.oo-oda-yerlesim')", js, fixed = TRUE, useBytes = TRUE))
+  expect_false(grepl("oo_by_panel_acik", js, fixed = TRUE, useBytes = TRUE))
+  expect_false(grepl("ooByPanelTercihiniUygula", js, fixed = TRUE, useBytes = TRUE))
 
-  # CSS: gövde kendi içinde kayar (panel sohbeti ele geçirmez) ve kapalıyken gizlenir.
+  # CSS: bölüm listeleri kendi içinde kayar; kapalı panel/ızgara kuralı yoktur.
   css <- .oo_by_test_oku(file.path(repo_root, "www", "css", "ortak_oturumlar_bilge_yolac.css"))
-  expect_true(grepl(".oo-by-panel.oo-by-panel-kapali .oo-by-govde", css, fixed = TRUE, useBytes = TRUE))
+  expect_true(grepl(".oo-by-dizin-listesi", css, fixed = TRUE, useBytes = TRUE))
   expect_true(grepl("max-height", css, fixed = TRUE, useBytes = TRUE))
-  expect_true(grepl(".oo-by-kart-grid", css, fixed = TRUE, useBytes = TRUE))
+  expect_false(grepl("oo-by-panel-kapali", css, fixed = TRUE, useBytes = TRUE))
+  expect_false(grepl(".oo-by-kart-grid", css, fixed = TRUE, useBytes = TRUE))
 })
 
 test_that("oo-oda-acik-kok sınıfı sekmeye duyarlı merkez güncelleyiciyle yönetilir", {

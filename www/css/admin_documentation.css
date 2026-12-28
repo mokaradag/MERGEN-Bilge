@@ -40,8 +40,8 @@
   gap: 14px;
   padding: 20px 0 14px;
   margin: 0 0 16px;
-  background: var(--background-dark, #0f0f0f);
-  border-bottom: 1px solid var(--color-border, #333);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
 }
 
 /* Belge seçici kartlar (yatay, sarmalı) */
@@ -56,23 +56,23 @@
   max-width: 320px;
   text-align: left;
   cursor: pointer;
-  border: 1px solid var(--border-color, #333);
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
   padding: 12px 14px;
-  background: var(--background-light, #2a2a2a);
-  color: var(--text-primary, #fff);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+  background: var(--color-surface);
+  color: var(--color-text);
+  transition: border-color 0.15s ease;
 }
 
 .mb-doc-card:hover {
-  border-color: var(--mb-brand-support-teal, #077780);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-  transform: translateY(-1px);
+  border-color: var(--color-border-strong);
 }
 
-.mb-doc-card-active {
-  border-color: var(--mb-brand-support-teal, #077780);
-  box-shadow: 0 0 0 2px rgba(7, 119, 128, 0.35);
+/* Seçili belge: parıltı yerine tek renkli seçim çizgisi */
+.mb-doc-card-active,
+.mb-doc-card-active:hover {
+  border-color: var(--color-selection-line);
+  box-shadow: inset 0 0 0 1px var(--color-selection-line);
 }
 
 .mb-doc-card-title {
@@ -83,7 +83,7 @@
 
 .mb-doc-card-desc {
   font-size: 12px;
-  opacity: 0.78;
+  color: var(--color-text-soft);
   line-height: 1.35;
 }
 
@@ -111,20 +111,20 @@
 }
 
 .mb-doc-toc-toggle i {
-  color: var(--mb-brand-support-teal, #14b8c4) !important;
+  color: var(--color-muted) !important;
 }
 
 .mb-doc-toc-toggle:hover {
-  background: var(--color-surface-3, #242424) !important;
-  border-color: var(--mb-brand-support-teal, #077780) !important;
-  color: var(--color-text, #fff) !important;
+  background: var(--color-surface-3) !important;
+  border-color: var(--color-border-strong) !important;
+  color: var(--color-text) !important;
 }
 
-/* Açık durum: İçindekiler görünürken (sarmalayıcı katlanmamışken) vurgulu */
+/* Açık durum: İçindekiler görünürken (sarmalayıcı katlanmamışken) yükseltilmiş yüzey */
 .mb-doc-wrapper:not(.mb-doc-toc-collapsed) .mb-doc-toc-toggle {
-  background: rgba(7, 119, 128, 0.16) !important;
-  border-color: var(--mb-brand-support-teal, #077780) !important;
-  color: var(--color-text, #fff) !important;
+  background: var(--color-surface) !important;
+  border-color: var(--color-border-strong) !important;
+  color: var(--color-text) !important;
 }
 
 .mb-doc-toc-toggle:focus-visible {
@@ -142,6 +142,7 @@
 
 .mb-doc-source code {
   background: rgba(127, 127, 127, 0.18);
+  color: var(--color-text);
   padding: 2px 7px;
   border-radius: 6px;
   font-size: 12px;
@@ -173,11 +174,11 @@
    * (admin_documentation.js --mb-doc-head-offset yazar). JS gelene kadar makul
    * bir geri-dönüş değeri kullanılır; sabit "sihirli sayı" değildir. */
   top: calc(var(--mb-doc-head-offset, 140px) + 12px);
-  max-height: calc(100vh - 220px);
+  max-height: calc(var(--mb-viewport-h) - 170px);
   overflow-y: auto;
-  border: 1px solid var(--border-color, #333);
-  border-radius: 12px;
-  background: var(--background-light, #2a2a2a);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
   padding: 12px 14px;
 }
 
@@ -188,7 +189,7 @@
   font-weight: 600;
   font-size: 13px;
   margin-bottom: 8px;
-  color: var(--mb-brand-support-teal, #14b8c4);
+  color: var(--color-text);
 }
 
 .mb-doc-toc-list {
@@ -207,15 +208,14 @@
   border-radius: 6px;
   font-size: 12.5px;
   line-height: 1.35;
-  color: var(--text-primary, #e6e6e6);
+  color: var(--color-text-soft);
   text-decoration: none;
-  opacity: 0.85;
-  transition: background 0.15s ease, opacity 0.15s ease;
+  transition: background 0.15s ease;
 }
 
 .mb-doc-toc-link:hover {
-  background: rgba(7, 119, 128, 0.16);
-  opacity: 1;
+  background: var(--color-surface-2);
+  color: var(--color-text);
   text-decoration: none;
 }
 
@@ -262,13 +262,13 @@
 
 .mb-doc-body h1 {
   font-size: 1.7em;
-  border-bottom: 2px solid var(--border-color, #3a3a3a);
+  border-bottom: 2px solid var(--border-color, rgb(58 58 58));
   padding-bottom: 0.3em;
 }
 
 .mb-doc-body h2 {
   font-size: 1.4em;
-  border-bottom: 1px solid var(--border-color, #3a3a3a);
+  border-bottom: 1px solid var(--border-color, rgb(58 58 58));
   padding-bottom: 0.25em;
 }
 
@@ -297,19 +297,21 @@
 .mb-doc-body blockquote {
   margin: 0.9em 0;
   padding: 0.4em 1em;
-  border-left: 4px solid var(--mb-brand-support-teal, #077780);
-  background: rgba(7, 119, 128, 0.10);
+  border-left: 3px solid var(--color-border-strong);
+  background: var(--color-surface-2);
   border-radius: 0 8px 8px 0;
-  color: var(--text-secondary, #cfcfcf);
+  color: var(--color-text-soft);
 }
 
 .mb-doc-body blockquote p { margin: 0.3em 0; }
 
-/* Satır içi kod */
+/* Satır içi kod: rengi Bootstrap'in pembe varsayılanından değil belirteçten
+   gelir (koyu temada okunur kalır) */
 .mb-doc-body code {
-  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-family: var(--font-code);
   font-size: 0.88em;
   background: rgba(127, 127, 127, 0.20);
+  color: var(--color-text);
   padding: 2px 6px;
   border-radius: 5px;
 }
@@ -319,7 +321,7 @@
   margin: 0.9em 0;
   padding: 14px 16px;
   border-radius: 10px;
-  background: #15171c;
+  background: rgb(21 23 28);
   border: 1px solid var(--border-color, #333);
   overflow-x: auto;
 }
@@ -331,7 +333,7 @@
   border-radius: 0;
   font-size: 0.85em;
   line-height: 1.55;
-  color: #e6edf3;
+  color: rgb(230 237 243);
 }
 
 /* Tablolar */
@@ -345,7 +347,7 @@
 
 .mb-doc-body th,
 .mb-doc-body td {
-  border: 1px solid var(--border-color, #3a3a3a);
+  border: 1px solid var(--border-color, rgb(58 58 58));
   padding: 8px 12px;
   text-align: left;
   font-size: 13.5px;
@@ -362,7 +364,7 @@
 
 .mb-doc-body hr {
   border: none;
-  border-top: 1px solid var(--border-color, #3a3a3a);
+  border-top: 1px solid var(--border-color, rgb(58 58 58));
   margin: 1.4em 0;
 }
 
@@ -398,10 +400,6 @@
 /* --------------------------------------------------------------------------
    Açık tema ezmeleri (yalnızca html[data-theme="light"])
    -------------------------------------------------------------------------- */
-html[data-theme="light"] .mb-doc-card:hover {
-  box-shadow: 0 6px 18px rgba(15, 28, 51, 0.10);
-}
-
 html[data-theme="light"] .mb-doc-body a {
   color: #1d4ed8;
 }
@@ -421,10 +419,6 @@ html[data-theme="light"] .mb-doc-body code {
 
 html[data-theme="light"] .mb-doc-source code {
   background: rgba(15, 28, 51, 0.08);
-}
-
-html[data-theme="light"] .mb-doc-toc-title {
-  color: var(--mb-brand-support-teal, #077780);
 }
 
 /* --------------------------------------------------------------------------

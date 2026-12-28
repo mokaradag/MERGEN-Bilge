@@ -1,7 +1,7 @@
 # ==============================================================================
 # Dosya Yolu: tests/testthat/test-image-generation-ui-refactor-contract.R
 # Açıklama: Görsel oluşturma UI/runtime ayrımı sözleşmesi. UI/HTML render
-#           yapıcıları (imageSettingsUI, imageChatControlsUI,
+#           yapıcıları (imageChatControlsUI,
 #           render_generated_image_html, render_image_from_saved_path)
 #           R/module_image_generation_ui.R içindedir; IO/üretim/çeviri
 #           yardımcıları (generate_image, save_image_locally,
@@ -32,7 +32,8 @@ test_that("UI/HTML render yapıcıları yeni UI dosyasında tanımlıdır", {
   ui_env <- new.env(parent = globalenv())
   source(.imggen_ui_path, encoding = "UTF-8", local = ui_env)
 
-  expect_true(exists("imageSettingsUI", envir = ui_env, inherits = FALSE))
+  # Eski ayar paneli yapıcısı kaldırıldı; görsel ayarları Ayarlar sayfasındadır.
+  expect_false(exists("imageSettingsUI", envir = ui_env, inherits = FALSE))
   expect_true(exists("imageChatControlsUI", envir = ui_env, inherits = FALSE))
   expect_true(exists("render_generated_image_html", envir = ui_env, inherits = FALSE))
   expect_true(exists("render_image_from_saved_path", envir = ui_env, inherits = FALSE))

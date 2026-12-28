@@ -16,34 +16,6 @@ fileManagerUI <- function(id) {
   upload_limit_bytes <- fm_upload_limit_bytes(upload_limit_mb)
 
   tagList(
-    # 32\U00D732 attach checkbox + center it in its cell
-    tags$head(tags$style(HTML("
-      .files-table-card .attach-cell { display:flex; align-items:center; justify-content:center; }
-      .files-table-card input.attach-checkbox { width:32px; height:32px; margin:0; }
-      /* center the header cell of the last column (Model Bağlamı) */
-      .files-table-card table.dataTable thead th:last-child { text-align: center !important; }
-    "))),
-    # JS to translate progress bar text and apply success class
-    tags$script(HTML("
-      $(document).ready(function() {
-        var observer = new MutationObserver(function(mutations) {
-          mutations.forEach(function(mutation) {
-            if (mutation.type === 'childList' || mutation.type === 'characterData') {
-              var $bar = $(mutation.target).closest('.progress-bar');
-              if ($bar.length && $bar.text().indexOf('Upload complete') > -1) {
-                $bar.text('Aktarım için hazır');
-                $bar.addClass('upload-complete-success');
-              }
-            }
-          });
-        });
-        var target = document.getElementById('bulk_upload_div');
-        if (target) {
-          observer.observe(target, { childList: true, subtree: true, characterData: true });
-        }
-      });
-    ")),
-
     # Büyük dosyaları Shiny upload başlamadan önce tarayıcı tarafında reddet.
     tags$script(HTML(sprintf("
       (function() {
@@ -114,73 +86,67 @@ fileManagerUI <- function(id) {
     jsonlite::toJSON(ns("bulk_upload_client_error"), auto_unbox = TRUE)
     ))),
 
-    div(
-      class = "content-container",
+    mb_liste_sayfasi(
+      "Dosya Yönetimi",
       div(
-        class = "files-header",
-        h3("Toplu Dosya Yükleme", class = "page-title"),
+        id = ns("main_drop_zone"),
+        class = "main-drop-zone",
+        span(class = "dosya-serit-ikon", icon("arrow-up-from-bracket")),
         div(
-          class = "files-header-actions",
-          actionButton(
-            ns("refresh_files"),
-            label = tagList(icon("sync-alt"), "Yenile"),
-            class = "btn-modern btn-refresh"
-          ),
-          actionButton(
-            ns("clear_files"),
-            label = tagList(icon("trash-alt"), "Tümünü Temizle"),
-            class = "btn-modern btn-danger"
+          class = "dosya-serit-metin",
+          tags$strong("Dosyaları buraya sürükleyin"),
+          tags$p(
+            class = "upload-hint",
+            title = "TXT, PDF, DOCX, XLSX, XLS, CSV, JSON, R, PY, MD, LOG, XML, HTML, JPG, JPEG, PNG, GIF, WEBP, BMP, SVG",
+            sprintf("Birden fazla dosya seçebilirsiniz. Dosya başına en fazla %d MB; PDF, Word, Excel, CSV, metin, kod ve görsel.",
+                    upload_limit_mb)
           )
-        )
+        ),
+        div(
+          id = "bulk_upload_div",
+          fileInput(
+            ns("bulk_upload"),
+            label = NULL,
+            multiple = TRUE,
+            buttonLabel = "Göz at",
+            placeholder = "Henüz dosya seçilmedi",
+            accept = c(".txt", ".pdf", ".docx", ".xlsx", ".xls", ".csv", ".json", ".R", ".r", ".py", ".md", ".log", ".xml", ".html", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg")
+          )
+        ),
+        div(id = ns("execute_bulk_upload_container"), style = "display: none;")
       ),
       div(
-        class = "scrollable-content",
+        class = "mb-liste-araclar dosya-liste-ust",
         div(
-          class = "file-upload-card",
-          div(
-            id = ns("main_drop_zone"),
-            class = "main-drop-zone",
-            tags$i(class = "fas fa-upload fa-3x"),
-            h4("Dosyaları buraya sürükleyin veya göz atın"),
-            div(
-              id = "bulk_upload_div",
-              fileInput(
-                ns("bulk_upload"),
-                label = NULL,
-                multiple = TRUE,
-                buttonLabel = tagList(icon("folder-open"), "Göz At"),
-                placeholder = "Henüz dosya seçilmedi",
-                accept = c(".txt", ".pdf", ".docx", ".xlsx", ".xls", ".csv", ".json", ".R", ".r", ".py", ".md", ".log", ".xml", ".html", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg")
-              )
-            ),
-            p(class = "upload-hint", "Birden fazla dosya seçebilirsiniz"),
-            p(
-              class = "upload-hint",
-              style = "margin-top: 8px; font-size: 12px;",
-              sprintf("Dosya başına en fazla %d MB yükleyebilirsiniz.", upload_limit_mb)
-            ),
-            p(
-              class = "upload-hint",
-              style = "margin-top: 8px; font-size: 12px;",
-              "Desteklenen dosya türleri: TXT, PDF, DOCX, XLSX, XLS, CSV, JSON, R, PY, MD, LOG, XML, HTML, JPG, JPEG, PNG, GIF, WEBP, BMP, SVG"
-            ),
-            div(
-              id = ns("execute_bulk_upload_container"),
-              style = "display: none; margin-top: 20px;"
+          tags$h3("Yüklenen dosyalar"),
+          tags$p(
+            "Model Bağlamı'na eklemek istediğiniz dosyayı işaretleyin.",
+            tags$span(
+              id = ns("attach_rule_hint"),
+              class = "files-secim-kurali",
+              "Seçim kuralı: MCP açıkken yalnızca 1 dosya eklenebilir; kapalıyken birden fazla seçim yapabilirsiniz."
             )
           )
         ),
         div(
-          class = "files-table-card",
-          h3("Yüklenen Dosyalar", class = "section-title"),
-          div(
-            id = ns("attach_rule_hint"),
-            style = "margin: 6px 0 12px 0; font-size: 12px; color: #a3a3a3;",
-            "Seçim kuralı: MCP açıkken yalnızca 1 dosya eklenebilir; kapalıyken birden fazla seçim yapabilirsiniz."
+          class = "mb-liste-araclar-son",
+          tags$select(
+            id = ns("dosya_sirasi"), class = "form-control mb-liste-sira", `aria-label` = "Dosya sırası",
+            tags$option(value = "yeni", "En yeni önce"),
+            tags$option(value = "eski", "En eski önce"),
+            tags$option(value = "buyuk", "En büyük önce"),
+            tags$option(value = "kucuk", "En küçük önce"),
+            tags$option(value = "az", "Dosya adı A–Z"),
+            tags$option(value = "za", "Dosya adı Z–A"),
+            tags$option(value = "tur_az", "Tür A–Z"),
+            tags$option(value = "tur_za", "Tür Z–A")
           ),
-          DT::DTOutput(ns("files_table"))
+          mb_ikon_dugmesi(ns("refresh_files"), "arrows-rotate", "Yenile"),
+          actionButton(ns("clear_files"), "Tümünü temizle",
+                       class = "mb-sessiz-btn mb-sessiz-btn-tehlike")
         )
-      )
+      ),
+      div(class = "mb-liste-tablo dosya-tablo", DT::DTOutput(ns("files_table")))
     ),
     shinyjs::useShinyjs()
   )
