@@ -43,7 +43,7 @@ pk_select_follow_up_context <- function(chat_history, prior_query_id, library_id
   if (length(tur_sayisi) != 1L || is.na(tur_sayisi) || tur_sayisi < 0L) tur_sayisi <- 0L
 
   if (is.list(chat_history) && length(chat_history) && tur_sayisi > 0L) {
-    gecmis <- Filter(function(m) is.list(m) && length(m$content) &&
+    gecmis <- Filter(function(m) is.list(m) && !identical(m$include_in_context, FALSE) && length(m$content) &&
       !is.na(m$content[1]) && nzchar(trimws(as.character(m$content)[1])), chat_history)
     son <- utils::tail(.pk_select_drop_current_turn(gecmis, user_prompt), tur_sayisi)
 
@@ -54,9 +54,8 @@ pk_select_follow_up_context <- function(chat_history, prior_query_id, library_id
       if (is.na(icerik) || !nzchar(trimws(icerik))) next
 
       rol <- if (identical(.pk_select_turn_role(m), "assistant")) "assistant" else "user"
-      # Son tur bir cevapsa takip sorusunun dayandığı içerik odur; geniş taşınır.
-      son_cevap <- identical(rol, "assistant") && i == length(son)
-      metin <- .pk_select_clip(if (son_cevap) .pk_select_last_answer_text(icerik, cfg$history_chars) else icerik, cfg$history_chars)
+      metin <- .pk_select_last_answer_text(icerik, cfg$history_chars)
+      if (!nzchar(trimws(metin))) next
 
       turlar[[length(turlar) + 1L]] <- list(role = rol, content = .pk_select_inline(metin))
     }

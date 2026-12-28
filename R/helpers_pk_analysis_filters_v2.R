@@ -91,7 +91,7 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
     if (is.character(ozet)) {
       karar$disclosures <- c(karar$disclosures, paste("İstenen özetleme uygulanamadı.", ozet))
       karar$aggregation_error <- ozet
-      if (identical(agg, "group_by")) {
+      if (!identical(agg, "sum")) {
         karar$action <- "refuse"
         karar$refusal_message <- ozet
         sonuc <- sonuc[0, , drop = FALSE]
@@ -103,6 +103,7 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
       sonuc <- ozet
     } else {
       karar$summary <- ozet
+      karar$summary_kind <- agg
       if (identical(agg, "group_by")) karar$focus$group <- names(ozet)[1]
     }
   }
@@ -367,8 +368,11 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     }
     sayisal <- names(filtrelenmis)[vapply(filtrelenmis, is.numeric, logical(1))]
     toplanabilir <- setdiff(.pk_v2_additive_columns(query, sayisal), query$pre_aggregated_columns)
-    istenen <- intersect(filter_instructions$focus$columns, sayisal)
-    if (length(istenen)) toplanabilir <- intersect(istenen, toplanabilir)
+    istenen <- intersect(filter_instructions$focus$columns, setdiff(sayisal, group_col))
+    if (length(istenen)) {
+      if (!istenen[1] %in% toplanabilir) return("İstenen ana ölçü toplanabilir değil.")
+      toplanabilir <- intersect(istenen, toplanabilir)
+    }
 
     if (!length(toplanabilir)) {
       return(paste0(
@@ -395,18 +399,27 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     # çıkar. `integer64` tipinde `Inf`/`NaN` yoktur; geçerlilik ölçütü
     # yalnızca `is.na()`'dır ve `sum()` bit64'ün kendi yöntemine dağıtılarak
     # kesinliği korur.
-    toplamlar <- lapply(toplanabilir, function(nc) {
-      sut <- filtrelenmis[[nc]]
+    topla <- function(sut) {
       if (inherits(sut, "integer64")) {
         gecerli <- sut[!is.na(sut)]
-        if (!length(gecerli)) return(NA_real_)
+        if (!length(gecerli)) return(sut[NA_integer_])
         return(sum(gecerli))
       }
       ham <- suppressWarnings(as.numeric(sut))
       sonlu <- ham[!is.na(ham) & is.finite(ham)]
       if (!length(sonlu)) return(NA_real_)
       sum(sonlu)
-    })
+    }
+    if (!is.null(group_col)) {
+      if (!group_col %in% names(filtrelenmis) || group_col %in% toplanabilir)
+        return("İstenen kırılım bu toplam için geçerli değil.")
+      dt <- data.table::as.data.table(filtrelenmis[c(group_col, toplanabilir)])
+      ozet <- as.data.frame(dt[, lapply(.SD, topla), by = group_col, .SDcols = toplanabilir])
+      if (!any(vapply(ozet[toplanabilir], function(x) any(is.finite(x)), logical(1))))
+        return("Geçerli gözlem olmadığı için toplam hesaplanamadı.")
+      return(ozet)
+    }
+    toplamlar <- lapply(filtrelenmis[toplanabilir], topla)
     if (all(vapply(toplamlar, function(x) is.na(x) || !is.finite(x), logical(1)))) {
       return("Geçerli gözlem olmadığı için toplam hesaplanamadı.")
     }

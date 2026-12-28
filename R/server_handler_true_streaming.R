@@ -243,10 +243,11 @@ handle_true_streaming_mode <- function(ctx) {
     }
 
     # Akıl yürütme arşivi ayrı DB alanında kalır.
-    reasoning_trace <- mergen_stream_apply_text_cap(
+    reasoning_cap <- mergen_stream_apply_text_cap(
       mergen_pk_neutral_text(stream_env$accumulated_reasoning %||% ""), mergen_stream_text_char_limit("reasoning"),
       metric_name = "stream_reasoning_truncated"
-    )$text
+    )
+    reasoning_trace <- reasoning_cap$text
     reasoning_trace_value <- if (nzchar(reasoning_trace)) reasoning_trace else NULL
 
     values$messages[[idx]]$content <- final_text
@@ -264,6 +265,7 @@ handle_true_streaming_mode <- function(ctx) {
     session$sendCustomMessage("finalizeStreamingMessage", list(
       id = stream_env$msg_id,
       html = final_html,
+      reasoningTrace = if (isTRUE(reasoning_cap$truncated)) reasoning_trace,
       hasCode = final_hascode,
       enableActions = TRUE,
       requestId = stream_env$req_id

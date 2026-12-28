@@ -135,6 +135,10 @@ sendMessageInit <- function(
     )
 
     tool_family <- routing_info$tool_family
+    if (is.list(prompt_text) && !is.null(prompt_text$teklif) && !identical(tool_family, "sql_analysis")) {
+      showToast(session, "Seçimi göndermek için Proje ve Kaynak Analizi aracını açın.", "warning")
+      return(invisible(NULL))
+    }
     current_settings <- routing_info$current_settings
 
     # Süreç-geneli kabul-denetimi (backpressure; varsayılan KAPALI). Tür araç ailesinden çözülür.

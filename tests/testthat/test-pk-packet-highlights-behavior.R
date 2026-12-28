@@ -13,7 +13,7 @@ testthat::local_edition(3)
   for (dosya in c("helpers_pk_config.R", "helpers_pk_text_turkish.R",
                   "helpers_pk_prompt_budget.R", "helpers_pk_fact_reference.R",
                   "helpers_pk_fact_reference_scan.R", "helpers_pk_precision.R",
-                  "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R",
+                  "helpers_pk_filter_focus.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R",
                   "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R",
                   "helpers_pk_packet_highlights.R", "helpers_pk_packet_render.R")) {
     source(file.path(resolve_repo_root_for_tests(), "R", dosya), encoding = "UTF-8", local = env)
@@ -129,7 +129,7 @@ test_that("gruplama beyanı yoksa karşılaştırma kırılımı çıkarılır, 
   toplulastirma <- unique(unlist(lapply(paket$groups$top, function(g) {
     vapply(g$facts, function(o) o$aggregation, character(1))
   })))
-  expect_setequal(toplulastirma, c("median", "min", "max", "p05", "p25", "p75", "p95"))
+  expect_setequal(toplulastirma, c("median", "min", "max", "p05", "p25", "p75", "p95", "sd", "iqr_outliers"))
 })
 
 test_that("kırılım öne alınan tüm ölçülerin toplamını taşır", {
@@ -146,8 +146,8 @@ test_that("kırılım öne alınan tüm ölçülerin toplamını taşır", {
   olgular <- paket$groups$top[[1]]$facts
   toplamlar <- Filter(function(o) identical(o$aggregation, "sum"), olgular)
   expect_setequal(vapply(toplamlar, function(o) o$column, character(1)), olculer)
-  # Toplamı olan ölçüde ortanca taşınmaz; istem üç ölçüyle de küçük kalır.
-  expect_false("median" %in% vapply(olgular, function(o) o$aggregation, character(1)))
+  # Toplam, sorulan ölçünün ortancasını gölgelememeli.
+  expect_true("median" %in% vapply(olgular, function(o) o$aggregation, character(1)))
 })
 
 test_that("odaklı veride kırılım tek tek kayıtlardan önce ve Türkçe adla yazılır", {
@@ -307,4 +307,51 @@ test_that("sıralama istenmediğinde veya hesaplanamadığında kırılım korun
       expect_identical(!is.null(p$groups$ranking_warning), n == 31L && nzchar(yon))
     }
   }
+})
+
+test_that("grup sayısı artınca sıralama yayımlanan toplamdan sapmaz", {
+  e <- .pk_odak_env()
+  m <- list(column_meta = list(Tutar = list(role = "measure", additive = TRUE)))
+  for (n in c(30, 31, 1000)) {
+    d <- data.frame(Tutar = c(1e16, 1, -1e16, rep(.5, n - 1)), G = c(rep("A", 3), paste0("B", seq_len(n - 1))))
+    s <- e$.pk_odak_grup_sirasi(d, m, "Tutar", d$G, unique(d$G), FALSE)
+    expect_identical(s[1], if (sum(d$Tutar[1:3]) > .5) "A" else "B1")
+  }
+})
+
+test_that("ad hücresi uzun olduğunda yuva sınırlı kalır ve adsız yüzde eşitliği sayılır", {
+  e <- .pk_odak_env()
+  d <- data.frame(Ad = strrep("ğ", 150000), Tutar = 15)
+  p <- .pk_odak_paket(e, d, c("Tutar", "Ad"))
+  ad <- Filter(function(o) o$aggregation == "record_name", p$highlights$facts)
+  expect_true(endsWith(ad[[1]]$display, "…"))
+  expect_lte(nchar(ad[[1]]$display), 100)
+  m <- list(column_meta = list(Oran = list(role = "measure", unit = "%", percent_scale = "points")))
+  p <- .pk_odak_paket(e, data.frame(Oran = rep(0:1, 8)), "Oran", meta = m, yon = "desc")
+  expect_equal(p$highlights$ties$facts[[2]]$value, 8)
+})
+
+test_that("boş sıralama sütunu ve eksik ad diğer kayıt kanıtlarını silmez", {
+  e <- .pk_odak_env()
+  d <- data.frame(Bitis = as.Date(c(NA, NA)), Ekip = "Genel", Ad = c(NA, "A~~B~~"),
+                  Kod = c(42, 51), Tutar = c(100, 500))
+  meta <- list(column_meta = list(Kod = list(role = "id")))
+  p <- .pk_odak_paket(e, d, c("Bitis", "Ad", "Tutar"), meta = meta, yon = "asc")
+  adlar <- Filter(function(o) o$aggregation == "record_name", p$highlights$facts)
+  expect_identical(vapply(adlar, function(o) o$display, character(1), USE.NAMES = FALSE),
+                   c("42", "A\\~\\~B\\~\\~"))
+  p <- .pk_odak_paket(e, d[c("Kod", "Tutar")], c("Tutar", "Kod"))
+  expect_true("Kod" %in% p$focus$labels)
+  expect_false("Kod" %in% p$focus$measures)
+})
+
+test_that("boş ve kısmi grup ölçülerinde sıralamanın sınırı açıklanır", {
+  e <- .pk_odak_env()
+  d <- data.frame(Grup = c("A", "B"), Tutar = c(NA_real_, 5), Saat = c(80, 10))
+  meta <- list(column_meta = list(Tutar = list(role = "measure", additive = TRUE)))
+  p <- .pk_odak_paket(e, d, c("Tutar", "Saat"), "Grup", meta, "desc")
+  expect_match(p$groups$ranking_warning, "bilinmeyen")
+  d$Tutar[] <- NA
+  p <- .pk_odak_paket(e, d, c("Tutar", "Saat"), "Grup", meta, "desc")
+  expect_match(p$groups$ranking_warning, "sıralama yapılamadı")
 })

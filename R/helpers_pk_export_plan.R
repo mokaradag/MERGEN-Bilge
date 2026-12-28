@@ -223,7 +223,7 @@ pk_export_info_sheet <- function(context = list(), plan = list()) {
   alanlar <- list(
     list("Analiz", context$query_name),
     list("Analiz kimliği", context$query_id),
-    list("Hazırlanma zamanı", format((context$timestamp %||% Sys.time())[1], "%d.%m.%Y %H:%M")),
+    list("Hazırlanma zamanı", format((context$timestamp %||% Sys.time())[1], "%d.%m.%Y %H:%M:%S")),
     list("Kullanıcı", context$username),
     list("Uygulanan filtreler", if (length(filtre_metni)) paste(filtre_metni, collapse = "; ") else "Yok"),
     list("Yetkiniz dâhilindeki kayıt", context$authorized_rows),
@@ -265,7 +265,8 @@ pk_export_summary_sheet <- function(packet) {
     tablo[["Gerekçe"]] <- metin(function(o) o$note)
   }
   basamak <- suppressWarnings(as.integer(metin(function(o) o$decimals)))
-  if (any(!is.na(basamak))) attr(tablo, "pk_ondalik") <- max(basamak, na.rm = TRUE)
+  basamak <- unique(basamak[is.finite(tablo[[3L]])])
+  if (length(basamak) == 1L && !is.na(basamak)) attr(tablo, "pk_ondalik") <- basamak
   tablo
 }
 

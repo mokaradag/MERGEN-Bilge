@@ -236,6 +236,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
                 )))
   }
 
+  onceki <- NULL
   belirtec <- .pk_select_pass_b_tokens(length(candidate_ids))
   # KIRPMA BİLGİSİ HER DÖNÜŞ YOLUNDA TAŞINIR: zaman aşımı / LLM erişilemez /
   # kimlik hatası dalları da metadata daraltılmışken oluşur ve kullanıcı
@@ -254,8 +255,9 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
         next
       }
       return(list(ok = FALSE, id = NA_character_, confidence = NA_integer_,
-                  alternates = list(), requirements = NULL,
-                  missing_info = NA_character_, reason = NA_character_,
+                  alternates = list(), requirements = onceki$requirements,
+                  excluded = onceki$excluded, effective_question = onceki$effective_question,
+                  missing_info = onceki$missing_info %||% NA_character_, reason = NA_character_,
                   status = cagri$status, error = NA_character_, attempts = deneme,
                   blocks_clipped = kirpildi))
     }
@@ -273,6 +275,15 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
     ayrisik <- pk_select_parse_pass_b(cagri$text, ilan_edilen)
 
     if (isTRUE(ayrisik$ok)) {
+      tam <- pk_select_full_question(ayrisik$standalone_question, context, user_prompt, ayrisik$context_names)
+      if (isTRUE(is.na(tam))) return(list(ok = FALSE, id = NA_character_, status = PK_SELECT_STATUS_MALFORMED))
+      if (length(onceki) && startsWith(onarim, "Celiski:") && pk_select_requirements_empty(ayrisik$requirements))
+        ayrisik$requirements <- onceki$requirements
+      ayrisik$effective_question <- tam
+      ayrisik$excluded <- union(pk_retrieval_excluded_ids(candidates, user_prompt),
+                                if (length(tam)) pk_retrieval_excluded_ids(candidates, tam))
+      ayrisik$had_alternates <- length(ayrisik$alternates) > 0L
+      ayrisik$alternates <- Filter(function(x) !x$id %in% ayrisik$excluded, ayrisik$alternates)
       anlamsal <- .pk_select_repairable_semantic_error(
         ayrisik, library_index, capability_ids
       )
@@ -282,9 +293,14 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
       ayrisik$blocks_clipped <- kirpildi
       if (is.na(anlamsal)) return(ayrisik)
       if (deneme >= 2L) {
-        if (startsWith(anlamsal, "Celiski:")) break
+        if (startsWith(anlamsal, "Celiski:")) {
+          ayrisik$ok <- FALSE
+          ayrisik$status <- PK_SELECT_STATUS_MALFORMED
+          if (pk_select_requirements_empty(ayrisik$requirements)) ayrisik$requirements <- onceki$requirements
+        }
         return(ayrisik)
       }
+      onceki <- ayrisik
       onarim <- anlamsal
       next
     }
@@ -294,6 +310,12 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
       next
     }
 
+    if (length(onceki)) {
+      ayrisik$requirements <- onceki$requirements
+      ayrisik$missing_info <- onceki$missing_info
+      ayrisik$effective_question <- onceki$effective_question
+      ayrisik$excluded <- onceki$excluded
+    }
     ayrisik$status <- PK_SELECT_STATUS_MALFORMED
     ayrisik$attempts <- deneme
     ayrisik$blocks_clipped <- kirpildi
@@ -373,13 +395,18 @@ pk_select_confirmed_decision <- function(session, prompt, library_index, chat_ke
   # ONAYLANAN ÇİP YETENEK KAPISINI ATLAYAMAZ: teklifle saklanan gereksinimler
   # yeniden doğrulanır (bkz. `pk_select_confirmed_gate()`).
   gerekler <- pk_select_offer_requirements(session, chat_key)
+  for (alan in c("offer_original", "offer_question")) {
+    soru <- pk_select_offer_requirements(session, chat_key, alan)
+    if (length(soru) && kimlik %in% pk_retrieval_excluded_ids(list(secilen), soru))
+      return(.pk_select_decision(PK_SELECT_STATUS_MISSING_INFO, "Bu seçim soruyla uyuşmuyor. Sorunuzu yeniden belirtin."))
+  }
   kapi <- pk_select_confirmed_gate(secilen, kimlik, gerekler)
   if (!is.null(kapi$decision)) return(kapi$decision)
   eksik <- pk_select_offer_requirements(session, chat_key, "offer_missing")
   if (length(eksik) && !is.na(eksik) && nzchar(trimws(eksik)) && pk_select_strict_capability()) {
     return(.pk_select_decision(PK_SELECT_STATUS_MISSING_INFO,
       message_tr = "Analiz için eksik bilgiyi de belirtin.", query_id = kimlik,
-      selection_method = "user_confirmed", requirements = gerekler))
+      selection_method = "user_confirmed", requirements = gerekler, missing_info = eksik))
   }
 
   karar <- .pk_select_decision(
@@ -425,15 +452,11 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
 
   baglam <- NULL
   bitir <- function(karar, adaylar = character(0), a = NA_character_, b = NA_character_) {
-    if (length(karar$chips) && length(baglam$turns) && is.null(karar$effective_question) &&
-        karar$status %in% c(PK_SELECT_STATUS_TIMEOUT, PK_SELECT_STATUS_AUTH_ERROR, PK_SELECT_STATUS_LLM_UNAVAILABLE)) {
-      onceki <- vapply(baglam$turns, function(t) t$content, character(1))
-      karar$effective_question <- paste(user_prompt, "Önceki bağlam:",
-        .pk_select_clip(onceki, max(1L, .PK_SELECT_FULL_QUESTION_CHARS - nchar(user_prompt) - 20L)))
-    }
-    if (length(karar$chips) && !is.null(karar$effective_question)) {
-      yasak <- pk_retrieval_excluded_ids(library, karar$effective_question)
-      karar$chips <- Filter(function(cip) !cip$id %in% yasak, karar$chips)
+    if (length(baglam$turns) && is.null(karar$effective_question) &&
+        karar$status %in% c(PK_SELECT_STATUS_TIMEOUT, PK_SELECT_STATUS_AUTH_ERROR,
+                            PK_SELECT_STATUS_LLM_UNAVAILABLE, PK_SELECT_STATUS_MALFORMED)) {
+      karar$chips <- list()
+      karar$message_tr <- "Önceki yanıtla bağlantıyı doğrulayamadım. İlgili kayıtları ve koşulları soruda belirtir misiniz?"
     }
     karar$candidate_ids <- adaylar
     karar$pass_a_status <- a
@@ -453,11 +476,7 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
   seyreltme <- pk_select_compaction_disclosure(
     payload$compaction, payload$chars, payload$budget
   )
-  # Tam-kütüphane recall'ı EKSİK olamaz: serileştirilemeyen tek bir satır bile
-  # o sorguyu geri alınamaz biçimde görünmez yapar ve seçici kalan kümeden
-  # güvenle yanlış bir sorgu çalıştırabilir. DENETİM BOŞ KİMLİK LİSTESİNDEN
-  # ÖNCE GELİR: her kimlik geçersizse liste boşalır ve kullanıcı yapılandırma
-  # hatası yerine genel bir "aday yok" cevabı görüyordu.
+  # Eksik katalog yanlış seçime yol açabileceğinden boş aday denetiminden önce reddedilir.
   if (length(payload$skipped)) {
     return(bitir(.pk_select_decision(
       PK_SELECT_STATUS_LIBRARY_ERROR,
@@ -476,10 +495,7 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     return(bitir(pk_select_decide(NULL, character(0), library_index, cfg)))
   }
 
-  # Geçiş A bütçesi aşıldığında yük önce SEYRELTİLİR (satır düşürülmez); bu
-  # noktaya yalnızca en dar basamak bile sığmadığında gelinir ve o gerçekten
-  # bir yapılandırma sorunudur. Görünmeyen bir sorgu asla seçilemez, seçici de
-  # kalan kümeden güvenle yanlış bir sorgu çalıştırabilir.
+  # En dar gösterim bile sığmıyorsa hiçbir sorguyu gizleme.
   if (isTRUE(payload$truncated)) {
     return(bitir(.pk_select_decision(
       PK_SELECT_STATUS_LIBRARY_ERROR,
@@ -551,10 +567,6 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     library_index = library_index
   )
 
-  # İPTAL, GERİ ALMA/KARAR YOLUNDAN ÖNCE ELE ALINIR (PR #705 inceleme, P1/P2):
-  # aşağıdaki beyaz liste `cancelled` durumunu İÇERMEZ, bu yüzden durdurulan bir
-  # Geçiş B `id = NA` ile `pk_retrieval_agreement()` ve `pk_select_decide()`
-  # yoluna düşüyor ve `PK_SELECT_STATUS_MALFORMED` olarak raporlanıyordu.
   if (!isTRUE(gecis_b$ok) &&
       identical(gecis_b$status, PK_SELECT_STATUS_CANCELLED)) {
     return(bitir(
@@ -567,7 +579,7 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     ))
   }
 
-  if (!isTRUE(gecis_b$ok) &&
+  if (!isTRUE(gecis_b$ok) && pk_select_requirements_empty(gecis_b$requirements) &&
       gecis_b$status %in% c(PK_SELECT_STATUS_TIMEOUT, PK_SELECT_STATUS_LLM_UNAVAILABLE,
                             PK_SELECT_STATUS_AUTH_ERROR, PK_SELECT_STATUS_LIBRARY_ERROR)) {
     return(bitir(
@@ -579,13 +591,14 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     ))
   }
 
-  tam <- pk_select_full_question(gecis_b$standalone_question, baglam, user_prompt)
+  tam <- gecis_b$effective_question
+  if (is.null(gecis_b$excluded)) gecis_b$excluded <- pk_retrieval_excluded_ids(adaylar, user_prompt)
   uyum <- pk_retrieval_agreement(
     index, .pk_select_agreement_text(user_prompt, baglam), gecis_b$id, cfg$recall_n,
-    library = library, exclusion_prompt = user_prompt  # OLUMSUZ KANIT YALNIZCA GÜNCEL SORUYA AİTTİR (bkz. `pk_retrieval_agreement`).
+    library = library, exclusion_prompt = tam %||% user_prompt
   )
 
-  if (!is.null(tam) && isTRUE(gecis_b$id %in% pk_retrieval_excluded_ids(library, tam))) {
+  if (isTRUE(gecis_b$id %in% gecis_b$excluded)) {
     uyum$excluded_by_not_for <- TRUE
   }
   karar <- pk_select_decide(
@@ -593,11 +606,7 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     lexical = uyum, capability_ids = yetenekler
   )
 
-  # BOZUK GEÇİŞ B YANITI OPERATÖRE BİLDİRİLİR (PR #705, P3): onarım denemeleri
-  # tükenince akış buraya düşer; karar GÜVENLİDİR ama bu bildirim YALNIZCA
-  # `.pk_select_pass_failure_decision()` yolunda ekleniyor ve operatöre HİÇ
-  # ULAŞMIYORDU. Yönlendirmeyi tipli yola çevirmek çipleri sözlüksel kesişime
-  # indirger ve örtüşmesi olmayan sorularda kullanıcı SEÇENEKSİZ kalırdı.
+  # Bozuk yanıtın tanısını yalnızca operatöre ilet.
   if (identical(gecis_b$status, PK_SELECT_STATUS_MALFORMED)) {
     karar$disclosures <- c(
       pk_select_operator_note(PK_SELECT_MALFORMED_NOTE),

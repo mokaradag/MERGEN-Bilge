@@ -190,7 +190,7 @@ pk_filter_observation_take <- function(info) {
     info$request_id,
     info$query_id,
     info$query_name,
-    info$question
+    info$answered_question %||% info$question
   )
 
   if (!exists(key, envir = .pk_filter_observation_state, inherits = FALSE)) return(NULL)

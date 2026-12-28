@@ -122,14 +122,7 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
 
   if (is.function(stop_check) && isTRUE(stop_check())) return(pk_deep_halt_result(pk_deep_halt_status()))
 
-  # DERİN YOL DA NORMAL YOLLA AYNI KANONİK ÇERÇEVEYİ GÖRMELİDİR.
-  #
-  # `pk_analiz_process_request()` SQL getiriminden hemen sonra
-  # `normalize_pk_dataframe_utf8()` çağırır; derin yol ise doğrudan tarih
-  # dönüşümüne ve metadata/RLS sütun kapısına giriyordu. Windows/ODBC kodlama
-  # durumlarında AYNI sorgu normal analizde çalışıp derin analizde sütun
-  # eşleşmesinden düşebiliyor (ya da farklı kodlanmış Türkçe değerleri
-  # filtrelemeye taşıyabiliyor) idi.
+  # Windows/ODBC sütun adlarını normal yoldaki gibi RLS ve tarih dönüşümünden önce düzelt.
   if (exists("normalize_pk_dataframe_utf8", mode = "function", inherits = TRUE)) {
     raw_data <- tryCatch(normalize_pk_dataframe_utf8(raw_data), error = function(e) raw_data)
   }
@@ -215,10 +208,10 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
     filtered_data <- apply_smart_filters(secure_data, filter_criteria, user_prompt)
 
     v2_karar <- .pk_deep_filter_v2_decision(filtered_data)
-    if (identical(as.character(v2_karar$action %||% "")[1], "refuse")) {
+    if (identical(as.character(v2_karar$action %||% "")[1], "refuse") || length(v2_karar$aggregation_error)) {
       return(finish_result(
         list(query_name = query_name, success = FALSE,
-             error_msg = as.character(v2_karar$refusal_message %||%
+             error_msg = as.character(v2_karar$aggregation_error %||% v2_karar$refusal_message %||%
                "Filtre politikasi bu sorgu icin sonucu reddetti.")[1]),
         filter_status = filter_criteria$status %||% "refused", filters = list(),
         pre_rls_rows = nrow(raw_data), authorized_rows = nrow(secure_data),
@@ -374,14 +367,7 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
   .baglanti <- pk_deep_acquire_primary_connection()  # KORUMALI ALMA (PR #719 incelemesi, P2): kapı ve tipli Türkçe hata `helpers_deep_analysis_sql.R` içindedir (kimlik kapısıyla AYNI DB/yetki sınırı dosyası).
   if (is.null(.baglanti$conn)) return(.baglanti$message)
   conn_list <- .baglanti$conn_list; conn <- .baglanti$conn
-  # BAĞLANTI RLS OKUMASINDAN HEMEN SONRA BIRAKILIR: bu birincil bağlantı yalnızca
-  # yetki okuması için gerekir; eskiden TÜM derin analiz boyunca (5 sorgu + LLM)
-  # açık kalıyordu ve her sorgu AYRICA kendi hedef bağlantısını açıyordu. Ana
-  # süreçteki erken-bırakma sarmalayıcısı (`server_chat_engine_dependencies.R`)
-  # worker bootstrap'ına DÂHİL DEĞİLDİR, bu yüzden eşzamanlı asenkron derin
-  # işçiler kullanılmayan birincil bağlantıları tutup SQL Server oturumlarını
-  # tüketebiliyordu. Bırakma `conn_serbest` ile İDEMPOTENTTİR; hata yolları için
-  # `on.exit` korunur.
+  # İşçi RLS okuması biter bitmez bağlantıyı bırakır. Hata yolunda aynı bırakıcı güvenle çağrılır.
   birakici <- pk_deep_primary_connection_release(conn_list)
   birak_conn <- birakici$release
   on.exit(birak_conn(), add = TRUE)
@@ -443,6 +429,11 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
                                  detail_config, stop_check, chat_history)
   }
 
+  if (isTRUE(attr(selected_queries, "netlestir")) ||
+      (!pk_v2_secim && is.null(selected_queries) && length(chat_history) > 1L &&
+       exists("pk_select_follow_up_context", mode = "function") &&
+       length(pk_select_follow_up_context(chat_history, NULL, character(), pk_select_config(), user_prompt)$turns)))
+    return("Uygun bir analiz doğrulanamadı. İlgili kayıtları ve koşulları belirtir misiniz?")
   if (is.null(selected_queries) || length(selected_queries) == 0) {
     cat("[DEEP_ANALYSIS] Tekil secime dusuluyor.\n")
     single <- select_smart_query(

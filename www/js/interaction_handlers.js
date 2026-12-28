@@ -23,6 +23,7 @@ $(document).ready(function() {
     Shiny.setInputValue('followup_question_clicked', {
       text: question,
       teklif: this.getAttribute("data-teklif"),
+      sira: this.getAttribute("data-sira"),
       nonce: Date.now()
     }, { priority: 'event' });
   });

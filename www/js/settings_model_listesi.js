@@ -22,8 +22,33 @@
     select.tabIndex = -1;
     select.setAttribute('aria-hidden', 'true');
 
+    var arama = '';
+    var sonTus = 0;
+
+    function harfleBul(olay, sira) {
+      if (olay.key.length !== 1 || olay.key === ' ' || olay.ctrlKey || olay.metaKey || olay.altKey) return;
+      var tus = olay.key.toLocaleLowerCase('tr-TR');
+      var simdi = Date.now();
+      arama = simdi - sonTus > 700 || arama === tus ? tus : (arama + tus).slice(0, 80);
+      sonTus = simdi;
+      for (var i = 0; i < ogeler.length; i++) {
+        var aday = ogeler[(sira + i + (arama === tus ? 1 : 0)) % ogeler.length];
+        if (!aday.disabled && aday.querySelector('.model-name').textContent.trim().toLocaleLowerCase('tr-TR').startsWith(arama)) {
+          return aday;
+        }
+      }
+    }
+
     function acikMi() {
       return !liste.hidden;
+    }
+
+    /** @param {boolean} odagiGeriVer Kapanınca odağı düğmeye taşı. */
+    function kapat(odagiGeriVer) {
+      if (!acikMi()) return;
+      liste.hidden = true;
+      dugme.setAttribute('aria-expanded', 'false');
+      if (odagiGeriVer) dugme.focus();
     }
 
     function esitle() {
@@ -53,16 +78,9 @@
       (secili || ogeler[0] || dugme).focus();
     }
 
-    /** @param {boolean} odagiGeriVer Kapanınca odağı düğmeye taşı. */
-    function kapat(odagiGeriVer) {
-      if (!acikMi()) return;
-      liste.hidden = true;
-      dugme.setAttribute('aria-expanded', 'false');
-      if (odagiGeriVer) dugme.focus();
-    }
-
     /** @param {HTMLElement} oge Kullanıcının seçtiği model satırı. */
     function sec(oge) {
+      if (select.disabled || oge.disabled) return;
       if (oge.dataset.deger !== select.value) {
         select.value = oge.dataset.deger;
         select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -75,6 +93,13 @@
       else ac();
     });
     dugme.addEventListener('keydown', /** @param {KeyboardEvent} olay */ function (olay) {
+      if (olay.isComposing) return;
+      var eslesen = harfleBul(olay, ogeler.findIndex(function (oge) { return oge.dataset.deger === select.value; }));
+      if (eslesen) {
+        olay.preventDefault();
+        sec(eslesen);
+        return;
+      }
       if (olay.repeat && (olay.key === 'Enter' || olay.key === ' ')) {
         olay.preventDefault();
         return;
@@ -93,6 +118,7 @@
     ogeler.forEach(function (oge, sira) {
       oge.addEventListener('click', function () { sec(oge); });
       oge.addEventListener('keydown', function (olay) {
+        if (olay.isComposing) return;
         if (olay.key === 'Tab') {
           kapat(olay.shiftKey);
           if (olay.shiftKey) olay.preventDefault();
@@ -105,7 +131,7 @@
         else if (olay.key === 'End') hedef = ogeler[ogeler.length - 1];
         else if (olay.key === 'Enter' || olay.key === ' ') {
           olay.preventDefault();
-          sec(oge);
+          if (!olay.repeat) sec(oge);
           return;
         } else if (olay.key === 'Escape') {
           olay.preventDefault();
@@ -113,6 +139,7 @@
           kapat(true);
           return;
         }
+        else hedef = harfleBul(olay, sira);
         if (!hedef) return;
         olay.preventDefault();
         hedef.focus();

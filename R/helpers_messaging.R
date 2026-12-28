@@ -182,6 +182,8 @@ mb_analiz_kunyesi_ayir <- function(content) {
   parcalar <- strsplit(content, "\n\n---\n**Analiz Kaynağı", fixed = TRUE)[[1]]
   if (length(parcalar) < 2L) return(NULL)
   son <- length(parcalar)
+  if (!startsWith(parcalar[son], "**\n") || !endsWith(content, "\n") ||
+      grepl("\n[[:blank:]]*(```|~~~|\n)", parcalar[son])) return(NULL)
   govde <- paste(parcalar[-son], collapse = "\n\n---\n**Analiz Kaynağı")
   if (exists("pk_compose_close_markdown", mode = "function") &&
       !identical(pk_compose_close_markdown(govde), govde)) return(NULL)

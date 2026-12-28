@@ -115,6 +115,8 @@ pk_degradations_from_filter_status <- function(status) {
     txt <- paste0(substr(txt, 1L, max_chars), "…")
   }
 
+  if (duz) txt <- stringi::stri_replace_all_fixed(txt, c("&", "<", ">"),
+    c("&amp;", "&lt;", "&gt;"), vectorize_all = FALSE)
   if (duz) stringi::stri_replace_all_regex(txt, "([\\\\`*_{}\\[\\]()<>!|])", "\\\\$1") else txt
 }
 
@@ -123,10 +125,11 @@ pk_degradations_from_filter_status <- function(status) {
 .pk_footer_filter_text <- function(f) {
   col <- .pk_footer_sanitize(f$column %||% "?", 60L)
   # `[[` (kısmi eşleşme YOK): v2 yaprakları `values`, v1 filtreleri `value` taşır.
-  val <- .pk_footer_sanitize(
-    paste(as.character((f[["values"]] %||% f[["value"]]) %||% ""), collapse = ", "), 80L
-  )
   op <- .pk_footer_sanitize(f$operation %||% "exact_match", 40L)
+  val <- .pk_footer_sanitize(
+    paste(as.character((f[["values"]] %||% f[["value"]]) %||% ""), collapse =
+      if (op %in% c("contains", "not_contains", "starts_with")) "\" veya \"" else ", "), 80L
+  )
   switch(
     op,
     exact_match = , equals = , `in` = sprintf("%s: %s", col, val),

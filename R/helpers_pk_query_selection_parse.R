@@ -178,10 +178,7 @@ pk_select_parse_pass_a <- function(text, library_ids, expected_n = NULL,
     return(list(ok = FALSE, values = list(),
                 error = "Geçiş B 'alternates' alanı zorunludur."))
   }
-  # NESNE BİÇİMİ DE REDDEDİLİR: `simplifyVector = FALSE` JSON DİZİSİ için ADSIZ,
-  # JSON NESNESİ için ADLI liste döndürür ve `is.list()` ikisinde de TRUE'dur.
-  # Nesne biçimli yanıt eskiden geçerli sayılıp marj kapısı sözleşme dışı bir
-  # şekle göre ölçülüyordu.
+  # JSON dizisi adsız listedir. Adlı nesne marj denetimini geçmemelidir.
   if (!is.list(raw) || (length(raw) > 0L && !is.null(names(raw)))) {
     return(list(ok = FALSE, values = list(),
                 error = "Geçiş B 'alternates' alanı bir dizi olmalıdır."))
@@ -343,6 +340,7 @@ pk_select_parse_pass_b <- function(text, candidate_ids) {
     requirements = gereksinim$value,
     missing_info = eksik$value,
     # İSTEĞE BAĞLI: yokluğu ya da bozukluğu seçimi geçersiz kılmaz.
+    context_names = ayrisik[["context_names"]],
     standalone_question = pk_select_scalar_string(ayrisik$standalone_question),
     error = NA_character_
   )

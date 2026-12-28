@@ -658,7 +658,7 @@ oo_model_secici_html <- function(modeller, adlar, gorunumler, secili,
       # Kompozer görünüm alanının en altındadır; menü YUKARI açılır ki tüm
       # seçenekler ekran içinde kalsın (bileşenin desteklediği dropup yolu).
       up = TRUE,
-      width = "calc(min(540px, 100vw - 64px))",
+      width = "540px",
       div(class = "dropdown-menu-header", icon("layer-group"), tags$span("Model Kataloğu")),
       tags$ul(class = "dropdown-menu-custom-list", ogeler)
     ),

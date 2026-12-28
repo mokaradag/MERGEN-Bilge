@@ -670,6 +670,8 @@ test_that("Olgu ozeti block kipi icin deterministik metin uretir", {
   expect_true(grepl("Hesaplanan değerler", ozet, fixed = TRUE))
   expect_true(grepl("6,0 saat", ozet, fixed = TRUE))
   expect_false(grepl("KULLANILAMAZ", ozet, fixed = TRUE))
+  expect_false(grepl("Özet sayfası", env$pk_compose_facts_summary(olgular, limit = 1L), fixed = TRUE))
+  expect_match(env$pk_compose_facts_summary(olgular, limit = 1L, attachment_available = TRUE), "Özet sayfası")
 })
 
 test_that("Latin1 sutunda saklanmis Turkce metnin y/s/g harfleri disa aktarimda onarilir", {
@@ -1028,10 +1030,11 @@ test_that("çalışma kitabı biçimli yazılır: başlık bandı, donmuş satı
   sayfa <- oku("worksheets", "sheet1.xml")
   bicim <- oku("styles.xml")
 
+  expect_false(grepl("#,##0.00##", bicim, fixed = TRUE))
   expect_match(sayfa, "state=\"frozen\"", fixed = TRUE)
   expect_match(sayfa, "<autoFilter", fixed = TRUE)
   expect_match(sayfa, "showGridLines=\"0\"", fixed = TRUE)
-  for (beklenen in c("FF003087", "Segoe UI", "dd.mm.yyyy", "0.0%", "#,##0.00##")) {
+  for (beklenen in c("FF003087", "Segoe UI", "dd.mm.yyyy", "0.0%")) {
     expect_match(bicim, beklenen, fixed = TRUE, info = beklenen)
   }
 })
@@ -1108,8 +1111,10 @@ test_that("denetim bilgisi süzgeçleri, yetkiyi ve hesaplanamayan toplamın ned
   deger <- paste0("  A|B", intToUtf8(96L), "\t\n", strrep("X", 120L), " ")
   bilgi <- env$pk_export_info_sheet(list(
     filters = list(list(column = "Proje", operation = "exclude", values = deger)),
+    timestamp = as.POSIXct("2026-06-03 12:45:23", tz = "UTC"),
     rls_scope = "Yetkili", resolved_values = c("Ada", "Kale")
   ), list(status = "ok", parts = list(list(sheet = "Kaynaklar"))))
+  expect_true("03.06.2026 12:45:23" %in% bilgi[[2L]])
   expect_true(all(c(paste0("Proje exclude: ", deger), "Yetkili", "Ada, Kale",
                     "Kaynaklar") %in% bilgi[[2L]]))
   ozet <- env$pk_export_summary_sheet(list(facts = list(
@@ -1122,4 +1127,37 @@ test_that("denetim bilgisi süzgeçleri, yetkiyi ve hesaplanamayan toplamın ned
   expect_true(is.na(ozet[[3L]][2]))
   expect_match(env$.pk_export_disposition("a.xlsx", "A'(*)B.xlsx"),
                "A%27%28%2A%29B.xlsx", fixed = TRUE)
+})
+
+test_that("metin ve faktör eksikleriyle duyarlılığı belirsiz ölçü dosyada korunur", {
+  skip_if_not_installed("writexl")
+  skip_if_not_installed("readxl")
+  e <- .pk_export_env()
+  d <- data.frame(Ad = c("Çınar", NA, " "), Grup = factor(c(NA, "Üretim", "Satış")), Fark = c(0.000001, 1, NA))
+  f <- list(facts = list(list(column = "Fark", aggregation = "mean", value = 0.000001),
+                         list(column = "Adet", aggregation = "count", value = 2, decimals = 0L)))
+  expect_null(attr(e$pk_export_summary_sheet(f), "pk_ondalik"))
+  a <- e$pk_export_build(d, f, dir = .pk_export_dir())
+  expect_match(a$format, "^xlsx")
+  y <- readxl::read_excel(a$files[[1]]$path, sheet = "Veri", trim_ws = FALSE)
+  expect_true(is.na(y$Ad[2]) && is.na(y$Grup[1]))
+  expect_equal(y$Fark[1], 0.000001)
+})
+
+test_that("denetim hücresi sığmadığında veri CSV olarak sunulur", {
+  e <- .pk_export_env()
+  k <- list(filters = list(list(column = "Ad", operation = "contains", values = strrep("A", 33000L))))
+  a <- e$pk_export_build(data.frame(Ad = "Örnek"), context = k, dir = .pk_export_dir())
+  expect_identical(a$format, "csv")
+  expect_match(a$message, "Denetim bilgisi")
+  expect_true(file.exists(a$files[[1]]$path))
+})
+
+test_that("geçersiz özet sınırı öne çıkan kaydı düşürmez", {
+  e <- .pk_export_env()
+  satir <- list(names = list(list(display = "Atlas")), facts = list(list(label = "Bütçe", display = "120")))
+  paket <- list(highlights = list(sections = list(tam = list(satir))))
+  for (sinir in list(NULL, NA_integer_, "hatalı")) {
+    expect_match(e$pk_compose_facts_summary(list(), limit = sinir, packet = paket), "Atlas · Bütçe 120")
+  }
 })

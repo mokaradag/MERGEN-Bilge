@@ -163,4 +163,26 @@ test_that("uyumluluk isteği yalnız anahtar reddinde kalan süreyle ve iptal ed
   withr::local_options(list(mergen.llm.stop_check = function() TRUE))
   expect_error(calistir(), "unknown chat_template_kwargs")
   expect_length(kayit, 1L)
+  kayit <- list()
+  withr::local_options(list(mergen.llm.stop_check = function() stop("kapı hatası")))
+  expect_error(calistir(), "unknown chat_template_kwargs")
+  expect_length(kayit, 1L)
+})
+
+test_that("metin ve nesne yanıtları ile gerçek alan reddi ayırt edilir", {
+  e <- .yapisal_ortam()
+  j <- '{"not":"</think>"}'
+  expect_identical(e$llm_structured_answer_text(j), j)
+  expect_identical(e$llm_structured_answer_text(paste0('"gerekçe"</think>', j)), j)
+  expect_identical(e$llm_structured_strip_thinking('"</think>"'), '"</think>"')
+  tani <- '{"detail":[\n{"loc":["body","chat_template_kwargs","enable_thinking"],\n"msg":"Extra inputs are not permitted"}]}'
+  expect_true(e$llm_structured_switch_rejected(tani))
+  dosya <- tempfile()
+  on.exit(unlink(dosya), add = TRUE)
+  writeLines(tani, dosya)
+  expect_false(e$llm_structured_switch_rejected(dosya))
+  for (hata in c(sub("enable_thinking", "other", tani), "unknown field top_k. Supported fields: chat_template_kwargs",
+                 "other.enable_thinking is unsupported", '{"error":{"param":"top_k","message":"unsupported enable_thinking"}}')) {
+    expect_false(e$llm_structured_switch_rejected(hata))
+  }
 })

@@ -83,13 +83,14 @@ pk_compose_facts_prompt_summary <- function(facts, limit = 12L) {
 #' gösterilecek metin budur: yalnızca R'nin hesapladığı değerler. Her ÖLÇÜ için
 #' önce bir birincil olgu seçilir; aksi hâlde ilk ölçünün istatistikleri
 #' bütçenin tamamını yiyor ve sonraki ölçüler sessizce kayboluyordu.
-#' @param attachment_available Bir EK GERÇEKTEN sunuluyor mu? `inline_table`
+#' @param attachment_available Özet sayfası olan çalışma kitabı sunuluyor mu? `inline_table`
 #'   kipinde `pk_compose_block()` hiç artefakt üretmez; bu metin blok kipinde
 #'   köken doğrulaması model prozasını reddettiğinde kullanıldığı için,
 #'   kullanıcı VAR OLMAYAN bir `Özet` sayfasına yönlendiriliyordu.
 pk_compose_facts_summary <- function(facts, limit = 12L,
-                                     attachment_available = TRUE, packet = NULL) {
+                                     attachment_available = FALSE, packet = NULL) {
   secim <- .pk_compose_summary_pick(facts, limit)
+  limit <- .pk_compose_int_or(limit, 12L)
   secilen <- secim$selected
   kayitlar <- unlist(packet$highlights$sections, recursive = FALSE, use.names = FALSE)
   somut <- vapply(utils::head(kayitlar, limit), function(k) {
@@ -97,6 +98,18 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
     bilgi <- vapply(k$facts, function(f) paste(f$label, f$display), character(1))
     paste0("- ", paste(c(ad, bilgi), collapse = " · "))
   }, character(1))
+  if (isTRUE(packet$focus$explicit_group) && length(packet$groups$top)) {
+    somut <- vapply(utils::head(packet$groups$top, limit), function(g) {
+      olgular <- .pk_compose_summary_pick(g$facts, 3L)$selected
+      deger <- vapply(olgular, function(f) paste(f$label, pk_fact_aggregation_label(f$aggregation), f$display), character(1))
+      paste0("- ", .pk_footer_sanitize(g$group, 160L, duz = TRUE), " · ",
+        if (length(deger)) paste(deger, collapse = " · ") else paste(g$rows, "kayıt"))
+    }, character(1))
+  } else if (length(packet$highlights$ties$facts) == 2L) {
+    bag <- packet$highlights$ties
+    somut <- c(sprintf("- %s %s · %s kayıt", if (identical(bag$end, "en_dusuk")) "En düşük" else "En yüksek",
+                       bag$facts[[1]]$display, bag$facts[[2]]$display), somut)
+  }
   uyarilar <- vapply(packet$warnings, function(x) .pk_footer_sanitize(x, 400L, duz = TRUE), character(1))
   if (!length(secilen) && !length(somut)) return(paste(uyarilar, collapse = "\n"))
 

@@ -22,6 +22,10 @@
   transition: background-color 0.12s ease;
 }
 
+.oo-composer-aksiyonlar { position: relative; }
+.oo-secici-model .sw-dropdown { position: static; }
+.oo-secici-model [id^="sw-content-"] { left: 0; max-width: 100%; }
+
 .oo-secici:hover {
   background: var(--color-hover);
 }

@@ -30,7 +30,7 @@
 .pk_excel_metin <- function(df) {
   kodla <- function(x) {
     x <- gsub("_(?=x[0-9A-Fa-f]{4}_)", "_x005F_", x, perl = TRUE)
-    bos <- grepl("^[ \\t\\n\\r]+$", x, perl = TRUE)
+    bos <- !is.na(x) & grepl("^[ \\t\\n\\r]+$", x, perl = TRUE)
     if (!any(bos)) return(x)
     for (k in c(" ", "\t", "\n", "\r")) {
       x[bos] <- gsub(k, sprintf("_x%04X_", utf8ToInt(k)), x[bos], fixed = TRUE)
@@ -54,8 +54,6 @@
 .pk_export_number_format <- function(cmeta, percent = FALSE) {
   if (!is.list(cmeta)) return(NULL)
 
-  birim <- as.character(cmeta$unit %||% "")[1]
-  if (is.na(birim)) birim <- ""
   ondalik <- suppressWarnings(as.integer(cmeta$decimals %||% NA_integer_))
   if (!is.na(ondalik)) ondalik <- max(0L, min(ondalik, 9L))
 
@@ -64,24 +62,16 @@
   }
 
   if (isTRUE(percent)) {
-    basamak <- if (is.na(ondalik)) 1L else ondalik
-    return(paste0(kesirli(basamak, "0"), "%"))
-  }
-  if (identical(birim, "TL") || identical(birim, "TRY")) {
-    return(kesirli(if (is.na(ondalik)) 2L else ondalik, "#,##0"))
+    if (is.na(ondalik)) return("0.#########%")
+    return(paste0(kesirli(ondalik, "0"), "%"))
   }
   if (is.na(ondalik)) return(NULL)
-
   kesirli(ondalik, "#,##0")
 }
 
-# Metadata yoksa yalnızca kesirli sütun biçimlenir: tam sayı sütunu yıl ya da kod
-# olabilir, binlik ayracı onu bozuk gösterirdi.
+# Duyarlılığı bilinmeyen değerler Excel'in Genel biçiminde kalır.
 .pk_export_cell_format <- function(x, cmeta, percent = FALSE) {
-  bicim <- .pk_export_number_format(cmeta, percent = percent)
-  if (!is.null(bicim) || !is.numeric(x) || inherits(x, "integer64")) return(bicim)
-  sonlu <- x[is.finite(x)]
-  if (any(sonlu != trunc(sonlu))) "#,##0.00##" else NULL
+  .pk_export_number_format(cmeta, percent = percent)
 }
 
 # İçeriğe göre sütun genişliği (karakter); uzun açıklama sütunu tavanda durur.
@@ -106,8 +96,6 @@
       if (i == 3L && !is.null(attr(df, "pk_ondalik"))) bilgi <- list(decimals = attr(df, "pk_ondalik"))
       bicim <- .pk_export_cell_format(df[[i]], bilgi,
                                       percent = kaynak %in% percent_columns)
-      # Özet sayfasındaki sayılar ölçüdür; binlik ayracı güvenlidir.
-      if (is.null(kaynaklar) && is.null(bicim) && is.numeric(df[[i]])) bicim <- "#,##0"
       # Sayı ve tarih sağa, metin sola yaslanır; girinti komşu sütunları ayırır.
       metin <- is.character(df[[i]]) || is.factor(df[[i]])
       hucre <- writexl::xl_align(horizontal = if (metin) "left" else "right", indent = 1L)

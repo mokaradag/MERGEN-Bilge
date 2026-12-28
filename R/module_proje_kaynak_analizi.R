@@ -515,16 +515,8 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
 	available_columns <- names(secure_data)
     filter_criteria <- extract_filter_criteria_from_prompt(user_prompt, secure_data, available_columns, conn, session, stop_check = stop_check)
   
-    if (!is.null(filter_criteria$error)) {
-      cat(sprintf("[PK_ANALIZ] AI filtreleme hatasi: %s\n", filter_criteria$error))
-    }
-  
-    cat(sprintf("[PK_ANALIZ] AI Filter Sonucu -> column: %s, value: %s, operation: %s, aggregation: %s\n",
-                filter_criteria$filter_column %||% "NULL",
-                filter_criteria$filter_value %||% "NULL",
-                filter_criteria$operation %||% "NULL",
-                filter_criteria$aggregation %||% "NULL"))
-  
+    if (!is.null(filter_criteria$error)) cat("[PK_ANALIZ] Filtreleme tamamlanamadı.\n")
+
 	# D9: v2'de bozulmus filtre durumu (zaman asimi/hata/bozuk yanit) SESSIZCE
 	# tum kume uzerinden devam ETMEZ; analiz aciklamayla reddedilir.
 	if (pk_engine_v2 && exists("pk_filter_degraded_gate", mode = "function", inherits = TRUE)) {
@@ -553,14 +545,14 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
   # D4: Birincil filtre sutununda sifir eslesme -> ANALIZ YAPILMAZ. Bos ekran
   # da, tum projeler uzerinden istatistik de dogru cevap degildir.
   pk_selection_disclosures <- unique(c(pk_selection_disclosures, pk_filter_policy$aggregation_error))
-  if (is.list(pk_filter_policy) && identical(pk_filter_policy$action, "refuse")) {
+  if (identical(pk_filter_policy$action, "refuse") || length(pk_filter_policy$aggregation_error)) {
     pk_observe(
       query_id = selected_query$id, query_name = selected_query$name,
       filter_status = filter_criteria$status, filters = list(),
       pre_rls_rows = nrow(raw_data), authorized_rows = nrow(secure_data),
       filtered_rows = 0L, outcome = "BosSonuc"
     )
-    return(list(type = "error_message", content = pk_filter_policy$refusal_message))
+    return(list(type = "error_message", content = pk_filter_policy$aggregation_error %||% pk_filter_policy$refusal_message))
   }
   
   cat(sprintf("[PK_ANALIZ] Filtreleme sonrası: %d satır (Orijinal: %d)\n",

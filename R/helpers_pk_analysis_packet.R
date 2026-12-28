@@ -519,11 +519,14 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
   # üretebilirdi.
   anahtar <- .pk_join_key(data, gruplar)
   sayimlar <- table(anahtar)
+  if (length(meta$group_count)) sayimlar[] <- data[[meta$group_count]][match(names(sayimlar), anahtar)]
   sirali <- names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
   uyari <- NULL
-  if (isTRUE(meta$focus_group) && length(olculer) &&
+  if (isTRUE(meta$focus_group) &&
       (identical(meta$focus_order, "asc") || identical(meta$focus_order, "desc"))) {
-    sira <- .pk_odak_grup_sirasi(data, meta, olculer[1], anahtar, sirali, aggregate_blocked)
+    sira <- if (length(meta$focus_sort) && meta$focus_sort %in% olculer)
+      .pk_odak_grup_sirasi(data, meta, meta$focus_sort, anahtar, sirali, aggregate_blocked)
+    if (isTRUE(attr(sira, "eksik"))) uyari <- "Değeri bilinmeyen gruplar sıralamanın sonunda yer alır ve alt sıraları göstermez."
     if (length(sira)) sirali <- sira else uyari <- "Ölçüye göre sıralama yapılamadı. Gruplar kayıt sayısına göre gösterildi."
   }
   gorunur <- utils::head(sirali, max(1L, suppressWarnings(as.integer(top_n))))
@@ -536,7 +539,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
     olgular <- lapply(olculer, function(olcu) .pk_group_measure_facts(
       data, idx, olcu, .pk_packet_column_spec(meta, olcu), scope, etiket, aggregate_blocked
     ))
-    list(group = etiket, rows = length(idx), facts = unlist(olgular, recursive = FALSE))
+    list(group = etiket, rows = as.integer(sayimlar[ad]), facts = unlist(olgular, recursive = FALSE))
   })
   digerler <- setdiff(sirali, gorunur)
   list(
@@ -580,6 +583,15 @@ pk_packet_build <- function(data, query, context = list()) {
   filtreli <- context$filtered_rows %||% nrow(data)
   kapsam <- pk_scope_signature(yetkili, filtreli)
 
+  if (!is.null(context$aggregation)) {
+    meta$grain <- meta$grain_columns <- meta$default_group_by <- NULL
+    meta$summary_kind <- context$aggregation
+  }
+  if (identical(context$aggregation, "group_by") && ncol(data) == 2L) {
+    meta$group_count <- names(data)[2]
+    context$focus <- list(group = names(data)[1], columns = names(data)[1])
+    meta$column_meta[[meta$group_count]] <- list(role = "measure", label = "Kayıt sayısı")
+  }
   roller <- .pk_packet_roles(data, meta)
   onceden_toplu <- as.character(context$pre_aggregated_columns %||% character(0))
   olcu_sutunlari <- setdiff(roller$measure, onceden_toplu)
@@ -741,6 +753,8 @@ pk_packet_build <- function(data, query, context = list()) {
     pk_packet_focus(context$focus, data, meta, roller, olcu_sutunlari)
   }
 
+  if (identical(context$aggregation, "sum")) olgular <- Filter(function(o) o$aggregation == "sum", olgular)
+  if (identical(context$aggregation, "group_by")) olgular <- list()
   list(
     scope = list(
       query_id = query$id %||% NA_character_,

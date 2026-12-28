@@ -24,8 +24,9 @@ class Dugum {
   addEventListener(ad, f) { (this.dinleyici[ad] = this.dinleyici[ad] || []).push(f); }
   dispatchEvent(olay) { this.yay(olay.type, olay); }
   yay(ad, olay) {
-    const o = Object.assign({ key: '', preventDefault() {}, stopPropagation() {} }, olay);
+    const o = Object.assign({ key: '', preventDefault() { this.engellendi = true; }, stopPropagation() {} }, olay);
     (this.dinleyici[ad] || []).forEach(f => f(o));
+    return o;
   }
   focus() { belge.odak = this; }
   replaceChildren(d) { this.icerik = d; }
@@ -96,10 +97,19 @@ p.dugme.yay('click');
 p.ogeler[0].yay('click');
 assert.equal(duyuru, 2);
 
-p.dugme.yay('keydown', { key: 'Enter', repeat: true });
+assert.ok(p.dugme.yay('keydown', { key: 'Enter', repeat: true }).engellendi);
 assert.equal(p.liste.hidden, true);
 p.dugme.yay('click');
-p.ogeler[0].yay('keydown', { key: 'Tab', shiftKey: true });
+p.ogeler[0].yay('keydown', { key: 'ü', isComposing: true });
+assert.equal(belge.odak, p.ogeler[0]);
+p.ogeler[0].yay('keydown', { key: 'i' });
+assert.equal(belge.odak, p.ogeler[1]);
+for (const key of ['Enter', ' ']) {
+  assert.ok(p.ogeler[1].yay('keydown', { key, repeat: true }).engellendi);
+  assert.equal(p.liste.hidden, false);
+  assert.equal(p.select.value, 'm1');
+}
+p.ogeler[1].yay('keydown', { key: 'Tab', shiftKey: true });
 assert.equal(p.liste.hidden, true);
 p.dugme.yay('click');
 p.dugme.yay('keydown', { key: 'Escape' });

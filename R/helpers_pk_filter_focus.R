@@ -65,19 +65,31 @@ pk_focus_view <- function(data, focus, max_rows = nrow(data), max_cols = ncol(da
   gorunum <- list(rows = nrow(data), cols = ncol(data))
   sira <- seq_len(nrow(data))
   if (length(focus$order) && identical(bildirilen[1], names(data)[one[1]])) {
-    anahtar <- data[[one[1]]]
-    if (is.factor(anahtar)) anahtar <- as.character(anahtar)
-    if (is.character(anahtar) && exists(".pk_as_date_safe", mode = "function")) {
-      tarih <- .pk_as_date_safe(anahtar)
-      if (!is.null(tarih) && all(is.na(anahtar) | !is.na(tarih))) anahtar <- tarih
-    }
-    if (is.numeric(anahtar) && !inherits(anahtar, "integer64")) anahtar[!is.finite(anahtar)] <- NA
+    anahtar <- .pk_sira_anahtari(data[[one[1]]])
     if (!all(is.na(anahtar)) && (!is.list(anahtar) || inherits(anahtar, "POSIXt"))) {
-      sira <- order(xtfrm(anahtar), decreasing = identical(focus$order, "desc"), na.last = TRUE)
+      sira <- .pk_sira_indeksi(anahtar, identical(focus$order, "desc"))
+      gorunum$sort_type <- if (inherits(anahtar, c("Date", "POSIXt"))) "date" else if (is.character(anahtar)) "text" else "numeric"
       gorunum$sorted_by <- names(data)[one[1]]
       gorunum$order <- focus$order
     }
   }
   gorunum$data <- data[utils::head(sira, max_rows), sutunlar, drop = FALSE]
   gorunum
+}
+
+.pk_sira_anahtari <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  if (is.character(x)) {
+    for (bicim in c("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d")) {
+      tarih <- as.Date(x, format = bicim)
+      if (all(is.na(x) | (!is.na(tarih) & format(tarih, bicim) == x))) return(tarih)
+    }
+  }
+  if (is.numeric(x) && !inherits(x, "integer64")) x[!is.finite(x)] <- NA
+  x
+}
+
+.pk_sira_indeksi <- function(x, azalan) {
+  if (inherits(x, "integer64")) return(bit64::order(x, decreasing = azalan, na.last = TRUE))
+  order(x, decreasing = azalan, na.last = TRUE)
 }

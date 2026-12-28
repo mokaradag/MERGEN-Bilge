@@ -52,22 +52,19 @@
   text <- paste(satirlar[!grepl(.PK_SELECT_DOWNLOAD_PATH, satirlar, fixed = TRUE)], collapse = "\n")
   if (nchar(text) > limit) {
     parcalar <- strsplit(text, .PK_SELECT_SOURCE_MARK, fixed = TRUE)[[1]]
-    if (length(parcalar) > 1L) {
-      kaynak <- .pk_select_clip(parcalar[length(parcalar)], min(600L, floor(limit / 2)))
-      govde <- .pk_select_clip(
-        paste(parcalar[-length(parcalar)], collapse = " "),
-        limit - nchar(kaynak) - 16L
-      )
-      return(paste(govde, "Analiz Kaynağı", kaynak))
-    }
+    govde <- parcalar[1]
+    satirlar <- strsplit(govde, "\n", fixed = TRUE)[[1]]
+    tablo <- grepl("|", satirlar, fixed = TRUE)
+    if (any(tablo)) govde <- paste(c(satirlar[tablo], satirlar[!tablo]), collapse = " ")
+    kaynak <- if (length(parcalar) > 1L) .pk_select_clip(tail(parcalar, 1L), floor(limit / 3)) else ""
+    text <- paste(.pk_select_clip(govde, max(1L, limit - nchar(kaynak) - 1L)), kaynak)
   }
   .pk_select_clip(text, limit)
 }
 
 #' Takip bağlamı varken Geçiş B'den istenen iki ek alan (kural + örnek satırı)
 #'
-#' `context_names` R tarafında kullanılmaz: düşünmesi kapalı model kastedilen
-#' adları önce kendisi yazınca tam soruyu ilk kayda değil doğru ada kuruyor.
+#' Yalnızca gönderilen yanıtta doğrulanan adlar kullanılabilir.
 .pk_select_full_question_rule <- function(context) {
   if (!length(context$turns)) return("")
   paste0(
@@ -79,7 +76,7 @@
     "varlik ondan fazlaysa adlari yerine onceki olcutu yaz. context_names bir KISI ise istenen ",
     "\"baska\" kayitlar O KISININ kayitlaridir: cevapta \"R1 riskinin sorumlusu B\" yaziyorsa ",
     "\"sorumlusu kim, baska hangi riskleri var?\" -> \"R1 riskinin sorumlusu kim ve B, R1 disinda hangi risklerden sorumlu?\". ",
-    "Yeni konu acildiysa onceki konusmadan hicbir sey EKLEME. Kullanicinin istemedigi kosulu ",
+    "Yeni konuda soruyu aynen kopyala. Kullanicinin istemedigi kosulu ",
     "EKLEME. Isteklerin tamamini, donemi ve dislamalari koru. Tek satir yaz.\n\n"
   )
 }
@@ -88,15 +85,27 @@
 #'
 #' Alan yalnızca takip bağlamı varken geçerlidir. Boş, aşırı uzun ya da istemdeki
 #' örneğin aynısı olan değer yok sayılır; kullanıcının mesajı aynen kullanılır.
-pk_select_full_question <- function(value, context, user_prompt) {
+pk_select_full_question <- function(value, context, user_prompt, references = NULL) {
   if (!length(context$turns) || !is.character(value) || length(value) != 1L ||
-      is.na(value) || grepl("[[:cntrl:]]|https?://|[{}<>]|```", value, ignore.case = TRUE)) return(NULL)
+      is.na(value) || grepl("[[:cntrl:]]|https?://|[{}]|<[/!]?[[:alpha:]][^>]*>|```", value, ignore.case = TRUE)) return(NULL)
   soru <- pk_select_scalar_string(value)
   if (is.na(soru)) return(NULL)
   soru <- trimws(soru)
   if (!nzchar(soru) || nchar(soru) > .PK_SELECT_FULL_QUESTION_CHARS) return(NULL)
   if (soru %in% c(.PK_SELECT_FULL_QUESTION_SAMPLE, trimws(as.character(user_prompt)[1]))) return(NULL)
-  soru
+  # Modelin serbest metni koşul ekleyemez. Etkin soruyu kullanıcının
+  # sözleri ve yalnızca gönderilen son yanıttan doğrulanan adlar oluşturur.
+  if (!length(references)) return(NA_character_)
+  if (length(references) > 10L || !is.null(names(references))) return(NA_character_)
+  cevap <- tail(Filter(function(t) identical(t$role, "assistant"), context$turns), 1L)
+  if (!length(cevap)) return(NA_character_)
+  gecerli <- vapply(references, function(ad) is.character(ad) && length(ad) == 1L &&
+    !is.na(ad) && nzchar(trimws(ad)) && grepl(ad, cevap[[1]]$content, fixed = TRUE) &&
+    grepl(ad, soru, fixed = TRUE), logical(1))
+  if (!all(gecerli)) return(NA_character_)
+  etkin <- paste(user_prompt, "İlgili kayıtlar:", paste(unique(unlist(references)), collapse = ", "))
+  if (nchar(etkin) > .PK_SELECT_FULL_QUESTION_CHARS) return(NA_character_)
+  etkin
 }
 
 .pk_select_history_signatures <- function(chat_history) {

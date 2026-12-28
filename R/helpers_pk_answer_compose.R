@@ -451,7 +451,9 @@ pk_compose_markdown_table <- function(data, max_rows = 15L, max_cols = 12L, meta
   )
   notlar <- if (length(kapsam)) paste(paste(kapsam, collapse = ", "), "gösteriliyor") else character(0)
   if (length(view$sorted_by)) {
-    yonler <- if (is.numeric(data[[view$sorted_by]])) {
+    yonler <- if (identical(view$sort_type, "text")) {
+      c("Z’den A’ya", "A’dan Z’ye")
+    } else if (identical(view$sort_type, "numeric") || is.numeric(data[[view$sorted_by]])) {
       c("büyükten küçüğe", "küçükten büyüğe")
     } else {
       c("yeniden eskiye", "eskiden yeniye")

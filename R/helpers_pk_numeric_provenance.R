@@ -86,6 +86,10 @@ pk_numeric_provenance_validate <- function(text, facts, index = pk_facts_index(f
   sayilar <- pk_fact_literal_scan(ham, guvenilir)
   sonuc <- pk_fact_reference_render(ham, index, sayilar)
 
+  if (exists("mergen_stream_text_char_limit", mode = "function") &&
+      nchar(sonuc$kept) > mergen_stream_text_char_limit("text")) {
+    stop("Çözülen yanıt karakter sınırını aştı.")
+  }
   nedenler <- vapply(sonuc$findings, function(b) as.character(b$reason)[1], character(1))
   c(sonuc, list(
     protocol = sum(nedenler %in% PK_PROV_PROTOCOL_REASONS),

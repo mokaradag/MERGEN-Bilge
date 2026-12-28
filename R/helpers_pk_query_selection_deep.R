@@ -141,6 +141,7 @@ pk_select_queries_v2 <- function(prompt, library, chat_history = NULL,
     )
     if (!(yetenek$status %in% c("ok", "not_asserted"))) next
 
+    sorgu$pk_original_question <- birincil$pk_original_question %||% prompt
     sorgu$relevance_score <- guven
     sorgu$selection_method <- "ai_two_pass_deep"
     sorgu$selection_reason <- paste0(
@@ -222,7 +223,7 @@ if (exists(".pk_deep_analysis_process_base", inherits = FALSE)) {
     yerel$find_multiple_queries_with_ai <- function(prompt, library, owner_session,
                                                     max_queries = pk_deep_max_queries(),
                                                     timeout_sec = NULL,
-                                                    stop_check = NULL) {
+                                                    stop_check = NULL, chat_history = NULL) {
       kapi <- if (is.function(stop_check)) stop_check else dis_stop_check
 
       # KALAN BÜTÇE v2 seçicisine de UYGULANIR: yapılandırmanın kendi
@@ -424,10 +425,11 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
   if (!is.null(durdurma)) return(pk_deep_halt_result(durdurma))
 
   v2_karar <- .pk_deep_filter_v2_decision(filtered_data)
+  if (is.data.frame(v2_karar$summary)) filtered_data <- v2_karar$summary
   packet_context <- list(
     limitations = c(v2_karar$aggregation_error,
       if (exists("pk_select_disclosures", mode = "function")) pk_select_disclosures(query)),
-    focus = v2_karar$focus %||% list(), aggregation = v2_karar$aggregation,
+    focus = v2_karar$focus %||% list(), aggregation = v2_karar[["aggregation"]] %||% v2_karar$summary_kind,
     authorized_rows = nrow(secure_data),
     filtered_rows = v2_karar$matched_rows %||% nrow(filtered_data),
     filters = applied_filters, filter_status = filter_status,
@@ -436,7 +438,7 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
     # aksi hâlde modelin "6 ay" yinelemesi kaynaksız sayı sayılırdı.
     request_periods = if (exists("pk_request_period_values", mode = "function",
                                  inherits = TRUE)) {
-      pk_request_period_values(user_prompt)
+      pk_request_period_values(query$pk_original_question %||% user_prompt)
     } else character(0),
     degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
                               inherits = TRUE)) {

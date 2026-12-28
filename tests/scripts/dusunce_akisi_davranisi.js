@@ -84,7 +84,10 @@ function balonEkle(kimlik, arsiv) {
   const kabuk = belge.getElementById('typing-animation-wrapper');
   if (kabuk) belge.body.removeChild(kabuk);
   const ic = [dugum('div', { className: 'message-header' })];
-  if (arsiv) ic.push(dugum('details', { className: 'reasoning-block' }, [dugum('div', { className: 'reasoning-archive-text', metin: arsiv })]));
+  if (arsiv) ic.push(dugum('details', { className: 'reasoning-block' }, [
+    dugum('summary', { className: 'reasoning-summary' }),
+    dugum('div', { className: 'reasoning-archive-body' }, [dugum('div', { className: 'reasoning-archive-text', metin: arsiv })])
+  ]));
   ic.push(dugum('div', { className: 'message-content', id: kimlik }));
   return belge.body.appendChild(dugum('div', { id: 'message_wrapper_' + kimlik }, [dugum('div', { className: 'ai-message' }, ic)]));
 }
@@ -192,8 +195,48 @@ dusun('ikinci', 'geç kalan'); assert.equal(api.getState(), 'idle');
 // Yeni istek bekleme paneli olmadan da yalnız kendi gerekçesini alır.
 kur(); kabukEkle(); basla('onceki', false); dusun('onceki', 'Önceki');
 balonEkle('b0'); yanitla('onceki', 'b0'); api.onResetChatState();
-isleyici.premiumReasoningStart({ requestId: 'sonraki', panel: false });
+isleyici.premiumReasoningStart({ requestId: '  sonraki  ', panel: false });
 dusun('onceki', 'geç kalan'); dusun('sonraki', 'Yeni gerekçe');
 balon = balonEkle('b1'); yanitla('sonraki', 'b1'); ilerlet(100);
 assert.equal(metin(balon.querySelector('.reasoning-block')), 'Yeni gerekçe');
+// Erken biten yanıt sunucunun kısalttığı metni geciken balona aktarır.
+kur(); kabukEkle(); basla('hizli', false); dusun('hizli', 'Gerekçe SON');
+yanitla('hizli', 'h'); api.finalize({ requestId: 'hizli', id: 'h', reasoningTrace: 'Gerekçe' });
+api.finalize({ requestId: 'eski', id: 'h', reasoningTrace: 'Eski' });
+api.onResetChatState(); balonEkle('h'); ilerlet(150);
+assert.deepEqual([metin(bloklar()[0]), api.getState(), zamanlayici.size], ['Gerekçe', 'idle', 0]);
+
+// Akışsız yanıtta arşive odak ve kaydırma konumu birlikte geçer.
+kur(); kabukEkle(); basla('arsiv', false); dusun('arsiv', 'Metin');
+const panel = bloklar()[0];
+panel.querySelector('.reasoning-summary').onfocus();
+const alan = panel.querySelector('.reasoning-archive-body');
+alan.scrollTop = 25; alan.scrollHeight = 500; alan.clientHeight = 40; alan.dinleyici.scroll();
+belge.activeElement = belge.body;
+balonEkle('son', 'Metin'); yanitla('arsiv', 'son');
+assert.equal(bloklar()[0].querySelector('.reasoning-archive-body').scrollTop, 25);
+assert.equal(belge.activeElement, bloklar()[0].querySelector('.reasoning-summary'));
 console.log('dusunce_akisi_davranisi: OK');
+
+// Canlı metin, kayıt adlarını biçimlendirmeden ve kod aralığını silmeden gösterir.
+{
+  const ortam = { window: {} };
+  for (const dosya of ['streaming_markdown_safety.js', 'markdown-parser.js']) {
+    vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../../www/js', dosya), 'utf8'), ortam);
+  }
+  const ciz = ortam.window.parseStreamingMarkdown;
+  const ad = ciz('A &#91;İş&#93; &amp; B \\*Y\\* \\~Z\\~ \\`K\\` &lt;img&gt;');
+  assert.doesNotMatch(ad, /<em>|<code|<img|&amp;#/);
+  assert.match(ad, /&#96;K&#96;/);
+  const aralik = ciz('Metin\n\n```r\nx <- 3\n```\n\n');
+  assert.equal((aralik.match(/streaming-paragraph-gap/g) || []).length, 1);
+  assert.match(aralik, /<pre/);
+}
+
+// Başka yere tıklayan kullanıcıdan odak geri alınmaz.
+kur(); kabukEkle(); basla('odak', false); dusun('odak', 'Gerekçe');
+const tercihBasligi = bloklar()[0].querySelector('.reasoning-summary');
+tercihBasligi.onfocus(); tercihBasligi.onblur({ relatedTarget: null });
+belge.activeElement = belge.body;
+balonEkle('tercih', 'Gerekçe'); yanitla('odak', 'tercih');
+assert.equal(belge.activeElement, belge.body);

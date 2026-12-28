@@ -189,7 +189,7 @@
     // Tıklama, açıklık değişmeden önce gelir.
     summary.onfocus = function () { el.odakli = true; };
     summary.onblur = function (event) {
-      if (event.relatedTarget) el.odakli = false;
+      if (event.relatedTarget || isAttached(el)) el.odakli = false;
     };
     summary.addEventListener("click", function () {
       if (block === el) userOpenChoice = !el.open;
@@ -237,7 +237,11 @@
     // Akışsız yanıtta arşivi sunucu zaten çizmiştir; ikinci blok eklenmez.
     var existing = wrapper.querySelector(".reasoning-block");
     if (existing) {
-      if (userOpenChoice === true) existing.open = true;
+      if (userOpenChoice !== null) existing.open = userOpenChoice;
+      var body = existing.querySelector(".reasoning-archive-body");
+      if (body && block && userScrolledReasoningUp) body.scrollTop = block.konum;
+      var summary = existing.querySelector(".reasoning-summary");
+      if (odak && summary) summary.focus({ preventScroll: true });
       cleanup();
       return false;
     }
@@ -255,12 +259,13 @@
     if (!(msgId ? placeInBubble() : placeInHost())) {
       if (state !== "idle" && attempt < SHELL_RETRY_LIMIT) {
         shellTimeoutId = setTimeout(function () { placeBlock(attempt + 1); }, SHELL_RETRY_MS);
-      }
+      } else if (state === "closing") cleanup();
       return;
     }
     block.querySelector(".reasoning-archive-text").textContent = reasoningBuffer.trimStart();
     updateLiveLine();
     autoScrollPanel(block);
+    if (state === "closing") cleanup();
   }
 
   function updateLiveLine() {
@@ -329,6 +334,7 @@
 
   function onReasoningDelta(payload) {
     if (!payload || !payloadMatchesActiveRequest(payload)) return;
+    if (state === "closing") return;
     var text = (payload.delta != null) ? String(payload.delta) : "";
     if (!text || (!reasoningBuffer && !text.trim())) return;
 
@@ -369,7 +375,18 @@
     placeBlock(0);
   }
 
+  function finalize(payload) {
+    if (!payload || !msgId || payload.id !== msgId || !payloadMatchesActiveRequest(payload)) return;
+    if (typeof payload.reasoningTrace !== "string") return;
+    reasoningBuffer = payload.reasoningTrace;
+    if (block) block.querySelector(".reasoning-archive-text").textContent = reasoningBuffer.trim();
+  }
+
   function onResetChatState() {
+    if (msgId && hasReasoning() && shellTimeoutId) {
+      state = "closing";
+      return;
+    }
     cleanup();
   }
 
@@ -385,6 +402,7 @@
     __initialized: true,
     start: start,
     onStreamStart: onStreamStart,
+    finalize: finalize,
     onResetChatState: onResetChatState,
     onReasoningDelta: onReasoningDelta,
     isActive: isActive,

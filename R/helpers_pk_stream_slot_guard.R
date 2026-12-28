@@ -86,6 +86,7 @@ mergen_pk_neutral_text <- function(text) {
 #'   yeni metin yoksa `NULL`. `delta = NULL` metnin yeniden yazıldığını söyler.
 mergen_pk_stream_visible_step <- function(stream_env) {
   metin <- stream_env$accumulated_text %||% ""
+  if (isTRUE(stream_env$defer_visible_text)) return(mergen_pk_stream_preview_step(stream_env))
   plan <- mergen_pk_stream_visible_plan(metin)
   if (isTRUE(plan$defer)) stream_env$defer_visible_text <- TRUE
   if (isTRUE(stream_env$defer_visible_text)) return(mergen_pk_stream_preview_step(stream_env))
@@ -110,8 +111,8 @@ mergen_pk_stream_preview_cut <- function(text) {
   son <- function(aranan, metin) max(gregexpr(aranan, metin, fixed = TRUE)[[1]])
   acik <- son("{{", text)
   if (acik > 0L && son("}}", text) < acik) text <- substr(text, 1L, acik - 1L)
-  kes <- max(son(" ", text), son("\n", text), 0L)
-  if (acik > 0L && acik <= kes && son("}}", text) >= kes) kes <- acik - 1L
+  kapali <- son("}}", text)
+  kes <- max(son(" ", text), son("\n", text), kapali + 1L)
   substr(text, 1L, kes)
 }
 
@@ -131,14 +132,36 @@ mergen_pk_stream_preview_step <- function(stream_env) {
     }
     biten <- stream_env$pk_preview_done %||% list(chars = 0L, text = "")
     metin <- stream_env$accumulated_text %||% ""
+    # Uzun, kesintisiz bir parçada yeniden tarama maliyetini sınırla.
+    if (nchar(metin) - biten$chars > 4096L) return(NULL)
     kalan <- mergen_pk_stream_preview_cut(substr(metin, biten$chars + 1L, nchar(metin)))
+    if (!nzchar(kalan) || identical(kalan, stream_env$pk_preview_tail)) return(NULL)
+    stream_env$pk_preview_tail <- kalan
+    # Son sayının birimi ve izleyen yuva aynı iddiaya ait olabilir.
+    if (grepl("[0-9]", kalan) && !endsWith(trimws(kalan), "}}")) {
+      tarama <- pk_fact_literal_scan(kalan, stream_env$pk_preview_keys)
+      for (j in c(tarama$tokens, tarama$trusted)) {
+        if (grepl("^[[:space:]\u00a0*_~\u0060]*$", substring(kalan, .pk_fact_ref_literal_end(j) + 1L))) {
+          kalan <- substr(kalan, 1L, j$start - 1L)
+          break
+        }
+      }
+    }
     if (!nzchar(kalan)) return(NULL)
     yeni <- paste0(biten$text, pk_numeric_provenance_validate(
       kalan, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys
     )$kept)
-    # Satır sonu, bir sayıyla sonraki yuvanın ilişkisini kesmez.
-    if (grepl("[[:alpha:]][.!?]?\\n$", kalan) && !endsWith(trimws(kalan), "{")) {
-      stream_env$pk_preview_done <- list(chars = biten$chars + nchar(kalan), text = yeni)
+    if (exists("mergen_stream_text_char_limit", mode = "function") &&
+        nchar(yeni) > mergen_stream_text_char_limit("text")) return(NULL)
+    # Sonraki satırın ilk sözcüğü önceki çözümü değiştirmediyse öneki sakla.
+    aday <- stream_env$pk_preview_line
+    if (!is.null(aday) && startsWith(yeni, aday$text) &&
+        grepl("^([[:alpha:]]+[[:space:]]|\\{\\{[^{}]+}})", substring(kalan, aday$chars - biten$chars + 1L))) {
+      stream_env$pk_preview_done <- aday
+      stream_env$pk_preview_tail <- NULL
+    }
+    if (endsWith(kalan, "\n") || (nchar(kalan) > 512L && endsWith(kalan, " "))) {
+      stream_env$pk_preview_line <- list(chars = biten$chars + nchar(kalan), text = yeni)
     }
     if (!nzchar(trimws(yeni)) || identical(yeni, onceki)) return(NULL)
     stream_env$pk_preview_text <- yeni

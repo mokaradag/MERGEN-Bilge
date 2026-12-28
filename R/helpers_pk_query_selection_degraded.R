@@ -159,6 +159,7 @@ pk_select_degraded_decision <- function(status, index, prompt, library_index,
     prior_query_id = prior_query_id, restrict_ids = restrict_ids
   )
 
+  kimlikler <- setdiff(kimlikler, pk_retrieval_excluded_ids(library_index, prompt))
   if (!length(kimlikler)) {
     return(.pk_select_decision(
       status,

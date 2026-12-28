@@ -126,22 +126,9 @@ mergen_pk_residual_budget_sec <- function(request) {
 
 mergen_pk_emit_chips <- function(ctx, chips, message_id = NULL) {
   if (!is.list(chips) || length(chips) == 0L) return(invisible(FALSE))
-  gonder <- tryCatch(ctx$emit_chips_fn, error = function(e) NULL)
-  if (is.function(gonder)) {
-    # ÇİP GÖNDERİMİ BAŞARISIZSA `TRUE` DÖNÜLMEZ: yutulan bir hata, aşağıdaki
-    # `sendCustomMessage` yedeğini atlatıyordu. Netleştirme yanıtı kullanıcıdan
-    # seçim isterken TIKLANABİLİR hiçbir seçenek gösterilmiyordu.
-    sonuc <- try(gonder(chips), silent = TRUE)
-    if (!inherits(sonuc, "try-error")) return(invisible(TRUE))
-  }
   oturum <- tryCatch(ctx$session, error = function(e) NULL)
-  if (is.null(oturum) || !is.function(tryCatch(oturum$sendCustomMessage, error = function(e) NULL))) {
-    return(invisible(FALSE))
-  }
-
   # Düğmeler iletinin DOM kimliğine bağlanır. İstek kimliği bu amaçla kullanılamaz.
   kimlik <- tryCatch(as.character(message_id %||% "")[1], error = function(e) "")
-  if (is.na(kimlik) || !nzchar(kimlik)) return(invisible(FALSE))
 
   # Çipler NETLEŞTİRME seçenekleridir, takip sorusu değildir; tarayıcı `kind`
   # değerine göre metindeki numaralı listenin yerine geçirir.
@@ -151,11 +138,25 @@ mergen_pk_emit_chips <- function(ctx, chips, message_id = NULL) {
   sohbet <- attr(chips, "sohbet", exact = TRUE)
   if (length(sohbet)) {
     durum <- .pk_select_state_read(oturum)
-    if (!length(durum[[sohbet]]$offer)) return(invisible(FALSE))
+    teklif <- durum[[sohbet]]$offer
+    if (is.na(kimlik) || !nzchar(kimlik) || !length(teklif) ||
+        !identical(unname(vapply(teklif, function(x) x$id, character(1))),
+                   unname(vapply(chips, function(x) x$id, character(1))))) return(invisible(FALSE))
     durum[[sohbet]]$offer_message <- kimlik
     if (!isTRUE(.pk_select_state_write(oturum, durum, sohbet))) return(invisible(FALSE))
   }
 
+  gonder <- tryCatch(ctx$emit_chips_fn, error = function(e) NULL)
+  if (is.function(gonder)) {
+    # Özel gönderim hata verirse aynı ileti için bağlantı yolunu dene.
+    sonuc <- try(gonder(chips), silent = TRUE)
+    if (!inherits(sonuc, "try-error")) return(invisible(TRUE))
+  }
+  if (is.null(oturum) || !is.function(tryCatch(oturum$sendCustomMessage, error = function(e) NULL))) {
+    return(invisible(FALSE))
+  }
+
+  if (is.na(kimlik) || !nzchar(kimlik)) return(invisible(FALSE))
   # Kopan bağlantıda teslim başarısı bildirme.
   gonderim <- try(oturum$sendCustomMessage("updateFollowupSuggestions", list(
     id = kimlik,

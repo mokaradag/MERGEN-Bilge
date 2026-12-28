@@ -153,6 +153,11 @@ test_that("streaming_manager ignores stale payloads and finalizes once per reque
 test_that("premium reasoning client ignores stale request callbacks", {
   reasoning_js <- .e2e_client_request_read_ascii("www", "js", "premium_reasoning.js")
 
+  baslat <- sub(".*function start\\(config\\)", "", paste(reasoning_js, collapse = "\n"))
+  baslat <- sub("function onReasoningDelta.*", "", baslat)
+  temizle <- regexpr("var yeni = sanitizeRequestId(config && config.requestId)", baslat, fixed = TRUE)
+  expect_gt(as.integer(temizle), 0L)
+  expect_gt(as.integer(regexpr("requestId = yeni;", baslat, fixed = TRUE)), as.integer(temizle))
   .e2e_client_request_expect_tokens(
     reasoning_js,
     c(

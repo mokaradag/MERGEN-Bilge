@@ -181,3 +181,17 @@ test_that("kilit dizini yokken SQL ve model çağrısından önce taslak reddedi
   expect_true(atla)
   expect_true(.smi_rec$ertelendi)
 })
+
+test_that("analiz aracı kapalıysa teklif yanıtı başka bir araca gönderilmez", {
+  .smi_env$SSO_ENABLED <- FALSE
+  .smi_env$resolve_effective_user_id <- function(...) 7L
+  .smi_env$mergen_build_send_message_prompt_snapshot <- function(...) list(user_message_text = "2", uploaded_count = 0L)
+  .smi_env$reactiveValuesToList <- function(...) list()
+  .smi_env$mergen_send_message_acquire_slot <- function(...) stop("Gönderim başlatılmamalı")
+  for (arac in c("none", "image")) {
+    .smi_env$mergen_determine_tool_family <- function(...) list(tool_family = arac)
+    gonder <- .smi_make_send(.smi_session(), .smi_values())
+    expect_null(gonder(list(text = "2", teklif = "ileti")))
+    expect_match(.smi_rec$toasts[[1]]$message, "Proje ve Kaynak Analizi")
+  }
+})

@@ -291,12 +291,15 @@ $(document).ready(function() {
 	  var listDiv = document.createElement('div');
 	  listDiv.className = 'followup-suggestions-list';
 
-	  followups.forEach(function(question) {
+	  followups.forEach(function(question, index) {
 		var btn = document.createElement('button');
 		btn.type = 'button';
 		btn.className = 'followup-option';
 		btn.setAttribute('data-question', question);
-		if (secenekMi && data.offer) btn.setAttribute('data-teklif', data.offer);
+		if (secenekMi && data.offer) {
+          btn.setAttribute('data-teklif', data.offer);
+          btn.setAttribute('data-sira', String(index + 1));
+        }
 
 		var textSpan = document.createElement('span');
 		textSpan.textContent = question;

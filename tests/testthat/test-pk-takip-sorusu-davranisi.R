@@ -14,6 +14,7 @@ if (!exists("pk_select_test_library", mode = "function")) {
 pk_select_source_chain_for_tests()
 
 .takip_onceki_soru <- "En çok geciken 5 proje hangisi?"
+.takip_etkin_soru <- "Peki bunların bütçesi ne? İlgili kayıtlar: Motor Test Standı, Bulut Göçü"
 .takip_tam_soru <- "Motor Test Standı ve Bulut Göçü projelerinin bütçesi nedir?"
 
 .takip_cevap <- function(dolgu = 0L) {
@@ -140,7 +141,7 @@ test_that("takip sorusu sonraki adımlara adlarıyla tamamlanmış gider", {
   sonuc <- .takip_calistir(c(.TAKIP_ADAYLAR, .takip_secim(.takip_tam_soru)))
   expect_identical(sonuc$secilen$id, "q002")
   expect_identical(
-    pk_select_effective_question(sonuc$secilen, "Peki bunların bütçesi ne?"), .takip_tam_soru
+    pk_select_effective_question(sonuc$secilen, "Peki bunların bütçesi ne?"), .takip_etkin_soru
   )
 })
 
@@ -175,7 +176,7 @@ test_that("takip sorusu seçeneklerle sonuçlanırsa tıklama tam soruyu cevapla
   ))
   secilen <- .takip_calistir(character(0), gecmis = gecmis, soru = secenek$name, oturum = oturum)$secilen
   expect_identical(secilen$id, secenek$id)
-  expect_identical(pk_select_effective_question(secilen, secenek$name), .takip_tam_soru)
+  expect_identical(pk_select_effective_question(secilen, secenek$name), .takip_etkin_soru)
 })
 
 test_that("kendi puanlarıyla çelişen seçim bir kez onarılır", {
@@ -223,4 +224,93 @@ test_that("aynı adlı eski düğme güncel teklifi tüketemez", {
   expect_true(pk_teklif_gecerli(oturum, mesajlar, "yeni", "Kaynaklar"))
   expect_identical(pk_select_resolve_user_choice(oturum, "1", "sohbet"), "q002")
   expect_identical(pk_select_offer_requirements(oturum, "sohbet", "offer_question"), "Soru yeni")
+})
+
+test_that("seçenek sırası yalnız bağlı iletide ve aynı adlı sunucu adayıyla geçerlidir", {
+  ortam <- new.env(parent = environment())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_async_lifecycle.R"),
+         encoding = "UTF-8", local = ortam)
+  s <- list(userData = new.env(parent = emptyenv()))
+  cips <- list(list(id = "a", name = "Kaynak"), list(id = "b", name = "Kaynak"))
+  attr(cips, "sohbet") <- "s"
+  pk_select_remember_offer(s, cips, "s", question = "Soru")
+  expect_true(ortam$mergen_pk_emit_chips(list(session = s, emit_chips_fn = function(...) TRUE), cips, "m"))
+  for (i in c("1", "2")) expect_true(pk_teklif_gecerli(s, list(list(id = "m")), "m", "Kaynak", i))
+  for (i in c("0", "3", "b")) expect_false(pk_teklif_gecerli(s, list(list(id = "m")), "m", "Kaynak", i))
+  expect_false(pk_teklif_gecerli(s, list(list(id = "n")), "m", "Kaynak", "1"))
+  expect_identical(pk_select_resolve_user_choice(s, "2", "s"), "b")
+})
+
+test_that("modelin eklediği dönem ve doğrulanmayan ad etkin soruya giremez", {
+  b <- list(turns = list(list(role = "assistant", content = "Atlas ve Bora")))
+  expect_identical(pk_select_full_question("Atlas tutarı > 300 ve 2030 yılı", b, "Tutarı > 300 mü?", list("Atlas")),
+                   "Tutarı > 300 mü? İlgili kayıtlar: Atlas")
+  expect_true(is.na(pk_select_full_question("Elma bütçesi", b, "Tutarı?", list("Elma"))))
+  expect_true(is.na(pk_select_full_question("Elma bütçesi", b, "Tutarı?", list())))
+})
+
+test_that("ileti kimliği eşleşse de farklı söyleşinin teklifi seçilemez", {
+  s <- list(userData = new.env(parent = emptyenv()))
+  ilk <- list(id = "a", type = "user", content = "Bütçe")
+  k <- pk_select_chat_key(list(ilk), s)
+  secim <- list(list(id = "q001", name = "Bütçe"))
+  pk_select_remember_offer(s, secim, k, question = ilk$content)
+  durum <- .pk_select_state_read(s)
+  durum[[k]]$offer_message <- "m"
+  .pk_select_state_write(s, durum, k)
+  teklif <- list(id = "m", type = "ai", content = "Seçiniz")
+  expect_true(pk_teklif_gecerli(s, list(ilk, teklif), "m", "Bütçe", "1"))
+  ilk$id <- "b"
+  expect_false(pk_teklif_gecerli(s, list(ilk, teklif), "m", "Bütçe", "1"))
+})
+
+test_that("geçmişin her turunda indirme adresi çıkarılır ve tablo kaynağın önüne geçer", {
+  yanit <- paste0(strrep("Açıklama ", 20), "\nProje | Bütçe\nZEYTIN-A | 100\nKAVAK-B | 80",
+                  .PK_SELECT_SOURCE_MARK, "**\n", strrep("Künye ", 40))
+  g <- .takip_gecmis(cevap = yanit)
+  g[[1]]$content <- "Bütçe\nsession/gizli/dataobj/dosya"
+  b <- pk_select_follow_up_context(g, NULL, "q001", .takip_cfg(), user_prompt = g[[3]]$content)
+  expect_false(grepl("gizli", b$turns[[1]]$content))
+  expect_match(b$turns[[2]]$content, "ZEYTIN-A.*KAVAK-B")
+  expect_lte(nchar(b$turns[[2]]$content), 240)
+})
+
+test_that("bozuk takip yanıtı kapsamı eksik bir onaya dönüşmez", {
+  ret <- .takip_calistir(c(.TAKIP_ADAYLAR, "{", "{"))$secilen
+  expect_length(ret$pk_chips, 0L)
+  expect_match(ret$refusal_message, "bağlantıyı doğrulayamadım")
+  expect_match(pk_select_refusal_message(list(message_tr = "Eksik bilgi", missing_info = "Hangi yıl?")),
+               "Hangi yıl?", fixed = TRUE)
+})
+
+test_that("kaynak metni açı ayraçlarını ve alternatif filtreleri olduğu gibi gösterir", {
+  e <- new.env(parent = environment())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_provenance.R"), local = e, encoding = "UTF-8")
+  etiket <- e$.pk_footer_sanitize("A < B & C > D", 80L, duz = TRUE)
+  expect_identical(etiket, "A &lt; B &amp; C &gt; D")
+  for (islem in c("contains", "starts_with", "not_contains")) {
+    yazi <- e$.pk_footer_filter_text(list(operation = islem, column = "Ad", values = c("Atlas", "Bora")))
+    expect_match(yazi, '"Atlas" veya "Bora"', fixed = TRUE)
+  }
+})
+
+test_that("çelişkili puanlar katı kipte karşılanamayan koşulu onaylanabilir kılmaz", {
+  pk_select_with_env(c(MERGEN_PK_REQUIRE_CAPABILITY_MATCH = "TRUE"), {
+    y <- .takip_secim(.takip_tam_soru, guven = 35L, ikinci = 65L)
+    zor <- sub('"unsupported":[]', '"unsupported":["bordro"]', y, fixed = TRUE)
+    expect_false(identical(y, zor))
+    for (son in list(y, zor, "{")) {
+      ret <- .takip_calistir(c(.TAKIP_ADAYLAR, zor, son))$secilen
+      expect_length(ret$pk_chips, 0L)
+      expect_identical(ret$pk_selection$status, PK_SELECT_STATUS_MALFORMED)
+    }
+  })
+})
+
+test_that("ilk üç aday sınırı dışlanan alternatiflerin ardından uygulanır", {
+  kutuphane <- pk_select_library_index(pk_select_test_library())
+  b <- pk_select_parse_pass_b(.takip_secim(), names(kutuphane))
+  uygun <- setdiff(names(kutuphane), "q001")
+  cipler <- pk_select_ranked_chips(b, uygun, kutuphane)
+  expect_setequal(vapply(cipler, function(x) x$id, character(1)), c("q002", "q003", "q004"))
 })

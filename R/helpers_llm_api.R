@@ -184,7 +184,7 @@ call_local_llm <- function(chat_history, current_settings) {
     tani <- tryCatch(httr::content(response, "text", encoding = "UTF-8"), error = function(e) NULL)
     if (identical(body$chat_template_kwargs$enable_thinking, FALSE) &&
         llm_structured_switch_rejected(tani)) {
-      iptal <- (is.function(genel_kapi) && isTRUE(genel_kapi())) ||
+      iptal <- (is.function(genel_kapi) && isTRUE(tryCatch(genel_kapi(), error = function(e) TRUE))) ||
         (exists("pk_stage_halted", mode = "function") && isTRUE(pk_stage_halted()))
       request_timeout_sec <- son_an - proc.time()[["elapsed"]]
       if (!iptal && request_timeout_sec >= 0.001) {

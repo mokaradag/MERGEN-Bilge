@@ -53,6 +53,11 @@ if (!exists(".pk_p1_deep_holders", inherits = FALSE)) {
     value <- snap[["mergen.db.pool_enabled"]]
     unset <- get0(".PK_ASYNC_OPTION_UNSET", inherits = TRUE,
                   ifnotfound = "__pk_option_unset__")
+    ham <- snap[["env:MERGEN_DB_POOL_ENABLED"]]
+    if (length(ham) && !identical(ham, unset)) {
+      etkin <- .db_pool_truthy(ham)
+      if (!is.na(etkin)) return(etkin)
+    }
     if (!is.null(value) && !identical(value, unset)) {
       return(isTRUE(suppressWarnings(as.logical(value))[1]))
     }
@@ -284,6 +289,11 @@ if (!exists(".pk_p1_deep_holders", inherits = FALSE)) {
   if (!.pk_p1_is_wrapped(giris)) return(giris)
 
   kapanis <- new.env(parent = globalenv())
+  if (exists(".db_pool_truthy", envir = sahip, mode = "function")) {
+    kapanis$.db_pool_truthy <- get(".db_pool_truthy", envir = sahip)
+    environment(kapanis$.db_pool_truthy) <- kapanis
+    kapanis$`%||%` <- get("%||%", envir = sahip)
+  }
   for (ad in c(".pk_p1_direct_child_marker", ".pk_p1_pool_enabled_for_request",
                ".pk_p1_original_pk_async_run_analysis", ".pk_p1_run_direct_disposable",
                ".pk_p1_direct_gate", ".pk_p1_remaining_budget_sec",

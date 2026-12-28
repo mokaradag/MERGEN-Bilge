@@ -63,7 +63,7 @@ pk_select_ranked_chips <- function(pass_b, candidates_ids, library_index) {
   # sonlarına eklenir; skorsuz gösterilirler.
   kimlikler <- unique(c(kimlikler, as.character(candidates_ids)))
 
-  pk_select_chips(kimlikler, library_index, scores = skorlar)
+  pk_select_chips(intersect(kimlikler, candidates_ids), library_index, scores = skorlar)
 }
 
 #' Karar nesnesi
@@ -144,6 +144,14 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     ))
   }
 
+  secilebilir <- setdiff(candidates_ids, pass_b$excluded)
+  if (isTRUE(lexical$excluded_by_not_for)) secilebilir <- setdiff(secilebilir, pass_b$id)
+  if (pk_select_strict_capability()) {
+    eksik <- pass_b$missing_info
+    if (length(eksik) && !is.na(eksik) && nzchar(trimws(eksik))) secilebilir <- character()
+    if (length(pass_b$requirements)) secilebilir <- Filter(function(id)
+      is.null(pk_select_confirmed_gate(library_index[[id]], id, pass_b$requirements)$decision), secilebilir)
+  }
   if (!is.list(pass_b) || !isTRUE(pass_b$ok)) {
     hata <- if (is.list(pass_b)) pass_b$error else NA_character_
     return(.pk_select_decision(
@@ -152,7 +160,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
         "Bu soruyu hangi analizin cevaplayacağını güvenle belirleyemedim. Biraz ",
         "daha ayrıntı eklerseniz yeniden deneyebilirim."
       ),
-      chips = pk_select_chips(candidates_ids, library_index),
+      chips = pk_select_chips(secilebilir, library_index), requirements = pass_b$requirements,
       disclosures = if (is.na(hata %||% NA_character_)) character(0) else pk_select_operator_note(hata),
       lexical = lexical
     ))
@@ -178,7 +186,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
 
   dogrulama <- pk_select_validate_requirements(secilen, pass_b$requirements, capability_ids)
   # Bilinmeyen bir iddiayı silmek, kalan iddialarla yanlış bir onay üretebilir.
-  cipler <- pk_select_ranked_chips(pass_b, candidates_ids, library_index)
+  cipler <- pk_select_ranked_chips(pass_b, secilebilir, library_index)
 
   ortak <- list(
     query_id = pass_b$id,
@@ -202,8 +210,6 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
   }
 
   # DIŞLANAN SORGU ÇİPLERDEN ANLAMSAL KAPIDAN ÖNCE ÇIKARILIR (PR #719 incelemesi, P2): filtreleme eskiden yalnızca aşağıdaki `not_for` dalındaydı, ama `.pk_select_semantic_gate()` ONDAN ÖNCE çalışır ve her erken dönüşünde `cipler` listesini OLDUĞU GİBİ yayımlar. `missing_info` dönüşünde saklanan gereksinimler onayı geçebildiği için kullanıcı, metadata'nın UYGUN DEĞİL işaretlediği sorguyu çipe basarak çalıştırabiliyordu; `pk_select_confirmed_decision()` `not_for` denetimini YENİDEN yapmaz.
-  if (isTRUE(lexical$excluded_by_not_for)) cipler <- Filter(function(cip) !identical(as.character(cip$id %||% "")[1], as.character(pass_b$id %||% "")[1]), cipler %||% list())
-
   eksikler <- pk_select_need_policy(pass_b, cfg$min_confidence)
   kapasite_uyarisi <- c(kapasite_uyarisi, eksikler$notes)
   erken <- .pk_select_semantic_gate(pass_b, dogrulama, cipler, ortak, kapasite_uyarisi, eksikler$blocks)
@@ -228,7 +234,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
   # skorla "rakip" sayılıp geçerli bir seçimi `close_margin` ile durduruyordu.
   rakipler <- .pk_select_capable_alternates(pass_b, library_index, capability_ids)
 
-  if (!length(pass_b$alternates %||% list())) {
+  if (!length(pass_b$alternates %||% list()) && !isTRUE(pass_b$had_alternates)) {
     return(do.call(.pk_select_decision, c(
       list(
         PK_SELECT_STATUS_NO_RUNNER_UP,

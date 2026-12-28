@@ -173,13 +173,24 @@ pk_select_effective_question <- function(selected_query, user_prompt) {
 }
 
 # Düğme yalnızca son mesajdaki ve hâlâ bekleyen teklifi onaylayabilir.
-pk_teklif_gecerli <- function(session, mesajlar, kimlik, metin) {
+pk_teklif_gecerli <- function(session, mesajlar, kimlik, metin, sira = NULL) {
   if (!is.character(kimlik) || length(kimlik) != 1L || !length(mesajlar) ||
       !identical(as.character(mesajlar[[length(mesajlar)]]$id), kimlik)) return(FALSE)
   durum <- .pk_select_state_read(session)
   for (k in names(durum)) {
     if (identical(durum[[k]]$offer_message, kimlik)) {
-      return(!is.na(pk_select_resolve_user_choice(session, metin, k)))
+      onceki <- durum[[k]]$history_signatures
+      if (length(onceki)) {
+        pencere <- .pk_select_history_signatures(utils::tail(mesajlar, length(onceki) + 1L))
+        if (!.pk_select_history_overlap(onceki, pencere) &&
+            !.pk_select_first_follow_up_match(onceki, pencere)) return(FALSE)
+      }
+      if (!is.character(metin) || length(metin) != 1L || is.na(metin)) return(FALSE)
+      if (is.null(sira)) return(!is.na(pk_select_resolve_user_choice(session, metin, k)))
+      teklif <- durum[[k]]$offer
+      if (!is.character(sira) || length(sira) != 1L || !sira %in% as.character(seq_along(teklif))) return(FALSE)
+      aday <- teklif[[as.integer(sira)]]
+      return(identical(aday$name, metin) && identical(pk_select_resolve_user_choice(session, sira, k), aday$id))
     }
   }
   FALSE

@@ -36,13 +36,17 @@
                   # kısa ömürlü sağlayıcı) uzlaştırma katmanından ÖNCE yüklenir.
                   "helpers_deep_analysis_connection.R",
                   "helpers_deep_analysis_reconcile.R",
-                  "helpers_pk_query_selection_deep.R",
                      "helpers_deep_analysis_phase6.R",
                      "helpers_deep_analysis_selector.R")) {
     source(file.path(kok, "R", dosya), encoding = "UTF-8", local = env)
   }
 
   source(file.path(kok, "R", "helpers_deep_analysis.R"), encoding = "UTF-8", local = env)
+
+  # Köprü, önceki testlerden kalan küresel işlevi değil bu ortamın çekirdeğini sarmalamalı.
+  for (ad in c("policy", "deep")) {
+    source(file.path(kok, "R", paste0("helpers_pk_query_selection_", ad, ".R")), local = env, encoding = "UTF-8")
+  }
 
   # Tam test paketinde daha önce yüklenmiş global v2 motor durumu bu v1
   # orkestrasyon testlerini yön değiştirmemeli; testin motor seçimi isteğe-yereldir.
@@ -337,5 +341,26 @@ test_that("beklenmeyen istisna mesaji yardimci yuklu olsa da OLMASA da AYNIDIR",
     expect_false(grepl(".sql", mesaj, fixed = TRUE))
     expect_false(grepl("beklenmeyen:", mesaj, fixed = TRUE))
     expect_true(nzchar(mesaj))
+  }
+})
+
+test_that("derin analiz her iki motorda da seçim aşamasına konuşma geçmişini taşır", {
+  gecmis <- list(list(role = "user", content = "Bütçeleri karşılaştır"))
+  for (v2 in c(FALSE, TRUE)) {
+    e <- .deepProcessEnv()
+    gelen <- NULL
+    sorgu <- list(id = "q001", name = "Bütçe")
+    e$pk_engine_is_v2 <- function() v2
+    e$find_multiple_queries_with_ai <- function(prompt, library, session, ..., chat_history) {
+      gelen <<- chat_history
+      list(sorgu)
+    }
+    e$pk_select_queries_v2 <- function(prompt, library, chat_history, ...) {
+      gelen <<- chat_history
+      list(primary = sorgu, queries = list(sorgu))
+    }
+    sonuc <- e$pk_deep_analysis_process("Peki süreler?", gecmis, .deepSession())
+    expect_identical(gelen, gecmis, info = as.character(v2))
+    expect_identical(sonuc, "BIRLESIK-BAGLAM")
   }
 })

@@ -204,3 +204,21 @@ test_that("satır sonu sayıyı izleyen çok satırlı olgu yuvasını ayırmaz"
   expect_identical(tail(akis$ekran, 1L), env$pk_numeric_provenance_validate(metin, olgular)$kept)
   expect_match(tail(akis$ekran, 1L), "1.250 oldu.", fixed = TRUE)
 })
+
+test_that("tam yuva korunur, izleyen yarım yuva ve yinelenebilecek tutar bekler", {
+  e <- .pk_onizleme_env()
+  f <- .pk_onizleme_olgulari(e)
+  j <- .pk_onizleme_jetonu(e, f)
+  for (x in c("1.250 ", "1.250 TL\n", "1.250\n")) {
+    a <- .pk_onizleme_akisi(e, c(paste0("Tutar ", x), "{{fact:"), f)
+    expect_false(any(grepl("1.250", a$ekran, fixed = TRUE)))
+    a <- .pk_onizleme_akisi(e, c(paste0("Tutar ", x), j, " oldu. "), f)
+    expect_identical(tail(a$ekran, 1), e$pk_numeric_provenance_validate(paste0("Tutar ", x, j, " oldu. "), f)$kept)
+  }
+  a <- .pk_onizleme_akisi(e, c(paste0("Aralık ", sub("}}", " }}", j)), "–{{fact:b"), f)
+  expect_match(tail(a$ekran, 1), "1.250", fixed = TRUE)
+  a <- .pk_onizleme_akisi(e, rep(paste0("Tutar ", j, "\n"), 10), f)
+  expect_gt(a$durum$pk_preview_done$chars, 0)
+  a <- .pk_onizleme_akisi(e, rep(paste0(j, "\n"), 10), f)
+  expect_gt(a$durum$pk_preview_done$chars, 0)
+})

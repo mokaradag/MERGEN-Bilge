@@ -201,7 +201,12 @@ test_that("dosya biçimi özetin yerine ayrıntı satırlarını geçirmez", {
   sorgu <- list(id = "Kirilim", name = "Kırılım", meta = list(column_meta = list(
     Departman = list(role = "dimension"), Kisi = list(role = "dimension"),
     Butce = list(role = "measure", additive = TRUE, aggregate = "sum"))))
-  oturum <- list(userData = new.env(), onSessionEnded = function(...) NULL,
+  for (ad in c("bootstrap", "artifact")) {
+    source(file.path(kok, "R", paste0("helpers_pk_async_", ad, ".R")), local = env, encoding = "UTF-8")
+  }
+  temizlik <- list()
+  on.exit(for (fn in temizlik) fn(), add = TRUE)
+  oturum <- list(userData = new.env(), onSessionEnded = function(fn) temizlik <<- c(temizlik, list(fn)),
                  registerDataObj = function(...) "session/deneme")
   for (n in 200:201) {
     veri <- data.frame(Departman = rep_len(c("A", "B"), n), Kisi = paste0("Kisi", seq_len(n)),
@@ -214,9 +219,21 @@ test_that("dosya biçimi özetin yerine ayrıntı satırlarını geçirmez", {
       talimat <- list(status = "ok", aggregation = if (ayrinti) "list" else "group_by",
                       filters = list(), group_column = "Departman", focus = list(group = "Departman"))
       x <- .pk_soru_odagi_uygula(env, talimat, veri)
-      sonuc <- env$.pk_result_v2(x$veri, veri, sorgu, istek, "summary", x$karar, talimat, oturum)
+      isci <- n == 201L && kip != "ekran"
+      hedef <- if (isci) env$pk_async_worker_session(list(username = "deneme", request_id = "istek")) else oturum
+      sonuc <- env$.pk_result_v2(x$veri, veri, sorgu, istek, "summary", x$karar, talimat, hedef)
+      if (isci) {
+        expect_length(sonuc$pk_attachment$files, 1L)
+        expect_null(sonuc$pk_attachment$files[[1]]$url)
+        sunum <- env$mergen_pk_serve_worker_artifact(sonuc, oturum)
+        expect_true(sunum$ok)
+        sonuc <- sunum$result
+        expect_identical(sonuc$pk_attachment$files[[1]]$url, "session/deneme")
+      }
       expect_equal(nrow(sonuc$data), if (ayrinti) n else 2L)
       if (kip == "ekran") {
+        expect_match(sonuc$pk_fallback_text, "100 kayıt", fixed = TRUE)
+        if (n == 201) expect_match(sonuc$pk_fallback_text, "101 kayıt", fixed = TRUE)
         expect_null(sonuc$pk_attachment)
         next
       }
@@ -232,4 +249,16 @@ test_that("dosya biçimi özetin yerine ayrıntı satırlarını geçirmez", {
       }
     }
   }
+})
+
+test_that("sıralama sütunu görünmese de tarih ve tam sayı duyarlılığı korunur", {
+  e <- .pk_soru_odagi_env()
+  d <- data.frame(Ad = c("A", "B", "C"), Gun = c("02.02.2025", "31.01.2025", NA))
+  x <- e$pk_focus_view(d, list(columns = "Gun", order = "asc"), max_cols = 1L)
+  expect_identical(x$data[[1]], d$Gun[c(2, 1, 3)])
+  expect_identical(x$sort_type, "date")
+  skip_if_not_installed("bit64")
+  d$Kod <- bit64::as.integer64(c("9007199254740992", "9007199254740993", NA))
+  y <- e$pk_focus_view(d, list(columns = "Kod", order = "desc"), max_cols = 1L)
+  expect_identical(y$data$Ad, c("B", "A", "C"))
 })

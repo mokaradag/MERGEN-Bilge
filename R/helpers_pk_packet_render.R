@@ -127,7 +127,7 @@ pk_fact_aggregation_label <- function(aggregation) {
   if (!is.null(s$aggregation)) {
     satirlar <- c(satirlar, paste0("- Sonuç biçimi: ", switch(
       as.character(s$aggregation)[1],
-      sum = "eşleşen satırların sütun TOPLAMLARI (tek satır beklenen durumdur)",
+      sum = if (length(packet$focus$group_by)) "grup bazında sütun TOPLAMLARI" else "eşleşen satırların sütun TOPLAMLARI (tek satır beklenen durumdur)",
       count = "eşleşen kayıtların SAYISI",
       group_by = "sütuna göre gruplanmış kayıt SAYILARI (son sütun kayıt sayısıdır)",
       "özetlenmiş sonuç"
@@ -306,7 +306,7 @@ pk_fact_aggregation_label <- function(aggregation) {
     }
     if (!is.null(packet$focus)) {
       tek <- .pk_focus_single_line(alt, packet$scope$aggregation)
-      if (!is.null(tek)) return(paste(c(baslik, tek), collapse = "\n"))
+      if (!is.null(tek)) return(paste(c(baslik, if (isTRUE(basi$n_excluded > 0L)) gozlem, tek), collapse = "\n"))
       alt <- .pk_focus_fact_lines(alt, packet$focus)
     }
     paste(c(baslik, gozlem, vapply(alt, .pk_render_fact_line, character(1))), collapse = "\n")
@@ -345,7 +345,7 @@ pk_fact_aggregation_label <- function(aggregation) {
     }
 
     # Her değeri bir kez geçen sütunun ilk-K listesi bilgi taşımaz.
-    if (!is.null(packet$focus) && length(ilk) > 3L &&
+    if (!is.null(packet$focus) && !k$column %in% packet$focus$categories && length(ilk) > 3L &&
         all(vapply(ilk, function(t) identical(.pk_render_count(t$count), 1), logical(1)))) {
       return(paste(c(satirlar, "  - (Her değer yalnızca bir kez geçiyor.)"), collapse = "\n"))
     }

@@ -65,15 +65,17 @@ pk_select_refusal_message <- function(decision) {
     ana <- "Bu soruyu hangi analizin cevaplayacağını güvenle belirleyemedim."
   }
   cipler <- decision$chips %||% list()
-  if (!length(cipler)) return(as.character(ana)[1])
+  ana <- as.character(ana)[1]
+  eksik <- decision$missing_info %||% NA_character_
+  if (!is.na(eksik) && nzchar(trimws(eksik)) && !grepl(eksik, ana, fixed = TRUE))
+    ana <- paste(ana, eksik, sep = "\n")
+  if (!length(cipler)) return(ana)
 
   # Liste METİNDE DE durur: tıklanabilir seçenekler söyleşi yeniden açıldığında
   # yoktur. Canlı mesajda ikisi birden görünmez (bkz. `secenek-listesi`).
   adlar <- vapply(cipler, function(cip) as.character(cip$name %||% cip$id)[1], character(1))
   paste(c(
-    as.character(ana)[1],
-    if (!is.na(decision$missing_info %||% NA_character_) &&
-        !grepl(decision$missing_info, ana, fixed = TRUE)) decision$missing_info, "",
+    ana, "",
     "Şunlardan biriyle devam edebilirim; seçin ya da numarasını yazın:", "",
     sprintf("%d. %s", seq_along(adlar), adlar)
   ), collapse = "\n")
@@ -176,7 +178,8 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
   # reddedildiğini söylemiyordu; doğrulayıcı bunu zaten biliyor. Yetenek
   # kimlikleri operatör tanımlı ANLAMSAL belirteçlerdir (iş verisi, satır
   # değeri ya da kullanıcı metni DEĞİLDİR), bu yüzden güvenle yazılabilirler.
-  ek <- ""
+  tanilar <- karar$disclosures[names(karar$disclosures) %in% .PK_SELECT_OPERATOR_TAG]
+  ek <- if (length(tanilar)) paste0(" | tanı=", .pk_select_log_safe(paste(tanilar, collapse = " "))) else ""
   bilinmeyen <- as.character(karar$capability_unknown %||% character(0))
   if (length(bilinmeyen)) {
     ek <- paste0(ek, sprintf(" | unknown=%s",

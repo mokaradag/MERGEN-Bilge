@@ -183,8 +183,10 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
       return(NULL)
     }
 
-    tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt)
-    yasak <- if (!is.null(tam)) pk_retrieval_excluded_ids(library, tam)
+    tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt, parsed$context_names)
+    if (isTRUE(is.na(tam))) return(structure(list(), netlestir = TRUE))
+    yasak <- if (exists("pk_retrieval_excluded_ids", mode = "function"))
+      union(pk_retrieval_excluded_ids(library, user_prompt), if (length(tam)) pk_retrieval_excluded_ids(library, tam))
     selected <- list()
     selected_indices <- integer(0)
     for (m in parsed$matches) {
@@ -219,6 +221,7 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
         if (confidence >= 30) {
           q <- library[[idx]]
           if (length(yasak) && q$id %in% yasak) next
+          q$pk_original_question <- user_prompt
           q$pk_effective_question <- tam
           q$relevance_score <- confidence
           q$selection_method <- "ai_deep"
@@ -232,7 +235,7 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
       }
     }
 
-    if (length(selected) == 0) return(NULL)
+    if (!length(selected)) return(if (length(yasak) || length(baglam$turns)) structure(list(), netlestir = TRUE))
 
     scores <- vapply(selected, function(s) s$relevance_score, numeric(1))
     selected <- selected[order(scores, decreasing = TRUE)]

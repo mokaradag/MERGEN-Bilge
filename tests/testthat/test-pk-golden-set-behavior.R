@@ -40,7 +40,7 @@ pk_select_source_chain_for_tests()
   alternatifler <- paste(
     # Düşük güven vakasında dahi seçilen aday diğerlerinden daha güçlü olmalı.
     vapply(digerleri, function(k) sprintf("{\"id\":\"%s\",\"confidence\":%d}",
-                                         k, min(30L, confidence - 1L)), character(1)),
+                                         k, max(0L, min(30L, confidence - 1L))), character(1)),
     collapse = ","
   )
 
@@ -508,4 +508,9 @@ test_that("eksiltili vaka, önceki kimlik OLMADAN aday kümesine giremez", {
   expect_identical(karar_var$status, PK_SELECT_STATUS_AUTO)
   # Tohum, Geçiş A'nın taze adaylarını DÜŞÜRMEZ: küme bir eleman büyüyebilir.
   expect_true(all(.a_adaylari %in% karar_var$candidate_ids))
+})
+
+test_that("sıfır güvenli örnekte alternatif puanı da sözleşme sınırında kalır", {
+  yanit <- jsonlite::fromJSON(.pk_golden_pass_b("q001", c("q001", "q002"), 0L))
+  expect_equal(yanit$alternates$confidence, 0)
 })

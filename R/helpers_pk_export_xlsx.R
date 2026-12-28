@@ -268,7 +268,8 @@ pk_export_build <- function(data, packet = list(), context = list(),
   )
   bayt_reddi <- is.finite(tahmini_bayt) && tahmini_bayt > bayt_tavani
 
-  bellek_reddi <- (toplam_hucre > hucre_tavani) || bayt_reddi
+  uzun_bilgi <- any(nchar(enc2utf8(bilgi_sayfasi[[2L]]), type = "bytes") > 32767L, na.rm = TRUE)
+  bellek_reddi <- (toplam_hucre > hucre_tavani) || bayt_reddi || uzun_bilgi
   # Kullanıcı AÇIKÇA "CSV olarak indir" dediyse XLSX denenmez.
   csv_istendi <- identical(as.character(format %||% NA_character_)[1], "csv")
 
@@ -278,7 +279,9 @@ pk_export_build <- function(data, packet = list(), context = list(),
   dogrulama <- list(ok = FALSE, reason = if (csv_istendi) {
     "Kullanici acikca CSV istedi; XLSX uretilmedi."
   } else {
-    if (isTRUE(bayt_reddi)) {
+    if (uzun_bilgi) {
+      "Denetim bilgisi Excel hücre sınırını aştı. CSV yalnızca veri satırlarını içerir."
+    } else if (isTRUE(bayt_reddi)) {
       sprintf("Sonuc ~%s MB; XLSX bayt tavani (%s MB) asildi, dogrudan CSV yazildi.",
               format(round(tahmini_bayt / 1024 / 1024, 1L), scientific = FALSE),
               format(round(bayt_tavani / 1024 / 1024), scientific = FALSE))
@@ -503,6 +506,8 @@ pk_export_build <- function(data, packet = list(), context = list(),
     }),
     message = if (csv_istendi) {
       "Dosya istediğiniz gibi CSV olarak hazırlandı."
+    } else if (uzun_bilgi) {
+      dogrulama$reason
     } else if (bellek_reddi) {
       "Sonuç Excel dosyası için çok büyük olduğundan CSV olarak hazırlandı."
     } else {

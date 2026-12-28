@@ -137,6 +137,8 @@
   }
   meta <- .pk_result_meta(query)
   teslim <- query$pk_original_question %||% user_prompt
+  if (length(policy$aggregation_error))
+    return(list(type = "error_message", content = paste("İstenen özetleme uygulanamadı.", policy$aggregation_error)))
   etkin_filtreler <- .pk_result_effective_filters(policy, filter_criteria)
 
   # `filtered_rows` FİLTRE SONRASI POPÜLASYONDUR, ÇIKTI SATIRI DEĞİL (PR #719
@@ -162,14 +164,15 @@
   # geçen süre bütçesi onu gerçekten kesebilir.
   if (!is.null(halt_durumu())) return(iptal_sonucu())
 
+  if (is.data.frame(policy$summary)) filtered_data <- policy$summary
   paketi_kur <- function() {
     pk_packet_build(filtered_data, query, list(
       limitations = policy$aggregation_error,
-      focus = policy$focus %||% list(), aggregation = policy$aggregation,
+      focus = policy$focus %||% list(), aggregation = policy[["aggregation"]] %||% policy$summary_kind,
       authorized_rows = nrow(secure_data),
       filtered_rows = pk_filtreli_satir,
       filters = etkin_filtreler,
-      request_periods = pk_request_period_values(user_prompt),
+      request_periods = pk_request_period_values(teslim),
       filter_status = filter_criteria$status,
       degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
                                 inherits = TRUE)) {
@@ -255,10 +258,6 @@
   tum_olgular <- pk_packet_all_facts(paket)
   paket$warnings <- c(policy$aggregation_error, paket$groups$ranking_warning,
     if (exists("pk_select_disclosures", mode = "function")) pk_select_disclosures(query))
-  # Çalışma kümesinden yalnızca istenen sonucu sun.
-  if (is.data.frame(policy$summary)) {
-    filtered_data <- policy$summary
-  }
 
   if (isTRUE(yazi$over_budget)) {
     # ISTEME GIDEN OZET YUVA TASIR. Kullaniciya gosterilen deterministik yedek
@@ -328,7 +327,9 @@
              message = "Dışa aktarım sırasında beklenmeyen bir hata oluştu.")
       }
     )
-    artefakt <- tryCatch(pk_export_serve(session, artefakt), error = function(e) artefakt)
+    # İşçi dosyayı korur. Bağlantıyı sahiplik denetiminden sonra gerçek oturum kurar.
+    if (!inherits(session, "pk_async_worker_session"))
+      artefakt <- tryCatch(pk_export_serve(session, artefakt), error = function(e) artefakt)
   }
 
   # SON TARİH de bu kapılarda gözlenir. `durduruldu()` yalnızca kullanıcı
@@ -352,7 +353,7 @@
 
   blok <- paste0(pk_compose_block(karar, filtered_data, artefakt, meta, meta,
                                   focus = policy$focus),
-                 if (length(policy$aggregation_error)) paste0("\n\n", policy$aggregation_error),
+                 if (length(paket$groups$ranking_warning)) paste0("\n\n", paket$groups$ranking_warning),
                  pk_compose_reference_links(query))
 
   list(
@@ -373,7 +374,8 @@
     pk_answer_block = blok,
     pk_attachment = artefakt,
     pk_fallback_text = pk_compose_facts_summary(paket$facts,
-      attachment_available = pk_attachment_is_served(artefakt), packet = paket),
+      attachment_available = pk_attachment_is_served(artefakt) &&
+        identical(artefakt$files[[1]]$format, "xlsx"), packet = paket),
     pk_packet_chars = yazi$chars
   )
 }

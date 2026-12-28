@@ -485,3 +485,21 @@ test_that("COK DEGERLI grup operatoru sessizce ilk ogeye INDIRGENMEZ", {
   expect_identical(env$.pk_filter_group_operator(list(operator = "or")), "or")
   expect_identical(env$.pk_filter_group_operator(list()), "and")
 })
+
+test_that("kırılımlı toplam ana ölçüye sadık kalır ve geçersiz işlem reddedilir", {
+  e <- .pk_policy_env()
+  d <- data.frame(Ekip = c("A", "A", "B"), Saat = c(7, 8, NA), Oran = c(1, 2, 3))
+  q <- list(meta = list(column_meta = list(Saat = list(role = "measure", additive = TRUE),
+                                          Oran = list(role = "measure", additive = FALSE))))
+  talimat <- list(aggregation = "sum", group_column = "Ekip", focus = list(columns = "Saat"))
+  y <- e$pk_apply_row_filters_v2(d, talimat, q)
+  expect_equal(y$Saat, c(15, NA))
+  expect_equal(y$Ekip, c("A", "B"))
+  expect_equal(attr(y, "pk_filter_v2")$matched_rows, 3)
+  talimat$focus$columns <- c("Oran", "Saat")
+  p <- attr(e$pk_apply_row_filters_v2(d, talimat, q), "pk_filter_v2")
+  expect_null(p[["aggregation"]])
+  expect_match(p$aggregation_error, "ana ölçü")
+  talimat$aggregation <- "bilinmeyen"
+  expect_identical(attr(e$pk_apply_row_filters_v2(d, talimat, q), "pk_filter_v2")$action, "refuse")
+})
