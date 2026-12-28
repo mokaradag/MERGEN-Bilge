@@ -115,15 +115,11 @@ pk_export_serve <- function(session, artifact) {
     dosya
   })
 
-  .pk_export_register_cleanup(session, temizlenecek)
+  sahip <- .pk_export_register_cleanup(session, temizlenecek)
+  if (is.environment(session$userData) && is.function(session$onSessionEnded) && !isTRUE(sahip))
+    kayit_basarisiz <- TRUE
 
-  # URL ÜRETİLEMEDİYSE EK BAŞARILI SAYILMAZ.
-  #
-  # `registerDataObj()` hata verdiğinde `url` `NULL` kalıyor ama artefakt
-  # `status = "ok"` dönüyordu. Senkron sonuç kurucusu, asenkron yaşam
-  # döngüsündeki URL doğrulamasını YAPMAZ; kullanıcıya indirilebilir bağlantısı
-  # OLMAYAN, yalnızca dosya adı taşıyan "başarılı" bir ek kartı gösteriliyordu.
-  # Tipli başarısızlık, mevcut dışa aktarım-hatası yanıtını devreye sokar.
+  # URL veya temizlik kaydı eksikse dosyayı teslim etme.
   if (isTRUE(kayit_basarisiz)) {
     # BAŞARISIZ EK DOSYA TAŞIMAZ (oturumsuz dal ile AYNI sözleşme): `artifact$files` dolu bırakıldığında bağlantısız dosya girdileri aşağı akışa geçiyor ve dosyalar oturum sonuna kadar diskte kalıyordu.
     .pk_export_discard_files(artifact$files %||% list())

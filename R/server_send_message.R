@@ -104,6 +104,7 @@ sendMessageInit <- function(
         return()
       }
     }
+    onceki_zaman <- values$last_request_time
     values$last_request_time <- Sys.time()
     # Önceki istekten kalmış olabilecek bayat backpressure slotunu temizle.
     mergen_send_message_release_values_token(values)
@@ -133,9 +134,10 @@ sendMessageInit <- function(
       skip_mcp_once = skip_mcp_once,
       current_settings = current_settings
     )
-
     tool_family <- routing_info$tool_family
     if (is.list(prompt_text) && !is.null(prompt_text$teklif) && !identical(tool_family, "sql_analysis")) {
+      values$last_request_time <- onceki_zaman
+      if (skip_mcp_once) quick_action_skip_mcp(FALSE)
       showToast(session, "Seçimi göndermek için Proje ve Kaynak Analizi aracını açın.", "warning")
       return(invisible(NULL))
     }

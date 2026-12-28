@@ -303,6 +303,7 @@
       pk_export_build(
         filtered_data, paket,
         context = list(
+          worker_dir = if (inherits(session, "pk_async_worker_session")) session$worker_dir,
           query_id = query$id, query_name = query$name,
           # Denetim kimliği, RLS/telemetride kullanılan KİMLİĞİ DOĞRULANMIŞ
           # kullanıcı adıdır; `user_config$name` bir görünen ad olabilir,

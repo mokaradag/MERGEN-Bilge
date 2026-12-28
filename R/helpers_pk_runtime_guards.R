@@ -61,6 +61,7 @@ if (!exists(".pk_p1_deep_holders", inherits = FALSE)) {
     if (!is.null(value) && !identical(value, unset)) {
       return(isTRUE(suppressWarnings(as.logical(value))[1]))
     }
+    if (identical(value, unset) || identical(ham, unset)) return(FALSE)
   }
   fn <- get0("is_db_pool_enabled", mode = "function", inherits = TRUE,
              ifnotfound = NULL)

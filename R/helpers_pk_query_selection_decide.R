@@ -26,9 +26,10 @@ pk_select_chips <- function(ids, library_index, scores = NULL) {
 
   lapply(ids, function(kimlik) {
     kayit <- library_index[[kimlik]]
+    ad <- trimws(as.character(kayit$name)[1])
     list(
       id = kimlik,
-      name = if (is.list(kayit)) as.character(kayit$name %||% kimlik)[1] else kimlik,
+      name = if (is.na(ad) || !nzchar(ad)) kimlik else ad,
       confidence = if (is.null(scores) || is.null(scores[[kimlik]])) NA_integer_ else scores[[kimlik]]
     )
   })
@@ -149,9 +150,9 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
   if (pk_select_strict_capability()) {
     eksik <- pass_b$missing_info
     if (length(eksik) && !is.na(eksik) && nzchar(trimws(eksik))) secilebilir <- character()
-    if (length(pass_b$requirements)) secilebilir <- Filter(function(id)
-      is.null(pk_select_confirmed_gate(library_index[[id]], id, pass_b$requirements)$decision), secilebilir)
   }
+  if (length(pass_b$requirements)) secilebilir <- Filter(function(id)
+    is.null(pk_select_confirmed_gate(library_index[[id]], id, pass_b$requirements)$decision), secilebilir)
   if (!is.list(pass_b) || !isTRUE(pass_b$ok)) {
     hata <- if (is.list(pass_b)) pass_b$error else NA_character_
     return(.pk_select_decision(

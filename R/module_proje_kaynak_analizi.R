@@ -16,8 +16,8 @@ pk_required_helpers <- list(
     path = file.path("R", c("helpers_pk_rls_identity.R", "helpers_pk_analysis_security_summary.R", "helpers_pk_statistical_summary.R"))  # kimlik/izin ONCE, sonra ozet
   ),
   list(
-    functions = c("extract_filter_criteria_from_prompt", "apply_smart_filters"),
-    path = file.path("R", c("helpers_pk_analysis_filters_base.R", "helpers_pk_analysis_filters.R"))  # KARAR VEREN v1 motoru base dosyadadir; sira manifest ile ayni
+    functions = c("pk_filter_focus", "extract_filter_criteria_from_prompt", "apply_smart_filters"),
+    path = file.path("R", c("helpers_pk_filter_focus.R", "helpers_pk_analysis_filters_base.R", "helpers_pk_analysis_filters.R"))  # KARAR VEREN v1 motoru base dosyadadir; sira manifest ile ayni
   ),
   list(
     # `find_best_query_with_ai` DE ZORUNLUDUR (PR #705 inceleme, P3): `select_smart_query()` onu KORUMASIZ çağırır; izole yüklemede v1 yolu sezgisel skorlamaya bile ulaşamadan `could not find function` ile düşüyordu. Sıra `R/config_source_manifest.R` ile aynıdır.
@@ -550,7 +550,7 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
       query_id = selected_query$id, query_name = selected_query$name,
       filter_status = filter_criteria$status, filters = list(),
       pre_rls_rows = nrow(raw_data), authorized_rows = nrow(secure_data),
-      filtered_rows = 0L, outcome = "BosSonuc"
+      filtered_rows = pk_filter_policy$matched_rows %||% 0L, outcome = "BosSonuc"
     )
     return(list(type = "error_message", content = pk_filter_policy$aggregation_error %||% pk_filter_policy$refusal_message))
   }

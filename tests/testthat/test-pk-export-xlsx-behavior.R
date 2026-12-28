@@ -1072,6 +1072,8 @@ test_that("kullanıcı dosyayı analiz adıyla görür, diskteki ad ASCII kalır
   expect_match(env$pk_compose_attachment_card(sonuc), "**Açık Risk Listesi.xlsx** Excel dosyası", fixed = TRUE)
   expect_match(env$.pk_export_disposition("a.xlsx", "Açık \"Risk\".xlsx"),
                "filename=\"a.xlsx\"; filename*=UTF-8''A%C3%A7%C4%B1k%20%22Risk%22.xlsx", fixed = TRUE)
+  sonuc$files[[1]]$title <- "Plan [A].xlsx"
+  expect_match(env$pk_compose_attachment_card(sonuc), "Plan &#91;A&#93;.xlsx", fixed = TRUE)
   expect_null(env$.pk_export_title(NULL, "xlsx"))
 })
 
@@ -1150,7 +1152,12 @@ test_that("denetim hücresi sığmadığında veri CSV olarak sunulur", {
   a <- e$pk_export_build(data.frame(Ad = "Örnek"), context = k, dir = .pk_export_dir())
   expect_identical(a$format, "csv")
   expect_match(a$message, "Denetim bilgisi")
-  expect_true(file.exists(a$files[[1]]$path))
+  expect_match(a$message, "Özet ve denetim")
+  parcalar <- vapply(a$files, function(x) if (is.null(x$part)) "" else x$part, character(1))
+  expect_true(all(c(e$PK_EXPORT_SUMMARY_SHEET, e$PK_EXPORT_INFO_SHEET) %in% parcalar))
+  expect_true(all(vapply(a$files, function(x) isTRUE(file.size(x$path) > 0), logical(1))))
+  bilgi <- a$files[[match(e$PK_EXPORT_INFO_SHEET, parcalar)]]$path
+  expect_true(any(grepl(strrep("A", 33000L), readLines(bilgi, warn = FALSE), fixed = TRUE)))
 })
 
 test_that("geçersiz özet sınırı öne çıkan kaydı düşürmez", {
@@ -1160,4 +1167,22 @@ test_that("geçersiz özet sınırı öne çıkan kaydı düşürmez", {
   for (sinir in list(NULL, NA_integer_, "hatalı")) {
     expect_match(e$pk_compose_facts_summary(list(), limit = sinir, packet = paket), "Atlas · Bütçe 120")
   }
+})
+
+test_that("Excel yerel saati ve Türkçe metni korur, yuvarlama bozulmayı gizlemez", {
+  e <- .pk_export_env()
+  x <- data.frame(Tarih = as.POSIXct("2026-01-01 08:00:00", tz = "Europe/Istanbul"),
+                  Tutar = 2952.2943287156522, Ad = strrep("ş", 17000))
+  a <- e$pk_export_build(x, dir = .pk_export_dir())
+  expect_match(a$format, "^xlsx")
+  y <- readxl::read_excel(a$files[[1]]$path, sheet = "Veri")
+  expect_identical(format(y$Tarih, tz = "UTC", format = "%H:%M"), "08:00")
+  expect_equal(y$Tutar, x$Tutar, tolerance = 1e-12)
+  expect_identical(y$Ad, x$Ad)
+  expect_false(e$.pk_export_numbers_match(x$Tutar, x$Tutar + 0.001, 16L))
+  d <- data.frame(Tutar = 1002526893280446.5)
+  csv <- e$pk_export_build(d, format = "csv", dir = .pk_export_dir())
+  expect_identical(csv$format, "csv")
+  expect_true(isTRUE(file.size(csv$files[[1]]$path) > 0))
+  expect_equal(e$.pk_export_col_width("Ad", c(rep("Kısa", 500), strrep("Ş", 60))), 52)
 })

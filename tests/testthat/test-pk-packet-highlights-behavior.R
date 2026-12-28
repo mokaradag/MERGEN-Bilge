@@ -355,3 +355,45 @@ test_that("boş ve kısmi grup ölçülerinde sıralamanın sınırı açıklan�
   p <- .pk_odak_paket(e, d, c("Tutar", "Saat"), "Grup", meta, "desc")
   expect_match(p$groups$ranking_warning, "sıralama yapılamadı")
 })
+
+test_that("sayım kırılımında kimlik ve adet ayrılır, sıralama ve pay korunur", {
+  e <- .pk_odak_env()
+  for (grup in list(c(101, 102), c("A1", "A2"))) {
+    d <- data.frame(Ekip = grup, Adet = c(7L, 3L))
+    p <- e$pk_packet_build(d, list(id = "s", meta = list()), list(aggregation = "group_by",
+      focus = list(order = "asc"), filtered_rows = 10L, authorized_rows = 10L))
+    expect_equal(vapply(p$groups$top, function(g) g$rows, integer(1)), c(3L, 7L))
+    expect_match(p$groups$top[[1]]$group, as.character(grup[2]), fixed = TRUE)
+    expect_false("Ekip" %in% p$focus$measures)
+    kat <- e$pk_packet_categorical(d, list(group_count = "Adet"), "Ekip")[[1]]
+    expect_equal(kat$top[[1]]$share, 0.7)
+    expect_equal(kat$total, 10)
+    ad <- Filter(function(o) identical(o$aggregation, "record_name"), e$pk_packet_all_facts(p))
+    expect_length(ad, 2L)
+    expect_match(e$pk_packet_render(p)$text, e$pk_fact_reference_token(ad[[1]]$fact_id), fixed = TRUE)
+  }
+})
+
+test_that("sabit ölçünün eşitliği ve karma tarih sırasının belirsizliği korunur", {
+  e <- .pk_odak_env()
+  d <- data.frame(Ad = LETTERS[1:12], Tutar = 100)
+  p <- .pk_odak_paket(e, d, c("Tutar", "Ad"), yon = "desc")
+  bag <- Filter(function(o) identical(o$aggregation, "tie_count"), p$highlights$facts)
+  expect_equal(bag[[1]]$value, 12)
+  expect_true(all(is.na(e$.pk_sira_anahtari(c("2024-01-01", "02.04.2025", NA)))))
+})
+
+test_that("toplanamayan tek ölçüde yalnız kayıt sayısı ve medyan bildirilir", {
+  e <- .pk_odak_env()
+  for (ad in c("query_meta_schema", "query_meta_access", "analysis_filters_v2", "result_size"))
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_pk_", ad, ".R")), local = e)
+  veri <- data.frame(Fiyat = c(1, 5, 13, NA))
+  q <- list(meta = list(column_meta = list(Fiyat = list(role = "measure", additive = FALSE))))
+  istek <- list(aggregation = "sum", focus = list(columns = "Fiyat"))
+  metin <- e$.pk_filtre_ozeti(veri, istek, q)
+  expect_match(metin, "toplanabilir değil")
+  expect_match(metin, "Kayıt sayısı: 4")
+  expect_match(metin, "Geçerli değer sayısı: 3")
+  expect_match(metin, "Medyan: 5")
+  expect_false(grepl("19", metin, fixed = TRUE))
+})

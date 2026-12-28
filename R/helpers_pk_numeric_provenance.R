@@ -86,10 +86,6 @@ pk_numeric_provenance_validate <- function(text, facts, index = pk_facts_index(f
   sayilar <- pk_fact_literal_scan(ham, guvenilir)
   sonuc <- pk_fact_reference_render(ham, index, sayilar)
 
-  if (exists("mergen_stream_text_char_limit", mode = "function") &&
-      nchar(sonuc$kept) > mergen_stream_text_char_limit("text")) {
-    stop("Çözülen yanıt karakter sınırını aştı.")
-  }
   nedenler <- vapply(sonuc$findings, function(b) as.character(b$reason)[1], character(1))
   c(sonuc, list(
     protocol = sum(nedenler %in% PK_PROV_PROTOCOL_REASONS),
@@ -176,7 +172,17 @@ pk_numeric_provenance_apply <- function(text, facts, mode = NULL, fallback_text 
   # KAPALI BAŞARISIZLIK: bozuk bir olgu/metadata uç durumu çözümleyiciyi
   # düşürürse `log` kipi YİNE kullanıcıya bir yanıt verir (işletimsel güvenlik
   # ağı), `block` kipi ise deterministik yedeğe iner.
-  sonuc <- tryCatch(pk_numeric_provenance_validate(ham, facts), error = function(e) {
+  sonuc <- tryCatch({
+    cozum <- pk_numeric_provenance_validate(ham, facts)
+    if (exists("mergen_stream_text_char_limit", mode = "function")) {
+      sinir <- mergen_stream_text_char_limit("text")
+      metin <- if (kip == "block") cozum$strict else cozum$kept
+      ek <- "\n\n*(Yanıt çok uzun olduğu için yapılandırılmış üst sınırda kısaltıldı.)*"
+      boy <- nchar(metin) - if (endsWith(ham, ek) && endsWith(metin, ek)) nchar(ek) else 0L
+      if (isTRUE(sinir > 0 && boy > sinir)) stop("Çözülen yanıt karakter sınırını aştı.")
+    }
+    cozum
+  }, error = function(e) {
     cat(sprintf("[PK_ANALIZ] Olgu referansi cozumlemesi hata verdi: %s\n",
                 conditionMessage(e)))
     NULL

@@ -244,6 +244,9 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
 
   session_token <- try(oturum$token, silent = TRUE)
   if (inherits(session_token, "try-error")) session_token <- NULL
+  # Gönderimden yerleşmeye dek ana süreç yalnız bu isteğin dizinini sahiplenir.
+  dizin <- tryCatch(pk_export_run_dir(), error = function(e) NULL)
+  request$worker_dir <- if (length(dizin)) dizin else FALSE
   vaat <- try(
     tracked_future_promise(
       # `pk_async_run_analysis()` ANA SÜREÇTE tanımlanmış bir kapanıştır:
@@ -266,6 +269,7 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
     silent = TRUE
   )
   if (inherits(vaat, "try-error")) {
+    mergen_pk_cleanup_worker_artifact(NULL, dizin)
     bitir_istek()
     butce_birak()
     try(pk_provenance_take(oturum, request_id = req_id), silent = TRUE)
@@ -375,6 +379,7 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
   tamamlandi <- promises::then(
     vaat,
     onFulfilled = function(worker_result) {
+      on.exit(mergen_pk_cleanup_worker_artifact(NULL, dizin), add = TRUE)
       jeton_yerlesmede_temizle()
       if (!isTRUE(koruma_gecti("fulfilled", worker_result$result))) return(invisible(NULL))
       bitir_istek()
@@ -394,14 +399,7 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
 
         sunum <- mergen_pk_serve_worker_artifact(eski_sonuc, oturum)
         if (!isTRUE(sunum$ok)) {
-          # Servis edilemeyen bir ek, çalışmayan indirme bağlantısı olarak
-          # sunulmaz; artifact temizlenir ve durum AÇIKÇA hata olur.
           try(mergen_pk_cleanup_worker_artifact(eski_sonuc), silent = TRUE)
-          shiny::isolate({
-            ctx$cleanup_send_message()
-            ctx$add_message_fn(mergen_pk_worker_outcome_text("export_failed"), "ai")
-          })
-          return(invisible(NULL))
         }
         sonuc <- sunum$result
         # Artifact SUNULDU: devam kapanışı hata verirse temizlenebilmesi için
@@ -431,6 +429,7 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
         # devam isteğinin tamamlanmasında silmek, tam da kullanıcının ihtiyaç
         # duyduğu dosyayı yok ederdi. Bayrağı burada düşürmek, hiçbir geri
         # çağrının artık sahiplenmediği bir "asılı sahip" durumunu önler.
+        if (length(sonuc$pk_attachment$files)) dizin <<- NULL
         sunulan_sonuc <<- NULL
         return(invisible(NULL))
       }
@@ -457,6 +456,7 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
       invisible(NULL)
     },
     onRejected = function(error) {
+      mergen_pk_cleanup_worker_artifact(NULL, dizin)
       # REDDEDİLEN future de YERLEŞMİŞTİR: jeton ertelemesi burada da biter,
       # aksi hâlde altyapı hatasıyla ölen bir istek `.flag` dosyasını gereksiz
       # yere bir saate kadar canlı tutardı.

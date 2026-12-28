@@ -275,3 +275,13 @@ test_that("kod örneğindeki analiz başlığı künye oluşturmaz", {
     expect_null(.msg_env$mb_analiz_kunyesi_ayir(ornek))
   }
 })
+
+test_that("kayıt sonrası satır sonu kırpılan iki analiz künyesi de ayrı gösterilir", {
+  for (baslik in c("Analiz Kaynağı", "Analiz Kaynağı (Derin Analiz)")) {
+    metin <- paste0("Yanıt\n\n---\n**", baslik, "**\nAlfa · 2 kayıt\nFiltre uygulanmadı.\n")
+    for (x in c(metin, trimws(metin))) {
+      html <- .sessiz(.msg_env$process_message_content(x, "ai"))$html
+      expect_match(html, 'class="analiz-kaynagi"', fixed = TRUE)
+    }
+  }
+})

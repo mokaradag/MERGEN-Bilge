@@ -102,9 +102,13 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
     somut <- vapply(utils::head(packet$groups$top, limit), function(g) {
       olgular <- .pk_compose_summary_pick(g$facts, 3L)$selected
       deger <- vapply(olgular, function(f) paste(f$label, pk_fact_aggregation_label(f$aggregation), f$display), character(1))
-      paste0("- ", .pk_footer_sanitize(g$group, 160L, duz = TRUE), " · ",
+      etiket <- .pk_etiket_gosterimi(g$group)
+      paste0("- ", etiket, " · ",
+        if (!length(deger) && identical(packet$scope$aggregation, "sum")) "Toplam hesaplanamadı" else
         if (length(deger)) paste(deger, collapse = " · ") else paste(g$rows, "kayıt"))
     }, character(1))
+    kalan <- length(packet$groups$top) + (packet$groups$other_groups %||% 0L) - length(somut)
+    if (kalan > 0L) somut <- c(somut, sprintf("- %d grup daha gösterilmedi.", kalan))
   } else if (length(packet$highlights$ties$facts) == 2L) {
     bag <- packet$highlights$ties
     somut <- c(sprintf("- %s %s · %s kayıt", if (identical(bag$end, "en_dusuk")) "En düşük" else "En yüksek",

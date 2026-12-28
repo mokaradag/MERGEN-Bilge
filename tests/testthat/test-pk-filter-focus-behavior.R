@@ -257,7 +257,12 @@ test_that("sıralama sütunu görünmese de tarih ve tam sayı duyarlılığı k
   x <- e$pk_focus_view(d, list(columns = "Gun", order = "asc"), max_cols = 1L)
   expect_identical(x$data[[1]], d$Gun[c(2, 1, 3)])
   expect_identical(x$sort_type, "date")
+})
+
+test_that("görünmeyen büyük tam sayı sütunu sıralanır", {
   skip_if_not_installed("bit64")
+  e <- .pk_soru_odagi_env()
+  d <- data.frame(Ad = c("A", "B", "C"))
   d$Kod <- bit64::as.integer64(c("9007199254740992", "9007199254740993", NA))
   y <- e$pk_focus_view(d, list(columns = "Kod", order = "desc"), max_cols = 1L)
   expect_identical(y$data$Ad, c("B", "A", "C"))

@@ -216,10 +216,9 @@ belge.activeElement = belge.body;
 balonEkle('son', 'Metin'); yanitla('arsiv', 'son');
 assert.equal(bloklar()[0].querySelector('.reasoning-archive-body').scrollTop, 25);
 assert.equal(belge.activeElement, bloklar()[0].querySelector('.reasoning-summary'));
-console.log('dusunce_akisi_davranisi: OK');
 
 // Canlı metin, kayıt adlarını biçimlendirmeden ve kod aralığını silmeden gösterir.
-{
+function metinSinamasi() {
   const ortam = { window: {} };
   for (const dosya of ['streaming_markdown_safety.js', 'markdown-parser.js']) {
     vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../../www/js', dosya), 'utf8'), ortam);
@@ -231,7 +230,9 @@ console.log('dusunce_akisi_davranisi: OK');
   const aralik = ciz('Metin\n\n```r\nx <- 3\n```\n\n');
   assert.equal((aralik.match(/streaming-paragraph-gap/g) || []).length, 1);
   assert.match(aralik, /<pre/);
+  assert.match(ciz('\\\\`değer`'), /<code class="inline-code">değer<\/code>/);
 }
+metinSinamasi();
 
 // Başka yere tıklayan kullanıcıdan odak geri alınmaz.
 kur(); kabukEkle(); basla('odak', false); dusun('odak', 'Gerekçe');
@@ -240,3 +241,9 @@ tercihBasligi.onfocus(); tercihBasligi.onblur({ relatedTarget: null });
 belge.activeElement = belge.body;
 balonEkle('tercih', 'Gerekçe'); yanitla('odak', 'tercih');
 assert.equal(belge.activeElement, belge.body);
+
+kur(); kabukEkle(); basla('ilk', false); dusun('ilk', 'Önceki düşünce');
+yanitla('ilk', 'ilk-yanit'); api.onResetChatState(); balonEkle('ilk-yanit');
+ilerlet(10); basla('ikinci', false); dusun('ikinci', 'Yeni düşünce');
+assert.equal(metin(belge.getElementById('message_wrapper_ilk-yanit').querySelector('.reasoning-block')), 'Önceki düşünce');
+console.log('dusunce_akisi_davranisi: OK');

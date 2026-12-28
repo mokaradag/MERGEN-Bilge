@@ -126,8 +126,16 @@ pk_degradations_from_filter_status <- function(status) {
   col <- .pk_footer_sanitize(f$column %||% "?", 60L)
   # `[[` (kısmi eşleşme YOK): v2 yaprakları `values`, v1 filtreleri `value` taşır.
   op <- .pk_footer_sanitize(f$operation %||% "exact_match", 40L)
+  deger <- as.character((f[["values"]] %||% f[["value"]]) %||% "")
+  if (length(deger) > 1L) {
+    sayi <- suppressWarnings(as.numeric(deger))
+    if (all(is.finite(sayi))) {
+      if (op %in% c("greater_than", "greater_or_equal", "from", "min")) deger <- deger[which.min(sayi)]
+      if (op %in% c("less_than", "less_or_equal", "to", "max")) deger <- deger[which.max(sayi)]
+    }
+  }
   val <- .pk_footer_sanitize(
-    paste(as.character((f[["values"]] %||% f[["value"]]) %||% ""), collapse =
+    paste(deger, collapse =
       if (op %in% c("contains", "not_contains", "starts_with")) "\" veya \"" else ", "), 80L
   )
   switch(

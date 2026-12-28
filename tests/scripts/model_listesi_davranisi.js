@@ -133,4 +133,9 @@ assert.equal(p.ad.textContent, 'Araca özel model');
 p.dugme.yay('keydown', { key: 'ArrowDown' });
 assert.equal(p.liste.hidden, true);
 
+p.select.disabled = false;
+gozlemci();
+p.dugme.yay('keydown', { key: 'z' });
+p.dugme.yay('keydown', { key: 'x' });
+assert.equal(p.select.value, '');
 console.log('model_listesi_davranisi: OK');

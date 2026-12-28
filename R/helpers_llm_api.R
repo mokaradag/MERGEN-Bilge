@@ -209,7 +209,8 @@ call_local_llm <- function(chat_history, current_settings) {
 
   # İçerik ve kaynakları çıkar
   if (yapisal) {
-    ai_content <- llm_structured_answer_text(response_content)
+    ai_content <- llm_structured_answer_text(response_content,
+      allow_reasoning_fallback = should_allow_reasoning_fallback(selected_model))
     log_info(llm_structured_log_line(
       response_content, ai_content, switch_dropped = !is.null(anahtarsiz)
     ))

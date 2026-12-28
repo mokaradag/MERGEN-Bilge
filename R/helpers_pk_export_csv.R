@@ -57,7 +57,7 @@ pk_export_run_dir <- function(base_dir = NULL) {
   if (!dir.exists(kok)) dir.create(kok, recursive = TRUE, showWarnings = FALSE)
 
   yol <- tempfile(pattern = "run_", tmpdir = kok)
-  dir.create(yol, recursive = TRUE, showWarnings = FALSE)
+  if (!dir.create(yol, mode = "0700", showWarnings = FALSE)) return(NULL)
 
   # PAYLAŞILAN KÖKE GERİ DÜŞÜLMEZ (güvenlik sınırı).
   #
@@ -239,7 +239,13 @@ pk_export_csv_neutralize <- function(df) {
   fark <- b != g
   if (!any(fark)) return(TRUE)
   yuvarlak <- as.numeric(sprintf(paste0("%.", digits, "g"), b[fark]))
-  all(yuvarlak == g[fark])
+  gercek <- g[fark]
+  if (digits == 15L) {
+    # CSV yazıcısı sabit gösterimde ek basamak koruyabilir.
+    return(all(yuvarlak == gercek | as.numeric(as.character(b[fark])) == gercek))
+  }
+  all(yuvarlak == gercek | (b[fark] != trunc(b[fark]) &
+    abs(yuvarlak - gercek) <= .Machine$double.eps * abs(yuvarlak)))
 }
 
 # CSV yuvarlak yolculuğunda NA ile "" ayırt EDİLEMEZ (`na = ""` yazılır). Bu

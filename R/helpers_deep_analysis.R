@@ -429,11 +429,11 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
                                  detail_config, stop_check, chat_history)
   }
 
-  if (isTRUE(attr(selected_queries, "netlestir")) ||
-      (!pk_v2_secim && is.null(selected_queries) && length(chat_history) > 1L &&
-       exists("pk_select_follow_up_context", mode = "function") &&
-       length(pk_select_follow_up_context(chat_history, NULL, character(), pk_select_config(), user_prompt)$turns)))
+  if (isTRUE(attr(selected_queries, "netlestir"))) {
+    pk_observe_deep(list(query_name = "Derin analiz", filter_status = "not_reached",
+                         filters = list(), outcome = "Reddedildi"))
     return("Uygun bir analiz doğrulanamadı. İlgili kayıtları ve koşulları belirtir misiniz?")
+  }
   if (is.null(selected_queries) || length(selected_queries) == 0) {
     cat("[DEEP_ANALYSIS] Tekil secime dusuluyor.\n")
     single <- select_smart_query(
@@ -446,6 +446,8 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
         query_name = "Derin analiz", filter_status = "not_reached",
         filters = list(), outcome = "Reddedildi"
       ))
+      if (length(single$pk_chips)) return(list(type = "error_message", content = single$refusal_message,
+                                                pk_chips = single$pk_chips))
       return(as.character(single$refusal_message)[1])
     }
 
@@ -606,15 +608,16 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
   if (is.list(reconciliation$packets) && length(reconciliation$packets) > 0L) {
     query_results <- reconciliation$packets
   }
+  ilk_basarili <- TRUE
   for (i in seq_along(query_results)) {
     if (!isTRUE(query_results[[i]]$success)) next
     gozlem <- query_results[[i]]$pk_observation
     if (!identical(user_prompt, yazilan_soru)) gozlem$answered_question <- user_prompt
-    if (exists("pk_select_disclosures", mode = "function")) {
+    if (ilk_basarili && exists("pk_select_disclosures", mode = "function")) {
       gozlem$extra_degradations <- unique(c(gozlem$extra_degradations, pk_select_disclosures(selected_queries[[1]])))
     }
     query_results[[i]]$pk_observation <- gozlem
-    break
+    ilk_basarili <- FALSE
   }
   deep_footers <- vapply(query_results,
                          function(result) pk_observe_deep(result$pk_observation),

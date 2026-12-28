@@ -313,13 +313,14 @@ pk_fact_display_value <- function(olgu) {
     }
 
     cozulen <- cozulen + 1L
-    catisma <- .pk_fact_ref_unit_conflict(txt, vurus$end, olgu)
+    sayisal <- !identical(olgu$aggregation, "record_name")
+    catisma <- sayisal && .pk_fact_ref_unit_conflict(txt, vurus$end, olgu)
     duzenlemeler[[length(duzenlemeler) + 1L]] <- .pk_fact_ref_edit(
       vurus$start, vurus$end, gosterim, catisma,
       if (catisma) "unit_conflict" else "resolved",
       if (catisma) "trust" else "ok", kimlik
     )
-    if (!catisma) birim_silme <- c(birim_silme, .pk_fact_ref_unit_echo_edits(txt, vurus, olgu))
+    if (sayisal && !catisma) birim_silme <- c(birim_silme, .pk_fact_ref_unit_echo_edits(txt, vurus, olgu))
   }
   list(edits = duzenlemeler, unit_edits = birim_silme, resolved = cozulen)
 }

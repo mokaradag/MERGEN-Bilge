@@ -513,7 +513,10 @@ pk_fact_aggregation_label <- function(aggregation) {
       sprintf(" (%s satir %s)", pk_fmt_number(satir$rows, 0L),
               .pk_render_marker(gruplama, "group_rows", satir$group))
     } else ""
-    sprintf("- %s%s%s", .pk_render_safe_text(satir$group, 200L), satir_bilgisi,
+    ad <- .pk_render_safe_text(satir$group, 200L)
+    if (isTRUE(grepl("[0-9]", satir$group)) && nchar(satir$group) <= 200L)
+      ad <- paste(ad, .pk_render_marker(gruplama, "record_name", satir$group))
+    sprintf("- %s%s%s", ad, satir_bilgisi,
             if (length(parcalar)) paste0(": ", paste(parcalar, collapse = " ; ")) else "")
   })
 
@@ -700,7 +703,7 @@ pk_packet_render <- function(packet, budget = NULL, query_meta = NULL) {
       .pk_render_scope(packet),
       .pk_render_filters(packet),
       # Soruya odaklı pakette kırılım tek tek satırlardan önce gelir.
-      if (adim$secondary && odakli) .pk_render_groups(packet) else NULL,
+      if ((adim$secondary || isTRUE(packet$focus$explicit_group)) && odakli) .pk_render_groups(packet) else NULL,
       if (adim$secondary && odakli) .pk_render_highlights(packet) else NULL,
       .pk_render_facts(packet),
       if (adim$coverage) .pk_render_coverage(packet) else NULL,

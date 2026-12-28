@@ -52,7 +52,7 @@
   text <- paste(satirlar[!grepl(.PK_SELECT_DOWNLOAD_PATH, satirlar, fixed = TRUE)], collapse = "\n")
   if (nchar(text) > limit) {
     parcalar <- strsplit(text, .PK_SELECT_SOURCE_MARK, fixed = TRUE)[[1]]
-    govde <- parcalar[1]
+    govde <- if (length(parcalar) > 1L) paste(parcalar[-length(parcalar)], collapse = .PK_SELECT_SOURCE_MARK) else text
     satirlar <- strsplit(govde, "\n", fixed = TRUE)[[1]]
     tablo <- grepl("|", satirlar, fixed = TRUE)
     if (any(tablo)) govde <- paste(c(satirlar[tablo], satirlar[!tablo]), collapse = " ")
@@ -81,29 +81,74 @@
   )
 }
 
-#' Modelin yazdığı tam soru; güvenle kullanılamıyorsa `NULL`
+.pk_select_source_filter <- function(icerik, metin) {
+  kaynak <- strsplit(icerik, .PK_SELECT_SOURCE_MARK, fixed = TRUE)[[1]]
+  if (length(kaynak) < 2L) return(character())
+  satir <- strsplit(tail(kaynak, 1L), "\n", fixed = TRUE)[[1]]
+  filtre <- satir[startsWith(satir, "Filtre: ")]
+  if (!length(filtre)) return(character())
+  if (length(filtre) != 1L || !grepl(.pk_select_inline(filtre), metin, fixed = TRUE) ||
+      grepl(.PK_SELECT_DOWNLOAD_PATH, filtre, fixed = TRUE)) return(NA_character_)
+  filtre
+}
+
+#' Doğrulanmış kapsam, bağımsız soru için NULL, belirsiz gönderme için NA
 #'
 #' Alan yalnızca takip bağlamı varken geçerlidir. Boş, aşırı uzun ya da istemdeki
 #' örneğin aynısı olan değer yok sayılır; kullanıcının mesajı aynen kullanılır.
 pk_select_full_question <- function(value, context, user_prompt, references = NULL) {
-  if (!length(context$turns) || !is.character(value) || length(value) != 1L ||
-      is.na(value) || grepl("[[:cntrl:]]|https?://|[{}]|<[/!]?[[:alpha:]][^>]*>|```", value, ignore.case = TRUE)) return(NULL)
+  if (!length(context$turns)) return(NULL)
+  ret <- if (length(references)) NA_character_ else NULL
+  if (!is.character(value) || length(value) != 1L ||
+      is.na(value) || grepl("[[:cntrl:]]|https?://|[{}]|<[/!]?[[:alpha:]][^>]*>|```", value, ignore.case = TRUE)) return(ret)
   soru <- pk_select_scalar_string(value)
-  if (is.na(soru)) return(NULL)
+  if (is.na(soru)) return(ret)
   soru <- trimws(soru)
-  if (!nzchar(soru) || nchar(soru) > .PK_SELECT_FULL_QUESTION_CHARS) return(NULL)
-  if (soru %in% c(.PK_SELECT_FULL_QUESTION_SAMPLE, trimws(as.character(user_prompt)[1]))) return(NULL)
-  # Modelin serbest metni koşul ekleyemez. Etkin soruyu kullanıcının
-  # sözleri ve yalnızca gönderilen son yanıttan doğrulanan adlar oluşturur.
-  if (!length(references)) return(NA_character_)
+  if (!nzchar(soru) || nchar(soru) > .PK_SELECT_FULL_QUESTION_CHARS) return(ret)
+  if (soru == .PK_SELECT_FULL_QUESTION_SAMPLE) return(ret)
+  if (!length(references) && identical(soru, trimws(user_prompt))) return(NULL)
   if (length(references) > 10L || !is.null(names(references))) return(NA_character_)
-  cevap <- tail(Filter(function(t) identical(t$role, "assistant"), context$turns), 1L)
-  if (!length(cevap)) return(NA_character_)
-  gecerli <- vapply(references, function(ad) is.character(ad) && length(ad) == 1L &&
-    !is.na(ad) && nzchar(trimws(ad)) && grepl(ad, cevap[[1]]$content, fixed = TRUE) &&
-    grepl(ad, soru, fixed = TRUE), logical(1))
-  if (!all(gecerli)) return(NA_character_)
-  etkin <- paste(user_prompt, "İlgili kayıtlar:", paste(unique(unlist(references)), collapse = ", "))
+  son <- tail(context$turns, 2L)
+  cevap <- son[[length(son)]]
+  if (!identical(cevap$role, "assistant")) return(ret)
+  onceki <- if (length(son) == 2L && identical(son[[1]]$role, "user")) son[[1]]$content else ""
+  if (!length(references) && !nzchar(onceki)) return(NA_character_)
+  if (isTRUE(context$truncated_user)) return(NA_character_)
+  metin <- gsub("\\\\([[:punct:]])", "\\1", cevap$content, perl = TRUE)
+  metin <- stringi::stri_replace_all_fixed(metin,
+    c("&#123;", "&#125;", "&#91;", "&#93;", "&#35;", "&#160;", "&lt;", "&gt;", "&amp;"),
+    c("{", "}", "[", "]", "#", " ", "<", ">", "&"), vectorize_all = FALSE)
+  dogrula <- function(ad) {
+    if (!is.character(ad) || length(ad) != 1L || is.na(ad) || !nzchar(trimws(ad)) ||
+        grepl("[[:cntrl:]]|[{}]|\\\\E", ad)) return(FALSE)
+    desen <- paste0("(?<![\\p{L}\\p{N}_])\\Q", ad, "\\E(?![\\p{L}\\p{N}_])")
+    grepl(desen, metin, perl = TRUE) || grepl(desen, cevap$content, perl = TRUE)
+  }
+  if (!all(vapply(references, dogrula, logical(1)))) return(NA_character_)
+  # Model metninden koşul kopyalama. Kapsamı kullanıcının kendi sözleriyle taşı.
+  etkin <- user_prompt
+  if (length(references)) {
+    adlar <- unique(unlist(references, use.names = FALSE))
+    if (any(grepl('[,"\\\\]', adlar))) adlar <- encodeString(adlar, quote = '"')
+    etkin <- paste(etkin, "İlgili kayıtlar:", paste(adlar, collapse = ", "))
+  }
+  if (nzchar(onceki)) etkin <- paste(etkin, "Önceki soru (yalnızca devam eden kapsam):", onceki)
+  # Kaynak satırı dışında serbest cevap metnini yeni talimat olarak aktarma.
+  filtre <- context$source_filter
+  if (length(filtre)) {
+    if (anyNA(filtre) || any(endsWith(filtre, "…"))) return(NA_character_)
+    etkin <- paste(etkin, filtre)
+  }
+  # Tek başına geçen yıl yalnızca cevap ve yeniden yazımda ortaksa taşınır.
+  yillar <- function(x) unique(regmatches(x, gregexpr(
+    "(?<![\\p{L}\\p{N}_])(?:19|20)[0-9]{2}(?![\\p{L}\\p{N}_])", x, perl = TRUE))[[1]])
+  if (length(references) && !length(yillar(etkin)) && length(yillar(metin)) &&
+      !length(intersect(yillar(soru), yillar(metin)))) return(NA_character_)
+  eksik <- setdiff(intersect(yillar(soru), yillar(metin)), yillar(etkin))
+  if (length(eksik)) {
+    if (length(yillar(metin)) != 1L || length(yillar(etkin))) return(NA_character_)
+    etkin <- paste(etkin, "Dönem:", eksik)
+  }
   if (nchar(etkin) > .PK_SELECT_FULL_QUESTION_CHARS) return(NA_character_)
   etkin
 }
@@ -244,4 +289,18 @@ pk_select_chat_key <- function(chat_history, session = NULL) {
   # `touched` VERİLİR: `.pk_select_state_write()` bir anahtarı listenin SONUNA yalnızca `touched` ile taşır ve AYNI çağrıda `utils::tail(state, .PK_SELECT_STATE_MAX_CHATS)` ile budar. Kullanıcının İÇİNDE OLDUĞU söyleşinin kaydı `touched` olmadan yazıldığında tazelik yenilenmiyor; sonraki bir büyüme olayı tam da az önce kullanılan söyleşiyi tahliye edip imzalarını, hatırlanan sorgu kimliğini ve bekleyen teklifini DÜŞÜRÜYORDU.
   .pk_select_state_write(session, durum, touched = anahtar)
   anahtar
+}
+
+#' Sözlüksel uyum metni — takip bağlamını İÇERİR
+#'
+#' Seçim bağlam farkındadır ama uyum sinyali yalın soruyu puanlıyordu.
+#' "peki 2024 için?" gibi bir devam sorusunda doğru sorgu bu jenerik ifadede
+#' ilk-N dışına düşüyor, cezayı yiyor ve geçerli bir devam `low_confidence`e
+#' dönüyordu.
+.pk_select_agreement_text <- function(user_prompt, context) {
+  parcalar <- as.character(user_prompt)[1]
+  for (tur in context$turns %||% list()) {
+    if (identical(tur$role, "user")) parcalar <- c(parcalar, tur$content)
+  }
+  paste(parcalar[!is.na(parcalar)], collapse = " ")
 }

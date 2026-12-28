@@ -203,7 +203,22 @@ pk_packet_context_facts <- function(packet, scope = NULL) {
     out[[olgu$fact_id]] <- olgu
   }
 
+  for (satir in (g$top %||% list())) {
+    if (!isTRUE(grepl("[0-9]", satir$group)) || nchar(satir$group) > 200L) next
+    ad <- pk_fact_record("record", gruplama, "record_name", scope = scope, group_keys = satir$group)
+    ad$display <- .pk_etiket_gosterimi(satir$group)
+    out[[ad$fact_id]] <- ad
+  }
   unname(out)
+}
+
+.pk_etiket_gosterimi <- function(metin) {
+  metin <- gsub("[[:cntrl:]]", " ", metin)
+  metin <- stringi::stri_replace_all_fixed(metin,
+    c("&", "#", "{", "}", "[", "]", "<", ">", "  "),
+    c("&amp;", "&#35;", "&#123;", "&#125;", "&#91;", "&#93;", "&lt;", "&gt;", " &#160;"),
+    vectorize_all = FALSE)
+  stringi::stri_replace_all_regex(metin, "([\\\\`*_()!|~])", "\\\\$1")
 }
 
 # İSTEK DEĞERİ METNİ: tek satır, yuva söz dizimi taşımaz, sınırlı uzunluk.

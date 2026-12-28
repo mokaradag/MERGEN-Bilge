@@ -724,3 +724,18 @@ pk_weighted_mean_fact <- function(values, weights, column, spec = list(),
   yap(deger, if (sum(gecerli) == 1L) PK_FACT_SINGLE else PK_FACT_OK, not,
       n_finite = sum(gecerli), n_excluded = disarida)
 }
+
+# Toplamın paydası özet satırları değil, toplama giren kaynak satırlarıdır.
+.pk_toplam_olgulari <- function(olgular, veri, indis = seq_len(nrow(veri))) {
+  sec <- Filter(function(o) o$aggregation == "sum" ||
+    (o$aggregation == "distribution" && is.null(o$value)), olgular)
+  lapply(sec, function(o) {
+    adet <- attr(veri, "pk_finite")[[o$column]]
+    if (length(adet)) {
+      o$n_finite <- sum(adet[indis])
+      o$n_excluded <- sum(attr(veri, "pk_rows")[indis]) - o$n_finite
+      if (!is.null(o$value)) o$status <- if (o$n_finite == 1L) PK_FACT_SINGLE else PK_FACT_OK
+    }
+    o
+  })
+}

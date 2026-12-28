@@ -81,13 +81,36 @@ PK_FILTER_V2_AGGREGATIONS <- c("list", "none", "count", "sum", "group_by")
 pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
   talimat <- if (is.list(filter_instructions)) filter_instructions else list()
   agg <- .pk_v2_agg_token(talimat$aggregation)
+  if (identical(agg, "count") && length(unlist(talimat$group_column))) {
+    agg <- talimat$aggregation <- "group_by"
+  }
   duz <- talimat
   duz$aggregation <- "list"
   sonuc <- pk_apply_smart_filters_v2(data, duz, query)
   karar <- attr(sonuc, PK_FILTER_V2_ATTR, exact = TRUE)
   karar$focus <- talimat$focus
+  istenen_grup <- unique(unlist(talimat$group_column, use.names = FALSE))
+  if (length(istenen_grup) > 1L && agg %in% c("list", "none") &&
+      length(karar$focus$group) != length(istenen_grup)) {
+    karar$action <- "refuse"
+    karar$refusal_message <- "İstenen kırılımın tüm sütunları doğrulanamadı."
+    sonuc <- sonuc[0, , drop = FALSE]
+  }
+  if (length(talimat$focus$columns) && length(talimat$focus$order)) {
+    sut <- talimat$focus$columns[1]
+    if (identical(query$meta$column_meta[[sut]]$role, "measure") && !is.numeric(data[[sut]])) {
+      karar$focus$order <- NULL
+      karar$disclosures <- c(karar$disclosures, "Sayısal olmayan ölçü sıralanamadı.")
+    }
+  }
   if (!identical(karar$action, "refuse") && nzchar(agg) && !agg %in% c("list", "none")) {
     ozet <- .pk_filtre_ozeti(sonuc, talimat, query)
+    if (is.data.frame(ozet) && identical(agg, "sum")) {
+      grup <- talimat$focus$group %||% unlist(talimat$group_column)
+      olcu <- setdiff(names(ozet), grup)
+      karar$focus$columns <- unique(c(olcu, grup))
+      karar$focus$group <- grup
+    }
     if (is.character(ozet)) {
       karar$disclosures <- c(karar$disclosures, paste("İstenen özetleme uygulanamadı.", ozet))
       karar$aggregation_error <- ozet
@@ -100,6 +123,10 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
                (exists("pk_row_cap_stage", mode = "function") &&
                 identical(pk_row_cap_stage(sonuc, query_meta = query$meta)$status, "too_large"))) {
       karar$aggregation <- agg
+      if (identical(agg, "group_by")) {
+        karar$focus$group <- names(ozet)[1]
+        karar$focus$columns <- rev(names(ozet))
+      }
       sonuc <- ozet
     } else {
       karar$summary <- ozet
@@ -335,6 +362,7 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     duz <- as.character(duz)
     duz <- duz[!is.na(duz) & nzchar(trimws(duz))]
     if (length(duz) != 1L) return(NULL)
+    if (duz[1] %in% names(filtrelenmis)) return(duz[1])
     trimws(duz[1])
   })
 
@@ -359,6 +387,8 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     # Eskiden her sayısal sütun toplanıyordu; oran, yüzde, birim fiyat,
     # stok/anlık bakiye ve ID benzeri sütunlar da dâhil. Bunların toplamı
     # ANLAMSIZDIR ve model bu sayıyı gerçek bir ölçü gibi aktarır.
+    if (length(unlist(filter_instructions$group_column)) && is.null(group_col))
+      return("Bu toplam için tek geçerli kırılım belirtin.")
     if (length(meta$grain_columns)) {
       if (!exists("pk_packet_coverage", mode = "function")) return("Kayıt tekilliği doğrulanamadı.")
       kapsama <- pk_packet_coverage(filtrelenmis, meta)
@@ -368,9 +398,31 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     }
     sayisal <- names(filtrelenmis)[vapply(filtrelenmis, is.numeric, logical(1))]
     toplanabilir <- setdiff(.pk_v2_additive_columns(query, sayisal), query$pre_aggregated_columns)
-    istenen <- intersect(filter_instructions$focus$columns, setdiff(sayisal, group_col))
+    odak <- setdiff(filter_instructions$focus$columns, group_col)
+    if (length(odak) && !odak[1] %in% sayisal &&
+        (identical(meta$column_meta[[odak[1]]]$role, "measure") || !odak[1] %in% names(filtrelenmis)))
+      return("İstenen ana ölçü sayısal değil.")
+    istenen <- intersect(odak, sayisal)
     if (length(istenen)) {
-      if (!istenen[1] %in% toplanabilir) return("İstenen ana ölçü toplanabilir değil.")
+      if (!istenen[1] %in% toplanabilir) {
+        ret <- "İstenen ana ölçü toplanabilir değil."
+        sut <- istenen[1]
+        # Yalnız tek, açıkça tanımlı ve satır sınırındaki ölçünün dağılımı güvenlidir.
+        if (!is.null(group_col) || length(odak) != 1L || sut %in% query$pre_aggregated_columns ||
+            !identical(meta$column_meta[[sut]]$role, "measure") ||
+            !exists("pk_row_cap_stage", mode = "function") ||
+            !identical(pk_row_cap_stage(filtrelenmis, query_meta = meta)$status, "ok")) return(ret)
+        return(tryCatch({
+          x <- filtrelenmis[[sut]]
+          if (.pk_precision_loss(x)) return(ret)
+          spec <- .pk_packet_column_spec(meta, sut)
+          olgular <- pk_measure_facts(x, sut, spec, aggregate_blocked = TRUE)
+          orta <- Filter(function(o) identical(o$aggregation, "median") && !is.null(o$value), olgular)
+          if (length(orta) != 1L) return(ret)
+          paste0(ret, " Kayıt sayısı: ", eslesen, ". Geçerli değer sayısı: ", orta[[1]]$n_finite,
+                 ". Medyan: ", orta[[1]]$display, ".")
+        }, error = function(e) ret))
+      }
       toplanabilir <- intersect(istenen, toplanabilir)
     }
 
@@ -417,6 +469,10 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
       ozet <- as.data.frame(dt[, lapply(.SD, topla), by = group_col, .SDcols = toplanabilir])
       if (!any(vapply(ozet[toplanabilir], function(x) any(is.finite(x)), logical(1))))
         return("Geçerli gözlem olmadığı için toplam hesaplanamadı.")
+      indis <- match(filtrelenmis[[group_col]], ozet[[group_col]])
+      attr(ozet, "pk_rows") <- tabulate(indis, nrow(ozet))
+      attr(ozet, "pk_finite") <- lapply(filtrelenmis[toplanabilir], function(x)
+        tabulate(indis[is.finite(x)], nrow(ozet)))
       return(ozet)
     }
     toplamlar <- lapply(filtrelenmis[toplanabilir], topla)
@@ -426,7 +482,10 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     names(toplamlar) <- toplanabilir
     # `check.names = FALSE`: boşluklu ya da Türkçe bir ölçü adını
     # `make.names()` YENİDEN YAZAMAZ; başlık kaynak sütuna eşlenebilir kalır.
-    return(as.data.frame(toplamlar, stringsAsFactors = FALSE, check.names = FALSE))
+    ozet <- as.data.frame(toplamlar, stringsAsFactors = FALSE, check.names = FALSE)
+    attr(ozet, "pk_rows") <- eslesen
+    attr(ozet, "pk_finite") <- lapply(filtrelenmis[toplanabilir], function(x) sum(is.finite(x)))
+    return(ozet)
   }
 
   if (identical(agg, "group_by")) {

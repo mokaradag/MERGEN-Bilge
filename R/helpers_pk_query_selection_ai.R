@@ -237,6 +237,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
   }
 
   onceki <- NULL
+  baglam_hatasi <- FALSE
   belirtec <- .pk_select_pass_b_tokens(length(candidate_ids))
   # KIRPMA BİLGİSİ HER DÖNÜŞ YOLUNDA TAŞINIR: zaman aşımı / LLM erişilemez /
   # kimlik hatası dalları da metadata daraltılmışken oluşur ve kullanıcı
@@ -259,29 +260,38 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
                   excluded = onceki$excluded, effective_question = onceki$effective_question,
                   missing_info = onceki$missing_info %||% NA_character_, reason = NA_character_,
                   status = cagri$status, error = NA_character_, attempts = deneme,
-                  blocks_clipped = kirpildi))
+                  invalid_reference = baglam_hatasi, blocks_clipped = kirpildi))
     }
 
-    # GEÇİŞ B, İSTEMİN GERÇEKTEN İLAN ETTİĞİ KİMLİKLERE KARŞI DOĞRULANIR.
-    #
-    # `candidate_ids` `pk_select_seed_candidates()` tarafından eklenen ESKİ bir
-    # sorgu kimliği taşıyabilir. O sorgu kütüphanede yoksa `library_index[[k]]`
-    # `NULL` olur, `pk_select_pass_b_blocks()` onu istemden düşürür ve model
-    # yalnızca `bloklar$ids` görür. Ayrıştırıcı yine de GENİŞ kümeyi kabul
-    # ederse, model bayat kimliği döndürdüğünde çözümleme `internal_error` ile
-    # düşerdi. Doğrulama ilan edilen kümeyle yapılır.
+    # Bayat tohum yerine yalnız istemdeki kimlikler kabul edilir.
     ilan_edilen <- as.character(bloklar$ids %||% candidate_ids)
     if (!length(ilan_edilen)) ilan_edilen <- candidate_ids
     ayrisik <- pk_select_parse_pass_b(cagri$text, ilan_edilen)
 
     if (isTRUE(ayrisik$ok)) {
       tam <- pk_select_full_question(ayrisik$standalone_question, context, user_prompt, ayrisik$context_names)
-      if (isTRUE(is.na(tam))) return(list(ok = FALSE, id = NA_character_, status = PK_SELECT_STATUS_MALFORMED))
-      if (length(onceki) && startsWith(onarim, "Celiski:") && pk_select_requirements_empty(ayrisik$requirements))
-        ayrisik$requirements <- onceki$requirements
+      if (isTRUE(is.na(tam)) || (baglam_hatasi && !length(ayrisik$context_names))) {
+        if (deneme == 2L) return(list(ok = FALSE, id = NA_character_, status = PK_SELECT_STATUS_MALFORMED,
+                                      invalid_reference = TRUE, attempts = deneme))
+        baglam_hatasi <- TRUE
+        onarim <- "Son cevaptan dogrulanabilen kayit adlarini ve tam soruyu eksiksiz yaz."
+        onceki <- ayrisik
+        next
+      }
+      if (length(onceki)) {
+        tam <- onceki$effective_question %||% tam
+        if (is.na(ayrisik$missing_info)) ayrisik$missing_info <- onceki$missing_info
+        if (startsWith(onarim, "Celiski:") || baglam_hatasi) {
+          for (alan in names(onceki$requirements)) {
+            eski <- onceki$requirements[[alan]]
+            if (alan == "entity") {
+              if (!is.na(eski)) ayrisik$requirements$entity <- eski
+            } else ayrisik$requirements[[alan]] <- union(eski, ayrisik$requirements[[alan]])
+          }
+        }
+      }
       ayrisik$effective_question <- tam
-      ayrisik$excluded <- union(pk_retrieval_excluded_ids(candidates, user_prompt),
-                                if (length(tam)) pk_retrieval_excluded_ids(candidates, tam))
+      ayrisik$excluded <- pk_retrieval_excluded_ids(candidates, user_prompt)
       ayrisik$had_alternates <- length(ayrisik$alternates) > 0L
       ayrisik$alternates <- Filter(function(x) !x$id %in% ayrisik$excluded, ayrisik$alternates)
       anlamsal <- .pk_select_repairable_semantic_error(
@@ -455,8 +465,14 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     if (length(baglam$turns) && is.null(karar$effective_question) &&
         karar$status %in% c(PK_SELECT_STATUS_TIMEOUT, PK_SELECT_STATUS_AUTH_ERROR,
                             PK_SELECT_STATUS_LLM_UNAVAILABLE, PK_SELECT_STATUS_MALFORMED)) {
-      karar$chips <- list()
-      karar$message_tr <- "Önceki yanıtla bağlantıyı doğrulayamadım. İlgili kayıtları ve koşulları soruda belirtir misiniz?"
+      # Geçmiş tek başına gönderme değildir. Yalnız güncel sorunun kendi
+      # eşleşmeleri onaylanabilir. Çözülemeyen kapsamda teklif verme.
+      if (identical(karar$status, PK_SELECT_STATUS_MALFORMED) ||
+          !is.na(baglam$prior_query_id) || isTRUE(karar$invalid_reference)) {
+        karar$chips <- list()
+        if (!identical(karar$status, PK_SELECT_STATUS_AUTH_ERROR))
+          karar$message_tr <- paste(karar$message_tr, "Önceki yanıtla bağlantıyı doğrulayamadım. İlgili kayıtları ve koşulları soruda belirtir misiniz?")
+      }
     }
     karar$candidate_ids <- adaylar
     karar$pass_a_status <- a
@@ -518,13 +534,7 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
 
   gecis_a <- pk_select_run_pass_a(user_prompt, payload, baglam, cfg, session, llm_fn)
   if (!isTRUE(gecis_a$ok)) {
-    # İPTAL BOZULMA KİPİNE DÜŞMEZ (PR #705 inceleme, P1): `pk_select_llm_invoke()`
-    # Durdur sırasında `PK_SELECT_STATUS_CANCELLED` döndürür, ancak
-    # `.pk_select_pass_failure_decision()` `library_error` DIŞINDAKİ her durumu
-    # `pk_select_degraded_decision()` yoluna sokar ve tipli iptal KAYBOLUR.
-    # Durum korunmazsa `helpers_pk_query_selection_apply.R` iptali sıradan bir
-    # ret sayar; önceki sorgu tohumunu ve bekleyen teklifi SİLER, kullanıcı da
-    # "Analiz Seçimi Netleştirilmeli" başlığını okur.
+    # İptal, bekleyen teklifi tüketmez.
     if (identical(gecis_a$status, PK_SELECT_STATUS_CANCELLED)) {
       return(bitir(
         .pk_select_decision(
@@ -579,23 +589,28 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     ))
   }
 
-  if (!isTRUE(gecis_b$ok) && pk_select_requirements_empty(gecis_b$requirements) &&
+  if (!isTRUE(gecis_b$ok) &&
       gecis_b$status %in% c(PK_SELECT_STATUS_TIMEOUT, PK_SELECT_STATUS_LLM_UNAVAILABLE,
                             PK_SELECT_STATUS_AUTH_ERROR, PK_SELECT_STATUS_LIBRARY_ERROR)) {
-    return(bitir(
-      .pk_select_pass_failure_decision(
-        gecis_b$status, index, user_prompt, library_index, baglam,
-        restrict_ids = aday_kimlikler, error = gecis_b$error
-      ),
-      aday_kimlikler, gecis_a$status, gecis_b$status
-    ))
+    karar <- .pk_select_pass_failure_decision(
+      gecis_b$status, index, user_prompt, library_index, baglam,
+      restrict_ids = setdiff(aday_kimlikler, gecis_b$excluded), error = gecis_b$error
+    )
+    karar$requirements <- gecis_b$requirements
+    karar$missing_info <- gecis_b$missing_info
+    karar$effective_question <- gecis_b$effective_question
+    karar$invalid_reference <- gecis_b$invalid_reference
+    karar$chips <- Filter(function(cip) cip$id %in% setdiff(aday_kimlikler, gecis_b$excluded) &&
+      is.null(pk_select_confirmed_gate(library_index[[cip$id]], cip$id, gecis_b$requirements)$decision), karar$chips)
+    if (pk_select_strict_capability() && isTRUE(nzchar(gecis_b$missing_info, keepNA = TRUE))) karar$chips <- list()
+    return(bitir(karar, aday_kimlikler, gecis_a$status, gecis_b$status))
   }
 
   tam <- gecis_b$effective_question
   if (is.null(gecis_b$excluded)) gecis_b$excluded <- pk_retrieval_excluded_ids(adaylar, user_prompt)
   uyum <- pk_retrieval_agreement(
     index, .pk_select_agreement_text(user_prompt, baglam), gecis_b$id, cfg$recall_n,
-    library = library, exclusion_prompt = tam %||% user_prompt
+    library = library, exclusion_prompt = user_prompt
   )
 
   if (isTRUE(gecis_b$id %in% gecis_b$excluded)) {
@@ -627,20 +642,6 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
   karar$effective_question <- tam
   karar$missing_info <- gecis_b$missing_info
   bitir(karar, aday_kimlikler, gecis_a$status, gecis_b$status)
-}
-
-#' Sözlüksel uyum metni — takip bağlamını İÇERİR
-#'
-#' Seçim bağlam farkındadır ama uyum sinyali yalın soruyu puanlıyordu.
-#' "peki 2024 için?" gibi bir devam sorusunda doğru sorgu bu jenerik ifadede
-#' ilk-N dışına düşüyor, cezayı yiyor ve geçerli bir devam `low_confidence`e
-#' dönüyordu.
-.pk_select_agreement_text <- function(user_prompt, context) {
-  parcalar <- as.character(user_prompt)[1]
-  for (tur in context$turns %||% list()) {
-    if (identical(tur$role, "user")) parcalar <- c(parcalar, tur$content)
-  }
-  paste(parcalar[!is.na(parcalar)], collapse = " ")
 }
 
 #' Geçiş başarısızlığını DOĞRU teşhisle karara çevir

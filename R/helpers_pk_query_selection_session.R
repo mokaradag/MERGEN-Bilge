@@ -99,9 +99,11 @@ pk_select_remember_offer <- function(session, chips, chat_key = "__yeni__",
   if (!length(chips)) return(pk_select_forget_offer(session, chat_key))
 
   secenekler <- lapply(chips, function(cip) {
+    ad <- trimws(as.character(cip$name)[1])
+    if (is.na(ad) || !nzchar(ad)) ad <- trimws(as.character(cip$label)[1])
     list(
       id = as.character(cip$id)[1],
-      name = as.character(cip$name %||% cip$id)[1]
+      name = if (is.na(ad) || !nzchar(ad)) as.character(cip$id)[1] else ad
     )
   })
 
@@ -149,11 +151,12 @@ pk_select_resolve_user_choice <- function(session, prompt, chat_key = "__yeni__"
 
   hedef <- katla(istek)
   secenekler <- kayit$offer
+  if (istek %in% as.character(seq_along(secenekler))) return(secenekler[[as.integer(istek)]]$id)
   eslesenler <- character(0)
 
   for (i in seq_along(secenekler)) {
     secenek <- secenekler[[i]]
-    adaylar <- c(katla(secenek$id), katla(secenek$name), as.character(i))
+    adaylar <- c(katla(secenek$id), katla(secenek$name))
     if (hedef %in% adaylar) eslesenler <- c(eslesenler, secenek$id)
   }
 

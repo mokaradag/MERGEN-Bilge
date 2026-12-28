@@ -14,7 +14,7 @@ if (!exists("pk_select_test_library", mode = "function")) {
 pk_select_source_chain_for_tests()
 
 .takip_onceki_soru <- "En çok geciken 5 proje hangisi?"
-.takip_etkin_soru <- "Peki bunların bütçesi ne? İlgili kayıtlar: Motor Test Standı, Bulut Göçü"
+.takip_etkin_soru <- "Peki bunların bütçesi ne? İlgili kayıtlar: Motor Test Standı, Bulut Göçü Önceki soru (yalnızca devam eden kapsam): En çok geciken 5 proje hangisi? Filtre: Program \"Uzay\""
 .takip_tam_soru <- "Motor Test Standı ve Bulut Göçü projelerinin bütçesi nedir?"
 
 .takip_cevap <- function(dolgu = 0L) {
@@ -145,13 +145,21 @@ test_that("takip sorusu sonraki adımlara adlarıyla tamamlanmış gider", {
   )
 })
 
-test_that("kullanılamayan tam soru yok sayılır, seçim bozulmaz", {
+test_that("bozuk tam soruda bildirilen kayıtlar sessizce düşürülemez", {
   soru <- "Peki bunların bütçesi ne?"
   for (deger in list(NULL, "", "   ", soru, .PK_SELECT_FULL_QUESTION_SAMPLE, strrep("a", 1200L),
                      list("dizi", "değer"), 42L)) {
-    sonuc <- .takip_calistir(c(.TAKIP_ADAYLAR, .takip_secim(deger)))
-    expect_identical(sonuc$secilen$id, "q002")
-    expect_identical(pk_select_effective_question(sonuc$secilen, soru), soru)
+    yanit <- .takip_secim(deger)
+    sonuc <- .takip_calistir(c(.TAKIP_ADAYLAR, yanit, yanit))
+    if (is.null(deger)) {
+      expect_identical(sonuc$secilen$id, "q002")
+      expect_identical(pk_select_effective_question(sonuc$secilen, soru), soru)
+    } else if (identical(deger, soru)) {
+      expect_match(sonuc$secilen$pk_effective_question, "Motor Test Standı")
+    } else {
+      expect_null(sonuc$secilen$id)
+      expect_length(sonuc$secilen$pk_chips, 0L)
+    }
   }
 
   # Önceki konuşma yokken model yine de alan üretirse kullanılmaz.
@@ -300,7 +308,9 @@ test_that("çelişkili puanlar katı kipte karşılanamayan koşulu onaylanabili
     zor <- sub('"unsupported":[]', '"unsupported":["bordro"]', y, fixed = TRUE)
     expect_false(identical(y, zor))
     for (son in list(y, zor, "{")) {
-      ret <- .takip_calistir(c(.TAKIP_ADAYLAR, zor, son))$secilen
+      deneme <- .takip_calistir(c(.TAKIP_ADAYLAR, zor, son))
+      expect_length(deneme$cagrilar, 3L)
+      ret <- deneme$secilen
       expect_length(ret$pk_chips, 0L)
       expect_identical(ret$pk_selection$status, PK_SELECT_STATUS_MALFORMED)
     }
@@ -313,4 +323,30 @@ test_that("ilk üç aday sınırı dışlanan alternatiflerin ardından uygulan�
   uygun <- setdiff(names(kutuphane), "q001")
   cipler <- pk_select_ranked_chips(b, uygun, kutuphane)
   expect_setequal(vapply(cipler, function(x) x$id, character(1)), c("q002", "q003", "q004"))
+})
+
+test_that("aynı projenin yalnız doğrulanan yılındaki bütçesi toplama girer", {
+  ham <- "Bunların toplam bütçesi nedir?"
+  veri <- data.frame(Ad = c("Alfa", "Alfa", "Alfa2"), Yil = c(2024, 2025, 2024), Butce = c(12, 104, 42))
+  for (onceki in list(list(), list(list(role = "user", content = "2024 projeleri")))) {
+    b <- list(turns = c(onceki, list(list(role = "assistant", content = "2024 · Alfa"))))
+    soru <- pk_select_full_question("2024 Alfa bütçesi nedir?", b, ham, list("Alfa"))
+    expect_match(soru, "2024")
+    expect_match(soru, "İlgili kayıtlar: Alfa", fixed = TRUE)
+    e <- new.env(parent = environment())
+    for (ad in c("query_meta_schema", "query_meta_access", "filter_compile", "filter_group",
+                 "filter_policy", "analysis_filters_v2")) {
+      source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_pk_", ad, ".R")), local = e)
+    }
+    q <- list(meta = list(column_meta = list(Butce = list(role = "measure", additive = TRUE),
+      Ad = list(role = "dimension", filterable = TRUE), Yil = list(role = "dimension", filterable = TRUE))))
+    f <- list(list(column = "Ad", operation = "exact_match", value = "Alfa"))
+    if (grepl("2024", soru)) f[[2]] <- list(column = "Yil", operation = "exact_match", value = "2024")
+    sonuc <- e$pk_apply_row_filters_v2(veri, list(filters = f, aggregation = "sum",
+      focus = list(columns = "Butce")), q)
+    expect_equal(sonuc$Butce, 12)
+    expect_true(is.na(pk_select_full_question("Alfa", b, ham, list("Alf"))))
+  }
+  b <- list(turns = list(list(role = "assistant", content = "Alfa 2024 ve 2025")))
+  expect_true(is.na(pk_select_full_question("Alfa 2024", b, ham, list("Alfa"))))
 })

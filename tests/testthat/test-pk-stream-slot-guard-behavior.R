@@ -217,8 +217,15 @@ test_that("tam yuva korunur, izleyen yarım yuva ve yinelenebilecek tutar bekler
   }
   a <- .pk_onizleme_akisi(e, c(paste0("Aralık ", sub("}}", " }}", j)), "–{{fact:b"), f)
   expect_match(tail(a$ekran, 1), "1.250", fixed = TRUE)
-  a <- .pk_onizleme_akisi(e, rep(paste0("Tutar ", j, "\n"), 10), f)
-  expect_gt(a$durum$pk_preview_done$chars, 0)
-  a <- .pk_onizleme_akisi(e, rep(paste0(j, "\n"), 10), f)
-  expect_gt(a$durum$pk_preview_done$chars, 0)
+  expect_false(any(grepl("{{", a$ekran, fixed = TRUE)))
+  for (parca in c(paste0("Tutar ", j, "\n"), paste0(j, "\n"), paste0("- ", j, "\n"))) {
+    metin <- strrep(parca, 10)
+    a <- .pk_onizleme_akisi(e, rep(parca, 10), f)
+    expect_gt(a$durum$pk_preview_done$chars, 0)
+    expect_identical(tail(a$ekran, 1), e$pk_numeric_provenance_validate(metin, f)$kept)
+    expect_false(any(grepl("{{", a$ekran, fixed = TRUE)))
+  }
+  metin <- paste0(strrep("Metin ", 850), j, " bitti. ")
+  a <- .pk_onizleme_akisi(e, c(metin, " "), f)
+  expect_match(tail(a$ekran, 1), "1.250 bitti.", fixed = TRUE)
 })

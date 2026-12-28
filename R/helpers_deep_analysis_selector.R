@@ -178,15 +178,10 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
 
     parsed <- jsonlite::fromJSON(content, simplifyVector = FALSE)
 
-    if (is.null(parsed$matches) || length(parsed$matches) == 0) {
-      cat("[DEEP_ANALYSIS] AI eşleşme bulamadı.\n")
-      return(NULL)
-    }
-
     tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt, parsed$context_names)
     if (isTRUE(is.na(tam))) return(structure(list(), netlestir = TRUE))
-    yasak <- if (exists("pk_retrieval_excluded_ids", mode = "function"))
-      union(pk_retrieval_excluded_ids(library, user_prompt), if (length(tam)) pk_retrieval_excluded_ids(library, tam))
+    yasak <- if (exists("pk_retrieval_excluded_ids", mode = "function")) pk_retrieval_excluded_ids(library, user_prompt)
+    dislandi <- FALSE
     selected <- list()
     selected_indices <- integer(0)
     for (m in parsed$matches) {
@@ -220,7 +215,10 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
         if (length(confidence) != 1L || is.na(confidence)) next
         if (confidence >= 30) {
           q <- library[[idx]]
-          if (length(yasak) && q$id %in% yasak) next
+          if (length(yasak) && q$id %in% yasak) {
+            dislandi <- TRUE
+            next
+          }
           q$pk_original_question <- user_prompt
           q$pk_effective_question <- tam
           q$relevance_score <- confidence
@@ -235,7 +233,7 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
       }
     }
 
-    if (!length(selected)) return(if (length(yasak) || length(baglam$turns)) structure(list(), netlestir = TRUE))
+    if (!length(selected)) return(if (dislandi || length(tam)) structure(list(), netlestir = TRUE))
 
     scores <- vapply(selected, function(s) s$relevance_score, numeric(1))
     selected <- selected[order(scores, decreasing = TRUE)]

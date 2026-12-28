@@ -21,6 +21,9 @@
     if (inherits(x, c("Date", "POSIXt")) &&
                any(as.Date(x) < as.Date("1900-01-01"), na.rm = TRUE)) {
       df[[j]] <- format(x, if (inherits(x, "Date")) "%d.%m.%Y" else "%d.%m.%Y %H:%M:%OS6")
+    } else if (inherits(x, "POSIXt")) {
+      # Excel saat dilimi taşımaz. Yazıcıya yerel duvar saatini UTC olarak ver.
+      df[[j]] <- as.POSIXct(format(x, "%Y-%m-%d %H:%M:%OS6"), format = "%Y-%m-%d %H:%M:%OS", tz = "UTC")
     }
   }
   df
@@ -65,6 +68,7 @@
     if (is.na(ondalik)) return("0.#########%")
     return(paste0(kesirli(ondalik, "0"), "%"))
   }
+  if (is.na(ondalik) && isTRUE(cmeta$unit %in% c("TL", "TRY"))) ondalik <- 2L
   if (is.na(ondalik)) return(NULL)
   kesirli(ondalik, "#,##0")
 }
@@ -76,6 +80,17 @@
 
 # İçeriğe göre sütun genişliği (karakter); uzun açıklama sütunu tavanda durur.
 .pk_export_col_width <- function(baslik, x) {
+  if (is.character(x) || is.factor(x)) {
+    # Metin için biçimlendirme yapmadan sınırlı dilimler halinde tara.
+    if (length(x) > 4096L) return(52L)
+    genislik <- nchar(baslik, type = "width")
+    if (length(x)) for (i in seq.int(1L, length(x), by = 1024L)) {
+      dilim <- as.character(x[i:min(i + 1023L, length(x))])
+      genislik <- max(genislik, nchar(substr(dilim, 1L, 96L), type = "width", allowNA = TRUE), na.rm = TRUE)
+      if (genislik >= 48L) return(52L)
+    }
+    return(min(max(genislik + 4L, 11L), 52L))
+  }
   x <- utils::head(x, 500L)
   metin <- if (is.numeric(x)) format(round(x, 4L), big.mark = ".", decimal.mark = ",") else as.character(x)
   genislik <- suppressWarnings(max(nchar(c(baslik, metin), type = "width", allowNA = TRUE), na.rm = TRUE))

@@ -186,3 +186,14 @@ test_that("metin ve nesne yanıtları ile gerçek alan reddi ayırt edilir", {
     expect_false(e$llm_structured_switch_rejected(hata))
   }
 })
+
+test_that("gerçek JSON yanıtı taslaktan ve boş seçenekten önce gelir", {
+  e <- .yapisal_ortam()
+  j <- '{"sonuc":1}'
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(j, '{"a":', "length")), j)
+  yanit <- .yapisal_yanit("   ")
+  yanit$text <- list(list(text = '{"son'), list(text = 'uc":1}'))
+  expect_identical(e$llm_structured_answer_text(yanit), j)
+  expect_true(e$llm_structured_switch_rejected("Unknown field enable_thinking."))
+  expect_false(e$llm_structured_switch_rejected("Unknown field enable_thinking.alt"))
+})

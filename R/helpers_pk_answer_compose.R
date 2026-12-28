@@ -505,7 +505,7 @@ pk_compose_attachment_card <- function(artifact) {
   satirlar <- vapply(artifact$files, function(dosya) {
     boyut <- suppressWarnings(file.info(dosya$path)$size[1])
     etiket <- paste(c(
-      sprintf("**%s** %s", .pk_compose_escape(dosya$title %||% dosya$name)$text,
+      sprintf("**%s** %s", if (length(dosya$title)) .pk_etiket_gosterimi(dosya$title) else .pk_compose_escape(dosya$name)$text,
               if (identical(dosya$format, "csv")) "CSV dosyası" else "Excel dosyası"),
       sprintf("%s kayıt, %s sütun", pk_fmt_number(dosya$rows, 0L), pk_fmt_number(dosya$cols, 0L)),
       if (!is.na(boyut)) sprintf("%s KB", pk_fmt_number(max(1, boyut / 1024), 0L))

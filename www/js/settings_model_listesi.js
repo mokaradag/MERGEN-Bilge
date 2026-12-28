@@ -25,18 +25,23 @@
     var arama = '';
     var sonTus = 0;
 
+    /** @param {KeyboardEvent} olay
+     * @param {number} sira
+     * @returns {HTMLElement|false} */
     function harfleBul(olay, sira) {
-      if (olay.key.length !== 1 || olay.key === ' ' || olay.ctrlKey || olay.metaKey || olay.altKey) return;
+      if (olay.key.length !== 1 || olay.key === ' ' || olay.ctrlKey || olay.metaKey || olay.altKey) return false;
       var tus = olay.key.toLocaleLowerCase('tr-TR');
       var simdi = Date.now();
       arama = simdi - sonTus > 700 || arama === tus ? tus : (arama + tus).slice(0, 80);
       sonTus = simdi;
+      var bas = Math.max(0, sira + (arama === tus ? 1 : 0));
       for (var i = 0; i < ogeler.length; i++) {
-        var aday = ogeler[(sira + i + (arama === tus ? 1 : 0)) % ogeler.length];
+        var aday = ogeler[(bas + i) % ogeler.length];
         if (!aday.disabled && aday.querySelector('.model-name').textContent.trim().toLocaleLowerCase('tr-TR').startsWith(arama)) {
           return aday;
         }
       }
+      return false;
     }
 
     function acikMi() {
@@ -52,7 +57,7 @@
     }
 
     function esitle() {
-      var secili = null;
+      var secili = false;
       ogeler.forEach(function (oge) {
         var eslesti = oge.dataset.deger === select.value;
         oge.setAttribute('aria-selected', eslesti ? 'true' : 'false');
@@ -115,16 +120,16 @@
       ac();
     });
 
-    ogeler.forEach(function (oge, sira) {
+    ogeler.forEach(/** @param {HTMLElement} oge @param {number} sira */ function (oge, sira) {
       oge.addEventListener('click', function () { sec(oge); });
-      oge.addEventListener('keydown', function (olay) {
+      oge.addEventListener('keydown', /** @param {KeyboardEvent} olay */ function (olay) {
         if (olay.isComposing) return;
         if (olay.key === 'Tab') {
           kapat(olay.shiftKey);
           if (olay.shiftKey) olay.preventDefault();
           return;
         }
-        var hedef = null;
+        var hedef = false;
         if (olay.key === 'ArrowDown') hedef = ogeler[Math.min(sira + 1, ogeler.length - 1)];
         else if (olay.key === 'ArrowUp') hedef = ogeler[Math.max(sira - 1, 0)];
         else if (olay.key === 'Home') hedef = ogeler[0];

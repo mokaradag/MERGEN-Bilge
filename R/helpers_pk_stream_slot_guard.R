@@ -103,7 +103,11 @@ mergen_pk_stream_visible_step <- function(stream_env) {
 #' doğrulanana kadar tamponda kalır.
 mergen_pk_stream_preview_facts <- function(session, request_id, block_mode) {
   if (!identical(block_mode, FALSE)) return(NULL)
-  tryCatch(pk_provenance_peek(session, request_id = request_id)$facts, error = function(e) NULL)
+  tryCatch({
+    kayit <- pk_provenance_peek(session, request_id = request_id)
+    if (identical(kayit$mode, "warn")) return(NULL)
+    kayit$facts
+  }, error = function(e) NULL)
 }
 
 # Yarım kalan son sözcük ve kapanmamış yuva bir sonraki parçaya bırakılır.
@@ -133,8 +137,9 @@ mergen_pk_stream_preview_step <- function(stream_env) {
     biten <- stream_env$pk_preview_done %||% list(chars = 0L, text = "")
     metin <- stream_env$accumulated_text %||% ""
     # Uzun, kesintisiz bir parçada yeniden tarama maliyetini sınırla.
-    if (nchar(metin) - biten$chars > 4096L) return(NULL)
-    kalan <- mergen_pk_stream_preview_cut(substr(metin, biten$chars + 1L, nchar(metin)))
+    # Her yoklamada en çok bir sınırlı pencereyi doğrula.
+    pencere <- substr(metin, biten$chars + 1L, biten$chars + 4096L)
+    kalan <- mergen_pk_stream_preview_cut(pencere)
     if (!nzchar(kalan) || identical(kalan, stream_env$pk_preview_tail)) return(NULL)
     stream_env$pk_preview_tail <- kalan
     # Son sayının birimi ve izleyen yuva aynı iddiaya ait olabilir.
@@ -151,18 +156,35 @@ mergen_pk_stream_preview_step <- function(stream_env) {
     yeni <- paste0(biten$text, pk_numeric_provenance_validate(
       kalan, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys
     )$kept)
-    if (exists("mergen_stream_text_char_limit", mode = "function") &&
-        nchar(yeni) > mergen_stream_text_char_limit("text")) return(NULL)
-    # Sonraki satırın ilk sözcüğü önceki çözümü değiştirmediyse öneki sakla.
+    if (exists("mergen_stream_text_char_limit", mode = "function")) {
+      sinir <- mergen_stream_text_char_limit("text")
+      if (sinir > 0 && nchar(yeni) > sinir) return(NULL)
+    }
+    # Tam bir sözcük veya yuva geride kalsın. Birimi sonraki parçadan
+    # silinen bir yuvanın ortasında imleç sabitlenemez.
     aday <- stream_env$pk_preview_line
-    if (!is.null(aday) && startsWith(yeni, aday$text) &&
-        grepl("^([[:alpha:]]+[[:space:]]|\\{\\{[^{}]+}})", substring(kalan, aday$chars - biten$chars + 1L))) {
-      stream_env$pk_preview_done <- aday
-      stream_env$pk_preview_tail <- NULL
+    if (nchar(kalan) >= 512L) {
+      kes <- regexpr("[[:space:]][^[:space:]]+[[:space:]]*$", kalan, perl = TRUE)[1]
+      if (kes > 1L) {
+        on <- substr(kalan, 1L, kes)
+        if (identical(mergen_pk_stream_preview_cut(on), on)) {
+          aday <- list(chars = biten$chars + kes, text = paste0(biten$text,
+            pk_numeric_provenance_validate(on, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys)$kept))
+        }
+      }
     }
-    if (endsWith(kalan, "\n") || (nchar(kalan) > 512L && endsWith(kalan, " "))) {
+    if (!is.null(aday) && aday$chars > biten$chars && startsWith(yeni, aday$text)) {
+      kalan_son <- substring(kalan, aday$chars - biten$chars + 1L)
+      if (grepl("[[:space:]]|}}", kalan_son) && nzchar(trimws(kalan_son))) {
+        ek <- pk_numeric_provenance_validate(kalan_son, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys)$kept
+        if (identical(yeni, paste0(aday$text, ek))) {
+          stream_env$pk_preview_done <- aday
+          stream_env$pk_preview_tail <- NULL
+        }
+      }
+    }
+    if (endsWith(kalan, "\n") || (nchar(kalan) > 512L && endsWith(kalan, " ")))
       stream_env$pk_preview_line <- list(chars = biten$chars + nchar(kalan), text = yeni)
-    }
     if (!nzchar(trimws(yeni)) || identical(yeni, onceki)) return(NULL)
     stream_env$pk_preview_text <- yeni
     list(text = yeni, delta = if (startsWith(yeni, onceki)) substr(yeni, nchar(onceki) + 1L, nchar(yeni)))

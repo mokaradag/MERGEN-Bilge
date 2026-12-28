@@ -237,11 +237,7 @@
     // Akışsız yanıtta arşivi sunucu zaten çizmiştir; ikinci blok eklenmez.
     var existing = wrapper.querySelector(".reasoning-block");
     if (existing) {
-      if (userOpenChoice !== null) existing.open = userOpenChoice;
-      var body = existing.querySelector(".reasoning-archive-body");
-      if (body && block && userScrolledReasoningUp) body.scrollTop = block.konum;
-      var summary = existing.querySelector(".reasoning-summary");
-      if (odak && summary) summary.focus({ preventScroll: true });
+      restoreArchive(existing, odak);
       cleanup();
       return false;
     }
@@ -252,6 +248,17 @@
     return true;
   }
 
+  /** @param {HTMLElement} existing
+   * @param {boolean} odak */
+  function restoreArchive(existing, odak) {
+    if (userOpenChoice !== null) existing.open = userOpenChoice;
+    var body = existing.querySelector(".reasoning-archive-body");
+    if (body && block && userScrolledReasoningUp) body.scrollTop = block.konum;
+    var summary = existing.querySelector(".reasoning-summary");
+    if (odak && summary) summary.focus({ preventScroll: true });
+  }
+
+  /** @param {number} attempt Yerleştirme denemesi. */
   function placeBlock(attempt) {
     if (!hasReasoning()) return;
     if (shellTimeoutId) clearTimeout(shellTimeoutId);
@@ -321,6 +328,8 @@
   function start(config) {
     var yeni = sanitizeRequestId(config && config.requestId);
     if (yeni && (yeni === requestId || yeni === closedRequestId)) return;
+    // Eski balon son denemeden sonra çizilmiş olabilir. Yeni isteğe karıştırma.
+    if (state === "closing" && msgId && hasReasoning()) placeBlock(SHELL_RETRY_LIMIT);
     cleanup();
     state = "preparing";
     requestId = yeni;
@@ -349,6 +358,12 @@
     if (state !== "streaming") state = "live";
 
     reasoningBuffer += text;
+    appendReasoning(text);
+    autoScrollOuter();
+  }
+
+  /** @param {string} text Düşünce metninin yeni parçası. */
+  function appendReasoning(text) {
     if (isAttached(block)) {
       block.querySelector(".reasoning-archive-text").appendChild(document.createTextNode(text));
       updateLiveLine();
@@ -356,7 +371,6 @@
     } else {
       if (!shellTimeoutId) placeBlock(0);
     }
-    autoScrollOuter();
   }
 
   function onStreamStart(payload) {

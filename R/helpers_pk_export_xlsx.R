@@ -236,7 +236,8 @@ pk_export_build <- function(data, packet = list(), context = list(),
   # Her dışa aktarım KENDİ dizinine yazar: aynı saniyede aynı sorguyu aktaran
   # iki oturum birbirinin dosyasını ezemez ve birinin temizliği diğerininkini
   # silemez.
-  dizin <- pk_export_run_dir(dir)
+  dizin <- if (is.null(context$worker_dir)) pk_export_run_dir(dir) else context$worker_dir
+  if (!length(dizin) || identical(dizin, FALSE) || !isTRUE(dir.exists(dizin))) dizin <- NULL
   # İzole dizin YOKSA dışa aktarım yapılmaz: paylaşılan köke yazmak, aynı
   # saniyede aynı sorguyu aktaran başka bir oturumun dosyasını ezebilir.
   if (is.null(dizin) || !nzchar(as.character(dizin)[1])) {
@@ -268,7 +269,7 @@ pk_export_build <- function(data, packet = list(), context = list(),
   )
   bayt_reddi <- is.finite(tahmini_bayt) && tahmini_bayt > bayt_tavani
 
-  uzun_bilgi <- any(nchar(enc2utf8(bilgi_sayfasi[[2L]]), type = "bytes") > 32767L, na.rm = TRUE)
+  uzun_bilgi <- any(nchar(enc2utf8(bilgi_sayfasi[[2L]]), type = "chars") > 32767L, na.rm = TRUE)
   bellek_reddi <- (toplam_hucre > hucre_tavani) || bayt_reddi || uzun_bilgi
   # Kullanıcı AÇIKÇA "CSV olarak indir" dediyse XLSX denenmez.
   csv_istendi <- identical(as.character(format %||% NA_character_)[1], "csv")
@@ -280,7 +281,7 @@ pk_export_build <- function(data, packet = list(), context = list(),
     "Kullanici acikca CSV istedi; XLSX uretilmedi."
   } else {
     if (uzun_bilgi) {
-      "Denetim bilgisi Excel hücre sınırını aştı. CSV yalnızca veri satırlarını içerir."
+      "Denetim bilgisi Excel hücre sınırını aştı. Veriler CSV olarak hazırlandı."
     } else if (isTRUE(bayt_reddi)) {
       sprintf("Sonuc ~%s MB; XLSX bayt tavani (%s MB) asildi, dogrudan CSV yazildi.",
               format(round(tahmini_bayt / 1024 / 1024, 1L), scientific = FALSE),
@@ -507,7 +508,10 @@ pk_export_build <- function(data, packet = list(), context = list(),
     message = if (csv_istendi) {
       "Dosya istediğiniz gibi CSV olarak hazırlandı."
     } else if (uzun_bilgi) {
-      dogrulama$reason
+      yan <- vapply(paket$files, function(f) if (file.exists(f$path)) f$part %||% "" else "", character(1))
+      if (all(c(PK_EXPORT_SUMMARY_SHEET, PK_EXPORT_INFO_SHEET) %in% yan))
+        paste(dogrulama$reason, "Özet ve denetim bilgileri ayrı CSV dosyalarındadır.")
+      else dogrulama$reason
     } else if (bellek_reddi) {
       "Sonuç Excel dosyası için çok büyük olduğundan CSV olarak hazırlandı."
     } else {

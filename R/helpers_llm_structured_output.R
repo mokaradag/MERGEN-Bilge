@@ -76,7 +76,7 @@ llm_structured_strip_thinking <- function(text) {
   if (is.na(metin)) return("")
   metin <- trimws(metin)
   # İlk gerçek kapanıştan sonraki JSON içindeki etiketler veridir.
-  if ((startsWith(metin, '"') && jsonlite::validate(metin)) || grepl("^(\\{|\\[|~~~|```)", metin)) return(metin)
+  if (grepl("^(~~~|```)", metin) || (grepl('^[{"\\[]', metin) && jsonlite::validate(metin))) return(metin)
   for (etiket in .LLM_THINKING_TAGS) {
     if (!startsWith(metin, paste0("<", etiket, ">"))) next
     son <- paste0("</", etiket, ">")
@@ -90,17 +90,27 @@ llm_structured_strip_thinking <- function(text) {
 #' Yapılandırılmış yanıtın GERÇEK cevap metni
 #'
 #' @return Cevap metni; cevap yoksa boş dize.
-llm_structured_answer_text <- function(response_content) {
+llm_structured_answer_text <- function(response_content, allow_reasoning_fallback = TRUE) {
   parcalar <- extract_llm_text_bundle(response_content)
   if (!is.list(response_content)) return(llm_structured_strip_thinking(parcalar$content))
   secim <- if (length(response_content$choices)) response_content$choices[[1]]
   if (!is.list(secim)) secim <- NULL
   bitis <- secim$finish_reason %||% response_content$finish_reason
-  if (!is.null(bitis) && !identical(bitis, "stop")) return("")
+  if (!is.null(bitis) && !identical(bitis, "stop") && !identical(bitis, "length")) return("")
   icerik <- parcalar$content
-  if (!nzchar(trimws(icerik)) && is.character(response_content$text)) icerik <- response_content$text
+  if (!nzchar(trimws(icerik))) {
+    for (dugum in list(response_content$text, response_content$content, response_content$message$content)) {
+      icerik <- normalize_llm_text_node(dugum)
+      if (nzchar(trimws(icerik))) break
+    }
+  }
   cevap <- llm_structured_strip_thinking(icerik)
+  if (identical(bitis, "length")) {
+    if (grepl("^[{\\[]", cevap) && jsonlite::validate(cevap)) return(cevap)
+    return("")
+  }
   if (nzchar(cevap)) return(cevap)
+  if (!isTRUE(allow_reasoning_fallback)) return("")
 
   if (nzchar(trimws(icerik))) return("")
   dusunme <- llm_structured_strip_thinking(parcalar$reasoning)
@@ -147,9 +157,12 @@ llm_structured_switch_rejected <- function(error) {
         !isTRUE(hata$param %in% c(alanlar, "chat_template_kwargs.enable_thinking"))) return(FALSE)
     error <- if (is.list(hata)) hata$message %||% hata$detail else hata
     if (!is.character(error) || length(error) != 1L) return(FALSE)
+    if (is.list(hata) && !is.null(hata$param) &&
+        grepl("^(extra_forbidden|extra inputs are not permitted|unsupported|unknown (field|parameter))\\.?$", error, ignore.case = TRUE))
+      return(TRUE)
   }
-  alan <- "[\u0027\" ]*(?<!\\.)\\b(?:chat_template_kwargs(?:\\.enable_thinking)?|enable_thinking)\\b(?!\\.)[\u0027\" ]*"
-  red <- "(?:unknown|unrecognized|unsupported|unexpected|not supported|not permitted|extra inputs are not permitted)"
+  alan <- "[\u0027\" ]*(?<!\\.)\\b(?:chat_template_kwargs(?:\\.enable_thinking)?|enable_thinking)\\b(?!\\.[[:alnum:]_])[\u0027\" ]*"
+  red <- "(?:unknown|unrecognized|unsupported|unexpected|extra_forbidden|not supported|not permitted|extra inputs are not permitted)"
   grepl(paste0("(?i)", red, "(?:\\s+(?:keyword|argument|field|parameter|key))*\\s*:?\\s*", alan,
                "|", alan, "\\s*(?:is\\s+)?", red), error, perl = TRUE)
 }

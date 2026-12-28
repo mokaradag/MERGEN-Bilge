@@ -1370,3 +1370,19 @@ test_that("Geçiş B SÖZLEŞME DIŞI üst düzey alanları REDDEDER", {
   expect_false(isTRUE(sonuc$ok))
   expect_true(grepl("s\u00f6zle\u015fme d\u0131\u015f\u0131", sonuc$error, fixed = TRUE))
 })
+
+test_that("bağımsız sorunun zaman aşımı ve kimlik hatası geçmişle karışmaz", {
+  g <- list(list(role = "user", content = "Selam"), list(role = "assistant", content = "Merhaba"))
+  for (hata in list("__TIMEOUT__", simpleError("API_HTTP_ERROR_401"))) {
+    stub <- pk_select_stub_llm(list(hata))
+    k <- pk_select_run("sentetik butce", .pk_sel_lib(), g, llm_fn = stub$fn, cfg = .pk_sel_cfg())
+    expect_length(stub$log$calls, 1L)
+    if (is.character(hata)) {
+      expect_identical(k$status, PK_SELECT_STATUS_TIMEOUT)
+      expect_gt(length(k$chips), 0L)
+    } else {
+      expect_identical(k$status, PK_SELECT_STATUS_AUTH_ERROR)
+      expect_match(k$message_tr, "anahtar")
+    }
+  }
+})

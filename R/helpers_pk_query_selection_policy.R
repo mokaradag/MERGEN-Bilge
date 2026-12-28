@@ -181,7 +181,9 @@ pk_teklif_gecerli <- function(session, mesajlar, kimlik, metin, sira = NULL) {
     if (identical(durum[[k]]$offer_message, kimlik)) {
       onceki <- durum[[k]]$history_signatures
       if (length(onceki)) {
-        pencere <- .pk_select_history_signatures(utils::tail(mesajlar, length(onceki) + 1L))
+        son <- length(mesajlar) - 1L
+        while (son > 0L && identical(.pk_select_turn_role(mesajlar[[son]]), "assistant")) son <- son - 1L
+        pencere <- .pk_select_history_signatures(utils::tail(mesajlar[seq_len(son)], length(onceki)))
         if (!.pk_select_history_overlap(onceki, pencere) &&
             !.pk_select_first_follow_up_match(onceki, pencere)) return(FALSE)
       }

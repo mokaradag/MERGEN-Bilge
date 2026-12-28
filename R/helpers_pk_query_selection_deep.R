@@ -84,8 +84,7 @@ pk_select_queries_v2 <- function(prompt, library, chat_history = NULL,
   dislama_hatasi <- FALSE
   if (exists("pk_retrieval_excluded_ids", mode = "function", inherits = TRUE)) {
     dislanan_ids <- tryCatch(
-      union(as.character(pk_retrieval_excluded_ids(library, prompt) %||% character(0)),
-            if (length(birincil$pk_effective_question)) pk_retrieval_excluded_ids(library, birincil$pk_effective_question)),
+      as.character(pk_retrieval_excluded_ids(library, prompt) %||% character(0)),
       error = function(e) {
         cat(sprintf("[DEEP_SELECT] not_for dislama hesaplanamadi: %s\n",
                     conditionMessage(e)))
@@ -147,7 +146,10 @@ pk_select_queries_v2 <- function(prompt, library, chat_history = NULL,
     sorgu$selection_reason <- paste0(
       "Derin analiz ek adayı: Geçiş B güveni ve metadata yetenek kapıları geçti."
     )
+    sorgu$pk_effective_question <- birincil$pk_effective_question
     sorgu$pk_selection <- karar
+    sorgu$pk_selection$capability_status <- yetenek$status
+    sorgu$pk_selection$disclosures <- pk_select_need_notes(karar$requirements)
     sorgu$pk_engine_v2 <- TRUE
     sonuc[[length(sonuc) + 1L]] <- sorgu
   }

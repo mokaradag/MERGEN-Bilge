@@ -364,3 +364,22 @@ test_that("derin analiz her iki motorda da seçim aşamasına konuşma geçmişi
     expect_identical(sonuc, "BIRLESIK-BAGLAM")
   }
 })
+
+test_that("derin analizde iki başarılı gözlem de etkin soru ile filtre kaydına ulaşır", {
+  e <- .deepProcessEnv()
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_pk_query_selection_policy.R"), local = e)
+  soru <- "Alfa 2024 toplamı"
+  e$find_multiple_queries_with_ai <- function(...) lapply(1:2, function(i)
+    list(id = i, name = paste0("S", i), pk_effective_question = soru))
+  e$execute_single_deep_query <- function(query, ...) list(
+    query_name = query$name, success = TRUE, row_count = 3L, pk_observation = list(id = query$id))
+  e$build_deep_analysis_context <- function(query_results, ...) {
+    kayit <- setNames(c("A düştü", "B düştü"), paste(1:2, soru))
+    paste(vapply(query_results, function(x) {
+      o <- x$pk_observation
+      kayit[[paste(o$id, o$answered_question)]]
+    }, character(1)), collapse = " ")
+  }
+  expect_identical(e$pk_deep_analysis_process("Toplamı?", list(), .deepSession(),
+    detail_level = "standart", stop_check = function() FALSE), "A düştü B düştü")
+})

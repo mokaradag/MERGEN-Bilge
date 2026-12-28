@@ -493,6 +493,7 @@ test_that("kırılımlı toplam ana ölçüye sadık kalır ve geçersiz işlem 
                                           Oran = list(role = "measure", additive = FALSE))))
   talimat <- list(aggregation = "sum", group_column = "Ekip", focus = list(columns = "Saat"))
   y <- e$pk_apply_row_filters_v2(d, talimat, q)
+  expect_named(y, c("Ekip", "Saat"))
   expect_equal(y$Saat, c(15, NA))
   expect_equal(y$Ekip, c("A", "B"))
   expect_equal(attr(y, "pk_filter_v2")$matched_rows, 3)

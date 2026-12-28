@@ -764,3 +764,14 @@ html[data-theme="light"] .oo-arac-rozet {
 html[data-theme="light"] .oo-secici [id^="sw-content-"] {
   background-color: var(--color-surface) !important;
 }
+
+@media (max-height: 480px) {
+  .oo-secici-model .sw-dropup-content[id^="sw-content-"] {
+    position: fixed !important;
+    inset: auto 12px 52px auto !important;
+    max-width: calc(100vw - 24px);
+  }
+  .oo-secici-model [id^="sw-content-"] .sw-dropdown-in {
+    max-height: calc(100vh - 124px);
+  }
+}

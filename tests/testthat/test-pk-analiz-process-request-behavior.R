@@ -30,6 +30,7 @@
 .pkAnalizEnv <- function() {
   env <- new.env(parent = globalenv())
   kok <- resolve_repo_root_for_tests()
+  source(file.path(kok, "R", "helpers_pk_filter_focus.R"), encoding = "UTF-8", local = env)
 
   # Türkçe yorum: guard'ın aradığı 18 yardımcı adı için yer-tutucu stub'lar
   guard_fns <- c(
