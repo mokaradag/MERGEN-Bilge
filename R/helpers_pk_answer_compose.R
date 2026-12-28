@@ -405,8 +405,9 @@ pk_compose_close_markdown <- function(text) {
 #'   kipinde `pk_export_build()` HİÇ çağrılmaz; hücre kırpma notunun "tam
 #'   değerler ek dosyadadır" demesi kullanıcıya var olmayan bir dosya vaat
 #'   ediyor ve kırpılan içerik ERİŞİLEMEZ kalıyordu.
+#' @param view `pk_focus_view()` çıktısı; sıralandıysa tablo notu yönü söyler.
 pk_compose_markdown_table <- function(data, max_rows = 15L, max_cols = 12L, meta = list(),
-                                      attachment_available = TRUE) {
+                                      attachment_available = TRUE, view = NULL) {
   if (!is.data.frame(data) || !nrow(data) || !ncol(data)) return(NULL)
 
   # SAYISAL OLMAYAN SINIR VARSAYILANA DÜŞER: `max(1L, NA_integer_)` `NA` kalır
@@ -438,30 +439,40 @@ pk_compose_markdown_table <- function(data, max_rows = 15L, max_cols = 12L, meta
     satirlar <- c(satirlar, paste0("| ", paste(hucreler, collapse = " | "), " |"))
   }
 
-  notlar <- character(0)
-  if (nrow(data) > max_rows) {
-    notlar <- c(notlar, sprintf("%s satırın ilk %s satırı gösteriliyor",
-                                pk_fmt_number(nrow(data), 0L), pk_fmt_number(max_rows, 0L)))
-  }
-  if (sutun_kirp) {
-    notlar <- c(notlar, sprintf("%s sütunun ilk %s sütunu gösteriliyor",
-                                pk_fmt_number(ncol(data), 0L), pk_fmt_number(max_cols, 0L)))
+  kapsam <- c(
+    if (nrow(data) > max_rows) {
+      sprintf("%s kaydın ilk %s kaydı", pk_fmt_number(nrow(data), 0L), pk_fmt_number(max_rows, 0L))
+    },
+    if (sutun_kirp) {
+      sprintf("%s sütunun ilk %s sütunu", pk_fmt_number(ncol(data), 0L), pk_fmt_number(max_cols, 0L))
+    }
+  )
+  notlar <- if (length(kapsam)) paste(paste(kapsam, collapse = ", "), "gösteriliyor") else character(0)
+  if (length(view$sorted_by)) {
+    yonler <- if (is.numeric(data[[view$sorted_by]])) {
+      c("büyükten küçüğe", "küçükten büyüğe")
+    } else {
+      c("yeniden eskiye", "eskiden yeniye")
+    }
+    notlar <- c(notlar, sprintf(
+      "%s değerine göre %s sıralı", .pk_compose_header(view$sorted_by, sutun_meta[[view$sorted_by]]),
+      yonler[if (identical(view$order, "desc")) 1L else 2L]
+    ))
   }
   # Hücre kırpması da AÇIKÇA bildirilir: 60. karakterden sonra ayrışan iki
   # proje adı aksi hâlde ayırt edilemez görünürdü.
   if (kirpilan_hucre > 0L) {
     notlar <- c(notlar, if (isTRUE(attachment_available)) {
-      sprintf("%s hücre uzunluk nedeniyle kısaltıldı; tam değerler ek dosyadadır",
+      sprintf("%s uzun hücre kısaltıldı, tam metin ek dosyada",
               pk_fmt_number(kirpilan_hucre, 0L))
     } else {
-      sprintf(paste0("%s hücre uzunluk nedeniyle kısaltıldı; tam değerler için ",
-                     "dışa aktarım (Excel/CSV) isteyin"),
+      sprintf("%s uzun hücre kısaltıldı, tam metin için Excel dosyası isteyin",
               pk_fmt_number(kirpilan_hucre, 0L))
     })
   }
 
   if (length(notlar)) {
-    satirlar <- c(satirlar, sprintf("\n_(%s)_", paste(notlar, collapse = "; ")))
+    satirlar <- c(satirlar, sprintf("\n_%s._", paste(notlar, collapse = "; ")))
   }
 
   paste(satirlar, collapse = "\n")
@@ -472,43 +483,34 @@ pk_compose_attachment_card <- function(artifact) {
   if (!is.list(artifact)) return(NULL)
 
   if (identical(artifact$status, "refused")) {
-    return(paste0("\n\n\U000026A0\U0000FE0F **Dışa aktarım yapılmadı:** ",
+    return(paste0("\n\nExcel dosyası hazırlanmadı. ",
                   as.character(artifact$message %||% "")[1]))
   }
   if (identical(artifact$status, "failed")) {
-    return(paste0("\n\n\U000026A0\U0000FE0F **Ek üretilemedi:** ",
-                  as.character(artifact$message %||% "Dosya oluşturulamadı.")[1]))
+    return(paste0("\n\nExcel dosyası hazırlanamadı. ",
+                  as.character(artifact$message %||% "")[1]))
   }
   # Açıkça Excel/CSV istenen ama sıfır satır dönen bir sorgu SESSİZ kalmamalı.
   if (identical(artifact$status, "empty")) {
-    return(paste0("\n\n\U000026A0\U0000FE0F **Dışa aktarılacak satır yok:** ",
-                  as.character(artifact$message %||%
-                                 "Filtre sonrası aktarılacak kayıt bulunamadı.")[1]))
+    return(paste0("\n\n", as.character(
+      artifact$message %||% "Dosyaya aktarılacak kayıt bulunamadı."
+    )[1]))
   }
   if (!length(artifact$files %||% list())) return(NULL)
 
-  satirlar <- character(0)
-  for (dosya in artifact$files) {
+  satirlar <- vapply(artifact$files, function(dosya) {
     boyut <- suppressWarnings(file.info(dosya$path)$size[1])
-    boyut_metni <- if (is.na(boyut)) "" else sprintf(" · %s KB",
-                                                     pk_fmt_number(boyut / 1024, 0L))
-    etiket <- sprintf("%s (%s satır × %s sütun%s)", dosya$name,
-                      pk_fmt_number(dosya$rows, 0L), pk_fmt_number(dosya$cols, 0L),
-                      boyut_metni)
-    satirlar <- c(satirlar, if (is.null(dosya$url) || !nzchar(dosya$url)) {
-      sprintf("- %s", etiket)
-    } else {
-      sprintf("- [%s](%s)", etiket, dosya$url)
-    })
-  }
+    etiket <- paste(c(
+      sprintf("**%s** %s", .pk_compose_escape(dosya$title %||% dosya$name)$text,
+              if (identical(dosya$format, "csv")) "CSV dosyası" else "Excel dosyası"),
+      sprintf("%s kayıt, %s sütun", pk_fmt_number(dosya$rows, 0L), pk_fmt_number(dosya$cols, 0L)),
+      if (!is.na(boyut)) sprintf("%s KB", pk_fmt_number(max(1, boyut / 1024), 0L))
+    ), collapse = " · ")
+    if (is.null(dosya$url) || !nzchar(dosya$url)) etiket else sprintf("[%s](%s)", etiket, dosya$url)
+  }, character(1))
 
-  basi <- if (identical(artifact$status, "csv_fallback")) {
-    sprintf("\n\n**\U0001F4CE Ek (CSV):** %s\n", as.character(artifact$message %||% "")[1])
-  } else {
-    "\n\n**\U0001F4CE Ek (Excel):**\n"
-  }
-
-  paste0(basi, paste(satirlar, collapse = "\n"))
+  aciklama <- if (identical(artifact$status, "csv_fallback")) as.character(artifact$message)[1]
+  paste0("\n\n", paste(c(aciklama, satirlar), collapse = "\n\n"))
 }
 
 # HTML öznitelik kaçışı: metadata'daki tırnak/açılı ayraç üretilen işaretlemeyi
@@ -577,9 +579,15 @@ pk_attachment_is_served <- function(artifact) {
     length(artifact$files %||% list()) > 0L
 }
 
+#' @param focus Filtre adımında doğrulanmış soru odağı; tabloyu öne alır, sıralar.
 pk_compose_block <- function(decision, data, artifact = NULL, meta = list(),
-                             query_meta = NULL) {
+                             query_meta = NULL, focus = NULL) {
   parcalar <- character(0)
+  gorunum <- if (exists("pk_focus_view", mode = "function", inherits = TRUE)) {
+    pk_focus_view(data, focus)
+  } else {
+    list(data = data)
+  }
 
   # `pk_compose_decide()` ile AYNI indirgeme: sayısal olmayan bir değer ANAHTARIN
   # kendi varsayılanına düşer, tablo katmanının varsayılanına (15/12) DEĞİL.
@@ -588,39 +596,18 @@ pk_compose_block <- function(decision, data, artifact = NULL, meta = list(),
 
   if (identical(decision$mode, "inline_table")) {
     # `inline_table` kipinde EK ÜRETİLMEZ; kırpma notu bunu bilmelidir.
-    tablo <- pk_compose_markdown_table(data, ic_satir, ic_sutun, meta,
-                                       attachment_available = FALSE)
+    tablo <- pk_compose_markdown_table(gorunum$data, ic_satir, ic_sutun, meta,
+                                       attachment_available = FALSE, view = gorunum)
     if (!is.null(tablo)) parcalar <- c(parcalar, paste0("\n\n**Sonuç tablosu**\n\n", tablo))
   } else {
     ek_var <- pk_attachment_is_served(artifact)
-    onizleme <- pk_compose_markdown_table(data, decision$preview_rows, ic_sutun, meta,
-                                          attachment_available = ek_var)
+    onizleme <- pk_compose_markdown_table(gorunum$data, decision$preview_rows, ic_sutun, meta,
+                                          attachment_available = ek_var, view = gorunum)
     if (!is.null(onizleme)) {
       parcalar <- c(parcalar, paste0("\n\n**Önizleme**\n\n", onizleme))
     }
     kart <- pk_compose_attachment_card(artifact)
     if (!is.null(kart)) parcalar <- c(parcalar, kart)
-
-    # `dt` kipi karar katmanında vardır ama etkileşimli tablo seam'i (çıktı
-    # bağlama + kayıtlı söyleşide yeniden bağlama) henüz yoktur. Kullanıcıya
-    # var olmayan bir özellik ima etmemek için durum AÇIKÇA yazılır; veriye
-    # erişim ek dosya üzerinden korunur.
-    # NOT EK DOSYAYA BAĞLIDIR (PR #719 incelemesi, P3): dışa aktarım
-    # reddedildiğinde/başarısız olduğunda `pk_compose_attachment_card()` "Dışa
-    # aktarım yapılmadı" yazarken bu not AYNI mesajda tam sonucun ek dosyada
-    # olduğunu söylüyordu; kullanıcı hiç üretilmemiş bir dosyayı arıyordu.
-    if (identical(decision$mode, "dt")) {
-      parcalar <- c(parcalar, if (isTRUE(ek_var)) {
-        paste0("\n\n_(Etkileşimli tablo görünümü henüz etkin değil; yukarıdaki ",
-               "önizleme ile birlikte tam sonuç ek dosyadadır.)_")
-      } else if (!is.null(onizleme)) {
-        paste0("\n\n_(Etkileşimli tablo görünümü henüz etkin değil ve bu istek ",
-               "için ek dosya üretilmedi; yukarıdaki önizleme ile sınırlıdır.)_")
-      } else {
-        paste0("\n\n_(Etkileşimli tablo görünümü henüz etkin değil; bu istek ",
-               "için ek dosya ya da gösterilebilir bir önizleme üretilmedi.)_")
-      })
-    }
   }
 
   if (!length(parcalar)) return("")

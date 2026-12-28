@@ -135,7 +135,7 @@ pk_async_bounded_sql_executor <- function(stage_gate, deadline_at, status_box,
     if (exec$status %in% c("cancelled", "deadline")) return(pk_async_halt_message(exec$status))
     if (identical(exec$status, "too_large")) {
       return(get0("PK_RESULT_TOO_LARGE_MESSAGE", inherits = TRUE,
-                  ifnotfound = "\U0001F50D **Sonuç Kümesi Çok Büyük:** Lütfen sorunuzu daraltın."))
+                  ifnotfound = "Sonuç çok büyük; lütfen sorunuzu daraltın."))
     }
     if (identical(exec$status, "timeout")) return(PK_SQL_TIMEOUT_MESSAGE)
 
@@ -147,6 +147,6 @@ pk_async_bounded_sql_executor <- function(stage_gate, deadline_at, status_box,
 # tek bir ifadenin zaman aşımına uğraması, tüm analiz bütçesinin dolmasıyla
 # aynı şey değildir ve kullanıcıya farklı bir eylem önerir.
 PK_SQL_TIMEOUT_MESSAGE <- paste0(
-  "\U000023F1\U0000FE0F **Sorgu Zaman Aşımı:** Sorgu ayrılan sürede ",
-  "tamamlanamadı. Lütfen sorunuzu daraltıp tekrar deneyin."
+  "Veritabanı bu soruyu ayrılan sürede tamamlayamadı. Proje, kişi ya da tarih ",
+  "ekleyerek soruyu daraltıp yeniden deneyebilirsiniz."
 )

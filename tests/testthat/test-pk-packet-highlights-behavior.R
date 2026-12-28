@@ -91,6 +91,30 @@ test_that("uçta çok sayıda eşit değer varsa rastgele kayıt öne çıkarıl
   expect_identical(names(paket$highlights$sections), "en_yuksek")
 })
 
+test_that("en uçtaki eşitlik sayısıyla ve eşit kayıtların tamamıyla verilir", {
+  # Altı kayıt aynı en yüksek skoru taşırken bölüm boş kalıyor, model örnek
+  # satırlara bakıp "iki kayıtta" diyordu.
+  env <- .pk_odak_env()
+  veri <- .pk_odak_veri()
+  veri$GecikmeGun <- c(rep(90, 6), seq_len(34))
+  paket <- .pk_odak_paket(env, veri)
+  expect_length(paket$highlights$sections$en_yuksek, 6L)
+  metin <- env$.pk_render_highlights(paket)
+  expect_match(metin, "En yüksek değer: 90 {{fact:", fixed = TRUE)
+  expect_match(metin, "bu değeri taşıyan kayıt sayısı: 6 {{fact:", fixed = TRUE)
+  kimlikler <- vapply(env$pk_packet_all_facts(paket), function(o) o$fact_id, character(1))
+  for (olgu in paket$highlights$ties$facts) expect_true(olgu$fact_id %in% kimlikler)
+
+  # Eşitlik listeye sığmıyorsa kayıt seçilmez; değer ve sayı yine söylenir.
+  veri$GecikmeGun <- c(rep(90, 30), seq_len(10))
+  paket <- .pk_odak_paket(env, veri)
+  expect_null(paket$highlights$sections$en_yuksek)
+  expect_match(env$.pk_render_highlights(paket), "kayıt sayısı: 30 {{fact:", fixed = TRUE)
+
+  # Eşitlik yoksa satır eklenmez.
+  expect_null(.pk_odak_paket(env, .pk_odak_veri())$highlights$ties)
+})
+
 test_that("küçük sonuç kümesi bütün olarak ve yuvalı verilir", {
   env <- .pk_odak_env()
   paket <- .pk_odak_paket(env, .pk_odak_veri(3L))
@@ -106,6 +130,38 @@ test_that("gruplama beyanı yoksa karşılaştırma kırılımı çıkarılır, 
     vapply(g$facts, function(o) o$aggregation, character(1))
   })))
   expect_setequal(toplulastirma, c("median", "max"))
+})
+
+test_that("kırılım öne alınan tüm ölçülerin toplamını taşır", {
+  # Üçüncü ölçü (sapma) kırılıma girmediğinde model "toplamı verilmedi" diyordu.
+  env <- .pk_odak_env()
+  veri <- .pk_odak_veri()
+  veri$Planlanan <- seq_len(nrow(veri)) * 10
+  veri$Gerceklesen <- seq_len(nrow(veri)) * 11
+  veri$Sapma <- veri$Gerceklesen - veri$Planlanan
+  olculer <- c("Planlanan", "Gerceklesen", "Sapma")
+  toplanir <- stats::setNames(rep(list(list(role = "measure", additive = TRUE)), 3L), olculer)
+  paket <- .pk_odak_paket(env, veri, c(olculer, "ProjeAdi"), grup = "ProjeAdi",
+                          meta = list(column_meta = toplanir))
+  olgular <- paket$groups$top[[1]]$facts
+  toplamlar <- Filter(function(o) identical(o$aggregation, "sum"), olgular)
+  expect_setequal(vapply(toplamlar, function(o) o$column, character(1)), olculer)
+  # Toplamı olan ölçüde ortanca taşınmaz; istem üç ölçüyle de küçük kalır.
+  expect_false("median" %in% vapply(olgular, function(o) o$aggregation, character(1)))
+})
+
+test_that("odaklı veride kırılım tek tek kayıtlardan önce ve Türkçe adla yazılır", {
+  # Kırılım en sonda ve "sum=" etiketiyle dururken model proje toplamlarını
+  # görmüyor, soruyu tek bir dönemin satırıyla cevaplıyordu.
+  env <- .pk_odak_env()
+  meta <- list(default_group_by = "ProjeAdi", default_measures = "GecikmeGun")
+  metin <- env$pk_packet_render(.pk_odak_paket(env, .pk_odak_veri(), meta = meta), 200000L)$text
+  konum <- function(baslik) regexpr(baslik, metin, fixed = TRUE)[1]
+  expect_gt(konum("### GRUP KIRILIMI"), 0L)
+  expect_lt(konum("### GRUP KIRILIMI"), konum("### ÖNE ÇIKAN KAYITLAR"))
+  expect_lt(konum("### ÖNE ÇIKAN KAYITLAR"), konum("### SAYISAL OLGULAR"))
+  expect_match(metin, "(En yüksek): ", fixed = TRUE)
+  expect_false(grepl(" max=", metin, fixed = TRUE))
 })
 
 test_that("beyan edilen gruplama soruya göre DEĞİŞTİRİLMEZ", {
@@ -167,4 +223,20 @@ test_that("boş veri, sütunsuz bildirim ve eksik değerler hata üretmez", {
   expect_no_error(env$pk_packet_render(paket, 200000L))
   yalniz_metin <- .pk_odak_paket(env, veri["Program"], "Program", grup = "Program")
   expect_no_error(env$pk_packet_render(yalniz_metin, 200000L))
+})
+
+test_that("en düşükler sorulduğunda öne çıkan kayıtlar küçük uçtan başlar", {
+  env <- .pk_odak_env()
+  veri <- .pk_odak_veri()
+  olustur <- function(yon) {
+    env$.pk_render_highlights(env$pk_packet_build(veri, list(id = "s1", name = "Sentetik", meta = list()), list(
+      focus = list(columns = .pk_odak_gecikme, order = yon), authorized_rows = nrow(veri),
+      filtered_rows = nrow(veri), filters = list()
+    )))
+  }
+  konum <- function(metin, kayit) regexpr(kayit, metin, fixed = TRUE)[1]
+  artan <- olustur("asc")
+  azalan <- olustur("desc")
+  expect_lt(konum(artan, "Sentetik İş 01"), konum(artan, "Sentetik İş 40"))
+  expect_lt(konum(azalan, "Sentetik İş 40"), konum(azalan, "Sentetik İş 01"))
 })

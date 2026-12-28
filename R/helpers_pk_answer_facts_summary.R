@@ -64,8 +64,8 @@ pk_compose_facts_prompt_summary <- function(facts, limit = 12L) {
   if (!length(secim$selected)) return("")
 
   satirlar <- vapply(secim$selected, function(o) {
-    sprintf("- %s (%s): %s", as.character(o$label %||% o$column)[1],
-            as.character(o$aggregation)[1],
+    sprintf("- %s · %s: %s", as.character(o$label %||% o$column)[1],
+            pk_fact_aggregation_label(o$aggregation),
             pk_fact_reference_token(as.character(o$fact_id)[1]))
   }, character(1))
 
@@ -86,7 +86,7 @@ pk_compose_facts_prompt_summary <- function(facts, limit = 12L) {
 #' @param attachment_available Bir EK GERÇEKTEN sunuluyor mu? `inline_table`
 #'   kipinde `pk_compose_block()` hiç artefakt üretmez; bu metin blok kipinde
 #'   köken doğrulaması model prozasını reddettiğinde kullanıldığı için,
-#'   kullanıcı VAR OLMAYAN bir `Ozet` sayfasına yönlendiriliyordu.
+#'   kullanıcı VAR OLMAYAN bir `Özet` sayfasına yönlendiriliyordu.
 pk_compose_facts_summary <- function(facts, limit = 12L,
                                      attachment_available = TRUE) {
   secim <- .pk_compose_summary_pick(facts, limit)
@@ -94,14 +94,14 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
   if (!length(secilen)) return("")
 
   satirlar <- vapply(secilen, function(o) {
-    sprintf("- %s (%s): %s", as.character(o$label %||% o$column)[1],
-            as.character(o$aggregation)[1], as.character(o$display)[1])
+    sprintf("- %s · %s: %s", as.character(o$label %||% o$column)[1],
+            pk_fact_aggregation_label(o$aggregation), as.character(o$display)[1])
   }, character(1))
 
   atlanan <- secim$omitted
   if (atlanan > 0L) {
     satirlar <- c(satirlar, if (isTRUE(attachment_available)) {
-      sprintf("- _(%s hesaplanan değer daha var; tamamı ek dosyanın `Ozet` sayfasındadır.)_",
+      sprintf("- _(%s hesaplanan değer daha var; tamamı ek dosyanın Özet sayfasındadır.)_",
               pk_fmt_number(atlanan, 0L))
     } else {
       sprintf("- _(%s hesaplanan değer daha var; bu yanıtta gösterilmedi.)_",

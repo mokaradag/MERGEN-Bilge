@@ -193,9 +193,8 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
       bos_red <- bos_karar
       bos_red$action <- "refuse"
       bos_red$refusal_message <- paste0(
-        "\U000026A0\U0000FE0F **Analiz yapılamadı:** İstenen özetleme biçimi (`",
-        as.character(aggregation)[1], "`) desteklenmiyor. Lütfen sorunuzu ",
-        "sayma, toplama veya gruplama olarak yeniden ifade edin."
+        "İstediğiniz özetleme biçimini uygulayamadım. Sayma, toplama ya da ",
+        "gruplama biçiminde sorarsanız yanıtlayabilirim."
       )
       return(sonuc_ekle(data[0, , drop = FALSE], 0L, bos_red))
     }
@@ -252,10 +251,8 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
           decisions = list(),
           disclosures = character(0),
           message_tr = paste0(
-            "\U000026A0\U0000FE0F **Analiz yapılamadı:** Sorunuzdaki varlık ",
-            "(proje/kişi/masraf yeri) adı doğrulanamadı. Doğrulanmamış bir ",
-            "değer üzerinden üretilen sayı yanıltıcı olacağı için analiz ",
-            "DURDURULDU. Lütfen tekrar deneyin."
+            "Sorunuzdaki proje, kişi ya da masraf yeri adını doğrulayamadım; ",
+            "yanlış bir sonuç vermemek için durdum. Lütfen tekrar deneyin."
           )
         )
       }
@@ -369,9 +366,8 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     # binlerce satırlık ham liste alıyor, üstelik bunu istediği özet sanıyordu.
     if (!(agg %in% PK_FILTER_V2_AGGREGATIONS)) {
       return(reddet(paste0(
-        "\U000026A0\U0000FE0F **Analiz yapılamadı:** İstenen özetleme biçimi (`",
-        as.character(aggregation)[1], "`) desteklenmiyor. Lütfen sorunuzu ",
-        "sayma, toplama veya gruplama olarak yeniden ifade edin."
+        "İstediğiniz özetleme biçimini uygulayamadım. Sayma, toplama ya da ",
+        "gruplama biçiminde sorarsanız yanıtlayabilirim."
       )))
     }
 
@@ -395,10 +391,9 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
 
       if (!length(toplanabilir)) {
         return(reddet(paste0(
-          "\U000026A0\U0000FE0F **Toplama yapılamadı:** Bu sorgunun sonucunda ",
-          "toplanabilir (additive) olarak tanımlanmış bir ölçü sütunu yok. ",
-          "Oran/yüzde/birim değer gibi sütunların toplamı yanıltıcı olacağı ",
-          "için toplama YAPILMADI. Sayma veya gruplama deneyebilirsiniz."
+          "Bu analizde toplanabilecek bir ölçü tanımlı değil. Oran ya da birim ",
+          "değerleri toplamak yanıltıcı olurdu; sayma ya da gruplama ",
+          "isteyebilirsiniz."
         )))
       }
 
@@ -443,10 +438,8 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     if (identical(agg, "group_by")) {
       if (is.null(group_col) || !(as.character(group_col)[1] %in% names(filtrelenmis))) {
         return(reddet(paste0(
-          "\U000026A0\U0000FE0F **Gruplama yapılamadı:** Gruplanacak sütun (`",
-          as.character(group_col %||% "belirtilmedi")[1],
-          "`) sonuç kümesinde bulunamadı. Ham kayıt listesi döndürmek ",
-          "sorduğunuz sorudan başka bir soruyu yanıtlardı."
+          "İstediğiniz kırılım bu analizde bulunmuyor. Kırılımı farklı ",
+          "biçimde yazarsanız yeniden deneyebilirim."
         )))
       }
       dt <- data.table::as.data.table(filtrelenmis)

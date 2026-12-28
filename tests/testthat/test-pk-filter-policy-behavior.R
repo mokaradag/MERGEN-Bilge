@@ -131,8 +131,8 @@ test_that("D9: bozulmus filtre durumu sessiz tam-kume devamini ENGELLER", {
     kapi <- env$pk_filter_degraded_gate(durum)
     expect_true(isTRUE(kapi$refuse), info = durum)
     expect_true(nzchar(kapi$message), info = durum)
-    # Kullaniciya tum kayitlar uzerinden analiz YAPILMADIGI acikca soylenir.
-    expect_true(grepl("YAPILMADI", kapi$message, fixed = TRUE), info = durum)
+    # Kullanıcıya tüm kayıtlar üzerinden analiz yapılmadığı açıkça söylenir.
+    expect_true(grepl("analizi çalıştırmadım", kapi$message, fixed = TRUE), info = durum)
   }
 
   # Mesru filtresiz sonuc ve gozlem-amacli durumlar REDDEDILMEZ.
@@ -233,7 +233,7 @@ test_that("ifsa blogu dusurulen, sifir eslesen ve etkisiz filtreleri isimlendiri
   expect_true(grepl("Durum", blok, fixed = TRUE))
   expect_true(grepl("Butce", blok, fixed = TRUE))
   expect_true(grepl("ProjeAdi", blok, fixed = TRUE))
-  expect_true(grepl("ETKİSİZ", blok, fixed = TRUE))
+  expect_true(grepl("neredeyse tamamı karşılıyor", blok, fixed = TRUE))
 
   expect_null(env$pk_filter_policy_disclosure_block(list(), list(), character(0)))
 })
@@ -325,7 +325,9 @@ test_that("DUSURULEN birincil/tek filtre analizi durdurur", {
 
   expect_identical(politika$action, "refuse")
   expect_true(nzchar(politika$refusal_message))
-  expect_true(grepl("uygulanamad", politika$refusal_message))
+  expect_true(grepl("uygulayamadım", politika$refusal_message, fixed = TRUE))
+  # Derleyicinin iç gerekçesi kullanıcı metnine girmez.
+  expect_false(grepl("between", politika$refusal_message, fixed = TRUE))
 })
 
 # AYNI MANTIK GRUBUNDAKI ESLESEN IKINCIL KRITER de grup cikarildiginda DUSER.

@@ -382,7 +382,6 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
   }
   username <- identity_state$username
 
-  # BAĞLANTI ALMA KORUMALIDIR (PR #719 incelemesi, P2): kapı ve tipli Türkçe mesaj `pk_deep_acquire_primary_connection()` içindedir (kimlik kapısıyla aynı DB/yetki sınırı dosyası).
   .baglanti <- pk_deep_acquire_primary_connection()  # KORUMALI ALMA (PR #719 incelemesi, P2): kapı ve tipli Türkçe hata `helpers_deep_analysis_sql.R` içindedir (kimlik kapısıyla AYNI DB/yetki sınırı dosyası).
   if (is.null(.baglanti$conn)) return(.baglanti$message)
   conn_list <- .baglanti$conn_list; conn <- .baglanti$conn
@@ -405,8 +404,6 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
     session = session, conn = NULL, username = username,
     user_prompt = user_prompt, request_id = pk_request_id,
     started_at = pk_started_at,
-    # Telemetri KENDİ kısa ömürlü bağlantısını açar; böylece birincil bağlantı
-    # RLS okumasından sonra tutulmak zorunda kalmaz.
     conn_provider = pk_deep_short_lived_conn_provider()
   )
   pk_observe_deep <- deep_observers$observe
@@ -481,7 +478,7 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
         filters = list(),
         outcome = "EslesmeYok"
       ))
-      return("\U0001F914 Aradığınız bilgi mevcut analiz kütüphanesinde bulunamadı. Lütfen sorunuzu farklı kelimelerle deneyin.")
+      return("Aradığınız bilgi mevcut analiz kütüphanesinde bulunamadı. Soruyu başka sözcüklerle ya da daha ayrıntılı yazarsanız yeniden bakarım.")
     }
   }
 
@@ -493,6 +490,8 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
     selected_queries <- selected_queries[seq_len(deep_query_ceiling)]
   }
 
+  yazilan_soru <- user_prompt  # Takip sorusunda tüm adımlar tamamlanmış soruyla çalışır.
+  if (exists("pk_select_effective_question", mode = "function", inherits = TRUE)) user_prompt <- pk_select_effective_question(selected_queries[[1]], user_prompt)
   cat(sprintf("[DEEP_ANALYSIS] %d sorgu işlenecek.\n", length(selected_queries)))
 
   if (is.function(stop_check) && isTRUE(stop_check())) {
@@ -627,6 +626,7 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
   if (is.list(reconciliation$packets) && length(reconciliation$packets) > 0L) {
     query_results <- reconciliation$packets
   }
+  if (!identical(user_prompt, yazilan_soru)) query_results[[1]]$pk_observation$answered_question <- user_prompt
   deep_footers <- vapply(query_results,
                          function(result) pk_observe_deep(result$pk_observation),
                          character(1))

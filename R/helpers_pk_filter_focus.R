@@ -24,13 +24,16 @@ pk_filter_focus_prompt <- function() {
     "sütununu yalnızca ad sütunu yoksa yaz.\n",
     "3. Soruyla ilgili tarih sütunu.\n",
     "Adları MEVCUT SÜTUNLAR listesindeki yazımıyla aynen kullan. Soru bir ",
-    "kırılım ya da karşılaştırma istiyorsa o sütunu 'group_column' alanına yaz.\n\n"
+    "kırılım ya da karşılaştırma istiyorsa o sütunu 'group_column' alanına yaz.\n",
+    "Soru bir uç ya da sıra soruyorsa İLK odak sütununun yönünü 'order' alanına ",
+    "yaz: büyükten küçüğe \"desc\", küçükten büyüğe \"asc\". Sormuyorsa null.\n\n"
   )
 }
 
 #' Model yanıtındaki odak bildirimini doğrula
 #'
-#' @return `columns` (modelin verdiği sırada, sonuçta VAR olan adlar) ve `group`.
+#' @return `columns` (modelin verdiği sırada, sonuçta VAR olan adlar), `group`
+#'   ve `order` ("desc", "asc" ya da boş).
 pk_filter_focus <- function(parsed, data) {
   adlar <- function(alan) {
     ham <- as.character(unlist(alan, use.names = FALSE))
@@ -40,6 +43,40 @@ pk_filter_focus <- function(parsed, data) {
 
   list(
     columns = utils::head(adlar(parsed$focus_columns), .PK_FOCUS_COLUMNS_MAX),
-    group = utils::head(adlar(parsed$group_column), 1L)
+    group = utils::head(adlar(parsed$group_column), 1L),
+    order = utils::head(intersect(
+      as.character(unlist(parsed$order, use.names = FALSE)), c("desc", "asc")
+    ), 1L)
   )
+}
+
+#' Yanıt tablosunda gösterilecek görünüm
+#'
+#' Odak sütunları başa alınır, kaydı tanıtan metin sütunu onların da önündedir;
+#' model yön bildirdiyse satırlar ilk odak sütununa göre sıralanır. Hiçbir satır ya da sütun atılmaz, dosya eki etkilenmez.
+#' @return `data` ve sıralandıysa `sorted_by` ile `order`.
+pk_focus_view <- function(data, focus) {
+  bildirilen <- if (is.list(focus)) as.character(focus$columns) else character(0)
+  one <- match(intersect(bildirilen, names(data)), names(data))
+  if (!is.data.frame(data) || !length(one)) return(list(data = data))
+  metin <- which(vapply(data, function(x) is.character(x) || is.factor(x), logical(1)))
+  tanitici <- utils::head(c(intersect(one, metin), metin), 1L)
+  gorunum <- list(data = data[, unique(c(tanitici, one, seq_along(data))), drop = FALSE])
+  if (!length(focus$order)) return(gorunum)
+
+  anahtar <- data[[one[1]]]
+  if (is.numeric(anahtar) || inherits(anahtar, "integer64")) {
+    anahtar <- as.numeric(anahtar)
+  } else {
+    anahtar <- if (exists(".pk_as_date_safe", mode = "function", inherits = TRUE)) {
+      .pk_as_date_safe(anahtar)
+    }
+  }
+  if (is.null(anahtar) || all(is.na(anahtar))) return(gorunum)
+
+  sira <- order(anahtar, decreasing = identical(focus$order, "desc"), na.last = TRUE)
+  gorunum$data <- gorunum$data[sira, , drop = FALSE]
+  gorunum$sorted_by <- names(data)[one[1]]
+  gorunum$order <- focus$order
+  gorunum
 }

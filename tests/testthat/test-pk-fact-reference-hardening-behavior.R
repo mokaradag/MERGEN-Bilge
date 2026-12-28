@@ -202,9 +202,9 @@ test_that("IQR uc deger notundaki sinirlar yuvayla basilir ve cozulur", {
   paket <- list(facts = olgular, scope = list(scope_signature = "sentetik"),
                 coverage = list(rows = 9L, columns = 1L))
   metin <- env$.pk_render_facts(paket)
-  satir <- grep("IQR uc deger", strsplit(metin, "\n", fixed = TRUE)[[1]], value = TRUE)
+  satir <- grep("Uç değer sayısı", strsplit(metin, "\n", fixed = TRUE)[[1]], value = TRUE)
   expect_length(satir, 1L)
-  expect_true(grepl("Sinirlar:", satir, fixed = TRUE))
+  expect_true(grepl("Sınırlar:", satir, fixed = TRUE))
 
   jetonlar <- regmatches(satir, gregexpr(env$PK_FACT_REF_PATTERN, satir, perl = TRUE))[[1]]
   expect_length(jetonlar, 3L)  # sayim + iki sinir

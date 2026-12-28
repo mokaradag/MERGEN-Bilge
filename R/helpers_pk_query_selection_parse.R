@@ -271,12 +271,10 @@ pk_select_parse_pass_b <- function(text, candidate_ids) {
     )))
   }
 
-  # KATI ÜST DÜZEY ANAHTAR KÜMESİ: ayrıştırıcı eskiden yalnızca beklenen adları
-  # OKUYUP diğer alanları SESSİZCE yok sayıyordu, bu da şema kaymasında
-  # ÇELİŞKİLİ bir seçimin otomatik çalışmasına yol açabiliyordu; sözleşme dışı
-  # alan taşıyan çıktı onarım yoluna gönderilir.
+  # KATI ÜST DÜZEY ANAHTAR KÜMESİ: sessizce yok sayılan bir alan, şema kaymasında
+  # ÇELİŞKİLİ bir seçimi otomatik çalıştırabilirdi; onarım yoluna gönderilir.
   izinli_alanlar <- c("id", "confidence", "reason", "alternates",
-                      "requirements", "missing_info")
+                      "requirements", "missing_info", "context_names", "standalone_question")
   fazla <- setdiff(names(ayrisik), izinli_alanlar)
   if (length(fazla)) {
     return(.pk_select_pass_b_empty(sprintf(
@@ -344,6 +342,8 @@ pk_select_parse_pass_b <- function(text, candidate_ids) {
     alternates = alternatifler$values,
     requirements = gereksinim$value,
     missing_info = eksik$value,
+    # İSTEĞE BAĞLI: yokluğu ya da bozukluğu seçimi geçersiz kılmaz.
+    standalone_question = pk_select_scalar_string(ayrisik$standalone_question),
     error = NA_character_
   )
 }

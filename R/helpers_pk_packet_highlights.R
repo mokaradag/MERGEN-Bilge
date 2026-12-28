@@ -20,8 +20,9 @@
 # Dosya SAFTIR: Shiny/DB/LLM/ağ bağımlılığı yoktur, worker güvenlidir.
 # ==============================================================================
 
-.PK_HIGHLIGHT_TOP <- 5L         # en yüksek uçtan gösterilen kayıt
-.PK_HIGHLIGHT_BOTTOM <- 3L      # en düşük uçtan gösterilen kayıt
+.PK_HIGHLIGHT_TOP <- 5L         # sorulan uçtan gösterilen kayıt
+.PK_HIGHLIGHT_BOTTOM <- 3L      # karşı uçtan gösterilen kayıt
+.PK_HIGHLIGHT_TIES <- 10L       # sorulan uçta eşit kayıtların tamamının gösterildiği sınır
 .PK_HIGHLIGHT_FULL_SET <- 8L    # bu kadar satıra kadar sonucun tamamı gösterilir
 .PK_HIGHLIGHT_LABELS <- 4L
 .PK_HIGHLIGHT_MEASURES <- 3L
@@ -40,7 +41,7 @@
 #' Öne alınacak sütunlar
 #'
 #' @param request `pk_filter_focus()` çıktısı; boş liste "bildirim yok" demektir.
-#' @return `measures`, `labels`, `dates` (öncelik sırasında) ve `group_by`.
+#' @return `measures`, `labels`, `dates` (öncelik sırasında), `group_by`, `order`.
 pk_packet_focus <- function(request, data, meta, roles, measures) {
   istenen <- as.character(request$columns %||% character(0))
   tam_kume <- nrow(data) <= .PK_HIGHLIGHT_FULL_SET
@@ -69,7 +70,8 @@ pk_packet_focus <- function(request, data, meta, roles, measures) {
     measures = sec(olculer, .PK_HIGHLIGHT_MEASURES),
     labels = secilen,
     dates = sec(roles$date, .PK_HIGHLIGHT_DATES),
-    group_by = utils::head(intersect(c(request$group, secilen), gruplanabilir), 1L)
+    group_by = utils::head(intersect(c(request$group, secilen), gruplanabilir), 1L),
+    order = request$order
   )
 }
 
@@ -95,8 +97,11 @@ pk_packet_focus <- function(request, data, meta, roles, measures) {
 
 #' Öne çıkan kayıtlar
 #'
-#' Küçük sonuç kümesi bütün olarak, büyük küme odak ölçünün iki ucundan verilir.
-#' Uçta gösterilecekten çok eşit değer varsa o uç ayırt edici değildir, atlanır.
+#' Küçük sonuç kümesi bütün olarak, büyük küme odak ölçünün iki ucundan verilir;
+#' sorulan uç (bildirim yoksa en yüksek) önce ve daha uzun listelenir.
+#' Sorulan uçta eşitlik varsa sayısı bildirilir ve eşit kayıtların tamamı verilir;
+#' tamamı sığmıyorsa kayıt seçilmez, yalnızca değer ve sayı kalır. Karşı uçta
+#' gösterilecekten çok eşit değer varsa o uç atlanır.
 pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
   if (!nrow(data) || !length(focus$labels)) return(NULL)
   tam_kume <- nrow(data) <= .PK_HIGHLIGHT_FULL_SET
@@ -105,26 +110,38 @@ pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
 
   sira <- seq_len(nrow(data))
   uclar <- list()
+  esitlik <- NULL
   if (is.null(olcu)) {
     uclar$tam <- sira
   } else {
     v <- suppressWarnings(as.numeric(data[[olcu]]))
     sonlu <- which(is.finite(v))
-    azalan <- sonlu[order(v[sonlu], decreasing = TRUE)]
+    artan <- identical(focus$order, "asc")
+    onde <- sonlu[order(v[sonlu], decreasing = !artan)]
     if (tam_kume) {
-      uclar$tam <- c(azalan, setdiff(sira, azalan))
+      uclar$tam <- c(onde, setdiff(sira, onde))
     } else {
-      if (sum(v[sonlu] == max(v[sonlu])) <= .PK_HIGHLIGHT_TOP) {
-        uclar$en_yuksek <- utils::head(azalan, .PK_HIGHLIGHT_TOP)
+      adlar <- if (artan) c("en_dusuk", "en_yuksek") else c("en_yuksek", "en_dusuk")
+      esit <- sum(v[sonlu] == v[onde[1]])
+      if (esit <= .PK_HIGHLIGHT_TIES) {
+        uclar[[adlar[1]]] <- utils::head(onde, max(esit, .PK_HIGHLIGHT_TOP))
       }
-      if (sum(v[sonlu] == min(v[sonlu])) <= .PK_HIGHLIGHT_BOTTOM) {
-        uclar$en_dusuk <- setdiff(utils::head(rev(azalan), .PK_HIGHLIGHT_BOTTOM),
-                                  uclar$en_yuksek)
+      if (esit > 1L) {
+        esitlik <- list(end = adlar[1], facts = Filter(Negate(is.null), list(
+          .pk_highlight_fact(data, onde[1], olcu, .pk_packet_column_spec(meta, olcu),
+                             paste0(adlar[1], "_deger"), scope),
+          .pk_count_fact("__esitlik__", "tie_count", esit, "Bu değeri taşıyan kayıt",
+                         group_keys = adlar[1], scope = scope)
+        )))
+      }
+      if (sum(v[sonlu] == v[onde[length(onde)]]) <= .PK_HIGHLIGHT_BOTTOM) {
+        uclar[[adlar[2]]] <- setdiff(utils::head(rev(onde), .PK_HIGHLIGHT_BOTTOM),
+                                     uclar[[adlar[1]]])
       }
     }
   }
   uclar <- Filter(length, uclar)
-  if (!length(uclar)) return(NULL)
+  if (!length(uclar) && is.null(esitlik)) return(NULL)
 
   bolumler <- lapply(names(uclar), function(uc) {
     lapply(seq_along(uclar[[uc]]), function(i) {
@@ -144,8 +161,9 @@ pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
   list(
     measure = if (is.null(olcu)) NULL else .pk_packet_column_spec(meta, olcu)$label,
     sections = bolumler,
-    facts = unlist(lapply(unlist(bolumler, recursive = FALSE, use.names = FALSE),
-                          function(k) k$facts), recursive = FALSE)
+    ties = esitlik,
+    facts = c(esitlik$facts, unlist(lapply(unlist(bolumler, recursive = FALSE, use.names = FALSE),
+                                           function(k) k$facts), recursive = FALSE))
   )
 }
 
@@ -157,12 +175,19 @@ pk_packet_focus_groups <- function(data, meta, focus, scope, top_n, aggregate_bl
   if (!length(focus$group_by) || !length(focus$measures)) return(list())
 
   meta$default_group_by <- focus$group_by
-  meta$default_measures <- utils::head(focus$measures, 2L)
+  meta$default_measures <- focus$measures
   kirilim <- pk_packet_groups(data, meta, scope, top_n, aggregate_blocked = aggregate_blocked)
 
-  anlatilan <- c("sum", "mean", "weighted_mean", "latest", "median", "max")
+  # Ortanca yalnızca toplamı verilemeyen ölçüde taşınır; istem boyu sınırlı kalır.
+  anlatilan <- c("sum", "mean", "weighted_mean", "latest", "max")
   kirilim$top <- lapply(kirilim$top, function(g) {
-    g$facts <- Filter(function(o) !is.null(o$value) && o$aggregation %in% anlatilan, g$facts)
+    degerli <- Filter(function(o) !is.null(o$value), g$facts)
+    toplamli <- vapply(Filter(function(o) identical(o$aggregation, "sum"), degerli),
+                       function(o) o$column, character(1))
+    g$facts <- Filter(function(o) {
+      o$aggregation %in% anlatilan ||
+        (identical(o$aggregation, "median") && !(o$column %in% toplamli))
+    }, degerli)
     g
   })
   kirilim
@@ -202,6 +227,12 @@ pk_packet_focus_groups <- function(data, meta, focus, scope, top_n, aggregate_bl
     en_yuksek = sprintf("%s en yüksek kayıtlar", .pk_render_safe_text(o$measure, 120L)),
     en_dusuk = sprintf("%s en düşük kayıtlar", .pk_render_safe_text(o$measure, 120L))
   )
+  esitlik <- if (length(o$ties$facts) == 2L) sprintf(
+    "- %s: %s %s, bu değeri taşıyan kayıt sayısı: %s %s",
+    if (identical(o$ties$end, "en_dusuk")) "En düşük değer" else "En yüksek değer",
+    o$ties$facts[[1]]$display, pk_fact_reference_token(o$ties$facts[[1]]$fact_id),
+    o$ties$facts[[2]]$display, pk_fact_reference_token(o$ties$facts[[2]]$fact_id)
+  )
   satirlar <- unlist(lapply(names(o$sections), function(uc) {
     c(paste0("- ", baslik[[uc]]), vapply(o$sections[[uc]], function(kayit) {
       etiket <- vapply(kayit$labels, function(e) sprintf(
@@ -215,6 +246,6 @@ pk_packet_focus_groups <- function(data, meta, focus, scope, top_n, aggregate_bl
     }, character(1)))
   }), use.names = FALSE)
 
-  paste(c("### ÖNE ÇIKAN KAYITLAR (tüm satırlar taranarak seçildi; adlarıyla anılabilir)", satirlar),
+  paste(c("### ÖNE ÇIKAN KAYITLAR (tüm satırlar taranarak seçildi; adlarıyla anılabilir)", esitlik, satirlar),
         collapse = "\n")
 }

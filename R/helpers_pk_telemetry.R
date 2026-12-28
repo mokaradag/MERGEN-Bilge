@@ -257,6 +257,7 @@ pk_analysis_observe <- function(session, conn, info) {
   footer <- tryCatch(pk_build_provenance_footer(list(
     query_id        = info$query_id,
     query_name      = info$query_name,
+    answered_question = info$answered_question,
     filter_status   = status,
     engine          = info$engine,
     outcome         = info$outcome,

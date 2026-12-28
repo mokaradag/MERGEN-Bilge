@@ -122,3 +122,41 @@ test_that("filtre reddi özetleme isteğiyle aşılamaz", {
     expect_identical(sonuc$karar$action, "refuse")
   }
 })
+
+test_that("sıralama yönü yalnızca sözleşmedeki iki kodla kabul edilir", {
+  env <- .pk_soru_odagi_env()
+  yon <- function(deger) env$pk_filter_focus(list(focus_columns = "Butce", order = deger),
+                                             .pk_soru_odagi_veri())$order
+  expect_identical(yon("desc"), "desc")
+  expect_identical(yon("asc"), "asc")
+  for (deger in list(NULL, "azalan", "", NA, list(), list(list(a = 1)), 3)) {
+    expect_identical(yon(deger), character(0))
+  }
+})
+
+test_that("tablo görünümü kaydı tanıtan sütunla başlar ve odak sütununa göre sıralanır", {
+  env <- .pk_soru_odagi_env()
+  veri <- .pk_soru_odagi_veri()
+  veri$Durum <- c("Açık", "Kapalı", "Açık", "Açık")
+  gorunum <- env$pk_focus_view(veri, list(columns = "Butce", order = "desc"))
+  expect_identical(names(gorunum$data), c("ProjeAdi", "Butce", "Durum"))
+  expect_identical(gorunum$data$Butce, c(400, 300, 200, 100))
+  expect_identical(gorunum$sorted_by, "Butce")
+  expect_identical(env$pk_focus_view(veri, list(columns = "Butce", order = "asc"))$data$Butce, veri$Butce)
+  # Odakta metin sütunu varsa tanıtıcı odur.
+  expect_identical(names(env$pk_focus_view(veri, list(columns = c("Butce", "Durum")))$data)[1:2],
+                   c("Durum", "Butce"))
+})
+
+test_that("yön ya da odak yoksa kayıt sırası korunur, bozuk girdi hata üretmez", {
+  env <- .pk_soru_odagi_env()
+  veri <- .pk_soru_odagi_veri()
+  expect_identical(env$pk_focus_view(veri, NULL)$data, veri)
+  expect_identical(env$pk_focus_view(veri, list(columns = "Yok", order = "desc"))$data, veri)
+  yonsuz <- env$pk_focus_view(veri, list(columns = "Butce"))
+  expect_identical(yonsuz$data$Butce, veri$Butce)
+  expect_null(yonsuz$sorted_by)
+  # Sıralanamayan metin sütunu ve boş veri.
+  expect_null(env$pk_focus_view(veri, list(columns = "ProjeAdi", order = "desc"))$sorted_by)
+  expect_identical(nrow(env$pk_focus_view(veri[0, ], list(columns = "Butce", order = "desc"))$data), 0L)
+})

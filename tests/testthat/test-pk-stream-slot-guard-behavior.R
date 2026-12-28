@@ -113,3 +113,83 @@ test_that("gerçek akış işleyicisi görünür ve düşünce metnini koruyucud
   expect_false(grepl("delta = batches$reasoning_text", kaynak, fixed = TRUE))
   expect_false(grepl("delta = recovery_plan$delta", kaynak, fixed = TRUE))
 })
+
+# --- Kaydı elde olan yanıt yuvaları dolarak akar ------------------------------
+
+.pk_onizleme_env <- function() {
+  env <- .pk_guard_env()
+  for (f in c("helpers_pk_config.R", "helpers_pk_precision.R", "helpers_pk_packet_stats.R",
+              "helpers_pk_fact_reference_scan.R", "helpers_pk_numeric_provenance.R")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", f), encoding = "UTF-8", local = env)
+  }
+  env
+}
+
+.pk_onizleme_olgulari <- function(env) {
+  env$pk_measure_facts(c(1000, 250), "Butce", list(label = "Bütçe"), additive = TRUE)
+}
+
+.pk_onizleme_jetonu <- function(env, olgular, hesap = "sum") {
+  olgu <- Filter(function(o) identical(o$aggregation, hesap), olgular)[[1]]
+  env$pk_fact_reference_token(olgu$fact_id)
+}
+
+.pk_onizleme_akisi <- function(env, parcalar, olgular) {
+  durum <- new.env(parent = emptyenv())
+  durum$accumulated_text <- ""
+  durum$defer_visible_text <- TRUE
+  durum$pk_preview_facts <- olgular
+  ekran <- character(0)
+  gorunen <- ""
+  for (p in parcalar) {
+    durum$accumulated_text <- paste0(durum$accumulated_text, p)
+    adim <- env$mergen_pk_stream_visible_step(durum)
+    if (is.null(adim)) next
+    gorunen <- if (is.null(adim$delta)) adim$text else paste0(gorunen, adim$delta)
+    testthat::expect_identical(gorunen, adim$text)
+    ekran <- c(ekran, gorunen)
+  }
+  list(ekran = ekran, durum = durum)
+}
+
+test_that("yuvalı yanıt değerleri dolarak akar, ham yuva hiçbir adımda görünmez", {
+  env <- .pk_onizleme_env()
+  olgular <- .pk_onizleme_olgulari(env)
+  metin <- sprintf("## Özet\nToplam bütçe %s düzeyinde.\n\nEn yüksek değer %s olarak görünüyor. Bitti.\n",
+                   .pk_onizleme_jetonu(env, olgular), .pk_onizleme_jetonu(env, olgular, "max"))
+  for (boy in c(1L, 7L, 40L)) {
+    bas <- seq(1L, nchar(metin), by = boy)
+    akis <- .pk_onizleme_akisi(env, substring(metin, bas, bas + boy - 1L), olgular)
+    expect_gt(length(akis$ekran), 2L)
+    expect_false(any(grepl("{{", akis$ekran, fixed = TRUE)))
+    son <- akis$ekran[length(akis$ekran)]
+    # Parça parça çözülen metin, tek seferde çözülenle aynıdır.
+    expect_identical(son, env$pk_numeric_provenance_validate(metin, olgular)$kept)
+    expect_match(son, "Toplam bütçe 1.250 düzeyinde.", fixed = TRUE)
+  }
+})
+
+test_that("değer paketteki gibi yuvanın önüne kopyalansa da iki kez görünmez", {
+  env <- .pk_onizleme_env()
+  olgular <- .pk_onizleme_olgulari(env)
+  akis <- .pk_onizleme_akisi(env, c("Toplam 1.250 ", .pk_onizleme_jetonu(env, olgular), " oldu. "), olgular)
+  expect_false(any(grepl("1.250 1.250", akis$ekran, fixed = TRUE)))
+  expect_match(akis$ekran[length(akis$ekran)], "Toplam 1.250 oldu.", fixed = TRUE)
+})
+
+test_that("önizleme `block` kipinde, kayıt yokken ve hata hâlinde kapalıdır", {
+  env <- .pk_onizleme_env()
+  olgular <- .pk_onizleme_olgulari(env)
+  env$pk_provenance_peek <- function(session, request_id = NULL) list(facts = olgular)
+  expect_identical(env$mergen_pk_stream_preview_facts(NULL, "r1", FALSE), olgular)
+  expect_null(env$mergen_pk_stream_preview_facts(NULL, "r1", TRUE))
+  expect_null(env$mergen_pk_stream_preview_facts(NULL, "r1", NULL))
+  env$pk_provenance_peek <- function(session, request_id = NULL) stop("kayıt okunamadı")
+  expect_null(env$mergen_pk_stream_preview_facts(NULL, "r1", FALSE))
+
+  expect_length(.pk_onizleme_akisi(env, c("Toplam ", "bütçe yüksek. "), NULL)$ekran, 0L)
+  env$pk_numeric_provenance_validate <- function(...) stop("çözümleyici hatası")
+  akis <- .pk_onizleme_akisi(env, c("Toplam ", "bütçe yüksek. "), olgular)
+  expect_length(akis$ekran, 0L)
+  expect_null(akis$durum$pk_preview_facts)
+})

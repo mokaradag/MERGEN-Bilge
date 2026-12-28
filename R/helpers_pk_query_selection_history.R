@@ -1,43 +1,108 @@
 # ==============================================================================
 # Dosya Yolu: R/helpers_pk_query_selection_history.R
-# Açıklama: Faz 5 (§5.2) — dönen geçmiş pencereleri için söyleşi kimliği.
+# Açıklama: Faz 5 (§5.2) — dönen geçmiş pencereleri için söyleşi kimliği ve
+#           takip sorusunun önceki cevaba bağlanması.
 # ==============================================================================
+
+# Takip soruları ("bunların bütçesi", "ilk ikisi") son cevabın İÇERİĞİNE dayanır:
+# varlık adları, tablo ve kaynak bölümü. Diğer turların kısa bütçesi yetmez.
+.PK_SELECT_LAST_ANSWER_CHARS <- 3000L
+# Modelin yazdığı tam soru bir cümledir; bundan uzunu soru değildir.
+.PK_SELECT_FULL_QUESTION_CHARS <- 1000L
+.PK_SELECT_FULL_QUESTION_SAMPLE <- "Sorunun tek basina anlasilan tam hali"
+.PK_SELECT_CONTEXT_NAME_SAMPLE <- "Onceki cevapta yazan ad"
+.PK_SELECT_SOURCE_MARK <- "\n\n---\n**Analiz Kaynağı"
+# Shiny'nin kayıtlı dosya adresindeki sabit yol parçası.
+.PK_SELECT_DOWNLOAD_PATH <- "/dataobj/"
+
+#' İletinin kanonik rolü
+#'
+#' Senkron geçmiş `type = "ai"`, asenkron anlık görüntü `role = "assistant"`
+#' taşır; ikisi aynı role iner. İlk BOŞ OLMAYAN tekil değer geçerlidir
+#' (`role` -> `type` -> `"user"`): `%||%` yalnızca `NULL` atlar. Rol bir makine
+#' belirtecidir; `tolower()` Türkçe yerelde "AI" için noktasız `aı` ürettiğinden
+#' ASCII katlama kullanılır.
+.pk_select_turn_role <- function(m) {
+  rol <- "user"
+  for (ham in list(m$role, m$type)) {
+    v <- suppressWarnings(trimws(as.character(ham)[1]))
+    if (length(v) == 1L && !is.na(v) && nzchar(v)) {
+      rol <- v
+      break
+    }
+  }
+  rol <- if (exists("pk_ascii_lower", mode = "function", inherits = TRUE)) {
+    pk_ascii_lower(rol)
+  } else {
+    chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", rol)
+  }
+  switch(rol,
+    "ai" = "assistant", "assistant" = "assistant", "bot" = "assistant",
+    "human" = "user", "user" = "user",
+    rol
+  )
+}
+
+#' Son cevabı bütçeye sığdır; kaynak bölümü (analiz adı, filtre) korunur
+#'
+#' Dosya indirme satırı oturuma özel bir adres taşır; seçim modeline gönderilmez.
+.pk_select_last_answer_text <- function(text) {
+  satirlar <- strsplit(text, "\n", fixed = TRUE)[[1]]
+  text <- paste(satirlar[!grepl(.PK_SELECT_DOWNLOAD_PATH, satirlar, fixed = TRUE)], collapse = "\n")
+  if (nchar(text) > .PK_SELECT_LAST_ANSWER_CHARS) {
+    parcalar <- strsplit(text, .PK_SELECT_SOURCE_MARK, fixed = TRUE)[[1]]
+    if (length(parcalar) > 1L) {
+      kaynak <- .pk_select_clip(parcalar[length(parcalar)], 600L)
+      govde <- .pk_select_clip(
+        paste(parcalar[-length(parcalar)], collapse = " "),
+        .PK_SELECT_LAST_ANSWER_CHARS - nchar(kaynak)
+      )
+      return(paste(govde, "Analiz Kaynağı", kaynak))
+    }
+  }
+  .pk_select_clip(text, .PK_SELECT_LAST_ANSWER_CHARS)
+}
+
+#' Takip bağlamı varken Geçiş B'den istenen iki ek alan (kural + örnek satırı)
+#'
+#' `context_names` R tarafında kullanılmaz: düşünmesi kapalı model kastedilen
+#' adları önce kendisi yazınca tam soruyu ilk kayda değil doğru ada kuruyor.
+.pk_select_full_question_rule <- function(context) {
+  if (!length(context$turns)) return("")
+  paste0(
+    "7. context_names: son sorudaki \"bunlar\", \"onun\", \"ilki\", \"sorumlusu\" gibi sozlerle ",
+    "KASTEDILEN varliklarin onceki cevapta YAZAN adlari. Soru birini \"kim\" diye sorup adi onceki ",
+    "cevapta yaziyorsa YALNIZCA O KISININ ADINI yaz. Ad yoksa ya da yeni konu acildiysa [].\n",
+    "8. standalone_question: son sorunun, onceki konusma OKUNMADAN anlasilan TAM hali. ",
+    "Onceki cevaba dayaniyorsa context_names adlariyla ve suren donem/kapsam kosullariyla yaz; ",
+    "varlik ondan fazlaysa adlari yerine onceki olcutu yaz. context_names bir KISI ise istenen ",
+    "\"baska\" kayitlar O KISININ kayitlaridir: cevapta \"R1 riskinin sorumlusu B\" yaziyorsa ",
+    "\"sorumlusu kim, baska hangi riskleri var?\" -> \"B'nin sorumlu oldugu tum riskler neler?\". ",
+    "Yeni konu acildiysa onceki konusmadan hicbir sey EKLEME. Kullanicinin istemedigi kosulu ",
+    "EKLEME. Turkce karakterle, tek cumle yaz.\n\n"
+  )
+}
+
+#' Modelin yazdığı tam soru; güvenle kullanılamıyorsa `NULL`
+#'
+#' Alan yalnızca takip bağlamı varken geçerlidir. Boş, aşırı uzun ya da istemdeki
+#' örneğin aynısı olan değer yok sayılır; kullanıcının mesajı aynen kullanılır.
+pk_select_full_question <- function(value, context, user_prompt) {
+  if (!length(context$turns)) return(NULL)
+  soru <- pk_select_scalar_string(value)
+  if (is.na(soru)) return(NULL)
+  soru <- trimws(soru)
+  if (!nzchar(soru) || nchar(soru) > .PK_SELECT_FULL_QUESTION_CHARS) return(NULL)
+  if (soru %in% c(.PK_SELECT_FULL_QUESTION_SAMPLE, trimws(as.character(user_prompt)[1]))) return(NULL)
+  soru
+}
 
 .pk_select_history_signatures <- function(chat_history) {
   if (!is.list(chat_history) || !length(chat_history)) return(character(0))
 
   imzalar <- vapply(chat_history, function(m) {
     if (!is.list(m)) return("")
-    # ROL KANONİKLEŞTİRMESİ — SENKRON/ASENKRON AYNI İMZAYI ÜRETMELİDİR.
-    #
-    # Normal sohbet geçmişi yardımcı iletiyi `type = "ai"` (rolsüz) tutar;
-    # asenkron anlık görüntü AYNI iletiyi `role = "assistant"` + `type = "ai"`
-    # olarak taşır. Bu fonksiyon `role`u tercih ettiği için aynı söyleşi
-    # yürütme kipine göre `ai|...` ya da `assistant|...` imzası üretiyor,
-    # örtüşme denetimi başarısız oluyor ve önceki sorgu/açıklama bağlamı
-    # kayboluyordu. Eşanlamlılar TEK kanonik role indirgenir.
-    # `tolower()` YERELE DUYARLIDIR: Türkçe `LC_CTYPE` altında "AI" -> "aı"
-    # (noktasız `ı`) olur, `switch()` "ai" dalını ıskalar ve imza `aı|...`
-    # çıkar. Rol/tip birer MAKİNE BELİRTECİDİR; ASCII katlama doğru sözleşmedir.
-    # `%||%` YALNIZCA `NULL` ATLAR: `role = NA` + `type = "ai"` durumunda
-    # `ham_rol` `NA` kalıyor, `switch()` geçerli rol üretmiyor ve dıştaki
-    # `vapply(..., character(1))` "values must be length 1" ile sorgu seçimini
-    # KESİYORDU. Boş olmayan tekil değer sırayla `role` -> `type` -> `"user"`.
-    .ilk_metin <- function(x) {
-      v <- suppressWarnings(trimws(as.character(x)[1]))
-      if (length(v) != 1L || is.na(v) || !nzchar(v)) NULL else v
-    }
-    ham_rol <- .ilk_metin(m$role) %||% .ilk_metin(m$type) %||% "user"
-    ham_rol <- if (exists("pk_ascii_lower", mode = "function", inherits = TRUE)) {
-      pk_ascii_lower(ham_rol)
-    } else {
-      chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", ham_rol)
-    }
-    rol <- switch(ham_rol,
-      "ai" = "assistant", "assistant" = "assistant", "bot" = "assistant",
-      "human" = "user", "user" = "user",
-      ham_rol
-    )
+    rol <- .pk_select_turn_role(m)
     icerik <- trimws(as.character(m$content %||% "")[1])
     if (is.na(icerik) || !nzchar(icerik)) return("")
 

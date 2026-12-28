@@ -46,32 +46,18 @@ pk_select_follow_up_context <- function(chat_history, prior_query_id, library_id
     gecmis <- .pk_select_drop_current_turn(chat_history, user_prompt)
     son <- utils::tail(gecmis, tur_sayisi)
 
-    for (m in son) {
+    for (i in seq_along(son)) {
+      m <- son[[i]]
       if (!is.list(m)) next
       icerik <- as.character(m$content %||% "")[1]
       if (is.na(icerik) || !nzchar(trimws(icerik))) next
 
-      # ROL BİR PROTOKOL BELİRTECİDİR, İNSAN METNİ DEĞİL. Türkçe yerelde
-      # `tolower("AI")` NOKTASIZ `aı` üretir; "AI"/"Assistant"/"BOT" değerleri
-      # eşleşme listesini tutturamaz ve asistan turu SESSİZCE "user" rolüne
-      # düşerdi (talimat/veri sınırı ve sözlüksel uyuşmazlık cezası bozulur).
-      # BOŞ OLMAYAN TEKİL DEĞER: `role` -> `type` -> `"user"`. `%||%` yalnızca `NULL` atlar; `role = NA_character_` (ya da `character(0)`) taşıyan bir asistan turu `type = "ai"` olsa bile "user" rolüne düşüyordu. `R/helpers_pk_query_selection_history.R` aynı vakayı zaten böyle çözer; iki yol AYNI mesajı farklı sınıflandırmamalıdır.
-      .ilk_metin <- function(x) {
-        v <- suppressWarnings(trimws(as.character(x)[1]))
-        if (length(v) != 1L || is.na(v) || !nzchar(v)) NULL else v
-      }
-      rol <- .ilk_metin(m$role) %||% .ilk_metin(m$type) %||% "user"
-      rol <- if (exists("pk_ascii_lower", mode = "function", inherits = TRUE)) {
-        pk_ascii_lower(rol)
-      } else {
-        chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", rol)
-      }
-      rol <- if (rol %in% c("assistant", "ai", "bot")) "assistant" else "user"
+      rol <- if (identical(.pk_select_turn_role(m), "assistant")) "assistant" else "user"
+      # Son tur bir cevapsa takip sorusunun dayandığı içerik odur; geniş taşınır.
+      son_cevap <- identical(rol, "assistant") && i == length(son)
+      metin <- if (son_cevap) .pk_select_last_answer_text(icerik) else .pk_select_clip(icerik, cfg$history_chars)
 
-      turlar[[length(turlar) + 1L]] <- list(
-        role = rol,
-        content = .pk_select_inline(.pk_select_clip(icerik, cfg$history_chars))
-      )
+      turlar[[length(turlar) + 1L]] <- list(role = rol, content = .pk_select_inline(metin))
     }
   }
 
@@ -325,9 +311,10 @@ pk_select_pass_b_messages <- function(user_prompt, candidates, context, cfg,
     .pk_select_entity_text(pk_select_entity_kinds(candidates)),
 
     "### ZORUNLU JSON CIKTISI:\n",
-    .pk_select_pass_b_example(blocks$ids, capability_ids), "\n\n",
+    .pk_select_pass_b_example(blocks$ids, capability_ids, follow_up = length(context$turns) > 0L), "\n\n",
 
     .pk_select_pass_b_rules(blocks$ids),
+    .pk_select_full_question_rule(context),
     "SADECE JSON dondur, baska hicbir sey yazma."
   )
 
@@ -357,7 +344,8 @@ pk_select_pass_b_messages <- function(user_prompt, candidates, context, cfg,
     ),
     "confidence degeriyle. Eksik birakma: ikinci adayin guveni olmadan yakin ",
     "beraberlik tespit edilemez.\n",
-    "4. reason: kisa Turkce gerekce (bos birakma).\n",
+    "4. reason: id'den ONCE yaz. Adaylari soruya gore kisaca karsilastir (Turkce, bos birakma); ",
+    "id bu gerekcenin sonucudur ve EN YUKSEK confidence onundur.\n",
     "5. requirements: ALTI alanin TAMAMI ZORUNLUDUR (entity, measures, dates, ",
     "dimensions, group_by, unsupported). Gerekmeyen alani ATLAMA; bos dizi `[]` ",
     "ya da `null` yaz. Eksik tek bir alan bile yaniti GECERSIZ kilar ve tek ",
@@ -367,9 +355,9 @@ pk_select_pass_b_messages <- function(user_prompt, candidates, context, cfg,
     "kimlikleri, kendi rollerine gore. Ornek: 'X projesinde kimler gorevli?' -> ",
     "entity='project' VE dimensions=['dimension.resource'].\n",
     "   - group_by: kirilim istenen yetenek kimlikleri.\n",
-    "   - unsupported: SECILEN SORGUNUN taniminda olmayan bilgiler (kisa Turkce); yoksa [].\n",
-    "6. missing_info: YALNIZCA soru bu bilgi olmadan HIC cevaplanamiyorsa kisa ",
-    "Turkce aciklama, yoksa null. Donem, program ya da proje belirtilmemesi eksik ",
+    "   - unsupported: KULLANICININ istedigi ama secilen sorguda BULUNMAYAN veri (or. \"maliyet tutarı\"); kullaniciya gosterilir, Turkce karakterle yaz. Yetenek kimligi eksigi YAZILMAZ; yoksa [].\n",
+    "6. missing_info: YALNIZCA soru bu bilgi olmadan HIC cevaplanamiyorsa ",
+    "kullaniciya sorulacak kisa soru (Turkce karakterle), yoksa null. Donem, program ya da proje belirtilmemesi eksik ",
     "bilgi DEGILDIR; kapsam tum yetkili kayitlardir. Alani ATLAMA.\n\n"
   )
 }
@@ -387,7 +375,8 @@ pk_select_pass_b_messages <- function(user_prompt, candidates, context, cfg,
 #'
 #' Alternatif sayısı yine gerçek aday sayısını yansıtır; böylece "SECILEN
 #' DISINDAKI TUM adaylar" kuralı ŞEKİL olarak gösterilmeye devam eder.
-.pk_select_pass_b_example <- function(candidate_ids, capability_ids = character(0)) {
+.pk_select_pass_b_example <- function(candidate_ids, capability_ids = character(0),
+                                      follow_up = FALSE) {
   # ÖRNEK, KURALLARLA ÇELİŞMEZ.
   #
   # `max(2L, ...)` tek adayda bile iki yer tutucu kimlik üretiyor ve örnek HER
@@ -431,8 +420,13 @@ pk_select_pass_b_messages <- function(user_prompt, candidates, context, cfg,
            "\"dimensions\":[],\"group_by\":[],\"unsupported\":[]},\n")
   }
 
+  # ALAN SIRASI BİLİNÇLİDİR: düşünmesi kapalı model alanları sırayla üretir.
+  # Kimlik gerekçeden önce yazıldığında gerekçe başka adayı savunabiliyordu.
   paste0(
-    sprintf("{\"id\":\"%s\",\"confidence\":78,\"reason\":\"Kisa gerekce\",\n", secilen),
+    "{",
+    if (isTRUE(follow_up)) sprintf("\"context_names\":[\"%s\"],\n \"standalone_question\":\"%s\",\n ",
+                                   .PK_SELECT_CONTEXT_NAME_SAMPLE, .PK_SELECT_FULL_QUESTION_SAMPLE),
+    sprintf("\"reason\":\"Kisa gerekce\",\"id\":\"%s\",\"confidence\":78,\n", secilen),
     sprintf(" \"alternates\":[%s],\n", alternatifler),
     gereksinim,
     " \"missing_info\":null}"

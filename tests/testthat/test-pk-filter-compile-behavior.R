@@ -250,7 +250,7 @@ test_that("metadata filterable kapisi derleyicide uygulanir", {
     list(column = "Butce", value = "100", operation = "greater_than")
   ), query = sorgu)
   expect_equal(length(kapali$dropped), 1L)
-  expect_true(grepl("filtrelenebilir", kapali$dropped[[1]]$reason))
+  expect_true(grepl("filtreleme tanımlı değil", kapali$dropped[[1]]$reason))
 })
 
 test_that("D1: FARKLI sutunlar arasinda VE korunur", {

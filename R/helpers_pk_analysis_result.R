@@ -222,17 +222,17 @@
 
   sistem_istemi <- pk_build_analysis_system_prompt_v2(analysis_mode, query)
   kuyruk_talimati <- paste0(
-    "\n\n--- PAKET SONU ---\n\n",
-    "Talimat: YALNIZCA yukaridaki paketteki olgulari kullanarak cevap ver. ",
+    "\n\n--- VERI SONU ---\n\n",
+    "Talimat: YALNIZCA yukaridaki verideki olgulari kullanarak cevap ver. ",
     # Tam bir ornek jeton BASILMAZ; kopyalanan uydurma kimlik `unknown_fact`
-    # uretiyordu. Soz dizimi tarif edilir, jetonun kendisi pakettedir.
-    "Sayilari KENDIN YAZMA; sayinin gecmesi gereken yere o olgunun pakette ",
+    # uretiyordu. Soz dizimi tarif edilir, jetonun kendisi verinin icindedir.
+    "Sayilari KENDIN YAZMA; sayinin gecmesi gereken yere o olgunun veride ",
     "basili yuva jetonunu (`{{fact:` ile baslayan) AYNEN kopyala, degeri R ",
     "yerlestirir. Hesaplama yapma, tablo uretme. Soruyu ILK CUMLEDE cevapla; ",
     "one cikan kayitlari adlariyla an, genel istatistik dokumu yazma."
   )
   bas_talimati <- paste0("KULLANICI SORUSU:\n", user_prompt,
-                         "\n\n--- R TARAFINDAN HESAPLANAN ANALIZ PAKETI ---\n")
+                         "\n\n--- R TARAFINDAN HESAPLANAN ANALIZ VERISI ---\n")
 
   # Bütçe muhasebesi PAKETİN DEĞİL isteğin tamamınındır.
   sabit_yuk <- nchar(sistem_istemi, type = "chars") +
@@ -269,7 +269,7 @@
     # hicbir MESRU yuva birakmiyor, gorunen degeri kopyalamaya itiyordu.
     ozet <- paste(c(
       "### BUTCE ASIMI",
-      paste("- Analiz paketi yapilandirilmis bicimde istem butcesine SIGMADI;",
+      paste("- Analiz verisi yapilandirilmis bicimde istem butcesine SIGMADI;",
             "asagida yalnizca R tarafindan hesaplanan olgularin YUVALARI yer",
             "aliyor. Sayilari yine yazma; ilgili yuvayi kopyala."),
       "",
@@ -285,9 +285,8 @@
       return(list(
         type = "error_message",
         content = paste0(
-          "\U000026A0\U0000FE0F **Sonuç çok geniş:** Bu sorgunun analiz paketi güvenli ",
-          "istem bütçesine sığmıyor. Lütfen sorunuzu daraltın (ör. tarih aralığı, ",
-          "proje veya ölçü kısıtı ekleyin)."
+          "Bu sorunun sonucu tek yanıtta özetlenemeyecek kadar geniş. Proje, ",
+          "tarih aralığı ya da tek bir ölçü belirterek soruyu daraltır mısınız?"
         )
       ))
     }
@@ -315,10 +314,9 @@
           username = as.character(username %||%
             tryCatch(session$userData$user_config$name, error = function(e) NULL) %||% "?")[1],
           filters = etkin_filtreler,
-          # Dışa aktarımın `Bilgi` sayfasındaki alan da "Filtre Sonrasi Satir"
-          # etiketlidir; AYNI popülasyon sayısıdır (yukarı bak).
-          authorized_rows = nrow(secure_data), filtered_rows = pk_filtreli_satir,
-          rls_scope = "Kullanici yetkisi uygulandi"
+          # Dışa aktarımın `Bilgi` sayfasındaki "Filtre sonrası kayıt" alanı AYNI
+          # popülasyon sayısıdır (yukarı bak).
+          authorized_rows = nrow(secure_data), filtered_rows = pk_filtreli_satir
         ),
         base_name = query$id %||% "pk_analiz", query = query, format = karar$format,
         # Yazım + geri okuma DOĞRULAMASI uzun sürer; iptal jetonu oraya da
@@ -353,7 +351,8 @@
     return(iptal_sonucu(durum))
   }
 
-  blok <- paste0(pk_compose_block(karar, filtered_data, artefakt, meta, meta),
+  blok <- paste0(pk_compose_block(karar, filtered_data, artefakt, meta, meta,
+                                  focus = policy$focus),
                  pk_compose_reference_links(query))
 
   list(
@@ -378,7 +377,7 @@
     # `ek_var` yalnızca KOMPOZİSYON kipinden tahmin ediliyordu; `pk_export_build()`
     # daha SONRA çalışır ve `refused` / `failed` / `empty` dönebilir (parça
     # tavanını aşan geniş sonuç). O durumlarda yedek metin hâlâ "kalan değerler
-    # ek dosyanın Ozet sayfasında" diyordu; köken doğrulaması model düzyazısını
+    # ek dosyanın Özet sayfasında" diyordu; köken doğrulaması model düzyazısını
     # reddettiğinde kullanıcı VAR OLMAYAN bir eke yönlendiriliyordu.
     # SUNULAN EK ÖLÇÜTÜ `pk_compose_block()` İLE AYNIDIR: `csv_fallback` de
     # kullanıcıya indirilebilir dosya sunar (bkz. `pk_attachment_is_served()`).

@@ -158,8 +158,8 @@ build_deep_analysis_context <- function(query_results, user_prompt, detail_confi
     # kendi sayısıdır; yuva kuralıyla çelişen bu iki talimat v1'de kalır.
     if (v2_present) {
       paste0(
-        "- Tablo kullanırsan sayısal hücrelere YALNIZCA paketteki yuva jetonunu yaz; tabloda kendi sayını üretme\n",
-        "- FİLTRELEME UYARISI varsa oran/yüzde HESAPLAMA; yalnızca pakette yuvası olan değerleri an\n"
+        "- Tablo kullanırsan sayısal hücrelere YALNIZCA verideki yuva jetonunu yaz; tabloda kendi sayını üretme\n",
+        "- FİLTRELEME UYARISI varsa oran/yüzde HESAPLAMA; yalnızca veride yuvası olan değerleri an\n"
       )
     } else {
       paste0(
@@ -171,8 +171,8 @@ build_deep_analysis_context <- function(query_results, user_prompt, detail_confi
     "- TÜM başarılı sorguları mutlaka raporla - hiçbirini atlama!\n",
     if (v2_present) paste0(
       "\n### v2 SAYISAL KÖKEN KURALI (ZORUNLU):\n",
-      "- v2 ANALİZ PAKETİ içindeki sayıları KENDİN YAZMA. Sayının geçmesi gereken yere o olgunun pakette basılı yuva jetonunu (`{{fact:` ile başlayan) AYNEN kopyala; değeri ve biçimini R yerleştirir.\n",
-      "- Yeni fact kimliği UYDURMA; pakette bulunmayan bir sayıyı yazma ve paketler arasında aritmetik HESAPLAMA.\n",
+      "- v2 ANALİZ VERİSİ içindeki sayıları KENDİN YAZMA. Sayının geçmesi gereken yere o olgunun veride basılı yuva jetonunu (`{{fact:` ile başlayan) AYNEN kopyala; değeri ve biçimini R yerleştirir.\n",
+      "- Yeni fact kimliği UYDURMA; veride bulunmayan bir sayıyı yazma ve sorgular arasında aritmetik HESAPLAMA.\n",
       "- `KULLANILAMAZ` durumundaki olgular için sayı üretme; sınırlılığı açıkça belirt.\n"
     ) else "",
     # Faz 6 (D16, §10): paketler arası ARİTMETİK yasağı. "Sorgular arası

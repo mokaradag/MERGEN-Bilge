@@ -413,7 +413,7 @@ pk_measure_facts <- function(values, column, spec = list(), scope = NULL,
     } else {
       out[[length(out) + 1L]] <- yap(
         "sum", NULL, PK_FACT_INSUFFICIENT,
-        "additive dogrulanmadi; toplam URETILMEDI (Tier-0 geri dususu)."
+        "Toplanabilir olduğu kayıtlı değil; toplam hesaplanmadı."
       )
     }
 

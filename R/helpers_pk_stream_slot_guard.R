@@ -8,7 +8,9 @@
 #           istemciye, düşünce paneline ve kalıcı düşünce arşivine gidiyordu.
 #           Bu dosya yuva söz diziminin KENDİSİNE bakar: görünür metin ilk yuva
 #           açıcısından itibaren tamponlanır, düşünce metni nötrlenerek
-#           gönderilir. Tüketici: R/server_handler_true_streaming.R.
+#           gönderilir. Olgu kaydı elde olan yanıtta tampon beklenmez: yuvalar
+#           akarken R'nin değerleriyle doldurulur (`mergen_pk_stream_preview_step`).
+#           Tüketici: R/server_handler_true_streaming.R.
 #
 #           NEDEN AYRI DOSYA: `R/helpers_pk_provenance_peek.R` bakım ratchet'i
 #           (fonksiyon yoğunluğu / büyük dosya) sınırındadır.
@@ -81,17 +83,66 @@ mergen_pk_neutral_text <- function(text) {
 #' Gerçek akış işleyicisinin görünür metin adımı (`stream_env` durumunu günceller)
 #'
 #' @return Gönderilecek `list(delta=, text=)`; tampon aktifse ya da yayımlanacak
-#'   yeni metin yoksa `NULL`.
+#'   yeni metin yoksa `NULL`. `delta = NULL` metnin yeniden yazıldığını söyler.
 mergen_pk_stream_visible_step <- function(stream_env) {
   metin <- stream_env$accumulated_text %||% ""
   plan <- mergen_pk_stream_visible_plan(metin)
   if (isTRUE(plan$defer)) stream_env$defer_visible_text <- TRUE
-  if (isTRUE(stream_env$defer_visible_text)) return(NULL)
+  if (isTRUE(stream_env$defer_visible_text)) return(mergen_pk_stream_preview_step(stream_env))
   bas <- as.integer(stream_env$visible_sent_chars %||% 0L)
   if (plan$send_until <= bas) return(NULL)
   stream_env$visible_sent_chars <- plan$send_until
   list(delta = substr(metin, bas + 1L, plan$send_until),
        text = substr(metin, 1L, plan$send_until))
+}
+
+#' Akarken doldurulacak olgular
+#'
+#' `block` kipinde ve kaydı okunamayan istekte `NULL` döner: metin eskisi gibi
+#' doğrulanana kadar tamponda kalır.
+mergen_pk_stream_preview_facts <- function(session, request_id, block_mode) {
+  if (!identical(block_mode, FALSE)) return(NULL)
+  tryCatch(pk_provenance_peek(session, request_id = request_id)$facts, error = function(e) NULL)
+}
+
+# Yarım kalan son sözcük ve kapanmamış yuva bir sonraki parçaya bırakılır.
+mergen_pk_stream_preview_cut <- function(text) {
+  son <- function(aranan, metin) max(gregexpr(aranan, metin, fixed = TRUE)[[1]])
+  acik <- son("{{", text)
+  if (acik > 0L && son("}}", text) < acik) text <- substr(text, 1L, acik - 1L)
+  substr(text, 1L, max(son(" ", text), son("\n", text), 0L))
+}
+
+#' Yuvalı yanıtın canlı önizlemesi
+#'
+#' Yuvalar sonlandırmadaki çözümleyiciyle doldurulur. Biten satırlar bir kez
+#' çözülür, her adımda yalnızca yazılmakta olan satır yeniden işlenir.
+#' Sonlandırma tam metni doğrulayıp önizlemenin yerine koyar.
+mergen_pk_stream_preview_step <- function(stream_env) {
+  olgular <- stream_env$pk_preview_facts
+  if (is.null(olgular)) return(NULL)
+  coz <- function(parca) if (nzchar(parca)) pk_numeric_provenance_validate(parca, olgular)$kept else ""
+
+  tryCatch({
+    onceki <- stream_env$pk_preview_text %||% ""
+    biten <- stream_env$pk_preview_done %||% list(chars = 0L, text = "")
+    metin <- stream_env$accumulated_text %||% ""
+    kalan <- mergen_pk_stream_preview_cut(substr(metin, biten$chars + 1L, nchar(metin)))
+    satir_sonu <- max(gregexpr("\n", kalan, fixed = TRUE)[[1]])
+    if (satir_sonu > 0L) {
+      biten <- list(chars = biten$chars + satir_sonu,
+                    text = paste0(biten$text, coz(substr(kalan, 1L, satir_sonu - 1L)), "\n"))
+      stream_env$pk_preview_done <- biten
+      kalan <- substr(kalan, satir_sonu + 1L, nchar(kalan))
+    }
+    yeni <- paste0(biten$text, coz(kalan))
+    if (!nzchar(trimws(yeni)) || identical(yeni, onceki)) return(NULL)
+    stream_env$pk_preview_text <- yeni
+    list(text = yeni, delta = if (startsWith(yeni, onceki)) substr(yeni, nchar(onceki) + 1L, nchar(yeni)))
+  }, error = function(e) {
+    stream_env$pk_preview_facts <- NULL  # hata: önizleme durur, tampon sürer
+    NULL
+  })
 }
 
 #' Gerçek akış işleyicisinin düşünce adımı: nötrlenmiş yeni parça (yoksa "")

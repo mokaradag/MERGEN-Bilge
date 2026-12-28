@@ -151,8 +151,8 @@ mergen_pk_emit_chips <- function(ctx, chips, message_id = NULL) {
   kimlik <- tryCatch(as.character(message_id %||% "")[1], error = function(e) "")
   if (is.na(kimlik) || !nzchar(kimlik)) return(invisible(FALSE))
 
-  # Çipler NETLEŞTİRME seçenekleridir, takip sorusu değildir; kutu başlığı
-  # `title` ile üzerine yazılır.
+  # Çipler NETLEŞTİRME seçenekleridir, takip sorusu değildir; tarayıcı `kind`
+  # değerine göre metindeki numaralı listenin yerine geçirir.
   etiketler <- .mergen_pk_chip_labels(chips)
   if (!length(etiketler)) return(invisible(FALSE))
 
@@ -163,7 +163,7 @@ mergen_pk_emit_chips <- function(ctx, chips, message_id = NULL) {
   gonderim <- try(oturum$sendCustomMessage("updateFollowupSuggestions", list(
     id = kimlik,
     followups = as.list(etiketler),
-    title = "Olası Analizler",
+    kind = "secenek",
     pending = FALSE
   )), silent = TRUE)
   invisible(!inherits(gonderim, "try-error"))
@@ -177,16 +177,16 @@ mergen_pk_worker_outcome_text <- function(status, error = NA_character_) {
   # gerektiğini söyleyen kendi mesajları vardır.
   if (identical(status, "timeout")) {
     return(get0("PK_SQL_TIMEOUT_MESSAGE", inherits = TRUE,
-                ifnotfound = "\U000023F1\U0000FE0F **Sorgu Zaman Aşımı:** Sorgu tamamlanamadı."))
+                ifnotfound = "Veritabanı bu soruyu ayrılan sürede tamamlayamadı."))
   }
   if (identical(status, "too_large")) {
     return(get0("PK_RESULT_TOO_LARGE_MESSAGE", inherits = TRUE,
-                ifnotfound = "\U0001F50D **Sonuç Kümesi Çok Büyük:** Lütfen sorunuzu daraltın."))
+                ifnotfound = "Sonuç çok büyük; lütfen sorunuzu daraltın."))
   }
   if (identical(status, "export_failed")) {
     return(paste0(
-      "\U000026A0\U0000FE0F **Dosya Hazırlanamadı:** Analiz tamamlandı ancak ",
-      "indirilebilir dosya bu oturumda sunulamadı. Lütfen tekrar deneyin."
+      "Analiz tamamlandı ama indirilebilir dosya hazırlanamadı. Lütfen ",
+      "yeniden deneyin."
     ))
   }
   # ALTYAPI ARIZASI: analiz arka plan işçisinde başlatılamadı. Senkron TEKRAR

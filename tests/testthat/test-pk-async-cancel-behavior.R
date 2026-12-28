@@ -223,7 +223,7 @@ test_that("kullanıcı mesajları iptal ile zaman aşımını KARIŞTIRMAZ", {
 
   expect_false(identical(iptal, zaman))
   expect_true(grepl("Durduruldu", iptal, fixed = TRUE))
-  expect_true(grepl("Zaman", zaman, fixed = TRUE))
+  expect_true(grepl("ayrılan sürede", zaman, fixed = TRUE))
   # Zaman aşımını "siz iptal ettiniz" diye raporlamak YANLIŞTIR.
   expect_false(grepl("kullanıcı tarafından iptal", zaman, fixed = TRUE))
 })

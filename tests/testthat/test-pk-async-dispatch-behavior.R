@@ -157,7 +157,7 @@ test_that("beklenmeyen dönüş tipi KAPALI BAŞARISIZ olur (devam ETMEZ)", {
   mesajlar <- list(list(role = "user", content = "x"))
   sonuc <- env$mergen_pk_apply_analysis_result(42L, mesajlar)
   expect_equal(sonuc$action, "answer")
-  expect_true(grepl("Analiz Tamamlanamadı", sonuc$answer, fixed = TRUE))
+  expect_true(grepl("beklenmeyen bir sonuç", sonuc$answer, fixed = TRUE))
   expect_identical(sonuc$messages_to_process, mesajlar)
 })
 
@@ -442,7 +442,7 @@ test_that("iptal ve zaman aşımı AYRI kullanıcı mesajları üretir", {
 
   expect_false(identical(iptal_metni, sure_metni))
   expect_true(grepl("Durduruldu", iptal_metni, fixed = TRUE))
-  expect_true(grepl("Zaman Aşımı", sure_metni, fixed = TRUE))
+  expect_true(grepl("ayrılan sürede", sure_metni, fixed = TRUE))
 })
 
 # PROMISE GERİ ÇAĞRISI ANA SHINY SÜRECİNDE çalışır. Orada `mergen_pk_run_sync()`

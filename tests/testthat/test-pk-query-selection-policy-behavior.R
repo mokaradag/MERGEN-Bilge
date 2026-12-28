@@ -142,3 +142,57 @@ test_that("asıl soru yoksa kullanıcının mesajı aynen kullanılır", {
   }
   expect_identical(pk_select_effective_question(NULL, "mesaj"), "mesaj")
 })
+
+test_that("teknik seçim ayrıntısı günlükte kalır, cevaba sade not gider", {
+  aciklamalar <- c(
+    pk_select_operator_note("düzey: dar; 900 / 1000 karakter"),
+    pk_select_unverified_note("measure.fazla_mesai"),
+    pk_select_unverified_note("dimension.program"),
+    "Bu analizde yer almayabilir: fazla mesai tutarı."
+  )
+  secilen <- list(pk_selection = list(disclosures = aciklamalar))
+
+  expect_identical(pk_select_disclosures(secilen), c(
+    "Analizin, sorunuzdaki tüm ölçü ve kırılımları içerdiği doğrulanamadı.",
+    "Bu analizde yer almayabilir: fazla mesai tutarı."
+  ))
+  # Adsız (eski biçim) açıklamalar düşmez; boşluk ve eksik değer düşer.
+  expect_identical(pk_select_user_notes(c("a", NA, "  ", "a", "b")), c("a", "b"))
+  expect_identical(pk_select_user_notes(NULL), character(0))
+})
+
+test_that("aynı kuşkuyu anlatan iki nottan yalnızca kapsayıcı olan gösterilir", {
+  notlar <- c(pk_select_unverified_note("a"), pk_select_fit_note("b"))
+  expect_identical(pk_select_user_notes(notlar), PK_SELECT_FIT_NOTE)
+  expect_identical(pk_select_user_notes(pk_select_unverified_note("a")), PK_SELECT_UNVERIFIED_NOTE)
+})
+
+test_that("yetenek beyanı olmayan sorgunun cevabı kalıp notla bitmez", {
+  # Metadata doldurulmamış kütüphanede not HER cevabın altında aynen çıkıyordu.
+  kutuphane <- pk_select_test_library()
+  kimlikler <- pk_select_capability_ids(pk_select_test_registry())
+  karar_ver <- function(kutuphane) {
+    beyan <- .pk_select_query_capabilities(kutuphane[[1]])
+    istenen <- setdiff(kimlikler, beyan)[1]
+    pk_select_decide(list(
+      ok = TRUE, id = "q001", confidence = 95L, reason = "gerekçe",
+      alternates = list(list(id = "q002", confidence = 20L)),
+      requirements = list(entity = NULL, measures = istenen, dates = character(0),
+                          dimensions = character(0), group_by = character(0),
+                          unsupported = character(0)),
+      missing_info = NA_character_
+    ), c("q001", "q002"), pk_select_library_index(kutuphane), pk_select_config(),
+    capability_ids = kimlikler)
+  }
+  pk_select_with_env(character(0), {
+    beyanli <- karar_ver(kutuphane)
+    kutuphane[[1]]$meta$column_meta <- NULL
+    beyansiz <- karar_ver(kutuphane)
+  })
+  for (karar in list(beyanli, beyansiz)) {
+    expect_identical(karar$capability_status, "capability_missing")
+    expect_true(any(grepl("beyan etmiyor", karar$disclosures, fixed = TRUE)))
+  }
+  expect_true(PK_SELECT_UNVERIFIED_NOTE %in% pk_select_user_notes(beyanli$disclosures))
+  expect_false(PK_SELECT_UNVERIFIED_NOTE %in% pk_select_user_notes(beyansiz$disclosures))
+})

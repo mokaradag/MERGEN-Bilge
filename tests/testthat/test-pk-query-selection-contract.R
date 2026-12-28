@@ -1261,7 +1261,13 @@ test_that("reddetme kararı çalıştırılabilir sorgu DEĞİL, mesaj döndür�
 
   expect_null(sonuc$id, info = "Reddetme sonucunda çalıştırılacak bir sorgu OLMAMALIDIR.")
   expect_true(nzchar(sonuc$refusal_message))
-  expect_true(grepl("Analiz Seçimi Netleştirilmeli", sonuc$refusal_message, fixed = TRUE))
+  # Seçenekler metinde de numaralıdır; söyleşi yeniden açıldığında çipler yoktur.
+  expect_true(length(sonuc$pk_chips) > 0L)
+  expect_true(grepl(paste0("1. ", sonuc$pk_chips[[1]]$name), sonuc$refusal_message, fixed = TRUE))
+  # İç terim, kimlik ve bürokratik başlık kullanıcı metnine girmez.
+  for (yasak in c("**", "q002", "aday", "güven ")) {
+    expect_false(grepl(yasak, sonuc$refusal_message, fixed = TRUE), info = yasak)
+  }
   expect_identical(sonuc$pk_selection$status, PK_SELECT_STATUS_LOW_CONFIDENCE)
 
   # Reddedilen seçim oturuma "önceki sorgu" olarak YAZILMAZ.

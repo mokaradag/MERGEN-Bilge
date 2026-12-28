@@ -85,6 +85,9 @@
 }
 
 
+# Sorulmayan sınırlılık cevaba taşınmasın diye ilgili satırların sonuna eklenir.
+.PK_PACKET_ONLY_IF_ASKED <- "Soru bunu gerektirmiyorsa cevapta anılmaz."
+
 # Metadata `role = "date"` diyebilir ama `convert_date_columns()` ayrıştırma
 # oranı düşük olduğunda sütunu BİLEREK karakter bırakır. Ayrıştırılamayan bir
 # sütuna `as.Date()` uygulamak tüm v2 isteğini düşürürdü.
@@ -690,24 +693,23 @@ pk_packet_build <- function(data, query, context = list()) {
               !length(cikarim_sutunlari)) 3L else 0L
 
   if (length(sutun_meta) && length(cikarim_sutunlari)) {
-    sinirliliklar <- c(sinirliliklar, sprintf(paste(
-      "Metadata YAPISAL CIKARIMDIR (Tier-0): %s sutunu icin kure edilmis",
-      "anlamsal beyan yok; rol/birim semadan tahmin edildi."
-    ), paste(cikarim_sutunlari, collapse = ", ")))
+    sinirliliklar <- c(sinirliliklar, sprintf(
+      "Türü ve birimi tablo yapısından tahmin edilen sütunlar: %s. %s",
+      paste(cikarim_sutunlari, collapse = ", "), .PK_PACKET_ONLY_IF_ASKED
+    ))
   }
 
   # Özetlenmiş sonuçta sütun tanımı uyarısı anlam taşımaz; biçim KAPSAM'da yazar.
   ozetlenmis <- !is.null(context$aggregation)
   if (!ozetlenmis && !length(sutun_meta)) {
     sinirliliklar <- c(sinirliliklar, paste(
-      "Bu analizin sütun tanımları kayıtlı değil (Tier-0); toplam ve ortalama",
-      "hesaplanmadı, yinelenen kayıt denetimi yapılmadı."
+      "Bu analizin sütun tanımları kayıtlı değil: toplam ve ortalama hesaplanmadı,",
+      "yinelenen kayıt denetimi yapılmadı.", .PK_PACKET_ONLY_IF_ASKED
     ))
   } else if (!ozetlenmis && length(kapsanmayan)) {
     sinirliliklar <- c(sinirliliklar, sprintf(
-      paste("Metadata KISMIDIR (Tier-0 muamelesi): %s sutunu icin anlamsal",
-            "beyan yok ve bu sutunlar yedek anlambilimle ozetlendi."),
-      paste(kapsanmayan, collapse = ", ")
+      "Tanımı kayıtlı olmayan sütunlar: %s. Bunların toplamı hesaplanmadı. %s",
+      paste(kapsanmayan, collapse = ", "), .PK_PACKET_ONLY_IF_ASKED
     ))
   }
 

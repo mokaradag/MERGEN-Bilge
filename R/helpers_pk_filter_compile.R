@@ -435,7 +435,7 @@ pk_filter_leaf_mask <- function(data, leaf, query = NULL) {
     if (isTRUE(kapali)) {
       return(list(
         ok = FALSE, mask = NULL,
-        reason = "sütun metadata tarafından filtrelenebilir işaretlenmemiş"
+        reason = "bu analizde bu alana göre filtreleme tanımlı değil"
       ))
     }
   }

@@ -94,6 +94,9 @@ handle_true_streaming_mode <- function(ctx) {
   ))
   stream_env$defer_visible_text <- stream_env$pk_block_mode || (exists("pk_provenance_defers_streaming", mode = "function", inherits = TRUE) && isTRUE(pk_provenance_defers_streaming(session, request_id = req_id)))  # §5.11: yuvalı kaydın ham delta'sı `{{fact:...}}` taşır; HER kipte tamponlanır (kapalı başarısızlık kararı yine yalnızca `block`).
 
+  # Kaydı elde olan yuvalı yanıt tamponda bekletilmez, değerleri dolarak akar.
+  stream_env$pk_preview_facts <- mergen_pk_stream_preview_facts(session, req_id, stream_env$pk_block_mode)
+
   find_message_index <- function() {
     which(vapply(values$messages, function(m) identical(m$id, stream_env$msg_id), logical(1)))
   }
@@ -542,7 +545,7 @@ handle_true_streaming_mode <- function(ctx) {
         # kadar tamponlandığı için kullanıcı, uzun bir üretim boyunca ne
         # animasyon ne de metin görüyordu: ilerleme göstergesi TAMAMEN
         # kayboluyordu. Kabuk, ilk GÖRÜNÜR metinle birlikte açılır.
-        if (!isTRUE(stream_env$ui_started) && !isTRUE(stream_env$defer_visible_text)) {
+        if (!isTRUE(stream_env$ui_started) && (!isTRUE(stream_env$defer_visible_text) || !is.null(gorunur))) {
           ensure_stream_ui_started()
         }
 
@@ -556,7 +559,7 @@ handle_true_streaming_mode <- function(ctx) {
         # tamponlanır; `finalize_stream_message` doğrulanmış HTML'i tek seferde
         # gönderir. Tampon aktifken istemciye "üretiliyor" durumu kalır.
         if (is.null(gorunur)) {
-        } else if (isTRUE(use_delta_transport)) {
+        } else if (isTRUE(use_delta_transport) && !is.null(gorunur$delta)) {
           session$sendCustomMessage("streamingDelta", list(
             id = stream_env$msg_id,
             delta = gorunur$delta,

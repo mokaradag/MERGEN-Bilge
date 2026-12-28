@@ -515,8 +515,11 @@ test_that("Metadata yoksa paket bunu SINIRLILIK olarak yazar", {
   paket <- env$pk_packet_build(data.frame(A = c(1, 2, 3)), .pk_packet_query(),
                                list(authorized_rows = 3L, filtered_rows = 3L))
 
-  expect_true(any(grepl("Tier-0", paket$limitations, fixed = TRUE)))
-  expect_true(grepl("Tier-0", env$pk_packet_render(paket, 200000L)$text, fixed = TRUE))
+  expect_true(any(grepl("sütun tanımları kayıtlı değil", paket$limitations, fixed = TRUE)))
+  # İç sınıf adı modele verilmez: model onu cevaba taşıyordu.
+  metin <- env$pk_packet_render(paket, 200000L)$text
+  expect_match(metin, "sütun tanımları kayıtlı değil", fixed = TRUE)
+  expect_false(grepl("Tier-", metin, fixed = TRUE))
 })
 
 test_that("Agirlik sutunu sonucta yoksa bu SINIRLILIK olarak ifsa edilir", {
