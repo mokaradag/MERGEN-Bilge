@@ -284,9 +284,9 @@ pk_async_worker_globals <- function(force = FALSE) {
     .PK_ASYNC_WORKER_BUNDLE_MARK = .PK_ASYNC_WORKER_BUNDLE_MARK,
     bootstrap_files = pk_async_worker_bootstrap_files()
   )
-  # `pk_async_run_analysis()` sarmalayıcısının yardımcıları da bootstrap ÖNCESİ gereklidir.
-  koruma <- get0(".pk_p1_worker_symbols", mode = "function", inherits = TRUE)
-  if (is.function(koruma)) paket <- c(paket, koruma())
+  # Koruma sarmalayıcısı bootstrap ÖNCESİ gereken yardımcılarını kapanışında taşır.
+  koruma <- get0(".pk_p1_worker_entry", mode = "function", inherits = TRUE)
+  if (is.function(koruma)) paket$pk_async_run_analysis <- koruma()
 
   # Paketin İŞÇİ PAKETİ olduğunu kanıtlayan işaret: `pk_async_worker_install_globals()`
   # bu işaret olmadan hiçbir ortamı `globalenv()`'e kopyalamaz.

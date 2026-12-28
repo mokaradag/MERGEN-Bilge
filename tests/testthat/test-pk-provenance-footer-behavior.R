@@ -191,7 +191,7 @@ test_that("her filtre işlemi anlamı değişmeden okunur yazılır", {
   expect_identical(satir("not_in"), "Durum: Açık hariç")
   expect_identical(satir("not_contains"), "Durum \"Açık\" içermez")
   expect_identical(satir("greater_than"), "Durum > Açık")
-  expect_identical(satir("max"), "Durum \u2264 Açık")
+  expect_identical(satir("max"), paste0("Durum \u2264", " Açık"))
   # Tanınmayan işlem eşitlik gibi sunulmaz; adıyla yazılır.
   expect_identical(satir("yeni_islem"), "Durum: Açık (yeni_islem)")
 })

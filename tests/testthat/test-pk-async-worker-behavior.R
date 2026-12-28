@@ -349,31 +349,40 @@ test_that("temiz işçi, koruma sarmalayıcısını yalnızca paketteki sembolle
          encoding = "UTF-8", local = env)
   paket <- env$pk_async_worker_globals(force = TRUE)
 
-  # Sarmalayıcıdan ulaşılan her koruma sembolü pakette olmalıdır.
+  # Sarmalayıcıdan ulaşılan her koruma sembolü onun kapanışında olmalı, pakete
+  # ayrı ayrı eklenmemelidir.
+  kapanis <- environment(paket$pk_async_run_analysis)
+  expect_identical(parent.env(kapanis), globalenv())
+  expect_false(any(startsWith(names(paket), ".pk_p1_")))
   kuyruk <- "pk_async_run_analysis"
   gorulen <- character(0)
   while (length(kuyruk)) {
     ad <- kuyruk[1]
     kuyruk <- kuyruk[-1]
     gorulen <- c(gorulen, ad)
-    if (!is.function(paket[[ad]])) next
-    bagimli <- codetools::findGlobals(paket[[ad]])
+    deger <- get0(ad, envir = kapanis, inherits = FALSE, ifnotfound = paket[[ad]])
+    if (!is.function(deger)) next
+    bagimli <- codetools::findGlobals(deger)
     bagimli <- bagimli[startsWith(bagimli, ".pk_p1_") | startsWith(bagimli, ".PK_P1_")]
     kuyruk <- union(kuyruk, setdiff(bagimli, gorulen))
   }
   expect_true(".pk_p1_run_direct_disposable" %in% gorulen)
-  expect_identical(setdiff(gorulen, names(paket)), character(0))
+  expect_identical(
+    setdiff(gorulen, c("pk_async_run_analysis", ls(kapanis, all.names = TRUE))),
+    character(0)
+  )
 
+  # Üretimde paketteki işlevlerin ortamı `globalenv()`'dir; sınama ortamı da
+  # öyle taşınır, sarmalayıcının kendi kapanışına dokunulmaz.
+  paket <- lapply(paket, function(deger) {
+    if (is.function(deger) && identical(environment(deger), env)) environment(deger) <- globalenv()
+    deger
+  })
   kume <- parallelly::makeClusterPSOCK(1L)
   on.exit(parallel::stopCluster(kume), add = TRUE)
   isciye_gonder <- function(istek) {
     gorev <- function(paket, istek) {
-      # Üretimde kapanışların ortamı işçinin `globalenv()`'idir.
-      for (ad in names(paket)) {
-        deger <- paket[[ad]]
-        if (is.function(deger)) environment(deger) <- globalenv()
-        assign(ad, deger, envir = globalenv())
-      }
+      for (ad in names(paket)) assign(ad, paket[[ad]], envir = globalenv())
       pk_async_run_analysis(istek)
     }
     environment(gorev) <- globalenv()
