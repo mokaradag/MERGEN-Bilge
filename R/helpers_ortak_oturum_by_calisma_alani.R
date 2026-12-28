@@ -251,6 +251,7 @@ oo_by_panel_iskeleti_html <- function(ns, senaryolar = list()) {
               ns(paste0("by_senaryo_", senaryo$id)),
               label = tagList(icon(senaryo$ikon), span(senaryo$baslik)),
               class = "oo-by-senaryo-btn",
+              `data-oo-sablon` = senaryo$sablon,
               title = senaryo$aciklama
             )
           })

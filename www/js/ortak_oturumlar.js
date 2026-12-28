@@ -189,9 +189,10 @@
     var senaryo = hedef.closest('.oo-by-senaryo-btn');
     if (senaryo) {
       var odaKoku = senaryo.closest('.oo-oda-yerlesim');
-      odaKoku.querySelector('[data-oo-mod-sec="yz"]')?.click();
+      var alan = odaKoku.querySelector('.oo-composer-girdi');
+      if (alan) alan._ooSenaryo = { oda: odaKoku.dataset.ooOda, taslak: alan.value,
+        sablon: senaryo.dataset.ooSablon, mod: alan.closest('.oo-composer')?.getAttribute('data-oo-mod') };
       if (odaKoku === acikOda) ooCekmeceAyarla(odaKoku, null, false);
-      odaKoku.querySelector('.oo-composer-girdi')?.focus();
     }
     if (acikOda && hedef.closest('.oo-oda-ana-panel') && !hedef.closest('.modal')) {
       ooCekmeceAyarla(acikOda, null, false);
@@ -260,9 +261,9 @@
     var alan = ev.target;
     var bekleyen = alan._ooBekleyen;
     if (!bekleyen || bekleyen.duzenlendi) return;
-    var son = bekleyen.metin.length;
+    var son = bekleyen.metin.trimEnd().length;
     var gecmis = ev.inputType === 'historyUndo' || ev.inputType === 'historyRedo';
-    bekleyen.ekleme = alan.value.startsWith(bekleyen.metin) && (gecmis ||
+    bekleyen.ekleme = alan.value.startsWith(bekleyen.metin.trimEnd()) && (gecmis ||
       (alan.selectionStart >= son && (ev.inputType.startsWith('insert') ||
        alan.selectionStart > son || alan.selectionEnd > son || ev.inputType.endsWith('Forward'))));
   });
@@ -298,6 +299,9 @@
         }
       }, { once: true });
     }
+    if (bekleyen.ekleme && !ev.target.value.startsWith(bekleyen.metin)) {
+      bekleyen.metin = bekleyen.metin.trimEnd();
+    }
     if (!bekleyen.ekleme || !ev.target.value.startsWith(bekleyen.metin)) bekleyen.duzenlendi = true;
     bekleyen.sonDeger = ev.target.value;
     bekleyen.ekleme = false;
@@ -306,7 +310,25 @@
   // Onay gelene kadar ikinci eylemi engelle. Bu sırada yazılan metin yeni taslaktır.
   function ooGonderimOnayi(ev) {
     var girdi = ev.target;
-    if (!ev.message || !ev.message.ooGonderim) return;
+    if (!ev.message?.ooGonderim) {
+      if (typeof ev.message?.value !== 'string' || !ev.message.value) return;
+      const secim = girdi._ooSenaryo;
+      if (secim?.sablon !== ev.message.value) return ev.preventDefault();
+      delete girdi._ooSenaryo;
+      const oda = girdi.closest('.oo-oda-yerlesim');
+      if (secim.oda !== oda?.dataset.ooOda || secim.taslak !== girdi.value || girdi._ooBekleyen ||
+          secim.mod !== girdi.closest('.oo-composer')?.getAttribute('data-oo-mod')) {
+        ev.preventDefault();
+        return;
+      }
+      queueMicrotask(function() {
+        if (girdi.isConnected && oda.dataset.ooOda === secim.oda && girdi.value === ev.message.value) {
+          oda.querySelector('[data-oo-mod-sec="yz"]')?.click();
+          girdi.focus();
+        }
+      });
+      return;
+    }
     var bekleyen = girdi._ooBekleyen;
     var sonraki;
     while (bekleyen && bekleyen.nonce !== ev.message.ooGonderim) {

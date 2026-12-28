@@ -178,6 +178,22 @@ cc_bind_server_setup <- function(input,
   })
 
   # --- Kullanıcının yükleme klasörüne yönlendirme ---
+  dizini_ayir <- function() {
+    rv$suppress_workdir_reset_once <- FALSE
+    rv$cli_session_id <- NULL
+    rv$conversation_context <- list()
+    # Yeni proje dizini seçildiğinde önceki aynalanmış runtime klasörünün
+    # yeniden kullanılmaması gerekir; aksi halde yeni kaynağa ait Claude CLI
+    # oturumu farklı runtime klasöründe oluşur ve takip çağrıları başarısız olur.
+    rv$active_runtime_workdir <- NULL
+    rv$active_runtime_source <- NULL
+
+    # Kalıcı oturum bağını kopar; eski oturum Oturumlar sayfasında kalır.
+    if (exists("cc_persist_detach_session", mode = "function", inherits = TRUE)) {
+      cc_persist_detach_session(rv)
+    }
+  }
+
   observeEvent(input$go_upload_folder, {
     user_check <- ensure_ready_user_id("yükleme klasörüne geçiş")
     if (!isTRUE(user_check$ok)) {
@@ -200,21 +216,10 @@ cc_bind_server_setup <- function(input,
       return()
     }
 
-    # Geri yüklenmiş bozuk oturumda input$workdir zaten yükleme klasörüyse
-    # updateTextInput aynı değeri gönderir ve workdir gözlemcisi tetiklenmez;
-    # bayat oturum bağını burada açıkça kopar.
-    if (isTRUE(rv$claude_session_loaded) &&
-        identical(isolate(input$workdir), yukle_dizin) &&
-        !identical(rv$claude_session_workdir, yukle_dizin)) {
-      rv$cli_session_id <- NULL
-      rv$conversation_context <- list()
-      rv$active_runtime_workdir <- NULL
-      rv$active_runtime_source <- NULL
-      if (exists("cc_persist_detach_session", mode = "function", inherits = TRUE)) {
-        cc_persist_detach_session(rv)
-      }
+    if (identical(isolate(input$workdir), yukle_dizin)) {
+      dizini_ayir()
+      observe_dir_contents()
     }
-
     updateTextInput(session, "workdir", value = yukle_dizin)
 
     log_info(paste(
@@ -296,7 +301,14 @@ cc_bind_server_setup <- function(input,
       )
     }
 
-    updateTextInput(session, "workdir", value = normalizePath(calisma_alani, winslash = "/"))
+    if (dosya_sayisi > 0L) {
+      hedef <- normalizePath(calisma_alani, winslash = "/")
+      if (identical(isolate(input$workdir), hedef)) {
+        dizini_ayir()
+        observe_dir_contents()
+      }
+      updateTextInput(session, "workdir", value = hedef)
+    }
 
     # BAŞARI bildirimi yalnızca gerçekten dosya yazıldığında gösterilir: tüm
     # dosyalar reddedildiğinde kullanıcı aynı anda hem uyarı hem "0 dosya
@@ -331,7 +343,7 @@ cc_bind_server_setup <- function(input,
       # Kalıcı oturum bağını kopar (geçmiş silinmez); bir sonraki çalıştırma
       # yeni bir kalıcı oturum kaydı açar.
       if (exists("cc_persist_detach_session", mode = "function", inherits = TRUE)) {
-        cc_persist_detach_session(rv)
+        cc_persist_detach_session(rv, model_degisti = TRUE)
       }
 
       log_info(paste(
@@ -532,19 +544,7 @@ cc_bind_server_setup <- function(input,
       }
     }
 
-    rv$cli_session_id <- NULL
-    rv$conversation_context <- list()
-    # Yeni proje dizini seçildiğinde önceki aynalanmış runtime klasörünün
-    # yeniden kullanılmaması gerekir; aksi halde yeni kaynağa ait Claude CLI
-    # oturumu farklı runtime klasöründe oluşur ve takip çağrıları başarısız olur.
-    rv$active_runtime_workdir <- NULL
-    rv$active_runtime_source <- NULL
-
-    # Kalıcı oturum bağını kopar; eski oturum Oturumlar sayfasında kalır.
-    if (exists("cc_persist_detach_session", mode = "function", inherits = TRUE)) {
-      cc_persist_detach_session(rv)
-    }
-
+    dizini_ayir()
     observe_dir_contents()
   }, ignoreInit = TRUE)
 

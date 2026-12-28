@@ -76,7 +76,7 @@
 
   function kabukGorunumunuGuncelle(kap) {
     for (var blok of kap.querySelectorAll('.cc-shell-block')) {
-      blok.classList.toggle('cc-shell-hidden', !shellVisible);
+      blok.classList.toggle('cc-shell-hidden', !shellVisible && blok.dataset.toolType === 'bash');
     }
     for (var dugme of kap.querySelectorAll('.cc-shell-visibility-toggle')) {
       var etiket = shellVisible ? 'Kabuk komutlarını gizle' : 'Kabuk komutlarını göster';
@@ -93,13 +93,12 @@
   Shiny.addCustomMessageHandler('cc-stream-chunk', function(data) {
     var target = document.getElementById(data.target);
     if (!target) return;
-    var w = target.closest('.cc-output-wrapper');
-    var dipte = !w || (w.scrollHeight - w.scrollTop - w.clientHeight <= 64);
 
     // Karşılama ekranını gizle
     if (data.welcomeId) {
       var welcome = document.getElementById(data.welcomeId);
       if (welcome && welcome.classList.contains('cc-welcome-active')) {
+        welcome.querySelector('details')?.removeAttribute('open');
         welcome.classList.remove('cc-welcome-active');
       }
     }
@@ -127,7 +126,7 @@
     }
 
     // Otomatik kaydır
-    scrollToBottom(target, dipte);
+    scrollToBottom(target);
   });
 
   // ---------------------------------------------------------------------------
@@ -170,7 +169,7 @@
       wrapper.innerHTML = fixHtmlMojibake(data.html);
       var block = wrapper.firstElementChild;
       if (block) {
-        if (!shellVisible) block.classList.add('cc-shell-hidden');
+        if (!shellVisible) block.classList.toggle('cc-shell-hidden', block.dataset.toolType === 'bash');
         toolSection.appendChild(block);
         var tumu = toolSection.querySelector('.cc-tool-toggle-all');
         if (tumu && tumu.getAttribute('aria-expanded') === 'false' && block.querySelector('.cc-tool-result:not(.cc-tool-result-hidden)')) {
@@ -452,8 +451,6 @@
   Shiny.addCustomMessageHandler('cc-stream-end', function(data) {
     var target = document.getElementById(data.target);
     if (!target) return;
-    var w = target.closest('.cc-output-wrapper');
-    var dipte = !w || (w.scrollHeight - w.scrollTop - w.clientHeight <= 64);
 
     var streamingMsg = target.querySelector('#cc-streaming-msg');
 
@@ -497,13 +494,7 @@
         eylemBasligi.insertAdjacentHTML('beforeend', mcc.eylemCubugu('assistant'));
       }
 
-      // ARAÇ KULLANIMLARI bölümünü güvene al:
-      // Canlı akış chunk'ları araç bloklarını eksik veya hiç yayınlamadıysa
-      // ya da on-prem LLM proxy varyantı tool_use'ları farklı biçimde
-      // emit ettiyse, sunucudan gelen final HTML ile mevcut/eksik bölümü
-      // yeniden kur. data.finalToolUsesHtml boş string ise hiçbir bölüm
-      // oluşturulmaz; sunucu zaten "araç kullanımı tespit edilmedi" durumu
-      // için boş gönderir.
+      // Son HTML canlı bölümü yenilerken kullanıcı seçimlerini araç kimliğiyle taşı.
       if (typeof data.finalToolUsesHtml === 'string') {
         var existingSection = streamingMsg.querySelector('.cc-tool-section');
         var topluGizli = existingSection?.querySelector('.cc-tool-toggle-all')?.getAttribute('aria-expanded') === 'false';
@@ -522,6 +513,13 @@
               aracKimligi = odak.closest('.cc-tool-block').getAttribute('data-tool-id') || '';
             }
           }
+          var kapali = new Set();
+          if (existingSection && !topluGizli) {
+            for (var gizli of existingSection.querySelectorAll('.cc-tool-result-hidden')) {
+              var id = gizli.closest('.cc-tool-block')?.dataset.toolId;
+              if (id) kapali.add(id);
+            }
+          }
           if (existingSection) existingSection.remove();
 
           var wrapper = document.createElement('div');
@@ -529,15 +527,16 @@
           var newSection = wrapper.firstElementChild;
 
           if (newSection) {
-            var bodyEl = streamingMsg.querySelector('.cc-message-body');
-            if (bodyEl) {
-              streamingMsg.insertBefore(newSection, bodyEl);
-            } else {
-              streamingMsg.appendChild(newSection);
-            }
+            streamingMsg.insertBefore(newSection, streamingMsg.querySelector('.cc-message-body'));
             kabukGorunumunuGuncelle(newSection);
             var toplu = newSection.querySelector('.cc-tool-toggle-all');
             if (topluGizli && toplu?.getAttribute('aria-expanded') === 'true') window.ccToggleAllTools(toplu);
+            if (kapali.size) {
+              for (var arac of newSection.querySelectorAll('.cc-tool-block[data-tool-id]')) {
+                if (kapali.has(arac.dataset.toolId) && arac.querySelector('.cc-tool-result:not(.cc-tool-result-hidden)'))
+                  arac.querySelector('.cc-tool-header')?.click();
+              }
+            }
             if (secici || aracKimligi !== null) {
               var blok = findToolBlockById(newSection, aracKimligi);
               var hedef = secici ? newSection.querySelector(secici) : blok && blok.querySelector('.cc-tool-header');
@@ -547,14 +546,8 @@
               if (hedef) hedef.focus();
             }
           }
-        } else if (existingSection) {
-          // Sunucu gerçek tool_use bulamadı; eğer canlı akış boş bir araç
-          // bölümü bıraktıysa (hiç blok olmadan) bunu kaldır ki kullanıcı
-          // yanıltıcı bir (0) sayaç görmesin.
-          var liveBlocks = existingSection.querySelectorAll('.cc-tool-block');
-          if (!liveBlocks || liveBlocks.length === 0) {
-            existingSection.remove();
-          }
+        } else if (existingSection && !existingSection.querySelector('.cc-tool-block')) {
+          existingSection.remove();
         }
       }
 
@@ -599,7 +592,7 @@
 
     if (streamingMsg?.contains(document.activeElement)) {
       document.activeElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    } else scrollToBottom(target, dipte);
+    } else scrollToBottom(target);
   });
 
   // ---------------------------------------------------------------------------
@@ -692,9 +685,12 @@
   // ---------------------------------------------------------------------------
   // YARDIMCI: ALT KAYDIRMA
   // ---------------------------------------------------------------------------
-  function scrollToBottom(target, dipte) {
+  function scrollToBottom(target) {
     var wrapper = target.closest('.cc-output-wrapper');
-    if (wrapper && (dipte || !target.contains(document.activeElement))) wrapper.scrollTop = wrapper.scrollHeight;
+    if (!wrapper) return;
+    const odak = document.activeElement;
+    if (wrapper.contains(odak) && odak !== wrapper && odak !== target) return;
+    wrapper.scrollTop = wrapper.scrollHeight;
   }
 
 })();

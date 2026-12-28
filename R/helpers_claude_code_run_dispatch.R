@@ -33,9 +33,9 @@ CC_RUN_START_FAILED_MESSAGE <- paste(
 )
 
 # Reddedilen devrin sonlandırması yalnız aynı sunucu ve aynı isteğe aittir.
-# Geçici dosya kilidinde bir defa daha dene, oturum bağlamını saklama.
-cc_release_rejected_handoff <- function(root, user_id, request_id) {
-  force(user_id)
+cc_release_rejected_handoff <- function(root, user_id, request_id, journal = NULL,
+                                        emekli = NULL, kayit = NULL) {
+  force(root); force(user_id); force(request_id); force(journal); force(emekli); force(kayit)
   lease <- cc_runtime_request_lease(root, request_id)
   birak <- function() {
     if (!cc_runtime_handoff_eligible(root, user_id) ||
@@ -51,23 +51,38 @@ cc_release_rejected_handoff <- function(root, user_id, request_id) {
       sunucu <- c(paste0("server=", Sys.getpid()), paste0("host=", Sys.info()[["nodename"]]),
                   paste0("pid=", Sys.getpid()))
       if (!all(sunucu %in% satir)) return(FALSE)
-      # Hazırlık işçisinin kaydı kalmışsa yalnız ölümü kanıtlandığında bırak.
+      # Başarısız terminal silme yalnız aynı kayıt için tekrarlanabilir.
+      if (!is.null(kayit) && !identical(satir, kayit)) return(FALSE)
+      if (!is.null(emekli)) {
+        if (!isTRUE(emekli > 0L) || !paste0("pid=", emekli) %in% satir ||
+            !identical(mergen_pid_status(emekli, Sys.info()[["nodename"]]), FALSE)) return(FALSE)
+        satir <- setdiff(satir, paste0("pid=", emekli))
+      }
       ek <- setdiff(satir, sunucu)
-      if (length(ek)) {
+      if (length(ek) && (!is.null(kayit) || !is.null(emekli))) {
+        if (!is.null(kayit)) ek <- setdiff(ek, paste0("worker=", Sys.getpid()))
+        if (any(!grepl("^pid=[1-9][0-9]*$", ek))) return(FALSE)
+        for (pid in sub("^pid=", "", ek))
+          if (!identical(mergen_pid_status(as.integer(pid), Sys.info()[["nodename"]]), FALSE)) return(FALSE)
+      } else if (length(ek)) {
         pid <- sub("^worker=", "", grep("^worker=[1-9][0-9]*$", ek, value = TRUE))
         if (length(pid) != 1L || !setequal(ek, paste0(c("worker=", "pid="), pid)) ||
             !identical(mergen_pid_status(as.integer(pid), Sys.info()[["nodename"]], since = file.mtime(lease)), FALSE))
           return(FALSE)
       }
-      cc_runtime_cleanup_lock_heartbeat() && cc_release_runtime_lease(lease)
+      cc_runtime_cleanup_lock_heartbeat() && cc_release_runtime_lease(lease, tekrar = FALSE)
     })
   }
-  if (!isTRUE(try(birak(), silent = TRUE))) {
-    later::later(function() {
-      if (!isTRUE(try(birak(), silent = TRUE))) cc_log_warn("Reddedilen çalışma kirası bırakılamadı.")
-    }, delay = 2)
+  dene <- function(i) {
+    if (isTRUE(try(birak(), silent = TRUE))) {
+      if (!is.null(journal)) unlink(journal, expand = FALSE)
+      return(invisible(TRUE))
+    }
+    if (i <= 3L) later::later(function() dene(i + 1L), delay = c(2, 8, 30)[i])
+    else cc_log_warn("Çalışma kirası bırakılamadı, sahiplik kaydı korundu.")
+    invisible(FALSE)
   }
-  invisible(NULL)
+  dene(1L)
 }
 
 #' Çalıştırma aşaması durum çubuğunu güncelle
@@ -208,34 +223,26 @@ cc_dispatch_run_preparation <- function(ctx) {
   )
 
   istek$lease_journal <- ctx$lease_journal %||% tempfile("runtime_lease_", fileext = ".rds")
-  # Geçici dosya taşınamazsa doğrulanmış yolu aynı biçimde kaydet.
-  # Var olan bir kayıt veya bağlantı hiçbir zaman yazma için açılmaz.
-  gunlugu_yerlestir <- function(lease) {
-    hedef <- paste0(lease, ".rds")
-    if (file.exists(hedef) || cc_path_is_reparse_link(hedef)) return(FALSE)
-    if (suppressWarnings(file.rename(istek$lease_journal, hedef))) return(TRUE)
-    tryCatch({
-      bag <- file(hedef, open = "wxb")
-      tryCatch(saveRDS(lease, bag), finally = close(bag))
-      TRUE
-    }, warning = function(w) FALSE, error = function(e) FALSE)
-  }
-  cleanup_lease_journal <- function(release = FALSE) {
+  cleanup_lease_journal <- function(release = FALSE, emekli = NULL) {
     if (isTRUE(zaman_asimi_durumu$retiring)) return(invisible(NULL))
     gunlugu_koru <- FALSE
     if (release && nzchar(istek$existing_runtime_workdir %||% "")) {
-      cc_release_rejected_handoff(istek$existing_runtime_workdir, istek$user_id, istek$request_id)
+      return(cc_release_rejected_handoff(istek$existing_runtime_workdir, istek$user_id,
+        istek$request_id, istek$lease_journal, emekli))
     } else if (release && file.exists(istek$lease_journal)) {
-      lease <- tryCatch(readRDS(istek$lease_journal), error = function(e) "")
-      cc_release_runtime_lease(lease)
-      if (nzchar(lease) && !is.null(istek$runtime_base_dir)) {
+      lease <- tryCatch(readRDS(istek$lease_journal), error = identity)
+      gunlugu_koru <- TRUE
+      if (is.character(lease) && length(lease) == 1L && !is.na(lease) && nzchar(lease) && !is.null(istek$runtime_base_dir)) {
         root <- file.path(istek$runtime_base_dir, paste0("user_", istek$user_id),
                           .cc_runtime_workdir_token(istek$request_id))
-        if (identical(lease, cc_runtime_request_lease(root, istek$request_id)) && dir.exists(root)) {
+        if (identical(lease, cc_runtime_request_lease(root, istek$request_id))) {
+          if (!dir.exists(root)) return(unlink(istek$lease_journal, expand = FALSE))
           # Kuyruk reddedilse bile sonraki hazırlık aynı günlüğü bulur.
           if (cc_runtime_handoff_eligible(root, istek$user_id) && cc_runtime_ownership_is(root, istek$request_id)) {
-            if (!gunlugu_yerlestir(lease)) {
-              gunlugu_koru <- TRUE
+            if (cc_path_is_reparse_link(lease)) return(invisible(FALSE))
+            cc_release_runtime_lease(lease)
+            gunlugu_koru <- !cc_gunlugu_yerlestir(lease, istek$lease_journal)
+            if (gunlugu_koru) {
               cc_log_warn("Temizlik günlüğü taşınamadı, ilk kayıt korundu.")
             }
           }
@@ -298,7 +305,7 @@ cc_dispatch_run_preparation <- function(ctx) {
     zaman_asimi_durumu$pending <- FALSE
     iptal <- zaman_asimi_durumu$cancel
     if (is.function(iptal)) {
-      tryCatch(iptal(), error = function(e) NULL)
+      try(iptal(), silent = TRUE)
     }
     zaman_asimi_durumu$cancel <- NULL
     invisible(NULL)
@@ -370,12 +377,13 @@ cc_dispatch_run_preparation <- function(ctx) {
         # kirayı ve günlüğü birlikte devralır.
         ctx$retire_unadopted <- function(proc) {
           zaman_asimi_durumu$retiring <- TRUE
+          pid <- tryCatch(proc$get_pid(), error = function(e) NA_integer_)
           mergen_retire_process(proc, function() {
             zaman_asimi_durumu$retiring <- FALSE
-            cleanup_lease_journal(TRUE)
+            cleanup_lease_journal(TRUE, pid)
           })
         }
-        handed_off <- isTRUE(cc_start_streaming_run(ctx, prep))
+        handed_off <- isTRUE(cc_start_streaming_run(ctx, prep)) && nzchar(prep$runtime_lease %||% "")
         NULL
       }) |>
       promises::catch(function(e) {
@@ -422,7 +430,7 @@ cc_dispatch_run_preparation <- function(ctx) {
       })
 
     NULL
-  }, error = function(e) e)
+  }, error = identity)
 
   if (!is.null(gonderim_hatasi)) {
     cleanup_lease_journal(TRUE)

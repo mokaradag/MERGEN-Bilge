@@ -138,6 +138,14 @@ $(document).ready(function() {
   // Global kısayollar
   $(document).on('keydown', function(e) {
     if (e.isDefaultPrevented() || e.originalEvent?.isComposing) return;
+    if (e.key === 'Enter' && e.originalEvent?.repeat && e.target.closest?.(
+      '#send_stop_btn, .mb-sayfalama button, .mb-topbar-tool-btn, .message-action-btn, ' +
+      '.feedback-modal-overlay button, .mb-arama-ac, [data-cc-popover], .cc-popover button, ' +
+      '[data-oo-cekmece-ac], [data-oo-cekmece-kapat], .destek-tab-btn, [data-destek-git]'
+    )) {
+      e.preventDefault();
+      return;
+    }
     const key = (e.key || '').toLowerCase();
     if (key !== 'pageup' && key !== 'pagedown' && (e.originalEvent?.repeat || !(e.ctrlKey && e.altKey))) return;
     if ($('.modal:visible, [aria-modal="true"]:visible').length) return;

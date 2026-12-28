@@ -93,7 +93,7 @@ create_code_block_html <- function(code, language = "auto") {
     block_id,
     display_language,
     detected_lang,
-    htmltools::htmlEscape(code) # Sadece ham kodu escape et
+    htmltools::htmlEscape(if (startsWith(code, "\n")) paste0("\n", code) else code)
   ))
 }
 
@@ -118,9 +118,9 @@ mb_mesaj_satirlari <- function(metin) {
     konum <- stringi::stri_match_first_regex(xml2::xml_attr(kod, "sourcepos"), "^1:([0-9]+)-1:([0-9]+)$")
     bas <- as.integer(konum[, 2])
     bit <- as.integer(konum[, 3])
-    bayt <- charToRaw(metin)
-    cit <- which(bas > 3L)
-    cit <- cit[bayt[bas[cit] - 3L] == charToRaw("`") & bayt[bas[cit] - 2L] == charToRaw("`")]
+    acilis <- gregexpr("(?m)^ {0,3}\x60{3,}", gsub(ayir, " \n", metin, perl = TRUE),
+                        perl = TRUE, useBytes = TRUE)[[1]]
+    cit <- which(bas %in% (acilis + attr(acilis, "match.length")))
     ic <- setdiff(which(!is.na(bas)), cit)
     if (length(ic)) {
       yer <- head(cumsum(nchar(satir, type = "bytes") + 2L), -1L) - 1L
@@ -130,9 +130,15 @@ mb_mesaj_satirlari <- function(metin) {
   if (!grepl("```|~~~|    |\t", metin)) return(birlestir(koru))
   # Dize içindeki kaçış açılırsa girintili kodun devamı düzyazı sanılır.
   # Önce olası dizeleri koru, sonra yalnız CommonMark kod bloklarında tut.
-  alinti <- r"{("(?:[^"\\]++|\\.)*+"|(?<![\p{L}\p{N}])'(?:[^'\\]++|\\.)*+')(*SKIP)(*F)|\n}"
+  alinti <- r"{("(?:[^"\\\r]++|\\.)*+"|(?<![\p{L}\p{N}])(?:[a-zA-Z]{1,2})?'(?!\s)(?:[^'\\\r]++|\\.)*+')(*SKIP)(*F)|\n}"
   yer <- head(cumsum(nchar(satir) + 1L), -1L)
-  dize <- !yer %in% gregexpr(alinti, paste(satir, collapse = "\n"), perl = TRUE)[[1]]
+  # Bir alıntı iki ayrı kod bloğunu veya izleyen düzyazıyı birleştiremez.
+  aday_metin <- paste(satir, collapse = "\n")
+  citler <- grepl("^ {0,3}(\x60{3,}|~{3,})", satir)
+  sinir <- which(head(citler, -1L) | tail(citler, -1L))
+  if (length(sinir)) stringi::stri_sub_all(aday_metin, yer[sinir], length = 1L) <- "\r"
+  dize <- !yer %in% gregexpr(alinti, aday_metin, perl = TRUE)[[1]]
+  dize[sinir] <- FALSE
   if (!any(dize)) return(birlestir(koru))
   aday <- koru | dize
   agac <- tryCatch(belge(birlestir(aday)), error = function(e) NULL)

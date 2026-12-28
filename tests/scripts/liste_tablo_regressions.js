@@ -116,3 +116,17 @@ assert.deepEqual(sorgular, { gecmis: 'gecmis', dosya: 'dosya' });
 const hesap = 'Hesap:\n\n    sonuc = a ** b ** c';
 assert.equal(onizleme(hesap), hesap);
 assert.equal(onizleme('`Sürüm`# 42\n## Başlık'), 'Sürüm# 42\nBaşlık');
+
+assert.equal(onizleme('**Önemli**: 2 ** 3 ** 2 = 512'), 'Önemli: 2 ** 3 ** 2 = 512');
+assert.equal(onizleme('Diskler: \x60C:\\\x60 ve \x60D:\\\x60'), 'Diskler: C:\\ ve D:\\');
+for (const alinti of ['>', '&gt;']) {
+  const komut = alinti + ' ~~~sh\n' + alinti + ' ls **/docs/**\n' + alinti + ' ~~~';
+  assert.equal(onizleme(komut), komut);
+}
+assert.equal(onizleme('| İl | Sayı |\n|---|---|\n| Ankara | 123...'), 'İl · Sayı · Ankara · 123...');
+assert.equal(onizleme('| İl | Sayı |\n|---|---|\n| Ankara | 123…'), 'İl · Sayı · Ankara · 123…');
+const iller = '| İl | Sayı |\n|---|---|\n' + Array.from({length: 28}, (_, i) => '| İl ' + i + ' | ' + i + ' milyon |').join('\n');
+const konum = iller.indexOf('İl 15');
+const pencere = '...' + iller.slice(konum - 80, konum + 'İl 15'.length + 81) + '...';
+assert.ok(onizleme(pencere).includes('İl 15 · 15 milyon'));
+assert.ok(onizleme(pencere).endsWith('...'));

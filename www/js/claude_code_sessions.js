@@ -78,6 +78,7 @@
     if (data.welcomeId) {
       var welcome = document.getElementById(data.welcomeId);
       if (welcome) {
+        welcome.querySelector('details')?.removeAttribute('open');
         welcome.classList.remove('cc-welcome-active');
       }
     }

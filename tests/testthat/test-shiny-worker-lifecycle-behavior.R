@@ -298,6 +298,10 @@ test_that("dizin işçisi reddedilince ana süreç dosya sistemini yeniden taram
   env$cc_dir_listing_async_available <- function() TRUE
   env$cc_dir_listing_worker_globals <- function() list()
   env$cc_log_warn <- function(...) NULL
+  klasor <- normalizePath(withr::local_tempdir(), winslash = "/")
+  env$get_user_workspace <- function(...) klasor
+  env$cc_setup_yerel_yukleme_hedefi <- function(...) file.path(klasor, "not.txt")
+  env$log_info <- env$log_warn <- function(...) NULL
   scanned <- 0L
   env$list_directory_contents <- function(...) { scanned <<- scanned + 1L; stop("Ana süreçte tarama") }
   for (dispatch_error in c(FALSE, TRUE)) {
@@ -314,7 +318,22 @@ test_that("dizin işçisi reddedilince ana süreç dosya sistemini yeniden taram
       api$observe_dir_contents("//sunucu/yavaş/dizin")
       .lifecycle_drain()
       expect_identical(scanned, 0L)
-    }, {})
+    }, {
+      session$flushReact()
+      session$setInputs(workdir = klasor, model = "ilk")
+      rv$claude_session_loaded <- TRUE
+      rv$claude_session_owner_id <- 7L
+      rv$cli_session_id <- "eski"
+      session$setInputs(model = "ikinci")
+      expect_true(rv$claude_session_loaded)
+      expect_null(rv$claude_session_workdir)
+      expect_null(rv$cli_session_id)
+      for (kopyala in c(FALSE, TRUE)) {
+        env$cc_yerel_yukleme_yaz <- function(...) kopyala
+        session$setInputs(yerel_klasor = data.frame(name = "not.txt", datapath = tempfile()))
+        expect_identical(rv$claude_session_loaded, !kopyala)
+      }
+    })
   }
 })
 

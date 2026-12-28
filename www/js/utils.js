@@ -304,7 +304,7 @@ window.extractMessageTextFromNode = function(node) {
     var alt = (img.getAttribute('alt') || '').trim();
     var src = (img.getAttribute('src') || '').trim();
     var guvenliSrc = src && !ozelGorsel.test(src) && !/[\r\n]/.test(src) && (
-      /^https?:\/\//i.test(src) || /^[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.[a-z0-9]+$/iu.test(src) ||
+      /^https?:\/\//i.test(src) || /^(?:[\p{L}\p{N}_.-]|%(?:20|[89a-f][0-9a-f]))+\.[a-z0-9]+(?:[?#][^\s\\]*)?$/iu.test(src) ||
       (/^(\/|\.\.?\/|[A-Za-z0-9._-]+\/)/.test(src) && !/^\/\//.test(src) && !/^[a-z][a-z0-9+.-]*:/i.test(src))
     );
     var etiket = alt.replace(/[\\[\]]/g, '\\$&');
@@ -366,17 +366,21 @@ window.extractMessageTextFromNode = function(node) {
     }
     el.appendChild(document.createTextNode('\n'));
   });
-  clone.querySelectorAll('blockquote pre').forEach(function(kod) {
+  clone.querySelectorAll('li pre, blockquote pre').forEach(function(kod) {
+    const girinti = kod.closest('blockquote') ? '' : kod.closest('li')._altGirinti;
+    kod.textContent = kod.textContent.replace(/^/gm, girinti + '    ');
     kod.before('\n');
     kod.after('\n');
   });
   clone.querySelectorAll('table').forEach(function(table) {
     table.textContent = Array.from(table.rows, function(row) {
       return Array.from(row.cells, function(cell) {
-        let metin = cell.textContent.trim();
+        if (cell.firstChild?.nodeType === 3) cell.firstChild.data = cell.firstChild.data.trimStart();
+        if (cell.lastChild?.nodeType === 3) cell.lastChild.data = cell.lastChild.data.trimEnd();
+        let metin = cell.textContent;
         // Yalnız tablo metninde formül başlangıcını etkisizleştir. İşaretli sayılar korunur.
         if (/^[\s\u0000-\u001f\u200b]*[=+@-]/.test(metin) &&
-            !/^[+-](?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/.test(metin)) {
+            !/^([+-]|-\d{1,3}(?:\.\d{3})+(?:,\d+)?|[+-](?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?)$/.test(metin)) {
           metin = "'" + metin;
         }
         return /[\t\r\n"]/.test(metin) ? '"' + metin.replace(/"/g, '""') + '"' : metin;
@@ -385,7 +389,9 @@ window.extractMessageTextFromNode = function(node) {
     table.after('\n');
   });
   Array.from(clone.querySelectorAll('blockquote')).reverse().forEach(function(alinti) {
-    alinti.replaceWith(document.createTextNode('\n' + alinti.textContent.trimEnd().replace(/^/gm, '> ') + '\n'));
+    const girinti = alinti.parentElement.closest('blockquote') ? '' : alinti.closest('li')?._altGirinti || '';
+    const alintiMetni = alinti.textContent.replace(/^\n+|\n+$/g, '');
+    alinti.replaceWith(document.createTextNode('\n' + alintiMetni.replace(/^/gm, girinti + '> ') + '\n'));
   });
   // Yalnız düzyazının paragraf aralarını daralt, kodun girintisine dokunma.
   var parcalar = [''];

@@ -55,7 +55,15 @@
     const yaz = ekle(kutu, 'oo-btn-odaya-yaz', 'button');
     const sor = ekle(kutu, 'oo-btn-yz-sor', 'button');
     dogrula(!sor.getClientRects().length, 'Oda kipinde soru düğmesi görünüyor');
-    ekle(oda, 'oo-by-senaryo-btn', 'button').click();
+    oda.dataset.ooOda = '23';
+    const senaryo = ekle(oda, 'oo-by-senaryo-btn', 'button');
+    senaryo.dataset.ooSablon = 'Güncel şablon';
+    senaryo.click();
+    dogrula(!sor.getClientRects().length, 'Yanıt beklenirken hedef değişti');
+    const olay = $.Event('shiny:updateinput', {message: {value: senaryo.dataset.ooSablon}});
+    $(girdi).trigger(olay);
+    if (!olay.isDefaultPrevented()) girdi.value = olay.message.value;
+    await Promise.resolve();
     dogrula(!yaz.getClientRects().length && sor.getClientRects().length, 'Senaryo soru kipine geçmedi');
     dogrula(document.activeElement === girdi && getComputedStyle(girdi).outlineStyle === 'none' &&
       kutu.matches(':focus-within'), 'Odak yalnızca yazma alanının çerçevesinde görünmeli');

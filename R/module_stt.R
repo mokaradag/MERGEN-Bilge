@@ -217,7 +217,11 @@ sttServer <- function(id, parent_session, settings) {
         rv$accept_failed <- rv$accept_after_pending <- rv$expect_final_chunk <- FALSE
         rv$onay <- NULL
         shinyjs::enable("accept_btn")
-        updateActionButton(session, "accept_btn", label = "Metni gönder", icon = icon("check"))
+        shinyjs::enable("onceki_btn")
+        updateActionButton(session, "accept_btn", label = "Gönder", icon = character(0))
+        mikrofon_bekliyor <<- TRUE
+        duraklat()
+        shinyjs::enable("toggle_record_btn")
         showNotification("Ses tamamlanamadı. Göndermeden önce metni kontrol edin.", type = "error")
         return(invisible(NULL))
       }
@@ -378,6 +382,7 @@ sttServer <- function(id, parent_session, settings) {
 
     # Aynı sözleri içeren yeni kayıt bağımsızdır. Yalnız açık seçim eski kimliği taşır.
     observeEvent(input$onceki_btn, {
+      if (isTRUE(rv$accept_after_pending)) return()
       if (!isTRUE(stt_modal_acik) || stt_kilitli || !stt_yetkili() || is.null(onceki_ret)) return()
       if (nzchar(input$transcribed_text %||% "") || nzchar(rv$transcription_history) ||
           rv$pending_stt_chunks > 0L) {
@@ -390,12 +395,12 @@ sttServer <- function(id, parent_session, settings) {
 
     duraklat <- function(jeton = NULL) {
       # İstemcide aynı anda en fazla üç kayıt okunabilir. Her jeton tek kullanımlıktır.
-      rv$duraklama <- c(rv$duraklama, jeton)
+      if (!mikrofon_bekliyor) rv$duraklama <- c(rv$duraklama, jeton)
       rv$is_recording <- FALSE
       rv$accept_chunks <- FALSE
       updateActionButton(session, "toggle_record_btn", label = "Devam et", icon = icon("microphone"))
       shinyjs::runjs(sprintf("$('#%s').removeClass('recording').addClass('paused');", ns("toggle_record_btn")))
-      shinyjs::runjs(sprintf("window.STT_Client.stopRecording('%s', %s);", id,
+      if (!mikrofon_bekliyor) shinyjs::runjs(sprintf("window.STT_Client.stopRecording('%s', %s);", id,
                              jsonlite::toJSON(jeton, auto_unbox = TRUE, null = "null")))
       shinyjs::runjs(sprintf("$('#%s').text('Duraklatıldı').removeClass('recording').addClass('paused');", ns("stt_status")))
       shinyjs::runjs(sprintf("$('.stt-visualizer-wrapper').addClass('paused-mode');"))
@@ -409,7 +414,7 @@ sttServer <- function(id, parent_session, settings) {
         # edilmemiş TEK bir final ses parçası daha gönderebilir (bkz.
         # observeEvent(input$audio_chunk) kapısı). Bu parçanın kapıda
         # sessizce düşmemesi için tek kullanımlık bir bütçe açılır.
-        rv$expect_final_chunk <- TRUE
+        rv$expect_final_chunk <- !mikrofon_bekliyor
         # ÖNEMLİ: transcribe_gen VE kuyruk (next_chunk_seq/next_append_seq/
         # pending_stt_chunks/completed_stt_chunks) BİLEREK sıfırlanmaz.
         # Duraklatmadan önce dispatch edilmiş STT parçaları hâlâ AYNI kayıt
@@ -488,6 +493,22 @@ sttServer <- function(id, parent_session, settings) {
         if (!isTRUE(rv$accept_after_pending) || is.null(rv$onay) || !identical(paket$token, rv$onay)) return(NULL)
       } else if (!durdu && !isTRUE(rv$accept_chunks) && !isTRUE(rv$expect_final_chunk)) return(NULL)
 
+      # Çeviri, gönderim anındaki üretim jetonu ile ilişkilendirilir; böylece
+      # yeni oturum/temizle sonrası dönen bayat sonuçlar geçmişe eklenmez.
+      chunk_b64 <- if (is.list(paket)) paket$veri else paket
+
+      # SKALER ZORUNLU: istemci Shiny girdisi üzerinden DİZİ gönderebilir.
+      # Boyut denetimi yalnızca ilk öğeyi ölçüyor, worker'a ise TÜM vektör
+      # gidiyordu; sınır altındaki çok sayıda öğe MERGEN_STT_MAX_CHUNK_MB
+      # sınırını aşabiliyordu.
+      if (!is.character(chunk_b64) || length(chunk_b64) != 1L ||
+          is.na(chunk_b64) || !nzchar(chunk_b64)) {
+        showNotification("Geçersiz ses parçası.", type = "warning", duration = 6)
+        return(NULL)
+      }
+
+      # Geçerli ve tek kullanımlık duruş, kesin ret halinde de tamamlanmıştır.
+      if (durdu) duraklamayi_tuket(paket$token)
       api_url <- Sys.getenv("LOCAL_STT_ENDPOINT")
       api_model <- Sys.getenv("LOCAL_STT_MODEL")
       api_key <- trimws(Sys.getenv("LOCAL_STT_API_KEY", ""))
@@ -505,20 +526,6 @@ sttServer <- function(id, parent_session, settings) {
       }
       api_key <- trimws(api_key)
 
-      # Çeviri, gönderim anındaki üretim jetonu ile ilişkilendirilir; böylece
-      # yeni oturum/temizle sonrası dönen bayat sonuçlar geçmişe eklenmez.
-      chunk_b64 <- if (is.list(paket)) paket$veri else paket
-
-      # SKALER ZORUNLU: istemci Shiny girdisi üzerinden DİZİ gönderebilir.
-      # Boyut denetimi yalnızca ilk öğeyi ölçüyor, worker'a ise TÜM vektör
-      # gidiyordu; sınır altındaki çok sayıda öğe MERGEN_STT_MAX_CHUNK_MB
-      # sınırını aşabiliyordu.
-      if (!is.character(chunk_b64) || length(chunk_b64) != 1L ||
-          is.na(chunk_b64) || !nzchar(chunk_b64)) {
-        showNotification("Geçersiz ses parçası.", type = "warning", duration = 6)
-        return(NULL)
-      }
-
       # KABUL SINIRLARI: parça boyutu ve uçuştaki iş sayısı, worker'a
       # GÖNDERMEDEN ÖNCE denetlenir. Önceden her olay yeni bir future
       # başlatıyor ve boyut yalnızca worker base64'ü çözüp av_audio_convert
@@ -531,7 +538,8 @@ sttServer <- function(id, parent_session, settings) {
       if (!is.finite(max_chunk_mb) || max_chunk_mb <= 0) max_chunk_mb <- 8
       chunk_bytes <- nchar(chunk_b64, type = "bytes")
       if (is.na(chunk_bytes) || chunk_bytes > max_chunk_mb * 1024 * 1024) {
-        rv$accept_failed <- TRUE
+        if (son) rv$onay <- NULL
+        finish_accept(hata = TRUE)
         cat("[STT] Parça boyut sınırını aştı; atlandı.\n")
         showNotification(
           "Ses parçası çok büyük olduğu için işlenmedi; konuşmanın bir bölümü eksik olabilir.",
@@ -544,7 +552,8 @@ sttServer <- function(id, parent_session, settings) {
       max_pending <- suppressWarnings(as.integer(Sys.getenv("MERGEN_STT_MAX_PENDING_CHUNKS", "6")))
       if (is.na(max_pending) || max_pending <= 0L) max_pending <- 6L
       if (isolate(rv$pending_stt_chunks) >= max_pending) {
-        rv$accept_failed <- TRUE
+        if (son) rv$onay <- NULL
+        finish_accept(hata = TRUE)
         cat("[STT] Uçuştaki parça sınırına ulaşıldı; parça atlandı.\n")
         showNotification(
           "Ses işleme kuyruğu dolu; bir parça atlandı ve metne eklenmedi.",
@@ -560,7 +569,6 @@ sttServer <- function(id, parent_session, settings) {
       # ardından gönderdiği GEÇERLİ final parça reddediliyor ve konuşmanın son
       # bölümü kayboluyordu.
       if (!durdu) rv$expect_final_chunk <- FALSE
-      if (durdu) duraklamayi_tuket(paket$token)
       if (son) rv$onay <- rv$duraklama <- NULL
       if (is.list(paket) && identical(paket$ok, FALSE)) rv$accept_failed <- TRUE
 
@@ -706,6 +714,7 @@ sttServer <- function(id, parent_session, settings) {
       rv$is_recording <- FALSE
       updateActionButton(session, "accept_btn", label = "Metin hazırlanıyor...", icon = icon("spinner"))
       shinyjs::disable("accept_btn")
+      shinyjs::disable("onceki_btn")
       flush_completed_stt_chunks()
       rv$onay <- if (rv$expect_final_chunk) kabul_jetonu else NULL
       if (rv$expect_final_chunk) {

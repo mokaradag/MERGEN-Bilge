@@ -92,8 +92,13 @@ $(document).ready(function() {
   }
 
   // Mesaj gözlemcisini güncel sohbet köküne bağla.
+  let izlenenKok;
   const messageObserver = new MutationObserver(muts => {
-    sonIstemiIsaretle(getChatContentRoot());
+    const root = izlenenKok;
+    if (muts.some(m => m.target === root && [m.addedNodes, m.removedNodes].some(liste =>
+      Array.prototype.some.call(liste || [], n => n.classList?.contains('mergen-kullanici-istemi'))))) {
+      sonIstemiIsaretle(root);
+    }
     let shouldScroll = false;
     muts.forEach(m => {
       m.addedNodes && m.addedNodes.forEach(node => {
@@ -126,6 +131,7 @@ $(document).ready(function() {
     }
 
     sonIstemiIsaretle(root);
+    izlenenKok = root;
     globalMessageObserver = messageObserver;
     globalMessageObserver.observe(root, {
       childList: true,
@@ -184,7 +190,7 @@ $(document).ready(function() {
   $(document).on('shiny:disconnected', function(event) {
     if (globalMessageObserver) {
       globalMessageObserver.disconnect();
-      globalMessageObserver = null;
+      globalMessageObserver = izlenenKok = null;
     }
     if (codeMirrorObserver) {
       codeMirrorObserver.disconnect();

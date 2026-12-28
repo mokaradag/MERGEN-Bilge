@@ -3,19 +3,8 @@
 # Açıklama: Bilge Yolaç çalışma alanı runtime'ı ile kalıcı oturum DB katmanı
 #           (R/helpers_db_claude_code_sessions.R) arasındaki köprü.
 #
-# Sözleşmeler:
-#   * Persist yolu HİÇBİR ZAMAN canlı ajan yanıtını riske atmaz: tüm DB
-#     çağrıları güvenli değerlendirme altındadır; başarısızlık yalnızca log
-#     uyarısı üretir.
-#   * Tablolar yoksa (aşamalı devreye alma) rv$claude_session_persistence_available
-#     FALSE olarak işaretlenir ve Bilge Yolaç bellek-içi modda devam eder.
-#   * "Çıktıyı Temizle" / model değişimi / workdir değişimi kalıcı geçmişi
-#     SİLMEZ; yalnızca aktif oturum bağını koparır (detach). Arşivleme/silme
-#     yalnızca Oturumlar sayfasındaki açık kullanıcı eylemiyle yapılır.
-#   * Bu katman gizli değer (API anahtarı, token, ortam değişkeni) saklamaz;
-#     araç kullanımı ve üretilen dosyalar için yalnızca kısaltılmış metadata
-#     kalıcılaştırılır.
-# ==============================================================================
+# DB hataları canlı akışı kesmez. Yalnız redakte edilmiş araç verisi saklanır.
+# Oturum bağını kesmek geçmişi silmez.
 
 .cc_persist_log_warn <- function(...) {
   msg <- paste(..., collapse = " ")
@@ -270,7 +259,7 @@ cc_persist_session_begin <- function(rv,
       title = baslik,
       workdir = workdir,
       source_workdir = source_workdir,
-      runtime_workdir = runtime_workdir,
+      runtime_workdir = if (!isTRUE(cc_dogrudan_dizin(runtime_workdir, source_workdir, workdir))) runtime_workdir,
       model = model,
       runtime_model = runtime_model,
       character_id = character_id,
@@ -296,11 +285,13 @@ cc_persist_session_begin <- function(rv,
 #' Çıktıyı Temizle, model değişimi ve workdir değişimi bu yolu kullanır:
 #' bir sonraki çalıştırma yeni bir kalıcı oturum kaydı açar, eski kayıt
 #' Oturumlar sayfasında erişilebilir kalır.
-cc_persist_detach_session <- function(rv) {
+cc_persist_detach_session <- function(rv, model_degisti = FALSE) {
   # Kayıt ve sahibi tek bağdır; kayıt koparılınca eski sahip kimliği kalmaz.
   rv$claude_session_record_id <- NULL
-  rv$claude_session_owner_id <- NULL
   rv$claude_session_title <- NULL
+  # Model seçimi, doğrulanmış proje ve kullanıcı koşulunu kaldırmaz.
+  if (model_degisti && isTRUE(rv$claude_session_loaded)) return(invisible(TRUE))
+  rv$claude_session_owner_id <- NULL
   rv$claude_session_loaded <- FALSE
   rv$claude_session_workdir <- NULL
   invisible(TRUE)
@@ -417,7 +408,7 @@ cc_persist_run_result <- function(rv,
       cli_session_id = cli_session_id,
       workdir = kaynak_dizin %||% runtime_dizin,
       source_workdir = kaynak_dizin,
-      runtime_workdir = runtime_dizin,
+      runtime_workdir = if (!isTRUE(cc_dogrudan_dizin(runtime_dizin, kaynak_dizin, kaynak_dizin))) runtime_dizin,
       runtime_model = .cc_persist_try(rv$current_runtime_model),
       status = status,
       user_id = .cc_persist_try(env$user_id)
@@ -524,6 +515,7 @@ cc_session_hydration_plan <- function(record,
     proje_var <- nzchar(workdir_aday) && (workdir_aday %in% verified_network ||
       isTRUE(.cc_persist_try(dir_exists_fn(workdir_aday), fallback = FALSE)))
   }
+  if (cc_dogrudan_dizin(runtime_dir, source_dir, workdir)) runtime_dir <- ""
   workdir_restore <- if (proje_var) workdir_aday else NULL
   resume_ok <- !isTRUE(as.logical(oturum$IsDeleted)) && nzchar(trimws(cli_id)) && proje_var &&
     (!nzchar(runtime_dir) || ((if (dogrulandi) isTRUE(verified_network$devam[i]) else
@@ -633,13 +625,17 @@ cc_session_hydration_plan <- function(record,
 
 # Ağ paylaşımının varlığı yalnız işçide denetlenir. Doğrulanmamış bir
 # kaynak ana döngüde yeni bir dosya sistemi çağrısına yol açmaz.
-cc_session_network_path <- function(path) {
+cc_session_local_exists <- function(path, yalniz_yol = FALSE) {
   yol <- chartr("\\", "/", path)
-  startsWith(yol, "//") | (.Platform$OS.type == "windows" & startsWith(yol, "/"))
+  yerel <- !startsWith(yol, "//") & !(.Platform$OS.type == "windows" & startsWith(yol, "/"))
+  if (yalniz_yol) return(yerel)
+  .Platform$OS.type != "windows" && yerel && dir.exists(path)
 }
 
-cc_session_local_exists <- function(path) {
-  .Platform$OS.type != "windows" && !cc_session_network_path(path) && dir.exists(path)
+# Eski doğrudan kayıtta üç dizin de aynıdır. Yönetilen kök bu istisnaya girmez.
+cc_dogrudan_dizin <- function(rt, kaynak, dizin) {
+  !is.na(rt) & nzchar(rt) & !is.na(kaynak) & !is.na(dizin) & rt == kaynak & rt == dizin &
+    !grepl("(^|/)user_[^/]+/run_[^/]+(/|$)", chartr("\\", "/", rt), ignore.case = TRUE)
 }
 
 cc_session_row_resumable <- function(row, user_id = NULL, dir_exists_fn = cc_session_local_exists) {
@@ -649,12 +645,13 @@ cc_session_row_resumable <- function(row, user_id = NULL, dir_exists_fn = cc_ses
   if (!nzchar(kaynak)) kaynak <- .cc_persist_chr(row$Workdir)
   if (!nzchar(kaynak) || !isTRUE(.cc_persist_try(dir_exists_fn(kaynak), FALSE))) return(FALSE)
   rt <- .cc_persist_chr(row$RuntimeWorkdir)
-  !nzchar(rt) || (!is.null(user_id) && isTRUE(.cc_persist_try(dir_exists_fn(rt) &&
+  !nzchar(rt) || cc_dogrudan_dizin(rt, .cc_persist_chr(row$SourceWorkdir), .cc_persist_chr(row$Workdir)) ||
+    (!is.null(user_id) && isTRUE(.cc_persist_try(dir_exists_fn(rt) &&
     cc_session_runtime_ready(rt, user_id), FALSE)))
 }
 
 cc_session_runtime_ready <- function(yol, uid) {
-  if (is.null(uid) || cc_session_network_path(yol)) return(FALSE)
+  if (is.null(uid) || !cc_session_local_exists(yol, TRUE)) return(FALSE)
   if (.Platform$OS.type == "windows") yol <- chartr("\\", "/", yol)
   yol <- sub("/+$", "", yol)
   isTRUE(try(cc_runtime_handoff_eligible(yol, uid) &&
@@ -668,18 +665,17 @@ cc_session_eligible_ids <- function(aday, uid, kok) {
   kaynak[bos] <- aday$Workdir[bos]
   projeler <- unique(kaynak[!is.na(kaynak) & nzchar(kaynak)])
   rt <- aday$RuntimeWorkdir
+  rt[cc_dogrudan_dizin(rt, aday$SourceWorkdir, aday$Workdir)] <- ""
   alanlar <- unique(rt[!is.na(rt) & nzchar(rt)])
   if (is.null(kok)) {
     # Windows sürücü harfleri ağ paylaşımı olabilir.
-    if (.Platform$OS.type == "windows" || length(alanlar) || length(projeler) > 2L || any(cc_session_network_path(projeler))) return(NULL)
+    if (.Platform$OS.type == "windows" || length(alanlar) || length(projeler) > 2L || any(!cc_session_local_exists(projeler, TRUE))) return(NULL)
   } else {
     eski <- options(stats::setNames(list(kok), CC_RUNTIME_OWNER_BASE_OPTION))
     on.exit(options(eski), add = TRUE)
   }
   mevcut <- projeler[dir.exists(projeler)]
-  uygun <- vapply(alanlar, function(yol) {
-    cc_session_runtime_ready(yol, uid)
-  }, logical(1))
+  uygun <- vapply(alanlar, cc_session_runtime_ready, logical(1), uid = uid)
   aday$kaynak <- kaynak
   aday$devam <- is.na(rt) | !nzchar(rt) | rt %in% alanlar[uygun]
   cli <- aday$ClaudeCliSessionID

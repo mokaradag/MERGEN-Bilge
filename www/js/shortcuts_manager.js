@@ -28,7 +28,7 @@ $(document).ready(function() {
     const panel = odak?.closest('.cc-popover-open');
     const menu = odak?.closest('.oo-oda-menu-liste')?.closest('.oo-oda-menu');
     const onceki = panel ? document.querySelector('[data-cc-popover="' + CSS.escape(panel.id) + '"]') :
-      menu?.querySelector('[data-oo-menu-ac]') || odak;
+      menu?.querySelector('[data-oo-menu-ac]') || odak?.closest('.ccs-row-more')?.querySelector('summary') || odak;
 
     const satirlar = KISAYOLLAR.map(function(k) {
       return $('<tr>')

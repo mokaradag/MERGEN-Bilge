@@ -33,7 +33,7 @@ destekYardimUI <- function(id, gruplar = NULL) {
           maxlength = "500",
           autocomplete = "off",
           onkeydown = sprintf(
-            "if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); destekChatbotGonder('%s'); }",
+            "if(event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if(!event.repeat) destekChatbotGonder('%s'); }",
             ns("")
           )
         ),

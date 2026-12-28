@@ -1153,16 +1153,21 @@ test_that("sert hazırlık iptali worker günlüğündeki çalışma kirasını 
   env <- .cc_dispatch_env()
   source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_runtime_lease.R"),
          encoding = "UTF-8", local = env)
-  env$cc_build_run_prepare_request <- function(...) list(request_id = "A")
+  yukle_calisma_alani_kilidi(env)
+  for (ad in c("bounded_scan", "runtime_prepare", "runtime_workdir", "run_prepare_task")) {
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_claude_code_", ad, ".R")),
+           local = env, encoding = "UTF-8")
+  }
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
   env$cc_run_prepare_worker_globals <- function() list()
   env$cc_persist_run_result <- function(...) NULL
-  lease <- withr::local_tempfile()
-  file.create(lease)
+  lease <- NULL
   reject_worker <- NULL
   request <- NULL
   env$tracked_future_promise <- function(globals, ...) {
+    if (is.null(globals$istek)) return(promises::promise_resolve(TRUE))
     request <<- globals$istek
-    saveRDS(lease, request$lease_journal)
+    lease <<- env$cc_reserve_fresh_runtime(request)
     promises::promise(function(resolve, reject) reject_worker <<- reject)
   }
   rv <- new.env()
@@ -1347,4 +1352,26 @@ test_that("iptal, geç sonuç ve başlatma reddi yalnızca devralınmayan yeni a
     expect_false(dir.exists(kok), info = durum)
     if (durum %in% c("iptal", "gec")) expect_identical(rv$active_request_id, "yeni")
   }
+})
+
+test_that("yarım günlük yayımlanmaz ve sağlam ilk kayıt yeniden kullanılabilir", {
+  env <- .cc_dispatch_env()
+  sys.source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_run_prepare_task.R"), envir = env)
+  env$cc_path_is_reparse_link <- function(...) FALSE
+  klasor <- withr::local_tempdir()
+  kira <- file.path(klasor, "aktif.lease")
+  kaynak <- file.path(klasor, "gunluk")
+  saveRDS(kira, kaynak)
+  env$file.rename <- function(...) FALSE
+  env$saveRDS <- function(x, bag) {
+    writeBin(as.raw(1), bag)
+    stop("Depolama kesintisi")
+  }
+  expect_false(env$cc_gunlugu_yerlestir(kira, kaynak))
+  expect_identical(list.files(klasor), "gunluk")
+  expect_identical(readRDS(kaynak), kira)
+  rm("saveRDS", envir = env)
+  expect_true(env$cc_gunlugu_yerlestir(kira, kaynak))
+  expect_identical(readRDS(paste0(kira, ".rds")), kira)
+  expect_false(env$cc_gunlugu_yerlestir(kira, kaynak))
 })

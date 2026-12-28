@@ -16,7 +16,7 @@ CC_RUNTIME_LOCK_DIR_NAME <- ".cc-locks"
 #'
 #' Terminal yolların aynı idempotent temizliği paylaşmasını sağlar. Boş veya
 #' daha önce kaldırılmış lease yolları başarıyla bırakılmış kabul edilir.
-cc_release_runtime_lease <- function(runtime_lease = NULL) {
+cc_release_runtime_lease <- function(runtime_lease = NULL, tekrar = TRUE) {
   lease <- try(as.character(runtime_lease %||% "")[1], silent = TRUE)
   if (inherits(lease, "try-error") || is.na(lease) || !nzchar(lease)) {
     return(invisible(FALSE))
@@ -38,7 +38,20 @@ cc_release_runtime_lease <- function(runtime_lease = NULL) {
     }
   }
 
-  invisible(!isTRUE(file.exists(lease)))
+  if (!file.exists(lease)) return(invisible(TRUE))
+  # İşçi değil, yalnız sonlandırmayı üstlenen sunucu yeniden deneyebilir.
+  if (tekrar && exists("cc_release_rejected_handoff", mode = "function")) {
+    root <- dirname(dirname(lease))
+    uid <- sub("^user_", "", basename(dirname(root)))
+    if (cc_runtime_handoff_eligible(root, uid) && !cc_path_is_reparse_link(lease)) {
+      id <- .cc_read_runtime_lease(cc_runtime_owner_file(root))
+      kayit <- .cc_read_runtime_lease(lease)
+      if (length(id) == 1L && identical(lease, cc_runtime_request_lease(root, id)) &&
+          paste0("server=", Sys.getpid()) %in% kayit)
+        return(cc_release_rejected_handoff(root, uid, id, kayit = kayit))
+    }
+  }
+  invisible(FALSE)
 }
 
 # Kira içeriği yerinde kesilmez: geçici dosyaya yazılıp mevcut kiranın yerine
@@ -283,7 +296,13 @@ cc_runtime_unlink_stepwise <- function(dizin, derinlik = 32L, sahip = NULL, yeti
     bilgi <- fs::file_info(cocuk, follow = FALSE, fail = FALSE)
     tur <- bilgi$type
     if (is.na(tur) || (windows && cc_path_is_reparse_link(cocuk))) return(invisible(FALSE))
-    if (tur == "directory") {
+    if (!windows && !is.null(sahip) && tur == "symlink") {
+      # Üst dizin değiştiyse aynı adlı başka bir girdiye dokunma.
+      simdi <- fs::file_info(yol, follow = FALSE, fail = FALSE)
+      if (!isTRUE(simdi$type == "directory" && simdi$device_id == ilk$device_id && simdi$inode == ilk$inode) ||
+          !isTRUE(fs::file_info(cocuk, follow = FALSE, fail = FALSE)$type == "symlink") ||
+          !isTRUE(suppressWarnings(file.remove(cocuk)))) return(invisible(FALSE))
+    } else if (tur == "directory") {
       if (!isTRUE(cc_runtime_unlink_stepwise(cocuk, derinlik - 1L, sahip))) return(invisible(FALSE))
     } else {
       # Salt okunur özniteliği yalnız tek bağlantılı sıradan dosyada kaldır.

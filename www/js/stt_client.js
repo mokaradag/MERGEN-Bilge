@@ -47,6 +47,7 @@ window.STT_Client = (function() {
     const okumalar = [];
     const OKUMA_SINIRI = 3;
     let eksik = false;
+    let ardisikHata = 0;
     let temizlemeJetonu = null;
 
     let lifecycleToken = 0;
@@ -131,6 +132,7 @@ window.STT_Client = (function() {
 		}
 		const token = ++lifecycleToken;
         temizlemeJetonu = null;
+        ardisikHata = 0;
 
 		// STT başlatılırken müziği tamamen sessize al - mikrofon paraziti önlenir
 		if (window.MusicManager) {
@@ -221,8 +223,12 @@ window.STT_Client = (function() {
             for (let i = 0; i < dataArray.length; i++) sum += dataArray[i] * dataArray[i];
             const rms = Math.sqrt(sum / dataArray.length);
 
-            if (isRecordingActive) {
-                if (mediaRecorder) mediaRecorder.maxRMS = Math.max(mediaRecorder.maxRMS ?? 0, rms / 128.0);
+            if (isRecordingActive && mediaRecorder) {
+                const an = Date.now();
+                if (an - mediaRecorder.sonOlcum > 200) mediaRecorder.kesinti = true;
+                if (mediaRecorder.maxRMS != null) mediaRecorder.olculdu = true;
+                mediaRecorder.sonOlcum = an;
+                mediaRecorder.maxRMS = Math.max(mediaRecorder.maxRMS ?? 0, rms / 128.0);
             }
 
             // Konuşma bandı (yaklaşık ilk 40 kutu) beş dilime bölünür.
@@ -322,6 +328,8 @@ window.STT_Client = (function() {
         const beklemeJetonu = lifecycleToken;
         const audioChunks = [];
         kayit.maxRMS = null;
+        kayit.sonOlcum = Date.now();
+        kayit.kesinti = false;
         kayit.addEventListener('dataavailable', event => {
             if (event.data.size > 0) audioChunks.push(event.data);
         });
@@ -336,6 +344,11 @@ window.STT_Client = (function() {
             clearTimeout(chunkTimer);
             chunkTimer = mediaRecorder = null;
             okumalar.push(kayit);
+            ardisikHata = kayit.hata ? ardisikHata + 1 : 0;
+            if (ardisikHata >= 2 && isRecordingActive) {
+                kaydiKes(nsPrefix, 'Ses kaydı durdu. Metni kontrol edip yeniden deneyin.');
+                return tamamla(null);
+            }
             if (isRecordingActive) {
                 const durum = barsElement?.closest('.modal')?.querySelector('.stt-status');
                 if (durum) durum.textContent = 'Ses işleniyor';
@@ -346,7 +359,8 @@ window.STT_Client = (function() {
                 }, 50);
             }
             if (kayit.hata) return tamamla(false);
-            if (kayit.maxRMS != null && kayit.maxRMS < SILENCE_THRESHOLD) return tamamla(null);
+            if (!kayit.kesinti && kayit.maxRMS != null && kayit.maxRMS < SILENCE_THRESHOLD &&
+                Date.now() - kayit.sonOlcum <= 200 && kayit.olculdu) return tamamla(null);
             if (!audioChunks.length) return tamamla(false);
             try {
                 const reader = new FileReader();

@@ -218,6 +218,26 @@ function sttZamanlayiciTesti() {
   ses.finalize('ses', 22);
   assert.equal(sesler.at(-1)[1].ok, false);
 
+  // İlk sessiz örnek tek başına konuşmayı geçersiz kılmaz.
+  baslat();
+  const eksikOlcum = kayitlar.at(-1);
+  eksikOlcum.maxRMS = 0;
+  ses.finalize('ses', 23);
+  eksikOlcum.dataavailableOlayi({ data: new Blob(['a'.repeat(48000)]) });
+  eksikOlcum.stopOlayi();
+  assert.equal(okumalar.length, 1);
+  okumalar[0].onloadend();
+  baslat();
+  for (let i = 0; i < 2; i++) {
+    const bozuk = kayitlar.at(-1);
+    bozuk.errorOlayi();
+    bozuk.state = 'inactive';
+    bitir(bozuk);
+    if (!i) zaman(50);
+  }
+  assert.equal(kuyruk.size, 0);
+  assert.equal(dugme.disabled, true);
+
   // Kayıtçı hatasından sonra eski zamanlayıcı sıradaki hata sonucunu ezemez.
   baslat();
   bol();

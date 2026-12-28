@@ -307,11 +307,17 @@
       }
       card.addEventListener('click', sohbetiAc);
       // Tuş bırakılmadan odağı arama düğmesine döndürme.
+      let basilan = null;
+      card.addEventListener('blur', function() { basilan = null; });
       card.addEventListener('keydown', function(e) {
-        if (!e.isComposing && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+        if (e.isComposing || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        if (!e.repeat) basilan = e.key;
       });
       card.addEventListener('keyup', function(e) {
-        if (!e.isComposing && (e.key === 'Enter' || e.key === ' ')) sohbetiAc();
+        const ac = !e.isComposing && basilan === e.key && document.activeElement === card;
+        basilan = null;
+        if (ac) sohbetiAc();
       });
     });
   }

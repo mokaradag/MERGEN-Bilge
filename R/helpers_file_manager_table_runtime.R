@@ -26,6 +26,10 @@ fm_register_file_manager_table_runtime <- function(session,
                                                    output,
                                                    ns,
                                                    module_values_provider) {
+  gun <- mb_istanbul_gun_reaktif(session)
+  shiny::observeEvent(gun(), {
+    shinyjs::runjs("window.mergenListe?.gunuYenile();")
+  }, ignoreInit = TRUE)
   output$files_table <- DT::renderDT({
     module_values <- module_values_provider()
     dat <- fm_sirali_dosyalar(module_values$files, session$input$dosya_sirasi,

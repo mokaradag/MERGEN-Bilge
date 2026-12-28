@@ -168,7 +168,7 @@ $(document).ready(function() {
         return;
       }
       if (veri?.temizlik === true) {
-        if (temizlikOnaySecimi === null || secimNesli === temizlikOnaySecimi) {
+        if (secimNesli === temizlikOnaySecimi) {
           bekleyenSecimiTemizle();
         }
         temizlikOnaySecimi = null;
@@ -253,7 +253,9 @@ $(document).ready(function() {
 
   $(document).on('click', '.js-file-action, #file_manager_module-confirm_clear_files', function (e) {
     if (this.id === 'file_manager_module-confirm_clear_files') {
+      if (this.disabled) return;
       temizlikOnaySecimi = secimNesli;
+      this.disabled = true;
       return;
     }
     e.preventDefault();

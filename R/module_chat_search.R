@@ -3,6 +3,25 @@
 #              Kullanıcının girdiği arama terimini tüm sohbet mesajlarında arar
 #              ve eşleşen sonuçları listeler.
 
+# Kesim kodun içinde kalıyorsa parçanın anlamını koru. Kaynak konumları bayt cinsindendir.
+arama_kod_siniri <- function(metin, bas, son) {
+  if (!grepl("(?m)\x60|~~~|^([ ]{4}| *\t)", metin, perl = TRUE)) return(FALSE)
+  if (nchar(metin, type = "bytes") > 65536L) return(TRUE)
+  tryCatch({
+    metin <- enc2utf8(metin)
+    agac <- xml2::read_xml(commonmark::markdown_xml(metin, sourcepos = TRUE), options = "NONET")
+    kod <- xml2::xml_find_all(agac, "//*[local-name()='code' or local-name()='code_block']")
+    if (!length(kod)) return(FALSE)
+    yer <- stringi::stri_match_first_regex(xml2::xml_attr(kod, "sourcepos"), "^(\\d+):(\\d+)-(\\d+):(\\d+)$")
+    satir <- c(0L, gregexpr("\n", metin, fixed = TRUE, useBytes = TRUE)[[1]])
+    ilk <- satir[as.integer(yer[, 2])] + as.integer(yer[, 3])
+    bit <- satir[as.integer(yer[, 4])] + as.integer(yer[, 5])
+    sol <- nchar(substr(metin, 1L, bas - 1L), type = "bytes")
+    sag <- nchar(substr(metin, 1L, son), type = "bytes")
+    !isFALSE(any((ilk <= sol & sol <= bit) | (ilk <= sag & sag <= bit)))
+  }, error = function(e) TRUE)
+}
+
 # Türkçe karakter güvenli arama fonksiyonu
 search_chats_content_from_db <- function(user_id, search_term) {
   # Boş arama terimini yoksay
@@ -178,7 +197,7 @@ chatSearchInit <- function(input, session, current_user_id, load_chat_callback) 
         list(
           snippet = snippet,
           kod_belirsiz = (start > 1L || end < nchar(content)) &&
-            grepl("(?m)`|^( {4}| *\t| *~~~)", content, perl = TRUE),
+            arama_kod_siniri(content, start, end),
           type = row$message_type,
           timestamp = ts_formatted
         )

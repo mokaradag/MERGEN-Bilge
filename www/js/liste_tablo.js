@@ -67,7 +67,7 @@
   // Kesme sunucuda, HTML kaçışından önce yapılır. Boş hücreli tablolarda ham düzen korunur.
   function onizleme(metin) {
     const ham = String(metin ?? '');
-    if (/^(?: {4}| *\t| *`{3,}| *~~~)/m.test(ham)) return ham;
+    if (/^(?: {0,3}(?:>|&gt;) ?)*(?: {4}| *\t| *`{3,}| *~~~)/m.test(ham)) return ham;
     if (ham.includes('\n') && ham.includes('|')) {
       const tablo = tabloOnizlemesi(ham);
       if (tablo != null) return tablo;
@@ -95,22 +95,23 @@
   }
 
   function duzyaziOnizlemesi(ham) {
-    const sade = ham.split(/((?<!\\)\\+`|(?<!`)`+(?!`))/).reduce((durum, parca, i) => {
+    const sade = ham.split(/((?<!\\)\\+`+|(?<!`)`+(?!`))/).reduce((durum, parca, i) => {
       if (i % 2) {
         if (parca.startsWith('\\')) {
-          if (durum.acik || parca.length % 2 === 0) {
-            durum.metin += durum.acik ? parca : parca.slice(1);
+          const egik = parca.lastIndexOf('\\') + 1;
+          if (!durum.acik && egik % 2) {
+            durum.metin += parca.slice(1);
             return durum;
           }
-          durum.metin += parca.slice(0, -1);
-          parca = '`';
+          durum.metin += parca.slice(0, egik);
+          parca = parca.slice(egik);
         }
         if (!durum.acik) durum.acik = parca;
         else if (durum.acik === parca) durum.acik = '';
         else durum.metin += parca;
       } else {
         durum.metin += durum.acik ? parca : parca.replace(/\[GÖRSEL:[^\]]*\]\s*/g, 'Görsel: ')
-          .replace(/(^|\n)#{1,6}[ \t]+/g, (tum, satir, konum) => satir || (i && !konum ? tum : '')).replace(/(^|[\s(])\*\*([^*\n]+)\*\*(?=$|[\s.,!?:;)'’])/g, '$1$2');
+          .replace(/(^|\n)#{1,6}[ \t]+/g, (tum, satir, konum) => satir || (i && !konum ? tum : '')).replace(/(^|[\s(])\*\*(?!\s)([^*\n]+)(?<!\s)\*\*(?=$|[\s.,!?:;)'’])/g, '$1$2');
       }
       return durum;
     }, { acik: '', metin: '' });
@@ -121,19 +122,44 @@
   function tabloOnizlemesi(ham) {
     const satir = ham.split(/\r?\n/);
     const ayrac = satir.findIndex(x => /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(x));
-    if (ayrac < 1 || !satir[ayrac - 1].trim().startsWith('|')) return null;
+    if (ayrac < 0) {
+      // Başlık pencereden taşmışsa yalnız ardışık, eş genişlikli tam satırlar kanıttır.
+      if (!ham.startsWith('...') || /[\x60\\]/.test(ham)) return null;
+      const tamSatir = x => /^\s*\|(?:[^|]+\|){2,}\s*$/.test(x);
+      const ilk = satir.findIndex((x, i) => tamSatir(x) && tamSatir(satir[i + 1]));
+      if (ilk < 0) return ham;
+      const sutun = satir[ilk].split('|').length - 2;
+      if (satir.some(x => tamSatir(x) && x.split('|').length !== sutun + 2)) return ham;
+      return satir.map(x => {
+        if (!x.trim().startsWith('|')) return x;
+        const hucre = x.trim().slice(1).replace(/\|(?=\.{3}$|…$|$)/, '').split('|').map(y => y.trim());
+        return hucre.length > sutun || hucre.some(y => !y) ? x : hucre.join(' · ');
+      }).join('\n');
+    }
+    if (ayrac > 0 && !satir[ayrac - 1].trim().startsWith('|') && !ham.startsWith('...')) return null;
+    const bas = Math.max(0, ayrac - 1);
     let son = ayrac + 1;
     while (son < satir.length && satir[son].trim().startsWith('|')) son++;
-    const once = duzyaziOnizlemesi(satir.slice(0, ayrac - 1).join('\n'));
+    const once = duzyaziOnizlemesi(satir.slice(0, bas).join('\n'));
     const sonra = duzyaziOnizlemesi(satir.slice(son).join('\n'));
     if (once == null || sonra == null) return ham;
-    const tablo = satir.slice(ayrac - 1, son);
+    const tablo = satir.slice(bas, son);
     const kesik = tablo.at(-1).trim().endsWith('|...');
     if (kesik) tablo[tablo.length - 1] = tablo.at(-1).trimEnd().slice(0, -3);
     const genislik = satir[ayrac].split('|').length;
+    if ((ham.startsWith('...') || /(\.{3}|…)$/.test(ham)) && !/[\x60\\]/.test(tablo.join(''))) {
+      const ozetler = [];
+      for (let i = bas; i < son; i++) {
+        if (i === ayrac) continue;
+        const bolum = satir[i].trim().replace(/^\|/, '').replace(/\s*\|(?=\.{3}$|…$|$)/, '').split('|');
+        if (bolum.length > genislik - 2 || bolum.some(x => !x.trim())) return ham;
+        ozetler.push(...bolum.map(x => x.trim()));
+      }
+      if (ozetler.length) return (bas ? once + '\n' : '') + ozetler.join(' · ') + (son < satir.length ? '\n' + sonra : '');
+    }
     const tam = tablo.every(x => x.trim().endsWith('|') && x.split('|').length === genislik);
     const ozet = tam ? onizleme(tablo.join(' ').trim()) : '';
-    const sonuc = ozet && !ozet.startsWith('|') ? ozet + (kesik ? '...' : '') : satir.slice(ayrac - 1, son).join('\n');
+    const sonuc = ozet && !ozet.startsWith('|') ? ozet + (kesik ? '...' : '') : satir.slice(bas, son).join('\n');
     return (ayrac > 1 ? once + '\n' : '') + sonuc + (son < satir.length ? '\n' + sonra : '');
   }
 
@@ -144,6 +170,17 @@
 
   // Yalnız değiştirilen çıktıdaki aynı söyleşi ve aynı eyleme dön.
   $(function() {
+    $('.ccs-sessions-area').on('shiny:value', function() {
+      const odak = document.activeElement;
+      const satir = odak.closest('[data-record-id]');
+      if (!satir || !this.contains(odak)) return;
+      const eylem = ['.ccs-open-btn', '.ccs-resume-btn', '.ccs-restore-btn'].find(s => odak.matches(s)) || 'summary';
+      requestAnimationFrame(() => {
+        if (odak.isConnected || document.activeElement !== document.body) return;
+        const hedef = this.querySelector('[data-record-id="' + CSS.escape(satir.dataset.recordId) + '"] ' + eylem);
+        if (hedef?.getClientRects().length) hedef.focus();
+      });
+    });
     $('[id$="-saved_chats_list"]').on('shiny:value', function() {
       const odak = document.activeElement;
       if (!this.contains(odak) || !odak.matches('.mb-liste-ac, .mb-ikon-btn-sil')) return;
@@ -243,6 +280,7 @@
       if (tablo.dataset.cizimGunu !== bugun && $.fn.dataTable?.isDataTable(tablo)) $(tablo).DataTable().rows().invalidate('data').draw(false);
     });
   }
+  window.mergenListe.gunuYenile = gunDonusumunuYenile;
   document.addEventListener('visibilitychange', gunDonusumunuYenile);
 
   $(document).on('init.dt', function(olay) {

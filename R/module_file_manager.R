@@ -477,6 +477,7 @@ moduleServer(id, function(input, output, session) {
     observeEvent(input$confirm_clear_files, {
       removeModal()
       if (!identical(module_values$temizlik_nesli, fm_owner_generation(session))) return(showToast(session, "Oturum kimliği değişti; temizlik yapılmadı.", "warning"))
+      module_values$temizlik_nesli <- NULL
 
       # 0) KİMLİK DOĞRULANMADAN TEMİZLİK YOK. `fm_clear_user_bucket_safely()`
       #    `NULL` kimlikte hiçbir şey silmeden `TRUE` döner ve

@@ -530,8 +530,7 @@ cc_dispatch_run_preparation <- function(ctx, attempt = 1L) {
   teslim <- FALSE
   on.exit({
     if (!teslim && !is.null(ctx$lease_journal) && file.exists(ctx$lease_journal)) {
-      cc_release_rejected_handoff(existing, ctx$user_id, ctx$run_request_id)
-      unlink(ctx$lease_journal, force = TRUE)
+      cc_release_rejected_handoff(existing, ctx$user_id, ctx$run_request_id, ctx$lease_journal)
     }
   }, add = TRUE)
   teslim <- isTRUE(.cc_codex_original_cc_dispatch_run_preparation(ctx))

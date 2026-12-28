@@ -467,8 +467,10 @@ test_that("yaş temizliği salt okunur girdiyi kaldırır, bağlantı hedefini k
       expect_true(if (.Platform$OS.type == "windows") Sys.junction(dis, bag) else file.symlink(dis, bag))
       env$mergen_pid_status <- function(...) FALSE
       Sys.setFileTime(c(kira, kok), Sys.time() - 100000)
-      expect_identical(env$cc_reclaim_orphaned_runtime_dirs(7L), 0L)
-      expect_true(file.exists(kira))
+      windows <- .Platform$OS.type == "windows"
+      expect_identical(env$cc_reclaim_orphaned_runtime_dirs(7L), if (windows) 0L else 1L)
+      expect_identical(file.exists(kira), windows)
+      expect_identical(dir.exists(kok), windows)
       expect_true(file.exists(hedef))
     }
   }
@@ -497,7 +499,7 @@ test_that("yalnız son dizin kilitliyken aynı yaş ve yetim taraması yeniden d
   }
 })
 
-test_that("reddedilen devirde tek gecikmeli deneme yalnız ilk sahibin kirasını bırakır", {
+test_that("reddedilen devirde sınırlı gecikmeli deneme yalnız ilk sahibin kirasını bırakır", {
   env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
   withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
   source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_run_dispatch.R"),
@@ -518,7 +520,17 @@ test_that("reddedilen devirde tek gecikmeli deneme yalnız ilk sahibin kirasın�
     kira <- env$cc_runtime_request_lease(kok, "yeni")
     env$unlink <- function(x, ...) if (identical(x, kira)) 1L else base::unlink(x, ...)
     env$file.rename <- function(from, to) if (identical(from, kira)) FALSE else base::file.rename(from, to)
-    env$cc_release_rejected_handoff(kok, 7L, "yeni")
+    if (durum == "aynı") {
+      expect_true(env$cc_bind_runtime_lease(kira, list(get_pid = function() 93742L)))
+      env$mergen_pid_status <- function(...) FALSE
+      expect_false(env$cc_release_runtime_lease(kira))
+      for (i in 1:2) {
+        calistir <- deneme
+        deneme <- NULL
+        calistir()
+        expect_true(file.exists(kira))
+      }
+    } else env$cc_release_rejected_handoff(kok, 7L, "yeni")
     expect_true(file.exists(kira))
     expect_true(is.function(deneme))
     rm("unlink", "file.rename", envir = env)
@@ -528,7 +540,35 @@ test_that("reddedilen devirde tek gecikmeli deneme yalnız ilk sahibin kirasın�
       env$mergen_pid_status <- function(...) TRUE
     }
     if (durum == "belirsiz") cat("?", file = kira, append = TRUE)
-    deneme()
+    for (i in 1:3) {
+      calistir <- deneme
+      deneme <- NULL
+      calistir()
+      if (is.null(deneme)) break
+    }
     expect_identical(file.exists(kira), durum != "aynı")
   }
+})
+
+test_that("sonlandırma yalnız çıkışı doğrulanan aynı süreç ve istek için kirayı bırakır", {
+  env <- .runtime_kok_ortami(resolve_repo_root_for_tests())
+  withr::local_options(mergen.cc_runtime_owner_base = withr::local_tempdir())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_claude_code_run_dispatch.R"), local = env)
+  testthat::local_mocked_bindings(later = function(...) NULL, .package = "later")
+  kira <- env$cc_reserve_fresh_runtime(list(user_id = 7L, request_id = "ilk"))
+  kok <- dirname(dirname(kira))
+  expect_true(env$cc_bind_runtime_lease(kira, list(get_pid = function() 98765L)))
+  gunluk <- withr::local_tempfile()
+  saveRDS(kira, gunluk)
+  birak <- function(pid) env$cc_release_rejected_handoff(kok, 7L, "ilk", gunluk, pid)
+  env$mergen_pid_status <- function(...) TRUE
+  expect_false(birak(98765L))
+  env$mergen_pid_status <- function(...) FALSE
+  expect_false(birak(98766L))
+  expect_false(birak(NULL))
+  expect_true(file.exists(gunluk))
+  expect_true(birak(98765L))
+  expect_false(file.exists(gunluk))
+  expect_true(nzchar(env$cc_claim_runtime_ownership(kok, "yeni")))
+  expect_false(birak(98765L))
 })

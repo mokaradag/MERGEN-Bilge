@@ -137,11 +137,15 @@ test_that("oturum başlatma ilk çağrıda kayıt açar, sonraki çağrıda açm
       expect_identical(create_cagri, 1L)
       expect_identical(yakalanan$user_id, 7L)
       expect_identical(yakalanan$character_id, "emre")
+      expect_identical(yakalanan$runtime_workdir, "C:/tmp/rt")
 
       # İkinci çağrı mevcut kaydı döndürür; yeni kayıt AÇMAZ.
       id2 <- cc_persist_session_begin(rv = rv, user_id = 7L, prompt = "ikinci")
       expect_identical(id2, 42L)
       expect_identical(create_cagri, 1L)
+      cc_persist_session_begin(.ccsp_new_rv(), 7L, "Üçüncü", workdir = "C:/dizin",
+                               source_workdir = "C:/dizin", runtime_workdir = "C:/dizin")
+      expect_null(yakalanan$runtime_workdir)
     }
   )
 })
@@ -646,4 +650,39 @@ test_that("kalicilastirma kaynagi prompt ve final_output redaksiyonunu uygular",
   kod <- .ccsp_kaynak_metni("R/helpers_claude_code_session_persistence.R")
   expect_true(grepl("prompt = .cc_persist_redact_secrets(", kod, fixed = TRUE))
   expect_true(grepl("final_output = .cc_persist_redact_secrets(final_output)", kod, fixed = TRUE))
+})
+test_that("doğrudan proje doğrulanmış eski CLI kaydını yönetilen alan olmadan sürdürür", {
+  yol <- withr::local_tempdir()
+  kayit <- .ccsp_fake_record(runtime_dir = yol, source_dir = yol)
+  satir <- as.data.frame(kayit$session)
+  expect_true(cc_session_row_resumable(satir, 1L, dir.exists))
+  expect_false(cc_dogrudan_dizin("C:/user_1/run_x", "C:/user_1/run_x", "C:/user_1/run_x"))
+  if (.Platform$OS.type != "windows") {
+    satir$ClaudeSessionRecordID <- "5"
+    kanit <- cc_session_eligible_ids(satir, 1L, NULL)
+    expect_identical(kanit$ids, "5")
+    expect_true(cc_session_hydration_plan(kayit, user_id = 1L, verified_network = kanit$ag)$resume$ok)
+    kanit$ag$ClaudeCliSessionID <- "farklı"
+    expect_false(cc_session_hydration_plan(kayit, user_id = 1L, verified_network = kanit$ag)$resume$ok)
+  }
+  plan <- cc_session_hydration_plan(kayit, user_id = 1L, dir_exists_fn = dir.exists)
+  expect_identical(plan$resume$cli_session_id, "cli-1")
+  expect_null(plan$resume$runtime_workdir)
+  expect_false(cc_session_hydration_plan(kayit, user_id = 1L,
+    dir_exists_fn = function(...) FALSE)$resume$ok)
+  kayit$session$IsDeleted <- TRUE
+  expect_false(cc_session_hydration_plan(kayit, user_id = 1L)$resume$ok)
+})
+
+test_that("model değişimi geçmişin proje seçme zorunluluğunu korur", {
+  rv <- .ccsp_new_rv()
+  rv$claude_session_record_id <- 5L
+  rv$claude_session_loaded <- TRUE
+  rv$claude_session_owner_id <- 7L
+  cc_persist_detach_session(rv, model_degisti = TRUE)
+  expect_null(rv$claude_session_record_id)
+  expect_true(rv$claude_session_loaded)
+  expect_null(rv$claude_session_workdir)
+  cc_persist_detach_session(rv)
+  expect_false(rv$claude_session_loaded)
 })

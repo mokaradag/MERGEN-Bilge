@@ -255,7 +255,7 @@
       while (kaynak && !kaynak.classList.contains('cc-message-user')) kaynak = kaynak.previousElementSibling;
     }
     var komut = kaynak && kaynak.querySelector('.cc-message-body');
-    var deger = komut && (komut.textContent || '').trim();
+    var deger = komut && (komut.textContent || '').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
     if (!deger) return;
     if (eylem === 'yeniden') {
       var dizin = kap.querySelector('.cc-folder-popover input[type="text"]');
@@ -273,6 +273,7 @@
     kutu.value = deger;
     kutu.dispatchEvent(new Event('input', { bubbles: true }));
     kutu.focus();
+    kutu._ccOdakDevri = true;
     if (eylem === 'yeniden') calistir.click();
   });
 
@@ -466,6 +467,7 @@
 
   function taslakDegisti() {
     delete this._ccGonderilen;
+    delete this._ccOdakDevri;
   }
 
   // Çalıştır düğmesine tıklanmadan önce prompt değerini Shiny'ye gönder
@@ -503,8 +505,11 @@
 
   // Ctrl+Enter veya Shift+Enter ile gönder
   document.addEventListener('keydown', function(e) {
+    if (!e.repeat && !e.isComposing && e.key === 'Enter' && e.target.matches('.cc-prompt-input')) {
+      delete e.target._ccOdakDevri;
+    }
     if (!e.isComposing && e.repeat && e.key === 'Enter' && (e.target.matches('.cc-msg-action, .cc-run-btn') ||
-        (e.target.matches('.cc-prompt-input') && e.target._ccGonderilen !== undefined && !e.shiftKey))) {
+        (e.target.matches('.cc-prompt-input') && (e.target._ccOdakDevri || e.target._ccGonderilen !== undefined) && !e.shiftKey))) {
       e.preventDefault();
       return;
     }

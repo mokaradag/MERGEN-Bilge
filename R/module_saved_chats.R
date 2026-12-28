@@ -15,7 +15,7 @@ savedChatsUI <- function(id) {
       )),
       tags$button(
         type = "button",
-        class = "btn mb-sessiz-btn",
+        class = "btn mb-sessiz-btn mb-arama-ac",
         title = "Tüm söyleşi içeriklerinde tam metin araması yapar",
         onclick = "if(window.openChatSearchModal) window.openChatSearchModal();",
         "İçerikte ara"

@@ -51,6 +51,14 @@
       '<img src="//yasak.test"><img src="javascript:yasak"><img src="session/x/dataobj/y">';
     const resim = window.extractMessageTextFromNode(ornek);
     denetle(resim === '![Plan](plan.png)çizim.png', resim);
+    ornek.innerHTML = '<ol start="10"><li><p>Kayıt</p><blockquote><p>Uyarı</p></blockquote>' +
+      '<pre>- satır\n  değer  </pre></li></ol><blockquote><pre>son  </pre></blockquote>' +
+      '<table><tr><td>-1.234,50</td><td>-</td><td> <code>  kod  </code> </td><td>+1+2</td></tr></table>' +
+      '<img src="çizim%20yeni.png?v=1" alt="Plan"><img src="javascript:yanlis.png" alt="Yasak">';
+    const yapi = window.extractMessageTextFromNode(ornek);
+    for (const bolum of ['    > Uyarı', '        - satır\n          değer  ', '>     son  \n',
+      "-1.234,50\t-\t  kod  \t'+1+2", '![Plan](çizim%20yeni.png?v=1)']) denetle(yapi.includes(bolum), yapi);
+    denetle(!yapi.includes('javascript:'), yapi);
     const kod = '```python\nprint("\\n")\n```';
     ornek.innerHTML = '<pre>örnek</pre>';
     ornek.dataset.copyB64 = btoa(kod);
@@ -114,8 +122,13 @@
     const baslik = alan.querySelector('.cc-tool-header');
     baslik.tabIndex = 0;
     baslik.focus();
+    const sonAraclar = alan.querySelector('.cc-tool-section').outerHTML;
+    baslik.click();
     await gonder('cc-stream-end', { target: alan.id, finalContent: '<p>Yanıt</p>'.repeat(100),
-      finalToolUsesHtml: alan.querySelector('.cc-tool-section').outerHTML });
+      finalToolUsesHtml: sonAraclar });
+    denetle(alan.querySelector('.cc-tool-result').classList.contains('cc-tool-result-hidden') &&
+      !alan.querySelectorAll('.cc-tool-result')[1].classList.contains('cc-tool-result-hidden'),
+      'Akış sonunda yalnız ilk sonuç kapalı kalmalı.');
     const sinir = alan.getBoundingClientRect();
     const odak = document.activeElement.getBoundingClientRect();
     denetle(document.activeElement.matches('.cc-tool-header') && odak.top >= sinir.top && odak.bottom <= sinir.bottom,
@@ -124,6 +137,28 @@
   }
 
   try {
+    for (const secici of ['mb-topbar-tool-btn', 'mb-arama-ac', 'message-action-btn', 'destek-tab-btn']) {
+      const hedef = document.createElement('button');
+      hedef.className = secici;
+      alan.append(hedef);
+      for (const repeat of [true, false]) {
+        const tus = new KeyboardEvent('keydown', {key: 'Enter', repeat, bubbles: true, cancelable: true});
+        denetle(hedef.dispatchEvent(tus) !== repeat, 'Enter tekrarı hatalı: ' + secici);
+      }
+    }
+    alan.innerHTML = '<div class="destek-tab-content active"><textarea></textarea><button class="destek-submit-btn"></button></div>'.repeat(2);
+    const tiklar = [0, 0];
+    alan.querySelectorAll('button').forEach((el, i) => el.onclick = () => tiklar[i]++);
+    const yaz = alan.lastChild.firstChild;
+    const gonderTus = () => yaz.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+    gonderTus();
+    alan.lastChild.style.display = 'none';
+    gonderTus();
+    const sekme = document.createElement('button');
+    sekme.className = 'destek-tab-btn';
+    alan.append(sekme);
+    sekme.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+    denetle(tiklar.join() === '0,1', 'Kısayol önceki forma taşındı.');
     panoIceriginiDogrula();
     await aracSonuclariniDogrula();
     alan.innerHTML = '<details class="ccs-row-more" open><summary>Menü</summary><button>Sil</button></details>';
@@ -156,6 +191,13 @@
       const vurgu = document.querySelector('.chat-search-highlight');
       denetle(vurgu?.nextSibling.textContent.startsWith('png'), 'Vurgu kaynak dosyayla eşleşmedi.');
     }
+    await gonder('chatSearchResults', {results: [sonuc.results[0], {chat_id: '2', chat_title: 'Plan'}], count: 2});
+    const kartlar = document.querySelectorAll('.chat-search-result-card');
+    kartlar[0].focus();
+    kartlar[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    kartlar[1].focus();
+    kartlar[1].dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+    denetle(document.activeElement === kartlar[1], 'Önceki karttaki basış sonraki sonucu açtı.');
     await gonder('chatSearchResults', sonuc);
     for (const veri of [sonuc, { results: [] }]) {
       document.querySelector('.chat-search-result-card').focus();

@@ -35,8 +35,8 @@ cc_run_prepare_worker_globals <- function(refresh = FALSE,
     "cc_claim_runtime_ownership", "cc_runtime_handoff_eligible",
     "cc_runtime_ownership_is",
     "cc_acquire_reused_runtime_lease",
-    "cc_discard_unadopted_runtime", "cc_runtime_journal_matches", "cc_runtime_unlink_stepwise",
-    "cc_runtime_request_lease",
+    "cc_discard_unadopted_runtime", "cc_gunlugu_yerlestir", "cc_runtime_journal_matches", "cc_runtime_unlink_stepwise",
+    "cc_runtime_request_lease", "cc_release_runtime_lease",
     "cc_reserve_fresh_runtime",
     "cc_runtime_has_foreign_lease",
     ".cc_runtime_workdir_reusable",
@@ -227,6 +227,23 @@ cc_runtime_request_lease <- function(root, request_id) {
   file.path(root, "metadata", paste0("active-run-", gsub("[^A-Za-z0-9_.-]", "_", request_id), ".lease"))
 }
 
+# Geçici dosya taşınamazsa doğrulanmış yolu aynı biçimde kaydet.
+# Var olan bir kayıt veya bağlantı hiçbir zaman yazma için açılmaz.
+cc_gunlugu_yerlestir <- function(lease, kaynak = NULL) {
+  hedef <- paste0(lease, ".rds")
+  if (file.exists(hedef) || cc_path_is_reparse_link(hedef)) return(FALSE)
+  if (!is.null(kaynak) && suppressWarnings(file.rename(kaynak, hedef))) return(TRUE)
+  gecici <- tempfile(tmpdir = dirname(hedef))
+  on.exit(unlink(gecici, expand = FALSE))
+  isTRUE(tryCatch({
+    bag <- file(gecici, open = "wxb")
+    tryCatch(saveRDS(lease, bag), finally = close(bag))
+    if (file.exists(hedef) || cc_path_is_reparse_link(hedef)) return(FALSE)
+    fs::file_move(gecici, hedef)
+    TRUE
+  }, warning = identity, error = identity))
+}
+
 # Yalnız bu isteğin oluşturduğu, başka bir isteğe geçmemiş alan silinebilir.
 # İşçi kökü kendi tempdir() değerinden değil, ana sürecin isteğinden alır.
 cc_discard_unadopted_runtime <- function(root, request_id) {
@@ -254,7 +271,7 @@ cc_discard_unadopted_runtime <- function(root, request_id) {
         }
         if (!file.exists(gunluk) && !cc_path_is_reparse_link(gunluk) &&
             cc_runtime_ownership_is(root, request_id)) {
-          try(saveRDS(kira, gunluk), silent = TRUE)
+          try(cc_gunlugu_yerlestir(kira), silent = TRUE)
         }
       }
     }
@@ -357,7 +374,7 @@ cc_prepare_run_workspace <- function(request) {
   lease_handed_off <- FALSE
   on.exit({
     if (!isTRUE(lease_handed_off) && nzchar(runtime_lease)) {
-      unlink(runtime_lease, force = TRUE)
+      cc_release_runtime_lease(runtime_lease, tekrar = FALSE)
       if (yeni) cc_discard_unadopted_runtime(dirname(dirname(runtime_lease)), request$request_id)
     }
   }, add = TRUE)
@@ -499,7 +516,7 @@ cc_prepare_run_workspace <- function(request) {
     stop("Hazırlanan çalışma alanı kirayla eşleşmiyor.", call. = FALSE)
   }
   if (!mirrored && nzchar(runtime_lease) && !isTRUE(dokuman_baglami$text_sidecars_ready)) {
-    unlink(runtime_lease, force = TRUE)
+    cc_release_runtime_lease(runtime_lease, tekrar = FALSE)
     if (yeni) cc_discard_unadopted_runtime(dirname(dirname(runtime_lease)), request$request_id)
     runtime_lease <- ""
   }

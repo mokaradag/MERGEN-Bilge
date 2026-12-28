@@ -212,3 +212,18 @@ test_that("eski girintili kodda dize içindeki kaçışlar bloğu bölmez", {
     expect_identical(xml2::xml_text(xml2::xml_find_first(belge, "(//p)[last()]")), "Bitti")
   }
 })
+
+test_that("eski ayırıcılar satır içi kodu ve kapanış çitini bozmaz", {
+  satirlar <- .msg_env$mb_mesaj_satirlari
+  ornek <- "Örnek: \x60\x60\x60x\x60\x60y\\nz\x60\x60\x60 yazın."
+  expect_identical(satirlar(ornek), ornek)
+  for (on in c("", "f", "r")) {
+    kod <- paste0("print(", on, "'A\\nB')")
+    expect_identical(satirlar(paste("Örnek", "~~~python", kod, "~~~", "Sonra", sep = "\\n")),
+                     paste("Örnek", "~~~python", kod, "~~~", "Sonra", sep = "\n"))
+  }
+  for (satir in list(c("~~~python", 'x = 27 # 27" ekran', "print(x)", "~~~", 'Son "x"'),
+                     c("~~~vb", "' Başla", "A.Clear", "' Bitti", "~~~"))) {
+    expect_identical(satirlar(paste(satir, collapse = "\\n")), paste(satir, collapse = "\n"))
+  }
+})

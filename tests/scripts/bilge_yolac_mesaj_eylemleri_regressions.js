@@ -86,6 +86,12 @@ assert.equal(kutu.value, 'Satış dosyasını özetle (çğıİöşü)');
 assert.deepEqual(kutu.olaylar, ['input']);
 assert.equal(kutu.odak, 1);
 assert.equal(calistir.tiklama, 0, 'Düzenle komutu çalıştırmamalı');
+const odakTekrari = { key: 'Enter', repeat: true, target: kutu, preventDefault() { this.engellendi = true; } };
+kutu.matches = s => s === '.cc-prompt-input';
+tus(odakTekrari);
+assert.ok(odakTekrari.engellendi);
+tus({...odakTekrari, repeat: false});
+assert.equal(kutu._ccOdakDevri, undefined);
 
 // Kopyala: ortak pano yardımcısı yanıt metniyle çağrılır.
 const kopyalaDugmesi = sahteDugme('kopyala', yanit);
@@ -139,3 +145,7 @@ tikla({ closest: () => null });
 assert.equal(calistir.tiklama, 1);
 
 console.log('bilge_yolac_mesaj_eylemleri_regressions: OK');
+
+kutu.value = '';
+tikla(sahteDugme('duzenle', sahteMesaj('user', 'X\u00a0', kap)));
+assert.equal(kutu.value, 'X\u00a0');

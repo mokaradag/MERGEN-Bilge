@@ -165,3 +165,21 @@ test_that("iki ucundan kesilmiş kodda arama ham gösterimi seçer", {
     expect_match(parca$snippet, "x ** y ** z", fixed = TRUE)
   })
 })
+
+test_that("pencere dışındaki kod arama sonucundaki vurguyu engellemez", {
+  env <- .cs_make_env()
+  env$resolve_effective_user_id <- function(...) 7L
+  env$search_chats_content_from_db <- function(...) data.frame(
+    chat_id = 1L, chat_title = "Örnek", message_type = "ai", message_timestamp = "2026-01-01",
+    message_content = paste0("\x60rapor.xlsx\x60", strrep("a", 250), " **Ankara**"))
+  shiny::testServer(function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) session$userData$yanit <- message
+    env$chatSearchInit(input, session, function() 7L, identity)
+  }, {
+    session$flushReact()
+    session$setInputs(chat_search_query = list(term = "Ankara"))
+    parca <- session$userData$yanit$results[[1]]$snippets[[1]]
+    expect_false(parca$kod_belirsiz)
+    expect_match(parca$snippet, "**Ankara**", fixed = TRUE)
+  })
+})

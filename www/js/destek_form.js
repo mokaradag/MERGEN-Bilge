@@ -582,6 +582,7 @@ function destekResetBugForm(nsPrefix) {
 // destek formu gönderilir; başka sayfadaki (ör. Ana Söyleşi) kısayol gizli
 // geri bildirim formunu tetiklemez.
 document.addEventListener('keydown', function(e) {
+  if (e.isComposing) return;
   if (e.key === 'Enter' && e.repeat && e.target.closest(
     '.destek-checkbox-wrapper, .destek-submit-btn, .destek-satisfaction-item, .destek-nps-btn, .destek-tag-btn, .destek-category-btn, .destek-priority-btn'
   )) {
@@ -589,13 +590,14 @@ document.addEventListener('keydown', function(e) {
     return;
   }
   if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
-  if (e.defaultPrevented || e.repeat || e.isComposing ||
+  if (e.defaultPrevented || e.repeat ||
       $('.modal:visible, [aria-modal="true"]:visible').length) return;
-  var dugmeler = document.querySelectorAll('.destek-tab-content .destek-submit-btn');
-  for (var i = 0; i < dugmeler.length; i++) {
-    if (!dugmeler[i].disabled && dugmeler[i].offsetParent !== null) {
+  var form = e.target.closest('.destek-tab-content');
+  if (!form) return;
+  for (const dugme of form.querySelectorAll('.destek-tab-content .destek-submit-btn')) {
+    if (!dugme.disabled && dugme.offsetParent !== null) {
       e.preventDefault();
-      dugmeler[i].click();
+      dugme.click();
       return;
     }
   }
