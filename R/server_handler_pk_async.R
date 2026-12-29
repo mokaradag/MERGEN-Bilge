@@ -407,12 +407,20 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
         sunulan_sonuc <<- sonuc
 
         pending <- worker_result$session_writes$pk_provenance_pending
+        if (is.list(pending) && isTRUE(sunum$ok) && length(sonuc$pk_attachment$files)) {
+          pending$artifact <- list(pk_attachment = sonuc$pk_attachment)
+          worker_result$session_writes$pk_provenance_pending <- pending
+        }
         eski_blok <- as.character(eski_sonuc$pk_answer_block %||% "")[1]
         yeni_blok <- as.character(sonuc$pk_answer_block %||% "")[1]
         if (is.list(pending) && is.character(pending$footer) && length(pending$footer) == 1L &&
             nzchar(eski_blok) && nzchar(yeni_blok) && !identical(eski_blok, yeni_blok) &&
             grepl(eski_blok, pending$footer, fixed = TRUE)) {
           pending$footer <- sub(eski_blok, yeni_blok, pending$footer, fixed = TRUE)
+          worker_result$session_writes$pk_provenance_pending <- pending
+        }
+        if (!isTRUE(sunum$ok) && is.list(pending) && length(sonuc$pk_fallback_text)) {
+          pending$fallback_text <- sonuc$pk_fallback_text
           worker_result$session_writes$pk_provenance_pending <- pending
         }
         try(pk_async_apply_session_writes(oturum, worker_result$session_writes), silent = TRUE)

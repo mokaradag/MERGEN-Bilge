@@ -229,3 +229,30 @@ test_that("tam yuva korunur, izleyen yarım yuva ve yinelenebilecek tutar bekler
   a <- .pk_onizleme_akisi(e, c(metin, " "), f)
   expect_match(tail(a$ekran, 1), "1.250 bitti.", fixed = TRUE)
 })
+
+test_that("çok sözcüklü birimin ilk parçası önizlemede kalıcılaşmaz", {
+  e <- .pk_onizleme_env()
+  f <- e$pk_measure_facts(c(1000, 250), "Karbon", list(label = "Karbon", unit = "ton karbon"), additive = TRUE)
+  parcalar <- c(paste0("Toplam ", .pk_onizleme_jetonu(e, f), "\n"), "ton ", "karbon oldu. ")
+  a <- .pk_onizleme_akisi(e, parcalar, f)
+  expect_identical(tail(a$ekran, 1), e$pk_numeric_provenance_validate(paste0(parcalar, collapse = ""), f)$kept)
+  expect_false(any(grepl("karbon\\s+ton", a$ekran)))
+})
+
+test_that("gösterim sınırı doğrulanan olguyu bozmaz ve yarım sayı yayımlamaz", {
+  e <- .pk_onizleme_env()
+  e$mergen_stream_text_char_limit <- function(kind) 1000L
+  f <- .pk_onizleme_olgulari(e)
+  j <- .pk_onizleme_jetonu(e, f)
+  ham <- paste0("Tutar ", j, ". ", strrep("Özet. ", 220))
+  for (kip in c("off", "log", "block")) {
+    sonuc <- e$pk_numeric_provenance_apply(ham, f, kip)
+    expect_match(sonuc$text, "1.250", fixed = TRUE)
+    expect_match(sonuc$text, "kısaltıldı", fixed = TRUE)
+    expect_false(sonuc$blocked)
+  }
+  expect_false(grepl("123", e$.pk_answer_cap(paste0(strrep("ş", 996), "123456 TL"))))
+  uzun <- paste0(strrep(paste0(j, " oldu. "), 30), "son. ")
+  a <- .pk_onizleme_akisi(e, uzun, f)
+  expect_identical(tail(a$ekran, 1), e$pk_numeric_provenance_apply(uzun, f, "log")$text)
+})

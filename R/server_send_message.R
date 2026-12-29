@@ -126,7 +126,8 @@ sendMessageInit <- function(
 
     current_settings <- reactiveValuesToList(settings_data)
 
-    skip_mcp_once <- isTRUE(quick_action_skip_mcp())
+    teklif <- is.list(prompt_text) && !is.null(prompt_text$teklif)
+    skip_mcp_once <- isTRUE(quick_action_skip_mcp()) && !teklif
 
     routing_info <- mergen_determine_tool_family(
       settings_data = settings_data,
@@ -135,9 +136,8 @@ sendMessageInit <- function(
       current_settings = current_settings
     )
     tool_family <- routing_info$tool_family
-    if (is.list(prompt_text) && !is.null(prompt_text$teklif) && !identical(tool_family, "sql_analysis")) {
+    if (teklif && !identical(tool_family, "sql_analysis")) {
       values$last_request_time <- onceki_zaman
-      if (skip_mcp_once) quick_action_skip_mcp(FALSE)
       showToast(session, "Seçimi göndermek için Proje ve Kaynak Analizi aracını açın.", "warning")
       return(invisible(NULL))
     }

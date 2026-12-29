@@ -89,8 +89,17 @@
     return(as.Date(values, tz = tz))
   }
 
-  if (is.character(values) && exists(".pk_sira_anahtari", mode = "function")) {
-    cikti <- .pk_sira_anahtari(values)
+  if (is.character(values)) {
+    u <- unique(values)
+    gun <- sub("^([0-9]{4}-[0-9]{2}-[0-9]{2})[ T][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z?$", "\\1", u)
+    tarih <- as.Date(rep(NA_character_, length(u)))
+    for (bicim in c("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d")) {
+      x <- as.Date(gun, format = bicim)
+      i <- which(!is.na(x) & format(x, bicim) == gun)
+      tarih[i] <- x[i]
+      if (!anyNA(tarih)) break
+    }
+    cikti <- tarih[match(values, u)]
   } else cikti <- suppressWarnings(tryCatch(as.Date(values), error = function(e) NULL))
   if (is.null(cikti) || !inherits(cikti, "Date")) return(NULL)
   if (all(is.na(cikti)) && any(!is.na(values))) return(NULL)
@@ -152,10 +161,12 @@
 }
 
 # Kapsama: sütun bazlı boş oranı + beyan edilen grain'de mükerrer satır sayısı.
-pk_packet_coverage <- function(data, meta) {
-  toplam <- nrow(data)
-  bos_oranlari <- lapply(names(data), function(sutun) {
-    bos <- sum(is.na(.pk_blank_to_na(data[[sutun]])))
+pk_packet_coverage <- function(data, meta, grain_only = FALSE) {
+  agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows")
+  toplam <- if (length(agirlik)) sum(agirlik) else nrow(data)
+  bos_oranlari <- if (!grain_only) lapply(names(data), function(sutun) {
+    eksik <- is.na(.pk_blank_to_na(data[[sutun]]))
+    bos <- if (length(agirlik)) sum(agirlik[eksik]) else sum(eksik)
     list(column = sutun, missing = bos,
          share = if (toplam > 0) bos / toplam else NA_real_)
   })
@@ -185,11 +196,11 @@ pk_packet_coverage <- function(data, meta) {
 # Kategorik özet: TÜM boyut sütunları, ilk-K değer adet VE pay ile (D17).
 pk_packet_categorical <- function(data, meta, columns, top_k = 10L) {
   top_k <- max(1L, suppressWarnings(as.integer(top_k)))
-  agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else rep.int(1L, nrow(data))
+  agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows") %||% rep.int(1L, nrow(data))
   toplam <- sum(agirlik)
 
   lapply(columns, function(sutun) {
-    degerler <- .pk_blank_to_na(as.character(data[[sutun]]))
+    degerler <- .pk_blank_to_na(.pk_record_label(data[[sutun]]))
     gecerli <- degerler[!is.na(degerler)]
     farkli <- unique(gecerli)
 
@@ -209,7 +220,7 @@ pk_packet_categorical <- function(data, meta, columns, top_k = 10L) {
                            other_rows = sum(agirlik[!is.na(degerler)]), high_cardinality = TRUE)))
     }
 
-    tablo <- if (length(meta$group_count)) tapply(agirlik[!is.na(degerler)], gecerli, sum) else table(gecerli)
+    tablo <- if (length(meta$group_count) || length(attr(data, "pk_rows"))) tapply(agirlik[!is.na(degerler)], gecerli, sum) else table(gecerli)
     tablo <- sort(tablo, decreasing = TRUE)
     ilk <- utils::head(tablo, top_k)
     kalan_adet <- max(0L, length(tablo) - length(ilk))
@@ -243,7 +254,8 @@ pk_packet_dates <- function(data, meta, columns, max_buckets = 24L) {
     if (!length(gecerli)) return(bos)
 
     ay <- format(gecerli, "%Y-%m")
-    tablo <- if (length(meta$group_count)) tapply(data[[meta$group_count]][!is.na(tarihler)], ay, sum) else table(ay)
+    agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows")
+    tablo <- if (length(agirlik)) tapply(agirlik[!is.na(tarihler)], ay, sum) else table(ay)
     adet <- sum(tablo)
     tablo <- tablo[order(names(tablo))]
     kirpildi <- length(tablo) > max_buckets
@@ -457,7 +469,7 @@ pk_packet_examples <- function(data, meta, measure_column = NULL,
   pk_measure_facts(
     data[[olcu]][index], olcu, spec, scope = scope, group_keys = etiket,
     aggregate_mode = agg, additive = spec$additive,
-    aggregate_blocked = aggregate_blocked
+    aggregate_blocked = aggregate_blocked, sum_only = identical(attr(data, "pk_kind"), "sum")
   )
 }
 
@@ -499,26 +511,30 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
   # dağıtırdı ve yüksek kardinaliteli bir anahtarda milyonlarca liste elemanı
   # üretebilirdi.
   anahtar <- .pk_join_key(data, gruplar)
-  sayimlar <- table(anahtar)
-  if (length(attr(data, "pk_rows"))) sayimlar[] <- attr(data, "pk_rows")[match(names(sayimlar), anahtar)]
-  if (length(meta$group_count)) sayimlar[] <- data[[meta$group_count]][match(names(sayimlar), anahtar)]
+  agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows")
+  sayimlar <- if (!length(agirlik)) table(anahtar) else if (anyDuplicated(anahtar)) tapply(agirlik, anahtar, sum)
+              else stats::setNames(agirlik, anahtar)
   sirali <- names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
   uyari <- NULL
   if (isTRUE(meta$focus_group) &&
       (identical(meta$focus_order, "asc") || identical(meta$focus_order, "desc"))) {
-    sira <- if (length(meta$group_count)) names(sayimlar)[order(as.integer(sayimlar), decreasing = identical(meta$focus_order, "desc"))]
+    sira <- if (length(meta$focus_sort) && meta$focus_sort %in% gruplar) {
+      x <- data[[meta$focus_sort]][match(sirali, anahtar)]
+      sirali[.pk_sira_indeksi(.pk_sira_anahtari(x), identical(meta$focus_order, "desc"))]
+    } else if (length(meta$group_count)) names(sayimlar)[order(as.integer(sayimlar), decreasing = identical(meta$focus_order, "desc"))]
     else if (length(meta$focus_sort) && meta$focus_sort %in% olculer)
       .pk_odak_grup_sirasi(data, meta, meta$focus_sort, anahtar, sirali, aggregate_blocked)
     if (isTRUE(attr(sira, "eksik"))) uyari <- "Değeri bilinmeyen gruplar sıralamanın sonunda yer alır ve alt sıraları göstermez."
     if (length(sira)) sirali <- sira else uyari <- "Ölçüye göre sıralama yapılamadı. Gruplar kayıt sayısına göre gösterildi."
   }
+  bag <- if (length(meta$group_count) && length(sirali) && !isTRUE(meta$focus_sort %in% gruplar)) sum(sayimlar == sayimlar[sirali[1]])
   gorunur <- utils::head(sirali, max(1L, suppressWarnings(as.integer(top_n))))
 
   # İNDEKS HARİTASI TEK GEÇİŞTE KURULUR: `which(anahtar == ad)` `lapply()` içinde çağrıldığında anahtar vektörü GÖRÜNÜR GRUP SAYISI kadar (varsayılan `MERGEN_PK_GROUP_TOPN` = 15) baştan sona taranıyordu. `split()` aynı haritayı tek geçişte üretir; grup SIRASI `gorunur` tarafından belirlendiği için çıktı DEĞİŞMEZ.
   indeks_haritasi <- local({ k <- which(anahtar %in% gorunur); split(k, anahtar[k]) })  # İNDEKS HARİTASI YALNIZCA GÖRÜNÜR GRUPLAR İÇİN KURULUR: tam `split()` FARKLI grup sayısı kadar liste ögesi ayırırdı (yüksek kardinaliteli `default_group_by` sütununda yüz binlerce öge). Tek geçiş ve çıktı sırası DEĞİŞMEZ.
   satirlar <- lapply(gorunur, function(ad) {
     idx <- indeks_haritasi[[ad]]
-    etiket <- .pk_group_label(data, gruplar, idx[1])
+    etiket <- .pk_group_label(data, gruplar, idx[1], meta)
     olgular <- lapply(olculer, function(olcu) .pk_group_measure_facts(
       data, idx, olcu, .pk_packet_column_spec(meta, olcu), scope, etiket, aggregate_blocked
     ))
@@ -531,7 +547,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
     group_by = gruplar,
     measures = olculer,
     top = satirlar,
-    ranking_warning = uyari,
+    ranking_warning = uyari, tie_count = bag,
     other_groups = length(digerler),
     other_rows = if (length(digerler)) sum(as.integer(sayimlar[digerler])) else 0L
   )
@@ -574,14 +590,15 @@ pk_packet_build <- function(data, query, context = list()) {
   }
   if (identical(context$aggregation, "group_by") && ncol(data) == 2L) {
     meta$group_count <- names(data)[2]
-    context$focus <- list(group = names(data)[1], columns = names(data), order = context$focus$order)
+    ana <- if (identical(context$focus$columns[1], names(data)[1])) names(data) else rev(names(data))
+    context$focus <- list(group = names(data)[1], columns = ana, order = context$focus$order)
     if (!inherits(data[[1]], c("Date", "POSIXt")) && !identical(meta$column_meta[[names(data)[1]]]$role, "date"))
       meta$column_meta[[names(data)[1]]]$role <- "dimension"
     meta$column_meta[[meta$group_count]] <- list(role = "measure", label = "Kayıt sayısı")
   }
   roller <- .pk_packet_roles(data, meta)
-  onceden_toplu <- as.character(context$pre_aggregated_columns %||% character(0))
-  olcu_sutunlari <- setdiff(roller$measure, c(onceden_toplu, context$focus$group, meta$group_count))
+  meta$pre_aggregated_columns <- onceden_toplu <- as.character(context$pre_aggregated_columns %||% character(0))
+  olcu_sutunlari <- setdiff(roller$measure, c(onceden_toplu, if (isTRUE(context$aggregation %in% c("sum", "group_by"))) context$focus$group, meta$group_count))
 
   top_k <- .pk_packet_cfg_int("MERGEN_PK_TOPK_CATEGORIES", meta, 10L)
   grup_n <- .pk_packet_cfg_int("MERGEN_PK_GROUP_TOPN", meta, 15L)
@@ -629,9 +646,9 @@ pk_packet_build <- function(data, query, context = list()) {
       next
     }
     olgular <- c(olgular, pk_measure_facts(
-      data[[sutun]], sutun, spec, scope = kapsam, time_window = zaman_penceresi,
+      attr(data, "pk_totals")[[sutun]] %||% data[[sutun]], sutun, spec, scope = kapsam, time_window = zaman_penceresi,
       aggregate_mode = spec$aggregate %||% "none", additive = spec$additive,
-      aggregate_blocked = tanecik_ihlali
+      aggregate_blocked = tanecik_ihlali, sum_only = identical(context$aggregation, "sum")
     ))
 
     if (identical(spec$aggregate, "latest")) {

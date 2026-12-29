@@ -42,8 +42,8 @@ mergen_pk_serve_worker_artifact <- function(result, session) {
   if (!tamam) {
     yeni <- list(status = "failed", files = list(), message = "İndirme bağlantısı oluşturulamadı.")
     if (is.character(result$pk_fallback_text))
-      result$pk_fallback_text <- sub("tamamı ek dosyanın Özet sayfasındadır", "bu yanıtta gösterilmedi",
-                                     result$pk_fallback_text, fixed = TRUE)
+      result$pk_fallback_text <- sub("hesaplanan değer daha var; tamamı ek dosyanın Özet sayfasındadır\\.\\)_", "hesaplanan değer daha var; bu yanıtta gösterilmedi.)_",
+                                     result$pk_fallback_text)
   }
   result$pk_attachment <- yeni
 
@@ -59,7 +59,7 @@ mergen_pk_serve_worker_artifact <- function(result, session) {
     }
   }
   if (!tamam && is.character(result$pk_answer_block)) {
-    result$pk_answer_block <- sub("tam metin ek dosyada", "tam metin gösterilemedi",
+    result$pk_answer_block <- sub("uzun hücre kısaltıldı, tam metin ek dosyada._", "uzun hücre kısaltıldı, tam metin gösterilemedi._",
                                   result$pk_answer_block, fixed = TRUE)
   }
   list(ok = tamam, result = result)

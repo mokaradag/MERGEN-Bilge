@@ -446,7 +446,7 @@ pk_compose_markdown_table <- function(data, max_rows = 15L, max_cols = 12L, meta
       sprintf("%s kaydın ilk %s kaydı", pk_fmt_number(satir_sayisi, 0L), pk_fmt_number(max_rows, 0L))
     },
     if (sutun_kirp) {
-      sprintf("%s sütunun ilk %s sütunu", pk_fmt_number(sutun_sayisi, 0L), pk_fmt_number(max_cols, 0L))
+      sprintf(if (length(view$cols)) "%s sütundan seçilen %s sütun" else "%s sütunun ilk %s sütunu", pk_fmt_number(sutun_sayisi, 0L), pk_fmt_number(max_cols, 0L))
     }
   )
   notlar <- if (length(kapsam)) paste(paste(kapsam, collapse = ", "), "gösteriliyor") else character(0)

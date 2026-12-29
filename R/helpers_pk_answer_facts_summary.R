@@ -36,6 +36,7 @@
     alt <- Filter(function(o) identical(as.character(o$column)[1], sutun), kullanilabilir)
     sira <- match(vapply(alt, function(o) as.character(o$aggregation)[1], character(1)), oncelik)
     sira[is.na(sira)] <- length(oncelik) + 1L
+    sira[vapply(alt, function(o) isTRUE(o$primary), logical(1))] <- 0L
     birincil[[length(birincil) + 1L]] <- alt[[which.min(sira)]]
   }
 
@@ -94,20 +95,26 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
   secilen <- secim$selected
   kayitlar <- unlist(packet$highlights$sections, recursive = FALSE, use.names = FALSE)
   somut <- vapply(utils::head(kayitlar, limit), function(k) {
-    ad <- vapply(k$names, function(f) f$display, character(1))
+    ad <- vapply(k$names, function(f) if (length(f$label %||% f$column)) paste0(.pk_etiket_gosterimi(f$label %||% f$column), ": ", f$display) else f$display, character(1))
     bilgi <- vapply(k$facts, function(f) paste(f$label, f$display), character(1))
     paste0("- ", paste(c(ad, bilgi), collapse = " · "))
   }, character(1))
   if (isTRUE(packet$focus$explicit_group) && length(packet$groups$top)) {
     somut <- vapply(utils::head(packet$groups$top, limit), function(g) {
-      olgular <- .pk_compose_summary_pick(g$facts, 3L)$selected
+      olgular <- .pk_compose_summary_pick(g$facts, max(3L, length(packet$focus$requested)))$selected
+      eksik <- Filter(function(o) is.null(o$value) && o$column %in% packet$focus$requested &&
+        o$aggregation %in% c("distribution", "weighted_mean", "latest", if (identical(packet$scope$aggregation, "sum")) "sum"), g$facts)
       deger <- vapply(olgular, function(f) paste(f$label, pk_fact_aggregation_label(f$aggregation), f$display), character(1))
+      deger <- c(deger, vapply(eksik, function(o) paste(o$label, pk_fact_aggregation_label(o$aggregation),
+        "hesaplanamadı", o$note %||% ""), character(1)))
       etiket <- .pk_etiket_gosterimi(g$group)
       paste0("- ", etiket, " · ",
         if (!length(deger) && identical(packet$scope$aggregation, "sum")) "Toplam hesaplanamadı" else
         if (length(deger)) paste(deger, collapse = " · ") else paste(g$rows, "kayıt"))
     }, character(1))
     kalan <- length(packet$groups$top) + (packet$groups$other_groups %||% 0L) - length(somut)
+    if (isTRUE(packet$groups$tie_count > 1L))
+      somut <- c(sprintf("- İlk sırayı paylaşan grup sayısı: %d", packet$groups$tie_count), somut)
     if (kalan > 0L) somut <- c(somut, sprintf("- %d grup daha gösterilmedi.", kalan))
   } else if (length(packet$highlights$ties$facts) == 2L) {
     bag <- packet$highlights$ties
@@ -133,5 +140,6 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
     })
   }
 
-  paste(c("**Hesaplanan değerler**", somut, satirlar, uyarilar), collapse = "\n")
+  metin <- paste(c("**Hesaplanan değerler**", somut, satirlar, uyarilar), collapse = "\n")
+  if (exists(".pk_answer_cap", mode = "function")) .pk_answer_cap(metin) else metin
 }

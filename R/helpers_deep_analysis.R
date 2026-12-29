@@ -213,9 +213,10 @@ execute_single_deep_query <- function(query, user_prompt, session, rls_info,
         list(query_name = query_name, success = FALSE,
              error_msg = as.character(v2_karar$aggregation_error %||% v2_karar$refusal_message %||%
                "Filtre politikasi bu sorgu icin sonucu reddetti.")[1]),
-        filter_status = filter_criteria$status %||% "refused", filters = list(),
+        filter_status = filter_criteria$status %||% "refused",
+        filters = pk_deep_effective_filters(v2_karar, filter_criteria, deep_engine_v2),
         pre_rls_rows = nrow(raw_data), authorized_rows = nrow(secure_data),
-        filtered_rows = 0L, outcome = "Reddedildi"
+        filtered_rows = nrow(filtered_data), outcome = "Reddedildi"
       ))
     }
   }
@@ -608,16 +609,16 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
   if (is.list(reconciliation$packets) && length(reconciliation$packets) > 0L) {
     query_results <- reconciliation$packets
   }
-  ilk_basarili <- TRUE
   for (i in seq_along(query_results)) {
-    if (!isTRUE(query_results[[i]]$success)) next
     gozlem <- query_results[[i]]$pk_observation
     if (!identical(user_prompt, yazilan_soru)) gozlem$answered_question <- user_prompt
-    if (ilk_basarili && exists("pk_select_disclosures", mode = "function")) {
-      gozlem$extra_degradations <- unique(c(gozlem$extra_degradations, pk_select_disclosures(selected_queries[[1]])))
+    if (exists("pk_select_disclosures", mode = "function")) {
+      ayni <- which(vapply(selected_queries, function(q) length(q$id) &&
+        identical(q$id, gozlem$query_id), logical(1)))
+      if (length(ayni) == 1L) gozlem$extra_degradations <- unique(c(
+        gozlem$extra_degradations, pk_select_disclosures(selected_queries[[ayni]])))
     }
     query_results[[i]]$pk_observation <- gozlem
-    ilk_basarili <- FALSE
   }
   deep_footers <- vapply(query_results,
                          function(result) pk_observe_deep(result$pk_observation),

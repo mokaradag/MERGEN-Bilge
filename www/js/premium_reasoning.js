@@ -179,7 +179,6 @@
     summary.appendChild(make("span", "reasoning-summary-text", LIVE_TITLE));
     // Aynı metin blokta da vardır; ekran okuyucuya ikinci kez okunmaz.
     var liveLine = make("span", "reasoning-live-line");
-    liveLine.setAttribute("aria-hidden", "true");
     liveLine.appendChild(make("span", "reasoning-live-text"));
     summary.appendChild(liveLine);
     summary.appendChild(buildTime());
@@ -189,7 +188,10 @@
     // Tıklama, açıklık değişmeden önce gelir.
     summary.onfocus = function () { el.odakli = true; };
     summary.onblur = function (event) {
-      if (event.relatedTarget || isAttached(el)) el.odakli = false;
+      if (event.relatedTarget || !event.target) el.odakli = false;
+      else Promise.resolve().then(function () {
+        if (isAttached(el) && !el.contains(document.activeElement)) el.odakli = false;
+      });
     };
     summary.addEventListener("click", function () {
       if (block === el) userOpenChoice = !el.open;
@@ -214,7 +216,7 @@
     detach(el.querySelector(".reasoning-live-line"));
     detach(el.querySelector(".reasoning-time"));
     el.querySelector(".reasoning-summary-text").textContent = DONE_TITLE;
-    el.open = userOpenChoice === true;
+    el.open = userOpenChoice === true || (userOpenChoice === null && userScrolledReasoningUp);
   }
 
   function placeInHost() {
@@ -251,7 +253,7 @@
   /** @param {HTMLElement} existing
    * @param {boolean} odak */
   function restoreArchive(existing, odak) {
-    if (userOpenChoice !== null) existing.open = userOpenChoice;
+    if (userOpenChoice !== null || userScrolledReasoningUp) existing.open = userOpenChoice !== false;
     var body = existing.querySelector(".reasoning-archive-body");
     if (body && block && userScrolledReasoningUp) body.scrollTop = block.konum;
     var summary = existing.querySelector(".reasoning-summary");
@@ -276,6 +278,9 @@
   }
 
   function updateLiveLine() {
+    if (!msgId && userOpenChoice === null && !userScrolledReasoningUp) {
+      block.open = !document.body.classList.contains(SINGLE_LINE_CLASS);
+    }
     var el = block.querySelector(".reasoning-live-text");
     if (el) el.textContent = reasoningBuffer.slice(-LIVE_LINE_CHARS).trim();
   }
@@ -391,9 +396,9 @@
 
   function finalize(payload) {
     if (!payload || !msgId || payload.id !== msgId || !payloadMatchesActiveRequest(payload)) return;
-    if (typeof payload.reasoningTrace !== "string") return;
-    reasoningBuffer = payload.reasoningTrace;
-    if (block) block.querySelector(".reasoning-archive-text").textContent = reasoningBuffer.trim();
+    if (typeof payload.reasoningTrace === "string") reasoningBuffer = payload.reasoningTrace;
+    if (!isAttached(block) || block.querySelector(".reasoning-live-line")) placeBlock(0);
+    else block.querySelector(".reasoning-archive-text").textContent = reasoningBuffer.trim();
   }
 
   function onResetChatState() {

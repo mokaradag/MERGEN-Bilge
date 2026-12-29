@@ -498,7 +498,8 @@ pk_fact_aggregation_label <- function(aggregation) {
   # aynı olmak zorundadır; basılan işaret ile indekslenen olgu ayrışamaz.
   gruplama <- .pk_group_fact_id(g$group_by)
   bloklar <- lapply(g$top, function(satir) {
-    olgular <- Filter(function(o) !is.null(o$value) || o$aggregation %in% c("weighted_mean", "latest"),
+    olgular <- Filter(function(o) !is.null(o$value) || o$aggregation %in% c("weighted_mean", "latest") ||
+                       (o$column %in% packet$focus$requested && o$aggregation %in% c("sum", "distribution", "sd", "iqr_outliers")),
                        satir$facts %||% list())
     parcalar <- vapply(olgular, function(o) {
       if (is.null(o$value)) return(paste(.pk_render_safe_text(o$label, 80L), .pk_render_fact_line(o)))
@@ -513,8 +514,8 @@ pk_fact_aggregation_label <- function(aggregation) {
       sprintf(" (%s satir %s)", pk_fmt_number(satir$rows, 0L),
               .pk_render_marker(gruplama, "group_rows", satir$group))
     } else ""
-    ad <- .pk_render_safe_text(satir$group, 200L)
-    if (isTRUE(grepl("[0-9]", satir$group)) && nchar(satir$group) <= 200L)
+    ad <- .pk_render_safe_text(.pk_etiket_gosterimi(satir$group), 3000L)
+    if (isTRUE(grepl("[0-9]", satir$group)) && nchar(satir$group) <= 1000L)
       ad <- paste(ad, .pk_render_marker(gruplama, "record_name", satir$group))
     sprintf("- %s%s%s", ad, satir_bilgisi,
             if (length(parcalar)) paste0(": ", paste(parcalar, collapse = " ; ")) else "")
@@ -549,6 +550,7 @@ pk_fact_aggregation_label <- function(aggregation) {
   }
 
   paste(c(sprintf("### GRUP KIRILIMI (%s)", paste(g$group_by, collapse = ", ")),
+          if (isTRUE(g$tie_count > 1L)) paste("İlk sırayı paylaşan grup:", g$tie_count, .pk_render_marker(gruplama, "tie_count")),
           g$ranking_warning, unlist(bloklar), diger), collapse = "\n")
 }
 
@@ -694,22 +696,26 @@ pk_packet_render <- function(packet, budget = NULL, query_meta = NULL) {
   )
 
   odakli <- !is.null(packet$focus) || !is.null(packet$highlights)
+  sabit <- c(.pk_render_boundary(), .pk_render_scope(packet), .pk_render_filters(packet))
+  gruplar <- .pk_render_groups(packet)
+  kayitlar <- if (odakli) .pk_render_highlights(packet)
+  olgular <- .pk_render_facts(packet)
+  kapsama <- .pk_render_coverage(packet)
+  tarihler <- .pk_render_dates(packet)
   son <- NULL
   for (adim in basamaklar) {
     ek_sinir <- if (is.null(adim$note)) character(0) else adim$note
 
     bolumler <- c(
-      .pk_render_boundary(),
-      .pk_render_scope(packet),
-      .pk_render_filters(packet),
+      sabit,
       # Soruya odaklı pakette kırılım tek tek satırlardan önce gelir.
-      if ((adim$secondary || isTRUE(packet$focus$explicit_group)) && odakli) .pk_render_groups(packet) else NULL,
-      if (adim$secondary && odakli) .pk_render_highlights(packet) else NULL,
-      .pk_render_facts(packet),
-      if (adim$coverage) .pk_render_coverage(packet) else NULL,
+      if ((adim$secondary || isTRUE(packet$focus$explicit_group)) && odakli) gruplar else NULL,
+      if (adim$secondary && odakli) kayitlar else NULL,
+      olgular,
+      if (adim$coverage) kapsama else NULL,
       if (adim$secondary) .pk_render_categorical(packet, adim$top_k) else NULL,
-      if (adim$secondary) .pk_render_dates(packet) else NULL,
-      if (adim$secondary && !odakli) .pk_render_groups(packet) else NULL,
+      if (adim$secondary) tarihler else NULL,
+      if (adim$secondary && !odakli) gruplar else NULL,
       .pk_render_examples(packet, adim$examples),
       .pk_render_limitations(packet, ek_sinir)
     )

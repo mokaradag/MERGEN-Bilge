@@ -117,7 +117,8 @@ test_that("yapısal cevapta etiket metni korunur ve yarım düşünme reddedilir
     expect_identical(e$llm_structured_answer_text(list(text = x)), x)
     expect_identical(e$llm_structured_strip_thinking(paste0("<think>a</think>", x)), x)
   }
-  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(NULL, j, "length")), "")
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(NULL, j, "length")), j)
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(NULL, j, "length"), FALSE), "")
   expect_true(e$llm_structured_switch_rejected("unknown field chat_template_kwargs"))
   expect_false(e$llm_structured_switch_rejected("invalid max_tokens"))
 })
@@ -196,4 +197,18 @@ test_that("gerçek JSON yanıtı taslaktan ve boş seçenekten önce gelir", {
   expect_identical(e$llm_structured_answer_text(yanit), j)
   expect_true(e$llm_structured_switch_rejected("Unknown field enable_thinking."))
   expect_false(e$llm_structured_switch_rejected("Unknown field enable_thinking.alt"))
+})
+
+test_that("düşünme örneği ve boş içerik son JSON yanıtını gölgelemez", {
+  e <- .yapisal_ortam()
+  j <- '{"sonuc":1}'
+  ornek <- '~~~json\n{"taslak":1}\n~~~'
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(paste0(ornek, "</think>", j))), j)
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(ornek, NULL, "length")), ornek)
+  r <- .yapisal_yanit(" ")
+  r$choices[[1]]$text <- j
+  expect_identical(e$llm_structured_answer_text(r), j)
+  r <- .yapisal_yanit(list(list(type = "reasoning", reasoning_content = '{"taslak":1}'), list(type = "text", text = j)))
+  expect_identical(e$llm_structured_answer_text(r, FALSE), j)
+  expect_true(e$llm_structured_switch_rejected("UNKNOWN FIELD ENABLE_THINKING"))
 })

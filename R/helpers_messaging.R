@@ -183,7 +183,8 @@ mb_analiz_kunyesi_ayir <- function(content) {
   if (length(parcalar) < 2L) return(NULL)
   son <- length(parcalar)
   if (!grepl("^( \\(Derin Analiz\\))?\\*\\*\\n[^[:space:]]", parcalar[son]) ||
-      grepl("\n[[:blank:]]*(```|~~~|\n)", parcalar[son])) return(NULL)
+      grepl("\n[[:blank:]]*(```|~~~)", parcalar[son]) ||
+      (!startsWith(parcalar[son], " (Derin Analiz)") && grepl("\n[[:blank:]]*\n", parcalar[son]))) return(NULL)
   govde <- paste(parcalar[-son], collapse = "\n\n---\n**Analiz Kaynağı")
   if (exists("pk_compose_close_markdown", mode = "function") &&
       !identical(pk_compose_close_markdown(govde), govde)) return(NULL)
@@ -440,6 +441,20 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
 
       # Akış bitmişse saklanan düşünce metni yanıt gövdesinin hemen üstünde,
       # canlı akışın bıraktığı yerde ve biçimde çizilir.
+      if (is.character(msg$html_content) && isTRUE(grepl("/dataobj/pk_export_", msg$html_content, fixed = TRUE))) {
+        oturum <- shiny::getDefaultReactiveDomain()
+        desen <- '<a\\b[^>]*href="session/([^/"]+)/dataobj/(pk_export_[A-Za-z0-9_]+)[?][^"]*"[^>]*>.*?</a>'
+        konum <- gregexpr(desen, msg$html_content, perl = TRUE)
+        kartlar <- regmatches(msg$html_content, konum)[[1]]
+        for (i in seq_along(kartlar)) {
+          anahtar <- sub(desen, "\\2", kartlar[i], perl = TRUE)
+          if (!identical(sub(desen, "\\1", kartlar[i], perl = TRUE), oturum$token) ||
+              !isTRUE(tryCatch(oturum$downloads$containsKey(anahtar), error = function(e) FALSE))) {
+            kartlar[i] <- "<em>Ek dosyanın süresi doldu. İndirmek için analizi yeniden çalıştırın.</em>"
+          }
+        }
+        regmatches(msg$html_content, konum) <- list(kartlar)
+      }
       reasoning_archive_html <- ""
       reasoning_text_for_archive <- msg$reasoning_content %||% msg$reasoning_trace %||% NULL
       if (!is_streaming &&

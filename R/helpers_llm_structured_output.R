@@ -76,7 +76,7 @@ llm_structured_strip_thinking <- function(text) {
   if (is.na(metin)) return("")
   metin <- trimws(metin)
   # İlk gerçek kapanıştan sonraki JSON içindeki etiketler veridir.
-  if (grepl("^(~~~|```)", metin) || (grepl('^[{"\\[]', metin) && jsonlite::validate(metin))) return(metin)
+  if (.llm_structured_fenced(metin) || (grepl('^[{"\\[]', metin) && jsonlite::validate(metin))) return(metin)
   for (etiket in .LLM_THINKING_TAGS) {
     if (!startsWith(metin, paste0("<", etiket, ">"))) next
     son <- paste0("</", etiket, ">")
@@ -97,19 +97,24 @@ llm_structured_answer_text <- function(response_content, allow_reasoning_fallbac
   if (!is.list(secim)) secim <- NULL
   bitis <- secim$finish_reason %||% response_content$finish_reason
   if (!is.null(bitis) && !identical(bitis, "stop") && !identical(bitis, "length")) return("")
-  icerik <- parcalar$content
-  if (!nzchar(trimws(icerik))) {
-    for (dugum in list(response_content$text, response_content$content, response_content$message$content)) {
-      icerik <- normalize_llm_text_node(dugum)
-      if (nzchar(trimws(icerik))) break
+  icerik <- ""
+  for (dugum in list(secim$message$content, secim$delta$content, secim$delta$text, secim$text,
+                     response_content$text, response_content$content, response_content$message$content)) {
+    if (is.list(dugum)) {
+      parca <- if (is.null(names(dugum))) dugum else list(dugum)
+      dugum <- Filter(function(x) !is.list(x) ||
+        (!isTRUE(x$type %in% c("reasoning", "thinking", "reasoning_content")) &&
+         (!is.null(x$text) || !is.null(x$content))), parca)
     }
+    icerik <- normalize_llm_text_node(dugum)
+    if (nzchar(trimws(icerik))) break
   }
   cevap <- llm_structured_strip_thinking(icerik)
-  if (identical(bitis, "length")) {
-    if (grepl("^[{\\[]", cevap) && jsonlite::validate(cevap)) return(cevap)
+  if (nzchar(cevap)) {
+    if (!identical(bitis, "length") || .llm_structured_fenced(cevap) ||
+        (grepl("^[{\\[]", cevap) && jsonlite::validate(cevap))) return(cevap)
     return("")
   }
-  if (nzchar(cevap)) return(cevap)
   if (!isTRUE(allow_reasoning_fallback)) return("")
 
   if (nzchar(trimws(icerik))) return("")
@@ -140,6 +145,7 @@ llm_structured_log_line <- function(response_content, answer, switch_dropped = F
 # Yalnızca sözleşmedeki anahtarı açıkça reddeden tanı yeniden denenebilir.
 llm_structured_switch_rejected <- function(error) {
   if (!is.character(error) || length(error) != 1L || is.na(error)) return(FALSE)
+  katla <- function(x) chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", x)
   tani <- tryCatch(jsonlite::parse_json(error), error = function(e) NULL)
   alanlar <- c("chat_template_kwargs", "enable_thinking")
   if (is.list(tani)) {
@@ -158,11 +164,17 @@ llm_structured_switch_rejected <- function(error) {
     error <- if (is.list(hata)) hata$message %||% hata$detail else hata
     if (!is.character(error) || length(error) != 1L) return(FALSE)
     if (is.list(hata) && !is.null(hata$param) &&
-        grepl("^(extra_forbidden|extra inputs are not permitted|unsupported|unknown (field|parameter))\\.?$", error, ignore.case = TRUE))
+        grepl("^(extra_forbidden|extra inputs are not permitted|unsupported|unknown (field|parameter))\\.?$", katla(error)))
       return(TRUE)
   }
   alan <- "[\u0027\" ]*(?<!\\.)\\b(?:chat_template_kwargs(?:\\.enable_thinking)?|enable_thinking)\\b(?!\\.[[:alnum:]_])[\u0027\" ]*"
   red <- "(?:unknown|unrecognized|unsupported|unexpected|extra_forbidden|not supported|not permitted|extra inputs are not permitted)"
-  grepl(paste0("(?i)", red, "(?:\\s+(?:keyword|argument|field|parameter|key))*\\s*:?\\s*", alan,
-               "|", alan, "\\s*(?:is\\s+)?", red), error, perl = TRUE)
+  grepl(paste0(red, "(?:\\s+(?:keyword|argument|field|parameter|key))*\\s*:?\\s*", alan,
+               "|", alan, "\\s*(?:is\\s+)?", red), katla(error), perl = TRUE)
+}
+
+.llm_structured_fenced <- function(x) {
+  if (!grepl("^(~~~|```)", x)) return(FALSE)
+  m <- regmatches(x, regexec("(?s)^(~~~|```)(?:json)?\\s*([\\[{].*[\\]}])\\s*\\1$", x, perl = TRUE))[[1]]
+  length(m) == 3L && isTRUE(jsonlite::validate(m[3]))
 }

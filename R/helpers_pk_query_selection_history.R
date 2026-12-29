@@ -48,16 +48,23 @@
 #' Dosya indirme satırı oturuma özel bir adres taşır; seçim modeline gönderilmez.
 .pk_select_last_answer_text <- function(text, limit = .PK_SELECT_LAST_ANSWER_CHARS) {
   limit <- min(limit %||% .PK_SELECT_LAST_ANSWER_CHARS, .PK_SELECT_LAST_ANSWER_CHARS)
-  satirlar <- strsplit(text, "\n", fixed = TRUE)[[1]]
-  text <- paste(satirlar[!grepl(.PK_SELECT_DOWNLOAD_PATH, satirlar, fixed = TRUE)], collapse = "\n")
+  text <- .pk_select_remove_download(text)
   if (nchar(text) > limit) {
     parcalar <- strsplit(text, .PK_SELECT_SOURCE_MARK, fixed = TRUE)[[1]]
-    govde <- if (length(parcalar) > 1L) paste(parcalar[-length(parcalar)], collapse = .PK_SELECT_SOURCE_MARK) else text
-    satirlar <- strsplit(govde, "\n", fixed = TRUE)[[1]]
+    satirlar <- strsplit(parcalar[1], "\n", fixed = TRUE)[[1]]
     tablo <- grepl("|", satirlar, fixed = TRUE)
-    if (any(tablo)) govde <- paste(c(satirlar[tablo], satirlar[!tablo]), collapse = " ")
-    kaynak <- if (length(parcalar) > 1L) .pk_select_clip(tail(parcalar, 1L), floor(limit / 3)) else ""
-    text <- paste(.pk_select_clip(govde, max(1L, limit - nchar(kaynak) - 1L)), kaynak)
+    kaynak <- ""
+    if (length(parcalar) > 1L) {
+      satir <- strsplit(tail(parcalar, 1L), "\n", fixed = TRUE)[[1]]
+      kaynak <- paste(unique(c(satir[startsWith(satir, "Filtre: ")], satir)), collapse = " ")
+      kaynak <- .pk_select_clip(kaynak, floor(limit / 3))
+    }
+    pay <- max(1L, limit - nchar(kaynak) - 1L)
+    if (any(tablo) && !tablo[1]) {
+      ilk <- .pk_select_clip(satirlar[1], floor(pay / 2))
+      satirlar <- c(ilk, satirlar[tablo], satirlar[!tablo][-1])
+    }
+    text <- paste(.pk_select_clip(paste(satirlar, collapse = " "), pay), kaynak)
   }
   .pk_select_clip(text, limit)
 }
@@ -70,10 +77,10 @@
   paste0(
     "7. context_names: son sorudaki \"bunlar\", \"onun\", \"ilki\", \"sorumlusu\" gibi sozlerle ",
     "KASTEDILEN varliklarin onceki cevapta YAZAN adlari. Soru birini \"kim\" diye sorup adi onceki ",
-    "cevapta yaziyorsa YALNIZCA O KISININ ADINI yaz. Ad yoksa ya da yeni konu acildiysa [].\n",
+    "cevapta yaziyorsa ILGILI KAYDIN ve KISININ adlarini birlikte, kayit once gelecek sekilde yaz. Ad yoksa ya da yeni konu acildiysa [].\n",
     "8. standalone_question: son sorunun, onceki konusma OKUNMADAN anlasilan TAM hali. ",
     "Onceki cevaba dayaniyorsa context_names adlariyla ve suren donem/kapsam kosullariyla yaz; ",
-    "varlik ondan fazlaysa adlari yerine onceki olcutu yaz. context_names bir KISI ise istenen ",
+    "varlik ondan fazlaysa adlari yerine onceki olcutu yaz. context_names kayit ve kisi ise istenen ",
     "\"baska\" kayitlar O KISININ kayitlaridir: cevapta \"R1 riskinin sorumlusu B\" yaziyorsa ",
     "\"sorumlusu kim, baska hangi riskleri var?\" -> \"R1 riskinin sorumlusu kim ve B, R1 disinda hangi risklerden sorumlu?\". ",
     "Yeni konuda soruyu aynen kopyala. Kullanicinin istemedigi kosulu ",
@@ -81,15 +88,8 @@
   )
 }
 
-.pk_select_source_filter <- function(icerik, metin) {
-  kaynak <- strsplit(icerik, .PK_SELECT_SOURCE_MARK, fixed = TRUE)[[1]]
-  if (length(kaynak) < 2L) return(character())
-  satir <- strsplit(tail(kaynak, 1L), "\n", fixed = TRUE)[[1]]
-  filtre <- satir[startsWith(satir, "Filtre: ")]
-  if (!length(filtre)) return(character())
-  if (length(filtre) != 1L || !grepl(.pk_select_inline(filtre), metin, fixed = TRUE) ||
-      grepl(.PK_SELECT_DOWNLOAD_PATH, filtre, fixed = TRUE)) return(NA_character_)
-  filtre
+.pk_select_remove_download <- function(text) {
+  gsub("\\[[^]\n]*\\]\\([^)\n]*/dataobj/[^)\n]*\\)|[^[:space:]]*/dataobj/[^[:space:]]*", "", text, perl = TRUE)
 }
 
 #' Doğrulanmış kapsam, bağımsız soru için NULL, belirsiz gönderme için NA
@@ -98,15 +98,17 @@
 #' örneğin aynısı olan değer yok sayılır; kullanıcının mesajı aynen kullanılır.
 pk_select_full_question <- function(value, context, user_prompt, references = NULL) {
   if (!length(context$turns)) return(NULL)
-  ret <- if (length(references)) NA_character_ else NULL
+  ret <- if (!is.null(references) || !is.null(value) && !isTRUE(is.na(value))) NA_character_ else NULL
   if (!is.character(value) || length(value) != 1L ||
-      is.na(value) || grepl("[[:cntrl:]]|https?://|[{}]|<[/!]?[[:alpha:]][^>]*>|```", value, ignore.case = TRUE)) return(ret)
+      is.na(value) || grepl("[[:cntrl:]]|https?://|```", value, ignore.case = TRUE)) return(ret)
   soru <- pk_select_scalar_string(value)
   if (is.na(soru)) return(ret)
   soru <- trimws(soru)
   if (!nzchar(soru) || nchar(soru) > .PK_SELECT_FULL_QUESTION_CHARS) return(ret)
   if (soru == .PK_SELECT_FULL_QUESTION_SAMPLE) return(ret)
-  if (!length(references) && identical(soru, trimws(user_prompt))) return(NULL)
+  ayni <- function(x) sub("[[:punct:][:space:]]+$", "", stringi::stri_trans_nfc(trimws(x)))
+  bagimsiz <- identical(ayni(soru), ayni(user_prompt))
+  if (!length(references) && bagimsiz) return(NULL)
   if (length(references) > 10L || !is.null(names(references))) return(NA_character_)
   son <- tail(context$turns, 2L)
   cevap <- son[[length(son)]]
@@ -114,17 +116,25 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
   onceki <- if (length(son) == 2L && identical(son[[1]]$role, "user")) son[[1]]$content else ""
   if (!length(references) && !nzchar(onceki)) return(NA_character_)
   if (isTRUE(context$truncated_user)) return(NA_character_)
-  metin <- gsub("\\\\([[:punct:]])", "\\1", cevap$content, perl = TRUE)
+  govde <- context$answer_body %||% cevap$content
+  metin <- gsub("\\\\([[:punct:]])", "\\1", govde, perl = TRUE)
   metin <- stringi::stri_replace_all_fixed(metin,
     c("&#123;", "&#125;", "&#91;", "&#93;", "&#35;", "&#160;", "&lt;", "&gt;", "&amp;"),
     c("{", "}", "[", "]", "#", " ", "<", ">", "&"), vectorize_all = FALSE)
+  metin <- stringi::stri_trans_nfc(metin)
+  soru <- stringi::stri_trans_nfc(soru)
   dogrula <- function(ad) {
     if (!is.character(ad) || length(ad) != 1L || is.na(ad) || !nzchar(trimws(ad)) ||
-        grepl("[[:cntrl:]]|[{}]|\\\\E", ad)) return(FALSE)
-    desen <- paste0("(?<![\\p{L}\\p{N}_])\\Q", ad, "\\E(?![\\p{L}\\p{N}_])")
-    grepl(desen, metin, perl = TRUE) || grepl(desen, cevap$content, perl = TRUE)
+        grepl("[[:cntrl:]]|[.]{3}|…|\\\\E|\\{\\{", ad)) return(FALSE)
+    ad <- stringi::stri_trans_nfc(ad)
+    if (grepl("[<>{}]", ad) && !isTRUE(grepl(.pk_etiket_gosterimi(ad), govde, fixed = TRUE))) return(FALSE)
+    desen <- paste0("(?<![\\p{L}\\p{N}\\p{M}_])\\Q", ad, "\\E(?![\\p{L}\\p{N}\\p{M}_…])")
+    grepl(desen, metin, perl = TRUE) && (bagimsiz || grepl(desen, soru, perl = TRUE))
   }
   if (!all(vapply(references, dogrula, logical(1)))) return(NA_character_)
+  kalan <- soru
+  for (ad in references) kalan <- gsub(stringi::stri_trans_nfc(ad), "", kalan, fixed = TRUE)
+  if (grepl("[{}]|<[/!]?[[:alpha:]][^>]*>", kalan)) return(NA_character_)
   # Model metninden koşul kopyalama. Kapsamı kullanıcının kendi sözleriyle taşı.
   etkin <- user_prompt
   if (length(references)) {
@@ -132,23 +142,18 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
     if (any(grepl('[,"\\\\]', adlar))) adlar <- encodeString(adlar, quote = '"')
     etkin <- paste(etkin, "İlgili kayıtlar:", paste(adlar, collapse = ", "))
   }
-  if (nzchar(onceki)) etkin <- paste(etkin, "Önceki soru (yalnızca devam eden kapsam):", onceki)
-  # Kaynak satırı dışında serbest cevap metnini yeni talimat olarak aktarma.
   filtre <- context$source_filter
-  if (length(filtre)) {
-    if (anyNA(filtre) || any(endsWith(filtre, "…"))) return(NA_character_)
-    etkin <- paste(etkin, filtre)
-  }
-  # Tek başına geçen yıl yalnızca cevap ve yeniden yazımda ortaksa taşınır.
+  if (anyNA(filtre)) return(NA_character_)
+  # Yalnız istekten gelen yıl bağlayıcıdır. Tablodaki tarihler ve sayımlar dönem değildir.
   yillar <- function(x) unique(regmatches(x, gregexpr(
     "(?<![\\p{L}\\p{N}_])(?:19|20)[0-9]{2}(?![\\p{L}\\p{N}_])", x, perl = TRUE))[[1]])
-  if (length(references) && !length(yillar(etkin)) && length(yillar(metin)) &&
-      !length(intersect(yillar(soru), yillar(metin)))) return(NA_character_)
-  eksik <- setdiff(intersect(yillar(soru), yillar(metin)), yillar(etkin))
-  if (length(eksik)) {
-    if (length(yillar(metin)) != 1L || length(yillar(etkin))) return(NA_character_)
-    etkin <- paste(etkin, "Dönem:", eksik)
-  }
+  yeni <- yillar(user_prompt)
+  eski <- yillar(paste(c(onceki, filtre), collapse = " "))
+  if (length(yeni) && length(setdiff(eski, yeni))) return(NA_character_)
+  if (nzchar(onceki)) etkin <- paste(etkin, "Önceki soru (yalnızca devam eden kapsam):", onceki)
+  if (length(filtre)) etkin <- paste(etkin, filtre)
+  if (!nzchar(onceki) && length(setdiff(yillar(soru), yillar(etkin))) &&
+      length(intersect(yillar(metin), yillar(soru)))) return(NA_character_)
   if (nchar(etkin) > .PK_SELECT_FULL_QUESTION_CHARS) return(NA_character_)
   etkin
 }
@@ -298,9 +303,50 @@ pk_select_chat_key <- function(chat_history, session = NULL) {
 #' ilk-N dışına düşüyor, cezayı yiyor ve geçerli bir devam `low_confidence`e
 #' dönüyordu.
 .pk_select_agreement_text <- function(user_prompt, context) {
-  parcalar <- as.character(user_prompt)[1]
-  for (tur in context$turns %||% list()) {
-    if (identical(tur$role, "user")) parcalar <- c(parcalar, tur$content)
-  }
+  son <- tail(context$turns, 2L)
+  parcalar <- c(user_prompt, if (length(son) == 2L && identical(son[[1]]$role, "user")) son[[1]]$content)
   paste(parcalar[!is.na(parcalar)], collapse = " ")
+}
+
+# Görsel kısaltma veya kaçış uygulamadan yalnızca yürütülen yaprakları taşı.
+.pk_scope_filter <- function(filters) {
+  if (!length(filters)) return(character())
+  if (isTRUE(attr(filters, "nested"))) return(NA_character_)
+  kosullar <- lapply(filters, function(f) {
+    v <- f[["values"]] %||% f[["value"]]
+    if (is.null(f[["values"]]) && isTRUE(f$operation %in% c("less_than", "greater_than"))) v <- v[1L]
+    list(column = f$column, operation = f$operation, logic = f$logic %||% "and",
+         values = as.list(as.character(v)))
+  })
+  metin <- paste("Filtre:", jsonlite::toJSON(kosullar, auto_unbox = TRUE, null = "null"))
+  if (nchar(metin) > 600L) NA_character_ else metin
+}
+
+.pk_select_answer_scope <- function(text, scope) {
+  parcalar <- strsplit(text, .PK_SELECT_SOURCE_MARK, fixed = TRUE)[[1]]
+  kayit <- list(body = .pk_select_remove_download(parcalar[1]), filter = character())
+  if (length(parcalar) > 1L && grepl("\nFiltre: ", tail(parcalar, 1L), fixed = TRUE))
+    kayit$filter <- NA_character_
+  if (length(scope$answer) && identical(scope$answer, digest::digest(enc2utf8(text), serialize = FALSE))) {
+    if (length(scope$filter)) kayit$filter <- scope$filter
+    kayit$question <- scope$question
+  }
+  kayit
+}
+
+#' Geçmişin sonundaki MEVCUT isteği ayıkla
+.pk_select_drop_current_turn <- function(chat_history, user_prompt) {
+  if (is.null(user_prompt) || !length(user_prompt)) return(chat_history)
+  istek <- trimws(as.character(user_prompt)[1])
+  if (is.na(istek) || !nzchar(istek)) return(chat_history)
+
+  n <- length(chat_history)
+  if (!n) return(chat_history)
+
+  son <- chat_history[[n]]
+  if (!is.list(son)) return(chat_history)
+
+  icerik <- trimws(as.character(son$content %||% "")[1])
+  if (identical(.pk_select_turn_role(son), "user") && !is.na(icerik) && identical(icerik, istek)) return(chat_history[seq_len(n - 1L)])
+  chat_history
 }

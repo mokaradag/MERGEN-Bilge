@@ -122,26 +122,31 @@ storageObserversInit <- function(input, session, output, values, settings_data,
   # Bellekteki sohbet ilk kaydedildiği sahibe bağlanır: aynı oturumda kimlik
   # A -> B değişirse A'nın mesajları B'nin etiketiyle asla yazılmaz.
   sohbet_sahibi <- NULL
+  son_kayit <- NULL
   observeEvent(values$messages, {
     sahip <- mergen_chat_storage_owner(session)
+    mesajlar <- Filter(function(m) !isTRUE(m$is_streaming), values$messages)
+    kayit <- list(sahip, values$current_chat_id, mesajlar)
+    if (identical(son_kayit, kayit)) return(invisible(NULL))
+    son_kayit <<- kayit
     if (length(values$messages) == 0) {
       sohbet_sahibi <<- NULL
       if (!is.null(sahip)) session$sendCustomMessage("clearCurrentChat", list())
       return(invisible(NULL))
     }
-    if (is.null(sahip)) return(invisible(NULL))
+    if (is.null(sahip) || !length(mesajlar)) return(invisible(NULL))
     if (is.null(sohbet_sahibi)) sohbet_sahibi <<- sahip
     # Kalıcı geçmiş karşılama kartından açılır. Çakışmalı geçmiş kurtarma kaydı olamaz.
     if (!identical(sohbet_sahibi, sahip) ||
         any(vapply(values$messages, function(m) isTRUE(m$bayat_istem), logical(1))) ||
         (!is.null(values$current_chat_id) &&
-         all(vapply(values$messages, function(m) !is.null(m$db_id), logical(1))))) {
+         all(vapply(mesajlar, function(m) !is.null(m$db_id), logical(1))))) {
       session$sendCustomMessage("clearCurrentChat", list())
       return(invisible(NULL))
     }
     session$sendCustomMessage("saveCurrentChat", list(
       owner = sahip,
-      messages = mergen_chat_storage_payload(values$messages)
+      messages = mergen_chat_storage_payload(mesajlar)
     ))
   }, ignoreNULL = FALSE, ignoreInit = TRUE)
 

@@ -41,15 +41,18 @@ pk_filter_focus <- function(parsed, data) {
     kisa <- trimws(aday)
     ham <- ham[!is.na(ham)]
     as.character(unique(unlist(lapply(ham, function(ad) {
-      if (ad %in% aday) return(ad)
+      if (sum(ad == aday) == 1L) return(ad)
       i <- which(kisa == trimws(ad))
       if (length(i) == 1L) aday[i] else character()
     }), use.names = FALSE)))
   }
   if (!is.list(parsed)) parsed <- list()
 
+  ham <- as.character(unlist(parsed$focus_columns, use.names = FALSE))
+  ham <- ham[!is.na(ham) & nzchar(trimws(ham))]
   list(
-    columns = utils::head(adlar(parsed$focus_columns), .PK_FOCUS_COLUMNS_MAX),
+    columns = utils::head(adlar(ham), .PK_FOCUS_COLUMNS_MAX),
+    invalid_primary = if (length(ham) && !length(adlar(ham[1]))) TRUE,
     group = adlar(parsed$group_column),
     order = if (!length(adlar(unlist(parsed$focus_columns)[1]))) character(0) else utils::head(intersect(
       as.character(unlist(parsed$order, use.names = FALSE)), c("desc", "asc")
@@ -68,7 +71,7 @@ pk_focus_view <- function(data, focus, max_rows = nrow(data), max_cols = ncol(da
   if (!is.data.frame(data) || !length(one)) return(list(data = data))
   metin <- which(vapply(data, function(x) is.character(x) || is.factor(x), logical(1)))
   tanitici <- utils::head(c(intersect(one, metin), metin), 1L)
-  sutunlar <- utils::head(unique(c(tanitici, one, seq_along(data))), max_cols)
+  sutunlar <- utils::head(unique(c(if (length(one) < max_cols || (max_cols == 1L && inherits(data[[one[1]]], "integer64"))) tanitici, one, seq_along(data))), max_cols)
   gorunum <- list(rows = nrow(data), cols = ncol(data))
   sira <- seq_len(nrow(data))
   if (length(focus$order) && identical(bildirilen[1], names(data)[one[1]])) {
@@ -88,11 +91,14 @@ pk_focus_view <- function(data, focus, max_rows = nrow(data), max_cols = ncol(da
   if (is.factor(x)) x <- as.character(x)
   if (is.character(x)) {
     x[!nzchar(trimws(x))] <- NA_character_
-    for (bicim in c("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d")) {
-      tarih <- as.Date(x, format = bicim)
-      if (all(is.na(x) | (!is.na(tarih) & format(tarih, bicim) == x))) return(tarih)
-    }
-    if (any(grepl("^[0-9]{1,4}[./-][0-9]{1,2}[./-][0-9]{1,4}", x))) return(rep(NA_real_, length(x)))
+    aday <- x[!is.na(x)]
+    if (!length(aday) || !grepl("^[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}$|^[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}$", aday[1])) return(x)
+    bicim <- if (substr(aday[1], 3, 3) == ".") "%d.%m.%Y" else if (substr(aday[1], 5, 5) == "/") "%Y/%m/%d" else "%Y-%m-%d"
+    u <- unique(aday)
+    tarih <- as.Date(u, format = bicim)
+    if (all(!is.na(tarih) & format(tarih, bicim) == u)) return(tarih[match(x, u)])
+    if (all(grepl("^[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}$|^[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}$", u)))
+      return(rep(NA_real_, length(x)))
   }
   if (is.numeric(x) && !inherits(x, "integer64")) x[!is.finite(x)] <- NA
   x

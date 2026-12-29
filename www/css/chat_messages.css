@@ -635,7 +635,7 @@ body.persona-gorseli-kapali .oo-mesaj-avatar-yz .oo-mesaj-avatar-img { display: 
   border: 0;
   border-top: 1px solid var(--color-border);
   border-radius: 0;
-  font-size: 14px;
+  font-size: 1em;
 }
 
 .secenek-listesi .followup-option:first-child { border-top: 0; }
@@ -658,7 +658,7 @@ body.persona-gorseli-kapali .oo-mesaj-avatar-yz .oo-mesaj-avatar-img { display: 
   padding-top: 10px;
   border-top: 1px solid var(--color-border);
   color: var(--color-text-dim);
-  font-size: 12.5px;
+  font-size: 0.9em;
   line-height: 1.6;
 }
 
@@ -666,15 +666,15 @@ body.persona-gorseli-kapali .oo-mesaj-avatar-yz .oo-mesaj-avatar-img { display: 
 .analiz-kaynagi strong { color: var(--color-text-soft); font-weight: 600; }
 
 /* Tablonun altındaki kapsam notu (ek kartından ya da künyeden hemen önce) */
-.message-table-wrapper + p:has(+ p > a[href*="dataobj/pk_export_"]) > em:only-child,
+.message-table-wrapper + p:has(+ p > a[href^="session/"][href*="/dataobj/pk_export_"]) > em:only-child,
 .message-table-wrapper + p:has(+ .analiz-kaynagi) > em:only-child {
   color: var(--color-text-dim);
-  font-size: 13px;
+  font-size: 0.93em;
   font-style: normal;
 }
 
 /* Analiz eki: dosya simgesi, adı ve boyutuyla tek satırlık indirme bağlantısı. */
-.message-content a[href*="dataobj/pk_export_"] {
+.message-content a[href^="session/"][href*="/dataobj/pk_export_"] {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -684,19 +684,19 @@ body.persona-gorseli-kapali .oo-mesaj-avatar-yz .oo-mesaj-avatar-img { display: 
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   color: var(--color-text-dim);
-  font-size: 12.5px;
+  font-size: 0.9em;
   text-decoration: none;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.message-content a[href*="dataobj/pk_export_"]:hover {
+.message-content a[href^="session/"][href*="/dataobj/pk_export_"]:hover {
   border-color: var(--color-border-strong);
   background: var(--color-hover);
   color: var(--color-text-soft);
   text-decoration: none;
 }
 
-.message-content a[href*="dataobj/pk_export_"]::before {
+.message-content a[href^="session/"][href*="/dataobj/pk_export_"]::before {
   content: "\f1c3";
   color: var(--color-success-ink);
   font-family: "Font Awesome 6 Free", "Font Awesome 5 Free", FontAwesome;
@@ -704,11 +704,11 @@ body.persona-gorseli-kapali .oo-mesaj-avatar-yz .oo-mesaj-avatar-img { display: 
   font-weight: 400;
 }
 
-.message-content a[href*="dataobj/pk_export_"] strong {
+.message-content a[href^="session/"][href*="/dataobj/pk_export_"] strong {
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--color-text);
-  font-size: 14px;
+  font-size: 1em;
   font-weight: 600;
   white-space: normal;
 }

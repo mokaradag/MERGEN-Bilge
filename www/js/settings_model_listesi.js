@@ -30,14 +30,14 @@
      * @returns {HTMLElement|false} */
     function harfleBul(olay, sira) {
       if (olay.key.length !== 1 || olay.key === ' ' || olay.ctrlKey || olay.metaKey || olay.altKey) return false;
-      var tus = olay.key.toLocaleLowerCase('tr-TR');
+      var tus = olay.key.normalize('NFC').toLocaleLowerCase('tr-TR');
       var simdi = Date.now();
       arama = simdi - sonTus > 700 || arama === tus ? tus : (arama + tus).slice(0, 80);
       sonTus = simdi;
       var bas = Math.max(0, sira + (arama === tus ? 1 : 0));
       for (var i = 0; i < ogeler.length; i++) {
         var aday = ogeler[(bas + i) % ogeler.length];
-        if (!aday.disabled && aday.querySelector('.model-name').textContent.trim().toLocaleLowerCase('tr-TR').startsWith(arama)) {
+        if (!aday.disabled && aday.querySelector('.model-name').textContent.trim().normalize('NFC').toLocaleLowerCase('tr-TR').startsWith(arama)) {
           return aday;
         }
       }
@@ -51,6 +51,8 @@
     /** @param {boolean} odagiGeriVer Kapanınca odağı düğmeye taşı. */
     function kapat(odagiGeriVer) {
       if (!acikMi()) return;
+      arama = '';
+      sonTus = 0;
       liste.hidden = true;
       dugme.setAttribute('aria-expanded', 'false');
       if (odagiGeriVer) dugme.focus();
@@ -76,6 +78,8 @@
     }
 
     function ac() {
+      arama = '';
+      sonTus = 0;
       var secili = esitle();
       if (dugme.disabled) return;
       liste.hidden = false;
@@ -132,7 +136,11 @@
         var hedef = false;
         if (olay.key === 'ArrowDown') hedef = ogeler[Math.min(sira + 1, ogeler.length - 1)];
         else if (olay.key === 'ArrowUp') hedef = ogeler[Math.max(sira - 1, 0)];
-        else if (olay.key === 'Home') hedef = ogeler[0];
+        else if (olay.key === 'PageDown' || olay.key === 'PageUp') {
+          var adim = Math.max(1, Math.floor(liste.clientHeight / oge.offsetHeight) || 1);
+          var yeni = sira + (olay.key === 'PageDown' ? adim : -adim);
+          hedef = ogeler[Math.max(0, Math.min(yeni, ogeler.length - 1))];
+        } else if (olay.key === 'Home') hedef = ogeler[0];
         else if (olay.key === 'End') hedef = ogeler[ogeler.length - 1];
         else if (olay.key === 'Enter' || olay.key === ' ') {
           olay.preventDefault();
@@ -153,7 +161,8 @@
 
     // Dışarı tıklanınca ya da odak başka yere geçince liste kapanır.
     document.addEventListener('pointerdown', function (olay) {
-      if (!kok.contains(olay.target)) kapat(false);
+      if (olay.target === liste) olay.preventDefault();
+      else if (!kok.contains(olay.target)) kapat(false);
     });
     kok.addEventListener('focusout', function (olay) {
       if (olay.relatedTarget && !kok.contains(olay.relatedTarget)) kapat(false);

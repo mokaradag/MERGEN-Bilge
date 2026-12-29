@@ -509,18 +509,11 @@ assert_mb_message_visible_encoding_clean <- function(conn, message_id,
       next
     }
 
-    stop(
-      sprintf(
-        paste0(
-          "MB_Messages encoding guard failed after insert: stored %s lost ",
-          "characters compared to the written value. MessageID=%s. ",
-          "Transaction will be rolled back."
-        ),
-        alan$ad,
-        as.character(message_id)
-      ),
-      call. = FALSE
-    )
+    stop(errorCondition(
+      sprintf("MB_Messages encoding guard failed after insert: stored %s lost characters compared to the written value. MessageID=%s. Transaction will be rolled back.",
+              alan$ad, as.character(message_id)),
+      class = if (alan$ad == "ReasoningContent") "mergen_reasoning_loss" else "mergen_message_loss"
+    ))
   }
 
   invisible(TRUE)

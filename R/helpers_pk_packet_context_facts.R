@@ -165,6 +165,8 @@ pk_packet_context_facts <- function(packet, scope = NULL) {
          value = if (.pk_ctx_count(g$other_groups) > 0) g$other_rows else NULL,
          label = "Daraltilan gruplardaki satir")
   ))
+  if (isTRUE(g$tie_count > 1L)) tanimlar <- c(tanimlar, list(
+    list(id = gruplama, agg = "tie_count", value = g$tie_count, label = "İlk sırayı paylaşan grup")))
   for (satir in (g$top %||% list())) {
     tanimlar <- c(tanimlar, list(list(
       id = gruplama, agg = "group_rows", value = satir$rows,
@@ -200,25 +202,27 @@ pk_packet_context_facts <- function(packet, scope = NULL) {
                            group_keys = as.character(t$group %||% character(0)),
                            scope = scope, unit = t$unit,
                            decimals = as.integer(t$decimals %||% 0L))
-    out[[olgu$fact_id]] <- olgu
+    if (t$agg %in% c("finite_count", "excluded_count")) out[[olgu$fact_id]] <- olgu
+    else out[[length(out) + 1L]] <- olgu
   }
 
   for (satir in (g$top %||% list())) {
-    if (!isTRUE(grepl("[0-9]", satir$group)) || nchar(satir$group) > 200L) next
+    if (!isTRUE(grepl("[0-9]", satir$group)) || nchar(satir$group) > 1000L) next
     ad <- pk_fact_record("record", gruplama, "record_name", scope = scope, group_keys = satir$group)
     ad$display <- .pk_etiket_gosterimi(satir$group)
-    out[[ad$fact_id]] <- ad
+    out[[length(out) + 1L]] <- ad
   }
   unname(out)
 }
 
 .pk_etiket_gosterimi <- function(metin) {
-  metin <- gsub("[[:cntrl:]]", " ", metin)
+  metin <- gsub("[[:cntrl:]]", " ", enc2utf8(metin))
   metin <- stringi::stri_replace_all_fixed(metin,
     c("&", "#", "{", "}", "[", "]", "<", ">", "  "),
     c("&amp;", "&#35;", "&#123;", "&#125;", "&#91;", "&#93;", "&lt;", "&gt;", " &#160;"),
     vectorize_all = FALSE)
-  stringi::stri_replace_all_regex(metin, "([\\\\`*_()!|~])", "\\\\$1")
+  metin <- stringi::stri_replace_all_regex(metin, "([\\\\`*_()!|~])", "\\\\$1")
+  stringi::stri_replace_first_regex(metin, "^([0-9]{0,9})([.+-])(?=\\s)", "$1\\\\$2")
 }
 
 # İSTEK DEĞERİ METNİ: tek satır, yuva söz dizimi taşımaz, sınırlı uzunluk.
@@ -399,6 +403,7 @@ pk_packet_all_facts <- function(packet) {
     ham_deger <- o$value %||% NA
     if (length(ham_deger) != 1L) ham_deger <- NA
     kimlik <- paste(o$fact_id, o$column %||% "", o$aggregation %||% "",
+                    o$display %||% "", paste(o$group_keys, collapse = "\u0002"),
                     o$status %||% "",
                     format(ham_deger, digits = 22L, scientific = TRUE),
                     sep = "\u0001")

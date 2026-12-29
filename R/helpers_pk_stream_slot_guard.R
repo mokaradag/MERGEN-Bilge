@@ -141,6 +141,13 @@ mergen_pk_stream_preview_step <- function(stream_env) {
     pencere <- substr(metin, biten$chars + 1L, biten$chars + 4096L)
     kalan <- mergen_pk_stream_preview_cut(pencere)
     if (!nzchar(kalan) || identical(kalan, stream_env$pk_preview_tail)) return(NULL)
+    # Yuvayı izleyen çok sözcüklü birimin yalnız ilk parçası gelmiş olabilir.
+    son <- max(gregexpr("}}", kalan, fixed = TRUE)[[1]])
+    if (son > 0L && grepl("^[[:space:]]+[^[:space:]]+[[:space:]]+$", substring(kalan, son + 2L))) {
+      ek <- trimws(substring(kalan, son + 2L))
+      if (any(vapply(olgular, function(o) startsWith(as.character(o$unit %||% "")[1], paste0(ek, " ")), logical(1)), na.rm = TRUE))
+        return(NULL)
+    }
     stream_env$pk_preview_tail <- kalan
     # Son sayının birimi ve izleyen yuva aynı iddiaya ait olabilir.
     if (grepl("[0-9]", kalan) && !endsWith(trimws(kalan), "}}")) {
@@ -152,6 +159,8 @@ mergen_pk_stream_preview_step <- function(stream_env) {
         }
       }
     }
+    if (!biten$chars && exists("strip_planner_text", mode = "function") &&
+        !nzchar(trimws(strip_planner_text(kalan)))) return(NULL)
     if (!nzchar(kalan)) return(NULL)
     yeni <- paste0(biten$text, pk_numeric_provenance_validate(
       kalan, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys
@@ -175,7 +184,9 @@ mergen_pk_stream_preview_step <- function(stream_env) {
     }
     if (!is.null(aday) && aday$chars > biten$chars && startsWith(yeni, aday$text)) {
       kalan_son <- substring(kalan, aday$chars - biten$chars + 1L)
-      if (grepl("[[:space:]]|}}", kalan_son) && nzchar(trimws(kalan_son))) {
+      if (!grepl("}}", on <- substr(kalan, 1L, aday$chars - biten$chars), fixed = TRUE) ||
+          grepl("}}", kalan_son, fixed = TRUE) ||
+          grepl("[[:alnum:]]+[[:space:]]+[[:alnum:]]+[[:space:]]", kalan_son)) {
         ek <- pk_numeric_provenance_validate(kalan_son, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys)$kept
         if (identical(yeni, paste0(aday$text, ek))) {
           stream_env$pk_preview_done <- aday
@@ -185,7 +196,7 @@ mergen_pk_stream_preview_step <- function(stream_env) {
     }
     if (endsWith(kalan, "\n") || (nchar(kalan) > 512L && endsWith(kalan, " ")))
       stream_env$pk_preview_line <- list(chars = biten$chars + nchar(kalan), text = yeni)
-    if (!nzchar(trimws(yeni)) || identical(yeni, onceki)) return(NULL)
+    if (!grepl("[[:alnum:]]", yeni) || identical(yeni, onceki)) return(NULL)
     stream_env$pk_preview_text <- yeni
     list(text = yeni, delta = if (startsWith(yeni, onceki)) substr(yeni, nchar(onceki) + 1L, nchar(yeni)))
   }, error = function(e) {

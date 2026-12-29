@@ -267,3 +267,22 @@ test_that("görünmeyen büyük tam sayı sütunu sıralanır", {
   y <- e$pk_focus_view(d, list(columns = "Kod", order = "desc"), max_cols = 1L)
   expect_identical(y$data$Ad, c("B", "A", "C"))
 })
+
+test_that("liste, boş bildirim ile geçersiz kırılımı ayırır ve yedek sütun seçmez", {
+  e <- .pk_soru_odagi_env()
+  for (tur in list(NULL, "", "list", "none")) {
+    for (ad in list("Yok", c("ProjeAdi", "Yok"), "", character())) {
+      x <- .pk_soru_odagi_uygula(e, list(aggregation = tur, group_column = ad, filters = list()))
+      expect_identical(identical(x$karar$action, "refuse"), "Yok" %in% ad)
+    }
+  }
+})
+
+test_that("gerçek sütun adları özetleme değişkenlerini gölgelemez", {
+  e <- .pk_soru_odagi_env()
+  for (isim in c("deger", "group_col", "sayac", "N", ".N")) {
+    d <- setNames(data.frame(a = c("A", "A", "B"), b = c(1, 2, 3)), c(isim, "Miktar"))
+    x <- e$.pk_filtre_ozeti(d, list(aggregation = "group_by", group_column = isim), NULL)
+    expect_equal(x[[2]], c(2, 1))
+  }
+})

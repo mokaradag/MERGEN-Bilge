@@ -183,7 +183,10 @@ pk_teklif_gecerli <- function(session, mesajlar, kimlik, metin, sira = NULL) {
       if (length(onceki)) {
         son <- length(mesajlar) - 1L
         while (son > 0L && identical(.pk_select_turn_role(mesajlar[[son]]), "assistant")) son <- son - 1L
-        pencere <- .pk_select_history_signatures(utils::tail(mesajlar[seq_len(son)], length(onceki)))
+        gecmis <- mesajlar[seq_len(son)]
+        if (exists("mergen_prepare_context_messages", mode = "function"))
+          gecmis <- mergen_prepare_context_messages(gecmis)
+        pencere <- .pk_select_history_signatures(utils::tail(gecmis, length(onceki)))
         if (!.pk_select_history_overlap(onceki, pencere) &&
             !.pk_select_first_follow_up_match(onceki, pencere)) return(FALSE)
       }
@@ -192,7 +195,7 @@ pk_teklif_gecerli <- function(session, mesajlar, kimlik, metin, sira = NULL) {
       teklif <- durum[[k]]$offer
       if (!is.character(sira) || length(sira) != 1L || !sira %in% as.character(seq_along(teklif))) return(FALSE)
       aday <- teklif[[as.integer(sira)]]
-      return(identical(aday$name, metin) && identical(pk_select_resolve_user_choice(session, sira, k), aday$id))
+      return(identical(stringi::stri_trans_nfc(aday$name), stringi::stri_trans_nfc(metin)) && identical(pk_select_resolve_user_choice(session, sira, k), aday$id))
     }
   }
   FALSE

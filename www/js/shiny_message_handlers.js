@@ -299,6 +299,7 @@ $(document).ready(function() {
 		if (secenekMi && data.offer) {
           btn.setAttribute('data-teklif', data.offer);
           btn.setAttribute('data-sira', String(index + 1));
+          btn.setAttribute('aria-label', String(index + 1) + '. ' + question);
         }
 
 		var textSpan = document.createElement('span');

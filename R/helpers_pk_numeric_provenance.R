@@ -120,7 +120,7 @@ pk_numeric_provenance_validate <- function(text, facts, index = pk_facts_index(f
 
 # `block` kipinde geriye kullanılabilir içerik kalmadığında gösterilen metin.
 .pk_prov_block_fallback <- function(fallback_text) {
-  yedek <- .pk_prov_scalar(fallback_text)
+  yedek <- .pk_answer_cap(.pk_prov_scalar(fallback_text))
   paste0(
     "\U000026A0\U0000FE0F **Yanıt doğrulanamadı:** Üretilen ",
     "açıklamadaki ifadeler hesaplanan olgulara bağlanamadı; ",
@@ -174,13 +174,8 @@ pk_numeric_provenance_apply <- function(text, facts, mode = NULL, fallback_text 
   # ağı), `block` kipi ise deterministik yedeğe iner.
   sonuc <- tryCatch({
     cozum <- pk_numeric_provenance_validate(ham, facts)
-    if (exists("mergen_stream_text_char_limit", mode = "function")) {
-      sinir <- mergen_stream_text_char_limit("text")
-      metin <- if (kip == "block") cozum$strict else cozum$kept
-      ek <- "\n\n*(Yanıt çok uzun olduğu için yapılandırılmış üst sınırda kısaltıldı.)*"
-      boy <- nchar(metin) - if (endsWith(ham, ek) && endsWith(metin, ek)) nchar(ek) else 0L
-      if (isTRUE(sinir > 0 && boy > sinir)) stop("Çözülen yanıt karakter sınırını aştı.")
-    }
+    cozum$strict <- .pk_answer_cap(cozum$strict)
+    cozum$kept <- .pk_answer_cap(cozum$kept)
     cozum
   }, error = function(e) {
     cat(sprintf("[PK_ANALIZ] Olgu referansi cozumlemesi hata verdi: %s\n",
@@ -288,4 +283,22 @@ pk_numeric_provenance_report <- function(result, query_id = NULL) {
   ))
 
   invisible(result)
+}
+
+# Sınır, doğrulamanın sonucunu değiştirmez. Sayı veya birim içinden bölme.
+.pk_answer_cap <- function(text) {
+  if (!exists("mergen_stream_text_char_limit", mode = "function")) return(text)
+  sinir <- mergen_stream_text_char_limit("text")
+  if (!isTRUE(sinir > 0 && nchar(text) > sinir)) return(text)
+  ek <- "\n\n*(Yanıt çok uzun olduğu için yapılandırılmış üst sınırda kısaltıldı.)*"
+  if (endsWith(text, ek) && nchar(text) <= sinir + nchar(ek)) return(text)
+  on <- substr(enc2utf8(text), 1L, sinir)
+  # Sınırdaki sayı ve birimi tek parça tut. Önceki cümlelerin olgularını koru.
+  kuyruk <- substr(on, max(1L, sinir - 120L), sinir)
+  if (grepl("[0-9]", kuyruk)) {
+    kes <- regexpr("[-+%]?[0-9][0-9.,%]*([[:blank:]]+[^[:digit:][:punct:][:space:]]*){0,3}$",
+                   kuyruk, perl = TRUE)
+    if (kes > 0L) on <- substr(on, 1L, sinir - nchar(kuyruk) + kes - 1L)
+  }
+  paste0(on, ek)
 }

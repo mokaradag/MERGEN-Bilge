@@ -18,10 +18,12 @@
 .pk_export_excel_values <- function(df) {
   for (j in seq_along(df)) {
     x <- df[[j]]
-    if (inherits(x, c("Date", "POSIXt")) &&
-               any(as.Date(x) < as.Date("1900-01-01"), na.rm = TRUE)) {
+    if (!inherits(x, c("Date", "POSIXt"))) next
+    tz <- attr(x, "tzone")[1] %||% ""
+    if (any(as.Date(x, tz = tz) < as.Date("1900-01-01"), na.rm = TRUE)) {
       df[[j]] <- format(x, if (inherits(x, "Date")) "%d.%m.%Y" else "%d.%m.%Y %H:%M:%OS6")
     } else if (inherits(x, "POSIXt")) {
+      if (tz %in% c("UTC", "GMT") && all(as.numeric(x) == trunc(as.numeric(x)), na.rm = TRUE)) next
       # Excel saat dilimi taşımaz. Yazıcıya yerel duvar saatini UTC olarak ver.
       df[[j]] <- as.POSIXct(format(x, "%Y-%m-%d %H:%M:%OS6"), format = "%Y-%m-%d %H:%M:%OS", tz = "UTC")
     }
@@ -79,10 +81,9 @@
 }
 
 # İçeriğe göre sütun genişliği (karakter); uzun açıklama sütunu tavanda durur.
-.pk_export_col_width <- function(baslik, x) {
+.pk_export_col_width <- function(baslik, x, bicim = NULL) {
   if (is.character(x) || is.factor(x)) {
     # Metin için biçimlendirme yapmadan sınırlı dilimler halinde tara.
-    if (length(x) > 4096L) return(52L)
     genislik <- nchar(baslik, type = "width")
     if (length(x)) for (i in seq.int(1L, length(x), by = 1024L)) {
       dilim <- as.character(x[i:min(i + 1023L, length(x))])
@@ -91,8 +92,14 @@
     }
     return(min(max(genislik + 4L, 11L), 52L))
   }
-  x <- utils::head(x, 500L)
-  metin <- if (is.numeric(x)) format(round(x, 4L), big.mark = ".", decimal.mark = ",") else as.character(x)
+  if (is.numeric(x) && any(is.finite(x))) {
+    x <- range(x, finite = TRUE)
+    yuzde <- isTRUE(endsWith(bicim %||% "", "%"))
+    if (yuzde) x <- x * 100
+    hane <- if (is.null(bicim)) 4L else nchar(sub("^[^.]*[.]?", "", sub("%$", "", bicim)))
+    metin <- paste0(format(round(x, hane), nsmall = hane, scientific = FALSE,
+                           big.mark = ".", decimal.mark = ","), if (yuzde) "%" else "")
+  } else metin <- as.character(utils::head(x, 500L))
   genislik <- suppressWarnings(max(nchar(c(baslik, metin), type = "width", allowNA = TRUE), na.rm = TRUE))
   min(max(genislik + 4L, 11L), 52L)
 }
@@ -115,7 +122,7 @@
       metin <- is.character(df[[i]]) || is.factor(df[[i]])
       hucre <- writexl::xl_align(horizontal = if (metin) "left" else "right", indent = 1L)
       if (!is.null(bicim)) hucre <- hucre + writexl::xl_num_format(bicim)
-      writexl::xl_col_spec(i, width = .pk_export_col_width(names(df)[i], df[[i]]), format = hucre)
+      writexl::xl_col_spec(i, width = .pk_export_col_width(names(df)[i], df[[i]], bicim), format = hucre)
     })
     writexl::xl_sheet(df, cols = sutunlar, freeze = "A2", gridlines = FALSE,
                       autofilter = !is.null(kaynaklar) && nrow(df) > 0L)
@@ -140,7 +147,14 @@
 .pk_export_title <- function(query_name, ext, part = NULL) {
   ad <- trimws(as.character(query_name %||% "")[1])
   if (is.na(ad) || !nzchar(ad)) return(NULL)
-  paste0(paste(c(substr(ad, 1L, 80L), part), collapse = " - "), ".", ext)
+  ad <- enc2utf8(ad)
+  temiz <- gsub('[[:cntrl:]<>:"/\\\\|?*]', "_", ad)
+  if (!identical(temiz, ad) || nchar(ad, type = "bytes") > 180L) {
+    prefix <- substr(temiz, 1L, 80L)
+    while (nchar(prefix, type = "bytes") > 168L) prefix <- substr(prefix, 1L, nchar(prefix) - 1L)
+    temiz <- paste0(prefix, "-", substr(digest::digest(ad, serialize = FALSE), 1L, 10L))
+  }
+  paste0(paste(c(temiz, part), collapse = " - "), ".", ext)
 }
 
 # Türkçe ad `filename*` ile UTF-8 taşınır; eski istemci ASCII adı alır.

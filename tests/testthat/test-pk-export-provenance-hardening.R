@@ -328,7 +328,7 @@ test_that("P1: tanecik ihlali TOPLAM ve ORTALAMAYI GECERSIZ kilar", {
 
 test_that("P1: ayristirilamayan tarih sutunu v2 istegini DUSURMEZ", {
   env <- .pk_export_hardening_env()
-  veri <- data.frame(Tarih = c("05.08.2026", "bozuk"), Saat = c(1, 2),
+  veri <- data.frame(Tarih = c("geçersiz", "bozuk"), Saat = c(1, 2),
                      stringsAsFactors = FALSE)
   q <- list(id = "q", name = "n", meta = list(column_meta = list(
     Tarih = list(label = "Tarih", role = "date"),
@@ -342,6 +342,11 @@ test_that("P1: ayristirilamayan tarih sutunu v2 istegini DUSURMEZ", {
   paket <- env$pk_packet_build(veri, q, list(authorized_rows = 2L, filtered_rows = 2L))
   expect_identical(paket$dates[[1]]$unavailable, "Tarih olarak ayristirilamadi")
   expect_null(paket$scope$time_window)
+  veri$Tarih[1] <- "05.08.2026"
+  kismi <- env$pk_packet_build(veri, q, list(authorized_rows = 2L, filtered_rows = 2L))
+  expect_null(kismi$dates[[1]]$unavailable)
+  expect_equal(env$.pk_as_date_safe(veri$Tarih), as.Date(c("2026-08-05", NA)))
+  expect_false(is.null(kismi$scope$time_window))
 })
 
 test_that("P1: tek satirlik tabakadan BASKA bir satir secilmez", {

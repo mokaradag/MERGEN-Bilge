@@ -86,7 +86,7 @@
   if (is.list(policy) && !is.null(policy$applied) &&
       exists(".pk_filter_leaf_to_v1", mode = "function", inherits = TRUE)) {
     donusen <- tryCatch(lapply(policy$applied, .pk_filter_leaf_to_v1), error = function(e) NULL)
-    if (is.list(donusen)) return(donusen)
+    if (is.list(donusen)) return(structure(donusen, nested = attr(policy$applied, "nested")))
   }
   filter_criteria$filters %||% list()
 }
@@ -167,12 +167,12 @@
   if (is.data.frame(policy$summary)) filtered_data <- policy$summary
   paketi_kur <- function() {
     pk_packet_build(filtered_data, query, list(
-      limitations = policy$aggregation_error,
+      limitations = policy$sum_warning,
       focus = policy$focus %||% list(), aggregation = policy[["aggregation"]] %||% policy$summary_kind,
       authorized_rows = nrow(secure_data),
       filtered_rows = pk_filtreli_satir,
       filters = etkin_filtreler,
-      request_periods = pk_request_period_values(teslim),
+      request_periods = pk_request_period_values(query$pk_selection$intent %||% teslim),
       filter_status = filter_criteria$status,
       degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
                                 inherits = TRUE)) {
@@ -256,7 +256,7 @@
                            query_meta = meta)
 
   tum_olgular <- pk_packet_all_facts(paket)
-  paket$warnings <- c(policy$aggregation_error, paket$groups$ranking_warning,
+  paket$warnings <- c(policy$sum_warning, paket$groups$ranking_warning,
     if (exists("pk_select_disclosures", mode = "function")) pk_select_disclosures(query))
 
   if (isTRUE(yazi$over_budget)) {
@@ -272,6 +272,15 @@
       pk_compose_facts_prompt_summary(paket$facts)
     ), collapse = "\n")
 
+    if (identical(paket$scope$aggregation, "group_by") && length(paket$groups$top)) {
+      kisa <- paket
+      for (n in rev(seq_along(paket$groups$top))) {
+        kisa$groups$top <- head(paket$groups$top, n)
+        satirlar <- .pk_render_groups(kisa)
+        if (nchar(satirlar) + 50L <= yazi$budget) break
+      }
+      ozet <- paste("Yalnızca bütçeye sığan ilk gruplar gösteriliyor.", satirlar, sep = "\n")
+    }
     if (nchar(ozet, type = "chars") <= yazi$budget) {
       yazi$text <- ozet
       yazi$chars <- nchar(ozet, type = "chars")
@@ -312,7 +321,7 @@
             tryCatch(session$userData$user_config$name, error = function(e) NULL) %||% "?")[1],
           filters = etkin_filtreler, rls_scope = "Kullanıcı yetkisi uygulandı",
           resolved_values = unlist(lapply(policy$entity_decisions, function(x) if (identical(x$decision, "auto")) x$values)),
-          note = policy$aggregation_error,
+          note = policy$sum_warning,
           # Dışa aktarımın `Bilgi` sayfasındaki "Filtre sonrası kayıt" alanı AYNI
           # popülasyon sayısıdır (yukarı bak).
           authorized_rows = nrow(secure_data), filtered_rows = pk_filtreli_satir

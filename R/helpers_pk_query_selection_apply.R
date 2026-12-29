@@ -219,7 +219,7 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
       pk_select_remember_offer(etkin_oturum, karar$chips, sohbet,
                                requirements = karar$requirements,
                                question = karar$effective_question %||% prompt,
-                               original = prompt, missing = karar$missing_info)
+                               original = prompt, missing = karar$missing_info, intent = karar$intent %||% prompt)
       if (length(karar$chips)) attr(karar$chips, "sohbet") <- sohbet
     }
     return(list(
@@ -287,6 +287,7 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
     return(onay)
   }
 
+  if (length(chat_history)) attr(chat_history, "pk_scope") <- .pk_select_state_read(session)[[chat_key]]$scope
   pk_select_run(
     user_prompt = prompt,
     library = library,
@@ -311,7 +312,14 @@ pk_select_commit_selection <- function(selected_query, session) {
                                         error = function(e) NULL)
 
   pk_select_forget_offer(etkin_oturum, sohbet)
-  pk_select_remember_query_id(etkin_oturum, selected_query$id, sohbet)
+  if (!pk_select_remember_query_id(etkin_oturum, selected_query$id, sohbet)) return(invisible(FALSE))
+  durum <- .pk_select_state_read(etkin_oturum)
+  durum[[sohbet]]$scope <- list(
+    request = if (exists("pk_provenance_current_request_id", mode = "function"))
+      pk_provenance_current_request_id(etkin_oturum),
+    question = selected_query$pk_original_question
+  )
+  .pk_select_state_write(etkin_oturum, durum, touched = sohbet)
 }
 
 #' Seçim kararından yanıta/telemetriye taşınacak bozulma açıklamaları

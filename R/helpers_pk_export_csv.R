@@ -140,6 +140,10 @@ pk_export_csv_neutralize <- function(df) {
 
   for (j in seq_along(df)) {
     s <- df[[j]]
+    if (is.double(s) && !is.object(s) && any(abs(s) >= 1e15, na.rm = TRUE)) {
+      df[[j]] <- ifelse(is.na(s), NA_character_, sprintf("%.17g", s))
+      next
+    }
     if (!is.list(s) && !is.object(s)) next
     v <- as.character(s)
     # Sayı olarak okunan değer formül değildir (ör. integer64 -5).
@@ -238,11 +242,15 @@ pk_export_csv_neutralize <- function(df) {
   # Yalnız farklı hücreler için yazıcının yuvarlamasını yeniden hesapla.
   fark <- b != g
   if (!any(fark)) return(TRUE)
+  if (any(b[fark] == trunc(b[fark]))) return(FALSE)
   yuvarlak <- as.numeric(sprintf(paste0("%.", digits, "g"), b[fark]))
   gercek <- g[fark]
   if (digits == 15L) {
     # CSV yazıcısı sabit gösterimde ek basamak koruyabilir.
-    return(all(yuvarlak == gercek | as.numeric(as.character(b[fark])) == gercek))
+    kalan <- yuvarlak != gercek
+    if (!any(kalan)) return(TRUE)
+    alternatif <- chartr(",", ".", as.character(b[fark][kalan]))
+    return(all(as.numeric(alternatif) == gercek[kalan]))
   }
   all(yuvarlak == gercek | (b[fark] != trunc(b[fark]) &
     abs(yuvarlak - gercek) <= .Machine$double.eps * abs(yuvarlak)))

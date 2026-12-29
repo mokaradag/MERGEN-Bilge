@@ -103,11 +103,11 @@ pk_degradations_from_filter_status <- function(status) {
 .pk_footer_sanitize <- function(x, max_chars = 120L, duz = FALSE) {
   if (is.null(x) || length(x) == 0L) return("")
 
-  txt <- as.character(x)[1]
+  txt <- enc2utf8(as.character(x)[1])
   if (is.na(txt)) return("")
 
   txt <- gsub("[\r\n\t]+", " ", txt)
-  txt <- gsub("[`|]", " ", txt)
+  if (!duz) txt <- gsub("[`|]", " ", txt)
   txt <- gsub("[[:space:]]+", " ", txt)
   txt <- trimws(txt)
 
@@ -127,11 +127,14 @@ pk_degradations_from_filter_status <- function(status) {
   # `[[` (kısmi eşleşme YOK): v2 yaprakları `values`, v1 filtreleri `value` taşır.
   op <- .pk_footer_sanitize(f$operation %||% "exact_match", 40L)
   deger <- as.character((f[["values"]] %||% f[["value"]]) %||% "")
+  if (is.null(f[["values"]]) && op %in% c("less_than", "greater_than")) deger <- deger[1]
   if (length(deger) > 1L) {
-    sayi <- suppressWarnings(as.numeric(deger))
+    sayi <- if (all(grepl("^-?[0-9]+$", deger)) && any(nchar(deger) >= 16L)) {
+      suppressWarnings(bit64::as.integer64(deger))
+    } else suppressWarnings(as.numeric(deger))
     if (all(is.finite(sayi))) {
-      if (op %in% c("greater_than", "greater_or_equal", "from", "min")) deger <- deger[which.min(sayi)]
-      if (op %in% c("less_than", "less_or_equal", "to", "max")) deger <- deger[which.max(sayi)]
+      if (op %in% c("greater_than", "greater_or_equal", "from", "min")) deger <- deger[if (inherits(sayi, "integer64")) bit64::order(sayi)[1] else which.min(sayi)]
+      if (op %in% c("less_than", "less_or_equal", "to", "max")) deger <- deger[if (inherits(sayi, "integer64")) bit64::order(sayi, decreasing = TRUE)[1] else which.max(sayi)]
     }
   }
   val <- .pk_footer_sanitize(
@@ -328,6 +331,8 @@ pk_provenance_clear <- function(session, request_id = NULL) {
   if (is.null(store)) return(invisible(FALSE))
 
   tryCatch({
+    eski <- store[[.pk_provenance_slot]]
+    if (is.list(eski$artifact)) try(mergen_pk_cleanup_worker_artifact(eski$artifact), silent = TRUE)
     store[[.pk_provenance_slot]] <- NULL
     store[[.pk_provenance_request_slot]] <- if (is.null(request_id)) {
       NULL
@@ -354,7 +359,7 @@ pk_provenance_current_request_id <- function(session) {
 #' aynıdır.
 pk_provenance_stash <- function(session, footer, request_id = NULL,
                                 facts = NULL, fallback_text = NULL,
-                                query_id = NULL, mode = NULL) {
+                                query_id = NULL, mode = NULL, filters = NULL) {
   store <- .pk_provenance_store(session)
   if (is.null(store)) return(invisible(FALSE))
 
@@ -394,6 +399,7 @@ pk_provenance_stash <- function(session, footer, request_id = NULL,
   tryCatch({
     store[[.pk_provenance_slot]] <- list(
       footer = alt_bilgi,
+      scope_filter = if (length(filters)) tryCatch(.pk_scope_filter(filters), error = function(e) NA_character_),
       request_id = kimlik,
       facts = facts,
       fallback_text = fallback_text,
@@ -437,6 +443,7 @@ pk_provenance_take <- function(session, request_id = NULL, full = FALSE) {
   tryCatch(store[[.pk_provenance_slot]] <- NULL, error = function(e) NULL)
 
   if (isTRUE(full)) return(pending)
+  if (is.list(pending$artifact)) try(mergen_pk_cleanup_worker_artifact(pending$artifact), silent = TRUE)
   pending$footer
 }
 
@@ -596,7 +603,19 @@ pk_provenance_decorate <- function(text, session, request_id = NULL, validation_
     # Olgusuz kayıt (v1) doğrulanacak sayısal iddia taşımaz; olgu var ama
     # doğrulayıcı yoksa doğrulama yapılmamıştır.
     if (is.na(dogrulama)) dogrulama <- is.null(pending$facts)
-    paste0(base_txt, footer)
+    sonuc_metin <- paste0(base_txt, footer)
+    # Yalnız aynı isteğin teslim edilen yanıtına bağla. Künye metni kanıt değildir.
+    if (nzchar(kimlik) && exists(".pk_select_state_read", mode = "function")) try({
+      durum <- .pk_select_state_read(session)
+      for (k in names(durum)) {
+        if (!identical(durum[[k]]$scope$request, kimlik)) next
+        durum[[k]]$scope$answer <- digest::digest(enc2utf8(sonuc_metin), serialize = FALSE)
+        durum[[k]]$scope$filter <- pending$scope_filter
+        .pk_select_state_write(session, durum, touched = k)
+        break
+      }
+    }, silent = TRUE)
+    sonuc_metin
   }, error = function(e) {
     dogrulama <<- FALSE
     if (!is.null(guvenli_yedek)) return(guvenli_yedek)

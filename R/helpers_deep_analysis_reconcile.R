@@ -163,7 +163,12 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
   pk_request_id <- request_id
   pk_started_at <- started_at
 
+  ortak <- NULL
   pk_observe_deep <- function(observation) {
+    if (length(observation$filters)) {
+      if (is.null(ortak)) ortak <<- observation$filters
+      else if (!identical(ortak, observation$filters)) ortak <<- structure(list(NULL), nested = TRUE)
+    }
     if (!exists("pk_analysis_observe", mode = "function", inherits = TRUE)) return("")
 
     # ETKİN MOTOR TELEMETRİYE GERÇEK DEĞERİYLE YAZILIR.
@@ -261,7 +266,7 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
     )
 
     pk_provenance_stash(
-      session, combined_footer, request_id = pk_request_id,
+      session, combined_footer, request_id = pk_request_id, filters = ortak,
       facts = facts, fallback_text = fallback_text,
       query_id = query_id, mode = mode
     )

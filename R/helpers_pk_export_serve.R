@@ -48,6 +48,8 @@ pk_export_serve <- function(session, artifact) {
 
   temizlenecek <- character(0)
   kayit_basarisiz <- FALSE
+  nesil <- session$userData$kimlik_nesli %||% 0L
+  sahip_id <- session$userData$kimlik_sahibi
   artifact$files <- lapply(artifact$files, function(dosya) {
     yol <- normalizePath(dosya$path, winslash = "/", mustWork = FALSE)
     dosya$path <- yol
@@ -72,7 +74,8 @@ pk_export_serve <- function(session, artifact) {
         name = kayit_adi,
         data = list(path = yol, ctype = tur, ek = .pk_export_disposition(dosya$name, dosya$title)),
         filterFunc = function(data, req) {
-          if (!file.exists(data$path)) {
+          if (!identical(nesil, session$userData$kimlik_nesli %||% 0L) ||
+              !identical(sahip_id, session$userData$kimlik_sahibi) || !file.exists(data$path)) {
             return(shiny::httpResponse(
               status = 404L, content_type = "text/plain; charset=UTF-8",
               content = "Analiz eki bulunamadi"

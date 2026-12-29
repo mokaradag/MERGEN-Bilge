@@ -270,7 +270,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
 
     if (isTRUE(ayrisik$ok)) {
       tam <- pk_select_full_question(ayrisik$standalone_question, context, user_prompt, ayrisik$context_names)
-      if (isTRUE(is.na(tam)) || (baglam_hatasi && !length(ayrisik$context_names))) {
+      if (isTRUE(is.na(tam)) || (baglam_hatasi && is.null(tam))) {
         if (deneme == 2L) return(list(ok = FALSE, id = NA_character_, status = PK_SELECT_STATUS_MALFORMED,
                                       invalid_reference = TRUE, attempts = deneme))
         baglam_hatasi <- TRUE
@@ -278,10 +278,10 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
         onceki <- ayrisik
         next
       }
-      if (length(onceki)) {
-        tam <- onceki$effective_question %||% tam
+      if (length(onceki) && !baglam_hatasi) {
+        tam <- tam %||% onceki$effective_question
         if (is.na(ayrisik$missing_info)) ayrisik$missing_info <- onceki$missing_info
-        if (startsWith(onarim, "Celiski:") || baglam_hatasi) {
+        if (startsWith(onarim, "Celiski:")) {
           for (alan in names(onceki$requirements)) {
             eski <- onceki$requirements[[alan]]
             if (alan == "entity") {
@@ -291,7 +291,8 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
         }
       }
       ayrisik$effective_question <- tam
-      ayrisik$excluded <- pk_retrieval_excluded_ids(candidates, user_prompt)
+      ayrisik$intent <- if (length(tam)) .pk_select_agreement_text(user_prompt, context) else user_prompt
+      ayrisik$excluded <- pk_retrieval_excluded_ids(candidates, ayrisik$intent)
       ayrisik$had_alternates <- length(ayrisik$alternates) > 0L
       ayrisik$alternates <- Filter(function(x) !x$id %in% ayrisik$excluded, ayrisik$alternates)
       anlamsal <- .pk_select_repairable_semantic_error(
@@ -405,7 +406,7 @@ pk_select_confirmed_decision <- function(session, prompt, library_index, chat_ke
   # ONAYLANAN ÇİP YETENEK KAPISINI ATLAYAMAZ: teklifle saklanan gereksinimler
   # yeniden doğrulanır (bkz. `pk_select_confirmed_gate()`).
   gerekler <- pk_select_offer_requirements(session, chat_key)
-  for (alan in c("offer_original", "offer_question")) {
+  for (alan in c("offer_original", "offer_intent")) {
     soru <- pk_select_offer_requirements(session, chat_key, alan)
     if (length(soru) && kimlik %in% pk_retrieval_excluded_ids(list(secilen), soru))
       return(.pk_select_decision(PK_SELECT_STATUS_MISSING_INFO, "Bu seçim soruyla uyuşmuyor. Sorunuzu yeniden belirtin."))
@@ -430,6 +431,7 @@ pk_select_confirmed_decision <- function(session, prompt, library_index, chat_ke
     selection_method = "user_confirmed",
     disclosures = kapi$disclosures
   )
+  karar$intent <- pk_select_offer_requirements(session, chat_key, "offer_intent")
   karar$original_question <- pk_select_offer_requirements(session, chat_key, "offer_original")
   if (length(eksik)) karar$disclosures <- c(karar$disclosures, pk_select_need_notes(NULL, eksik))
   karar$effective_question <- tryCatch(
@@ -463,16 +465,14 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
   baglam <- NULL
   bitir <- function(karar, adaylar = character(0), a = NA_character_, b = NA_character_) {
     if (length(baglam$turns) && is.null(karar$effective_question) &&
+        (!is.null(session) || length(baglam$source_filter) || !is.na(baglam$prior_query_id) || isTRUE(karar$invalid_reference) ||
+         identical(karar$status, PK_SELECT_STATUS_MALFORMED)) &&
         karar$status %in% c(PK_SELECT_STATUS_TIMEOUT, PK_SELECT_STATUS_AUTH_ERROR,
                             PK_SELECT_STATUS_LLM_UNAVAILABLE, PK_SELECT_STATUS_MALFORMED)) {
-      # Geçmiş tek başına gönderme değildir. Yalnız güncel sorunun kendi
-      # eşleşmeleri onaylanabilir. Çözülemeyen kapsamda teklif verme.
-      if (identical(karar$status, PK_SELECT_STATUS_MALFORMED) ||
-          !is.na(baglam$prior_query_id) || isTRUE(karar$invalid_reference)) {
-        karar$chips <- list()
-        if (!identical(karar$status, PK_SELECT_STATUS_AUTH_ERROR))
+      # Kapsam doğrulanmadıysa oturumda onaylanabilecek bir teklif bırakma.
+      karar$chips <- list()
+      if (!identical(karar$status, PK_SELECT_STATUS_AUTH_ERROR))
           karar$message_tr <- paste(karar$message_tr, "Önceki yanıtla bağlantıyı doğrulayamadım. İlgili kayıtları ve koşulları soruda belirtir misiniz?")
-      }
     }
     karar$candidate_ids <- adaylar
     karar$pass_a_status <- a
@@ -609,8 +609,8 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
   tam <- gecis_b$effective_question
   if (is.null(gecis_b$excluded)) gecis_b$excluded <- pk_retrieval_excluded_ids(adaylar, user_prompt)
   uyum <- pk_retrieval_agreement(
-    index, .pk_select_agreement_text(user_prompt, baglam), gecis_b$id, cfg$recall_n,
-    library = library, exclusion_prompt = user_prompt
+    index, gecis_b$intent %||% user_prompt, gecis_b$id, cfg$recall_n,
+    library = library, exclusion_prompt = gecis_b$intent %||% user_prompt
   )
 
   if (isTRUE(gecis_b$id %in% gecis_b$excluded)) {
@@ -639,6 +639,7 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     )
   }
 
+  karar$intent <- gecis_b$intent
   karar$effective_question <- tam
   karar$missing_info <- gecis_b$missing_info
   bitir(karar, aday_kimlikler, gecis_a$status, gecis_b$status)

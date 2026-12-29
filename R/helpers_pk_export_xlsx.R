@@ -566,8 +566,8 @@ pk_export_verify_file <- function(path, plan, sheets) {
       if (length(son) != 3L) return(list(ok = FALSE, reason = "Sayfa boyutu okunamadı."))
       sutun <- 0
       for (kod in utf8ToInt(son[2])) sutun <- 26 * sutun + kod - 64
-      if (sutun > ncol(beklenen) || as.numeric(son[3]) > nrow(beklenen) + 1L) {
-        return(list(ok = FALSE, reason = sprintf("%s sayfasında beklenmeyen hücre var.", sayfa)))
+      if (sutun > ncol(beklenen) || as.numeric(son[3]) != nrow(beklenen) + 1L) {
+        return(list(ok = FALSE, reason = sprintf("%s sayfasında beklenmeyen satır veya sütun sayısı.", sayfa)))
       }
 
       # OKUYUCU VARSAYILANLARI SAĞLAM DOSYAYI REDDETTİRİYORDU: hücre kenarındaki

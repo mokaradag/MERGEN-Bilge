@@ -84,7 +84,7 @@ pk_select_queries_v2 <- function(prompt, library, chat_history = NULL,
   dislama_hatasi <- FALSE
   if (exists("pk_retrieval_excluded_ids", mode = "function", inherits = TRUE)) {
     dislanan_ids <- tryCatch(
-      as.character(pk_retrieval_excluded_ids(library, prompt) %||% character(0)),
+      as.character(pk_retrieval_excluded_ids(library, karar$intent %||% prompt) %||% character(0)),
       error = function(e) {
         cat(sprintf("[DEEP_SELECT] not_for dislama hesaplanamadi: %s\n",
                     conditionMessage(e)))
@@ -149,7 +149,7 @@ pk_select_queries_v2 <- function(prompt, library, chat_history = NULL,
     sorgu$pk_effective_question <- birincil$pk_effective_question
     sorgu$pk_selection <- karar
     sorgu$pk_selection$capability_status <- yetenek$status
-    sorgu$pk_selection$disclosures <- pk_select_need_notes(karar$requirements)
+    sorgu$pk_selection$disclosures <- pk_select_need_notes(karar$requirements, karar$missing_info)
     sorgu$pk_engine_v2 <- TRUE
     sonuc[[length(sonuc) + 1L]] <- sorgu
   }
@@ -429,7 +429,7 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
   v2_karar <- .pk_deep_filter_v2_decision(filtered_data)
   if (is.data.frame(v2_karar$summary)) filtered_data <- v2_karar$summary
   packet_context <- list(
-    limitations = c(v2_karar$aggregation_error,
+    limitations = c(v2_karar$aggregation_error, v2_karar$sum_warning,
       if (exists("pk_select_disclosures", mode = "function")) pk_select_disclosures(query)),
     focus = v2_karar$focus %||% list(), aggregation = v2_karar[["aggregation"]] %||% v2_karar$summary_kind,
     authorized_rows = nrow(secure_data),
@@ -440,7 +440,7 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
     # aksi hâlde modelin "6 ay" yinelemesi kaynaksız sayı sayılırdı.
     request_periods = if (exists("pk_request_period_values", mode = "function",
                                  inherits = TRUE)) {
-      pk_request_period_values(query$pk_original_question %||% user_prompt)
+      pk_request_period_values(query$pk_selection$intent %||% query$pk_original_question %||% user_prompt)
     } else character(0),
     degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
                               inherits = TRUE)) {

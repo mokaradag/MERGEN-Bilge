@@ -41,6 +41,8 @@
     # `%.17g` bir `double` değerini kayıpsız (round-trip) yazar.
     ch <- if (inherits(v, "POSIXt")) {
       sprintf("%.17g", as.numeric(v))
+    } else if (is.double(v) && !inherits(v, c("integer64", "Date"))) {
+      sprintf("%.17g", v)
     } else if (inherits(v, "Date")) {
       format(v)
     } else {
@@ -82,13 +84,25 @@
 # `ProjeAdi = "A"` + `Yil = 1` çiftini tek dizeye çökertir; köken doğrulaması o
 # zaman geçerli bir olguyu reddeder ya da değeri YANLIŞ gruba bağlar. Ters bölü
 # ÖNCE kaçışlanır; aksi hâlde `\"` dizisi belirsiz kalırdı.
-.pk_group_label <- function(data, columns, index) {
+.pk_group_label <- function(data, columns, index, meta = NULL) {
   paste(vapply(columns, function(s) {
     v <- data[[s]][index]
     # KESIRLI SANIYE ETIKETTE DE KORUNUR: `.pk_join_key()` ayni saniyedeki iki damgayi AYIRIR; etiket birlestirirse iki grup AYNI `fact_id`yi alir ve dogru alintilanan bir deger DIGER grubun olgusuna karsi dogrulanirdi.
-    ch <- if (inherits(v, "POSIXt")) .pk_posix_label(v) else if (inherits(v, "Date")) format(v) else as.character(v)
+    ch <- if (inherits(v, "POSIXt")) .pk_posix_label(v) else if (inherits(v, "Date")) format(v) else .pk_record_label(v)
     if (length(ch) != 1L || is.na(ch)) return(sprintf("%s=(bos)", s))
+    spec <- meta$column_meta[[s]]
+    if (is.numeric(v) && identical(spec$unit, "%") && identical(spec$percent_scale, "fraction") &&
+        is.finite(v * 100)) ch <- paste0(.pk_record_label(v * 100), " %")
     ch <- gsub("\"", "\\\"", gsub("\\", "\\\\", ch, fixed = TRUE), fixed = TRUE)
     sprintf("%s=\"%s\"", s, ch)
   }, character(1)), collapse = ", ")
+}
+
+.pk_record_label <- function(v) {
+  x <- as.character(v)
+  if (is.double(v) && !inherits(v, c("integer64", "Date", "POSIXt"))) {
+    i <- which(is.finite(v) & (as.numeric(x) != v | abs(v) >= 1e14))
+    x[i] <- sprintf("%.17g", v[i])
+  }
+  x
 }

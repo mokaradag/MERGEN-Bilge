@@ -386,7 +386,7 @@ test_that("sabit ölçünün eşitliği ve karma tarih sırasının belirsizliğ
 test_that("toplanamayan tek ölçüde yalnız kayıt sayısı ve medyan bildirilir", {
   e <- .pk_odak_env()
   for (ad in c("query_meta_schema", "query_meta_access", "analysis_filters_v2", "result_size"))
-    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_pk_", ad, ".R")), local = e)
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_pk_", ad, ".R")), encoding = "UTF-8", local = e)
   veri <- data.frame(Fiyat = c(1, 5, 13, NA))
   q <- list(meta = list(column_meta = list(Fiyat = list(role = "measure", additive = FALSE))))
   istek <- list(aggregation = "sum", focus = list(columns = "Fiyat"))
@@ -396,4 +396,44 @@ test_that("toplanamayan tek ölçüde yalnız kayıt sayısı ve medyan bildiril
   expect_match(metin, "Geçerli değer sayısı: 3")
   expect_match(metin, "Medyan: 5")
   expect_false(grepl("19", metin, fixed = TRUE))
+})
+
+test_that("sayımın sırası, ağırlığı ve eşitliği görünür sınırdan önce hesaplanır", {
+  e <- .pk_odak_env()
+  d <- data.frame(Ad = rev(LETTERS[1:21]), Adet = c(1L, rep(5L, 20)))
+  for (sutun in c("Ad", "Adet")) for (yon in c("asc", "desc")) {
+    p <- e$pk_packet_build(d, list(), list(aggregation = "group_by", filtered_rows = 101L,
+      focus = list(group = "Ad", columns = sutun, order = yon)))
+    ilk <- order(d[[sutun]], decreasing = yon == "desc")[1]
+    expect_equal(p$groups$top[[1]]$rows, d$Adet[ilk])
+    if (sutun == "Ad") expect_match(p$groups$top[[1]]$group, d$Ad[ilk], fixed = TRUE)
+    else expect_equal(p$groups$tie_count, if (yon == "desc") 20 else 1)
+    expect_equal(sum(vapply(p$groups$top, function(g) g$rows, numeric(1))) + p$groups$other_rows, 101)
+  }
+})
+
+test_that("kayıt etiketleri Markdown listesine dönüşmez ve sayısal kodları korur", {
+  e <- .pk_odak_env()
+  for (ad in c("1. Etap", "3. Etap", "- Ankara", "+ İsim", "A|B")) {
+    html <- commonmark::markdown_html(e$.pk_etiket_gosterimi(ad))
+    expect_match(html, ad, fixed = TRUE)
+    expect_false(grepl("<li>", html, fixed = TRUE))
+  }
+  expect_identical(e$.pk_record_label(1000000000000001), "1000000000000001")
+  d <- data.frame(Oran = .25)
+  meta <- list(column_meta = list(Oran = list(unit = "%", percent_scale = "fraction")))
+  expect_match(e$.pk_group_label(d, "Oran", 1, meta), "25 %", fixed = TRUE)
+  expect_identical(e$.pk_as_date_safe(c("2026-12-29 08:30:00", "bozuk")), as.Date(c("2026-12-29", NA)))
+})
+
+test_that("uzun grup etiketinde toplu olgu kimlikleri tekil karşılıklarıyla aynıdır", {
+  e <- .pk_odak_env()
+  ad <- strrep("İş yükü|", 60)
+  for (x in list(1, c(1, 2, 9), c(NA_real_, NA_real_))) {
+    f <- e$pk_measure_facts(x, "K", list(capability = "a.b"), group_keys = ad, additive = TRUE)
+    for (o in f) {
+      expect_identical(o$fact_id, e$pk_fact_id("a.b", o$aggregation, ad))
+      expect_identical(o$group_keys, ad)
+    }
+  }
 })

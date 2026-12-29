@@ -36,6 +36,8 @@ pk_select_follow_up_context <- function(chat_history, prior_query_id, library_id
   turlar <- list()
   kesik <- FALSE
   filtre <- character()
+  govde <- NULL
+  kapsam <- attr(chat_history, "pk_scope", exact = TRUE)
   # Bozuk pencere ayarı geçmişi devre dışı bırakır.
   tur_sayisi <- suppressWarnings(as.integer(cfg$history_turns %||% 0L)[1])
   if (length(tur_sayisi) != 1L || is.na(tur_sayisi) || tur_sayisi < 0L) tur_sayisi <- 0L
@@ -53,17 +55,23 @@ pk_select_follow_up_context <- function(chat_history, prior_query_id, library_id
 
       rol <- if (identical(.pk_select_turn_role(m), "assistant")) "assistant" else "user"
       if (rol == "user") {
-        satir <- strsplit(icerik, "\n", fixed = TRUE)[[1]]
-        temiz <- .pk_select_inline(paste(satir[!grepl(.PK_SELECT_DOWNLOAD_PATH, satir, fixed = TRUE)], collapse = " "))
+        temiz <- trimws(.pk_select_remove_download(icerik))
         kesik <- nchar(temiz) > cfg$history_chars
         metin <- .pk_select_clip(temiz, cfg$history_chars)
       } else {
         metin <- .pk_select_last_answer_text(icerik, cfg$history_chars)
-        filtre <- .pk_select_source_filter(icerik, metin)
+        kayit <- .pk_select_answer_scope(icerik, kapsam)
+        govde <- kayit$body
+        filtre <- kayit$filter
+        if (length(kayit$question) && length(turlar) && identical(turlar[[length(turlar)]]$role, "user")) {
+          temiz <- .pk_select_remove_download(kayit$question)
+          kesik <- nchar(temiz) > cfg$history_chars
+          turlar[[length(turlar)]]$content <- .pk_select_clip(temiz, cfg$history_chars)
+        }
       }
       if (!nzchar(trimws(metin))) next
 
-      turlar[[length(turlar) + 1L]] <- list(role = rol, content = .pk_select_inline(metin))
+      turlar[[length(turlar) + 1L]] <- list(role = rol, content = gsub("[\r\n\t]+", " ", metin))
     }
   }
 
@@ -73,24 +81,7 @@ pk_select_follow_up_context <- function(chat_history, prior_query_id, library_id
     if (nzchar(aday) && aday %in% library_ids) onceki <- aday
   }
 
-  list(turns = turlar, prior_query_id = onceki, truncated_user = kesik, source_filter = filtre)
-}
-
-#' Geçmişin sonundaki MEVCUT isteği ayıkla
-.pk_select_drop_current_turn <- function(chat_history, user_prompt) {
-  if (is.null(user_prompt) || !length(user_prompt)) return(chat_history)
-  istek <- trimws(as.character(user_prompt)[1])
-  if (is.na(istek) || !nzchar(istek)) return(chat_history)
-
-  n <- length(chat_history)
-  if (!n) return(chat_history)
-
-  son <- chat_history[[n]]
-  if (!is.list(son)) return(chat_history)
-
-  icerik <- trimws(as.character(son$content %||% "")[1])
-  if (identical(.pk_select_turn_role(son), "user") && !is.na(icerik) && identical(icerik, istek)) return(chat_history[seq_len(n - 1L)])
-  chat_history
+  list(turns = turlar, prior_query_id = onceki, truncated_user = kesik, source_filter = filtre, answer_body = govde)
 }
 
 #' Takip bağlamını MESAJLARA çevir (sistem mesajına GÖMÜLMEZ)

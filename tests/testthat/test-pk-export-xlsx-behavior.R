@@ -980,6 +980,13 @@ test_that("veritaban\u0131ndan gelen s\u0131radan de\u011ferler Excel dosyas\u01
     if (!bicimli) env$.pk_export_formatted_available <- function() FALSE
     for (ad in names(veriler)) {
       sonuc <- env$pk_export_build(veriler[[ad]], base_name = "sentetik", dir = .pk_export_dir())
+      if (!bicimli && ad %in% c("yaln\u0131z bo\u015fluk", "sondaki bo\u015f kay\u0131t") &&
+          identical(sonuc$status, "csv_fallback")) {
+        # Biçimsiz yazıcı son boş satırı atarsa CSV nüfusu eksiksiz taşımalı.
+        expect_identical(sonuc$format, "csv")
+        expect_length(readLines(sonuc$files[[1]]$path, warn = FALSE), nrow(veriler[[ad]]) + 1L)
+        next
+      }
       expect_identical(sonuc$status, "ok", info = sprintf("%s (bi\u00e7imli: %s)", ad, bicimli))
       expect_match(sonuc$format, "^xlsx")
       if (is.character(veriler[[ad]][[1]])) {

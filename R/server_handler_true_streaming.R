@@ -190,6 +190,14 @@ handle_true_streaming_mode <- function(ctx) {
 
     stream_env$finalized <- TRUE
     on.exit(cleanup_streaming_state(), add = TRUE)
+    # Akışta tutulan ve geri kazanılan kuyruk (canlı metnin devamı) nötrlenerek gönderilir.
+    parca <- mergen_pk_stream_reasoning_step(stream_env, TRUE)
+    if (nzchar(parca)) {
+      session$sendCustomMessage("streamingReasoningDelta", list(id = stream_env$msg_id, delta = parca,
+        started = !isTRUE(stream_env$reasoning_stream_started), requestId = stream_env$req_id))
+      stream_env$reasoning_stream_started <- TRUE
+    }
+
 
     ensure_stream_ui_started()
 
@@ -203,7 +211,8 @@ handle_true_streaming_mode <- function(ctx) {
 
     final_text <- enc2utf8(normalize_llm_scalar_content(final_text))
 
-    final_text <- mergen_stream_apply_text_cap(
+    # Olgulu yanıtta sınır ham yuva kimliğine değil, çözülen gösterime uygulanır.
+    if (!stream_env$pk_block_mode && is.null(stream_env$pk_preview_facts)) final_text <- mergen_stream_apply_text_cap(
       final_text, mergen_stream_text_char_limit("text"),
       note = "\n\n*(Yanıt çok uzun olduğu için yapılandırılmış üst sınırda kısaltıldı.)*",
       metric_name = "stream_text_truncated"
@@ -618,14 +627,6 @@ handle_true_streaming_mode <- function(ctx) {
     if (!identical(recovery_plan$action, "none")) {
       stream_env$accumulated_reasoning <- recovery_plan$accumulated
     }
-    # Akışta tutulan ve geri kazanılan kuyruk (canlı metnin devamı) nötrlenerek gönderilir.
-    parca <- mergen_pk_stream_reasoning_step(stream_env, TRUE)
-    if (nzchar(parca)) {
-      session$sendCustomMessage("streamingReasoningDelta", list(id = stream_env$msg_id, delta = parca,
-        started = !isTRUE(stream_env$reasoning_stream_started), requestId = stream_env$req_id))
-      stream_env$reasoning_stream_started <- TRUE
-    }
-
     base_final_text <- enc2utf8(normalize_llm_scalar_content(result$content))
     base_final_text <- strip_planner_text(base_final_text)
     base_final_text <- append_clickable_sources(base_final_text, result$sources)

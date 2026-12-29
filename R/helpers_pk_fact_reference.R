@@ -136,7 +136,9 @@ pk_fact_reference_token <- function(fact_id) {
 #' Aynı kimliğe iki FARKLI olgu düşerse İKİSİ DE çözülemez sayılır: sessizce
 #' birini seçmek, bir yuvayı YANLIŞ ölçünün değeriyle doldurmak demekti.
 pk_facts_index <- function(facts) {
-  out <- list()
+  out <- new.env(hash = TRUE, parent = emptyenv())
+  sira <- character(length(facts))
+  n <- 0L
   for (olgu in (facts %||% list())) {
     if (!is.list(olgu) || !is.character(olgu$fact_id) ||
         length(olgu$fact_id) != 1L || is.na(olgu$fact_id) ||
@@ -146,12 +148,15 @@ pk_facts_index <- function(facts) {
 
     mevcut <- out[[olgu$fact_id]]
     if (is.null(mevcut)) {
+      n <- n + 1L
+      sira[n] <- olgu$fact_id
       out[[olgu$fact_id]] <- olgu
       next
     }
     if (identical(mevcut$value, olgu$value) &&
         identical(mevcut$display, olgu$display) &&
         identical(mevcut$column, olgu$column) &&
+        identical(mevcut$group_keys, olgu$group_keys) &&
         identical(mevcut$aggregation, olgu$aggregation)) {
       next
     }
@@ -163,7 +168,8 @@ pk_facts_index <- function(facts) {
     belirsiz$note <- "Ayni kimlige birden fazla olgu dustu; cozumlenemez."
     out[[olgu$fact_id]] <- belirsiz
   }
-  out
+  if (!n) return(list())
+  mget(sira[seq_len(n)], envir = out, inherits = FALSE)
 }
 
 #' Bir olgunun KULLANICIYA BASILABİLİR gösterimi
@@ -315,6 +321,15 @@ pk_fact_display_value <- function(olgu) {
     cozulen <- cozulen + 1L
     sayisal <- !identical(olgu$aggregation, "record_name")
     catisma <- sayisal && .pk_fact_ref_unit_conflict(txt, vurus$end, olgu)
+    # Tek başına kod içine alınmış adın kaçışlarını düzyazıda çöz.
+    if (!sayisal && vurus$start > 1L &&
+        substr(txt, vurus$start - 1L, vurus$start - 1L) == "`" &&
+        substr(txt, vurus$end + 1L, vurus$end + 1L) == "`" &&
+        substr(txt, vurus$start - 2L, vurus$start - 2L) != "`" &&
+        substr(txt, vurus$end + 2L, vurus$end + 2L) != "`") {
+      vurus$start <- vurus$start - 1L
+      vurus$end <- vurus$end + 1L
+    }
     duzenlemeler[[length(duzenlemeler) + 1L]] <- .pk_fact_ref_edit(
       vurus$start, vurus$end, gosterim, catisma,
       if (catisma) "unit_conflict" else "resolved",

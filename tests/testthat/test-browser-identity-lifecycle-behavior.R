@@ -499,3 +499,34 @@ test_that("tarayıcıdan geri yüklenen yanıtta işlevsiz geri bildirim düğme
   expect_match(canli, "like_message", fixed = TRUE)
   expect_match(canli, "dislike_message", fixed = TRUE)
 })
+
+test_that("akış balonu kayıtlı sohbeti taslağa dönüştürmez ve taslağı yeniden yazmaz", {
+  env <- .kimlik_storage_env()
+  withr::local_envvar(AI_KEYS_MASTER = "test-sir-kimlik")
+  gonderilen <- new.env()
+  gonderilen$liste <- list()
+  shiny::testServer(.kimlik_sunucu(env, gonderilen), {
+    session$flushReact()
+    .kimlik_oturum_kur(session, 7L)
+    v <- session$userData$.values
+    v$current_chat_id <- 15L
+    v$messages <- list(list(id = "a", db_id = 1L, type = "user", content = "Soru"))
+    session$flushReact()
+    kayit <- function() sum(vapply(gonderilen$liste, function(x) identical(x$type, "saveCurrentChat"), logical(1)))
+    for (i in seq_len(20L)) {
+      v$messages[[2L]] <- list(id = "b", type = "ai", content = as.character(i), is_streaming = TRUE)
+      session$flushReact()
+    }
+    expect_equal(kayit(), 0)
+    v$messages[[1L]]$db_id <- NULL
+    session$flushReact()
+    for (i in seq_len(20L)) {
+      v$messages[[2L]]$content <- as.character(i)
+      session$flushReact()
+    }
+    expect_equal(kayit(), 1)
+    v$messages[[2L]]$is_streaming <- FALSE
+    session$flushReact()
+    expect_equal(kayit(), 2)
+  })
+})

@@ -286,7 +286,7 @@ pk_analysis_observe <- function(session, conn, info) {
       facts = info$facts,
       fallback_text = info$fallback_text,
       query_id = info$query_id,
-      mode = zengin$provenance_mode
+      filters = info$filters, mode = zengin$provenance_mode
     ), silent = TRUE)
   }
 

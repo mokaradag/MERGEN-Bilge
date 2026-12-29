@@ -27,11 +27,14 @@ pk_select_source_chain_for_tests()
 }
 
 .takip_gecmis <- function(soru = "Peki bunların bütçesi ne?", cevap = .takip_cevap()) {
-  list(
+  gecmis <- list(
     list(type = "user", content = .takip_onceki_soru),
     list(type = "ai", content = cevap),
     list(type = "user", content = soru)
   )
+  attr(gecmis, "pk_scope") <- list(answer = digest::digest(enc2utf8(cevap), serialize = FALSE),
+                                   filter = 'Filtre: Program "Uzay"')
+  gecmis
 }
 
 .takip_cfg <- function() {
@@ -67,6 +70,11 @@ pk_select_source_chain_for_tests()
 
 .takip_calistir <- function(yanitlar, gecmis = .takip_gecmis(), soru = "Peki bunların bütçesi ne?",
                             oturum = NULL) {
+  if (!is.null(attr(gecmis, "pk_scope"))) {
+    if (is.null(oturum)) oturum <- list(userData = new.env(parent = emptyenv()))
+    anahtar <- pk_select_chat_key(gecmis, oturum)
+    oturum$userData$pk_select_state[[anahtar]]$scope <- attr(gecmis, "pk_scope")
+  }
   sahte <- pk_select_stub_llm(as.list(yanitlar))
   secilen <- NULL
   utils::capture.output(secilen <- pk_select_query_v2(
@@ -328,7 +336,7 @@ test_that("ilk üç aday sınırı dışlanan alternatiflerin ardından uygulan�
 test_that("aynı projenin yalnız doğrulanan yılındaki bütçesi toplama girer", {
   ham <- "Bunların toplam bütçesi nedir?"
   veri <- data.frame(Ad = c("Alfa", "Alfa", "Alfa2"), Yil = c(2024, 2025, 2024), Butce = c(12, 104, 42))
-  for (onceki in list(list(), list(list(role = "user", content = "2024 projeleri")))) {
+  for (onceki in list(list(list(role = "user", content = "2024 projeleri")))) {
     b <- list(turns = c(onceki, list(list(role = "assistant", content = "2024 · Alfa"))))
     soru <- pk_select_full_question("2024 Alfa bütçesi nedir?", b, ham, list("Alfa"))
     expect_match(soru, "2024")
@@ -336,7 +344,7 @@ test_that("aynı projenin yalnız doğrulanan yılındaki bütçesi toplama gire
     e <- new.env(parent = environment())
     for (ad in c("query_meta_schema", "query_meta_access", "filter_compile", "filter_group",
                  "filter_policy", "analysis_filters_v2")) {
-      source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_pk_", ad, ".R")), local = e)
+      source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_pk_", ad, ".R")), local = e, encoding = "UTF-8")
     }
     q <- list(meta = list(column_meta = list(Butce = list(role = "measure", additive = TRUE),
       Ad = list(role = "dimension", filterable = TRUE), Yil = list(role = "dimension", filterable = TRUE))))
@@ -349,4 +357,34 @@ test_that("aynı projenin yalnız doğrulanan yılındaki bütçesi toplama gire
   }
   b <- list(turns = list(list(role = "assistant", content = "Alfa 2024 ve 2025")))
   expect_true(is.na(pk_select_full_question("Alfa 2024", b, ham, list("Alfa"))))
+})
+
+test_that("kaynak satırı tek başına kanıt değildir ve eski kapsam yeni soruya geçmez", {
+  g <- .takip_gecmis()
+  attr(g, "pk_scope") <- NULL
+  b <- pk_select_follow_up_context(g, NULL, "q001", .takip_cfg(), user_prompt = g[[3]]$content)
+  expect_true(is.na(pk_select_full_question(.takip_tam_soru, b, g[[3]]$content, list("Bulut Göçü"))))
+  expect_null(pk_select_full_question("Tüm ekipler?", b, "Tüm ekipler", list()))
+  b <- list(turns = list(list(role = "assistant", content = "Alfa 2024")))
+  expect_true(is.na(pk_select_full_question("2024 Alfa bütçesi", b, "Bütçesi?", list("Alfa"))))
+  b$turns[[1]]$content <- "Plan &#91;A&#93; ve A|B, İpek, P12345"
+  for (ad in c("91", "P123", "A/B")) expect_true(is.na(pk_select_full_question(ad, b, "Hangisi?", list(ad))))
+  expect_match(pk_select_full_question("İpek", b, "Kim?", list("I\u0307pek")), "Kim", fixed = TRUE)
+  expect_true(is.na(pk_select_full_question("A|B", b, "Hangisi?", list("İpek"))))
+})
+
+test_that("takip kapsamı özne ve sorumluyu birlikte tutar, görüntülenen filtreyi yürütmez", {
+  b <- list(turns = list(list(role = "user", content = "Riskleri göster"),
+    list(role = "assistant", content = "1. R7 · Ali Demir")))
+  soru <- "İlk riskin sorumlusu kim ve başka hangi riskleri var?"
+  tam <- "R7 riskinin sorumlusu kim ve Ali Demir başka hangi risklerden sorumlu?"
+  etkin <- pk_select_full_question(tam, b, soru, list("R7", "Ali Demir"))
+  expect_match(etkin, "R7, Ali Demir", fixed = TRUE)
+  expect_true(is.na(pk_select_full_question("R8 riskinin sahibi", b, soru, list("R7"))))
+  f <- list(list(column = "Ad", operation = "equals", values = "A,B", logic = "or"))
+  json <- sub("^Filtre: ", "", .pk_scope_filter(f))
+  expect_identical(jsonlite::fromJSON(json, simplifyVector = FALSE)[[1]]$values, list("A,B"))
+  expect_true(is.na(.pk_scope_filter(structure(f, nested = TRUE))))
+  b$source_filter <- NA_character_
+  expect_true(is.na(pk_select_full_question(tam, b, soru, list("R7", "Ali Demir"))))
 })

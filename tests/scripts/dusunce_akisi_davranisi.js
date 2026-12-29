@@ -168,7 +168,7 @@ dusun('r9', 'a'.repeat(300)); dusun('r9', ' son söz ');
 const canli = () => belge.body.querySelector('.reasoning-live-text');
 assert.equal(bloklar()[0].open, false);
 assert.deepEqual([canli().textContent.length <= 240, canli().textContent.endsWith('a son söz')], [true, true]);
-assert.equal(belge.body.querySelector('.reasoning-live-line').nitelik['aria-hidden'], 'true');
+assert.equal(belge.body.querySelector('.reasoning-live-line').nitelik['aria-hidden'], undefined);
 assert.equal(metin(bloklar()[0]).length, 309, 'blokta metnin tamamı durur');
 balonEkle('m9'); yanitla('r9', 'm9');
 assert.deepEqual([bloklar()[0].open, canli()], [false, null], 'biten blokta canlı satır kalmaz');
@@ -247,3 +247,11 @@ yanitla('ilk', 'ilk-yanit'); api.onResetChatState(); balonEkle('ilk-yanit');
 ilerlet(10); basla('ikinci', false); dusun('ikinci', 'Yeni düşünce');
 assert.equal(metin(belge.getElementById('message_wrapper_ilk-yanit').querySelector('.reasoning-block')), 'Önceki düşünce');
 console.log('dusunce_akisi_davranisi: OK');
+
+// Son denemeden geç eklenen balon, sonlandırmada bir kez daha aranır.
+kur(); kabukEkle(); basla('gec', false); dusun('gec', 'Açıklama');
+belge.body.removeChild(belge.getElementById('typing-animation-wrapper'));
+yanitla('gec', 'gec-balon'); ilerlet(2300); balonEkle('gec-balon');
+api.finalize({requestId: 'gec', id: 'gec-balon'}); api.onResetChatState();
+assert.equal(bloklar().length, 1);
+assert.equal(metin(bloklar()[0]), 'Açıklama');

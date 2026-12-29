@@ -136,6 +136,8 @@ if (!exists(".pk_filter_observation_order", inherits = FALSE) ||
   list(
     column = ad,
     value = as.character(deger),
+    values = leaf$values,
+    logic = leaf$logic,
     operation = as.character(leaf$operation %||% "exact_match")[1]
   )
 }
@@ -209,7 +211,7 @@ pk_filter_observation_take <- function(info) {
 #' telemetri `aggregation_dropped` uyarısını HİÇ üretmiyordu.
 .pk_filter_dropped_aggregation <- function(agg_str, bos_girdi = FALSE) {
   tur <- as.character(agg_str %||% "")[1]
-  if (is.na(tur) || !nzchar(tur) || identical(tur, "count")) return(NULL)
+  if (is.na(tur) || !nzchar(tur) || tur %in% c("count", "list", "none")) return(NULL)
 
   list(
     aggregation = tur,
@@ -262,7 +264,8 @@ apply_smart_filters <- function(data, filter_instructions, user_prompt) {
         matched_rows = as.integer(karar$matched_rows %||% nrow(sonuc_v2)),
         # Yapraklar v1 filtre şekline çevrilir; köken alt bilgisi ve düşürülen
         # filtre uyarısı `value` alanını okur (bkz. .pk_filter_leaf_to_v1).
-        applied_filters = lapply(karar$applied %||% list(), .pk_filter_leaf_to_v1),
+        applied_filters = structure(lapply(karar$applied %||% list(), .pk_filter_leaf_to_v1),
+                                    nested = attr(karar$applied, "nested")),
         dropped_filters = lapply(karar$dropped %||% list(), function(d) {
           .pk_filter_dropped(.pk_filter_leaf_to_v1(d$leaf), d$reason)
         })
