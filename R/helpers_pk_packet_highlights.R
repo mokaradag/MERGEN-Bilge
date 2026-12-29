@@ -285,7 +285,9 @@ pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
   }
   deger[!is.finite(deger)] <- NA_real_
   if (all(is.na(deger))) return(NULL)
-  sira <- sirali[order(deger, decreasing = !artan, na.last = TRUE)]
+  indis <- order(deger, decreasing = !artan, na.last = TRUE)
+  sira <- sirali[indis]
+  attr(sira, "esit") <- sum(deger == deger[indis[1]], na.rm = TRUE)
   if (anyNA(deger)) attr(sira, "eksik") <- TRUE
   sira
 }

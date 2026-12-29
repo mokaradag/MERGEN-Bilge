@@ -165,8 +165,8 @@ pk_packet_coverage <- function(data, meta, grain_only = FALSE) {
   agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows")
   toplam <- if (length(agirlik)) sum(agirlik) else nrow(data)
   bos_oranlari <- if (!grain_only) lapply(names(data), function(sutun) {
-    eksik <- is.na(.pk_blank_to_na(data[[sutun]]))
-    bos <- if (length(agirlik)) sum(agirlik[eksik]) else sum(eksik)
+    gecerli <- attr(data, "pk_finite")[[sutun]]
+    bos <- if (length(gecerli)) toplam - sum(gecerli) else sum((agirlik %||% 1L) * is.na(.pk_blank_to_na(data[[sutun]])))
     list(column = sutun, missing = bos,
          share = if (toplam > 0) bos / toplam else NA_real_)
   })
@@ -547,7 +547,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
     group_by = gruplar,
     measures = olculer,
     top = satirlar,
-    ranking_warning = uyari, tie_count = bag,
+    ranking_warning = uyari, tie_count = bag %||% attr(sirali, "esit"),
     other_groups = length(digerler),
     other_rows = if (length(digerler)) sum(as.integer(sayimlar[digerler])) else 0L
   )

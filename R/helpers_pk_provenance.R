@@ -127,7 +127,7 @@ pk_degradations_from_filter_status <- function(status) {
   # `[[` (kısmi eşleşme YOK): v2 yaprakları `values`, v1 filtreleri `value` taşır.
   op <- .pk_footer_sanitize(f$operation %||% "exact_match", 40L)
   deger <- as.character((f[["values"]] %||% f[["value"]]) %||% "")
-  if (is.null(f[["values"]]) && op %in% c("less_than", "greater_than")) deger <- deger[1]
+  if (is.null(f[["values"]])) deger <- deger[1]
   if (length(deger) > 1L) {
     sayi <- if (all(grepl("^-?[0-9]+$", deger)) && any(nchar(deger) >= 16L)) {
       suppressWarnings(bit64::as.integer64(deger))

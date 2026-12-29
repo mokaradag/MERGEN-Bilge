@@ -159,12 +159,17 @@ mergen_pk_stream_preview_step <- function(stream_env) {
         }
       }
     }
-    if (!biten$chars && exists("strip_planner_text", mode = "function") &&
-        !nzchar(trimws(strip_planner_text(kalan)))) return(NULL)
+    # İmleç ham karakterleri sayar. Hem önizleme hem sabitlenen önek aynı temizliği görür.
+    goster <- function(ham) {
+      if (!biten$chars && exists("strip_planner_text", mode = "function")) {
+        temiz <- strip_planner_text(ham)
+        if (!nzchar(temiz)) return("")
+        ham <- paste0(temiz, substring(ham, nchar(trimws(ham, which = "right")) + 1L))
+      }
+      pk_numeric_provenance_validate(ham, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys)$kept
+    }
     if (!nzchar(kalan)) return(NULL)
-    yeni <- paste0(biten$text, pk_numeric_provenance_validate(
-      kalan, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys
-    )$kept)
+    yeni <- paste0(biten$text, goster(kalan))
     if (exists("mergen_stream_text_char_limit", mode = "function")) {
       sinir <- mergen_stream_text_char_limit("text")
       if (sinir > 0 && nchar(yeni) > sinir) return(NULL)
@@ -177,8 +182,7 @@ mergen_pk_stream_preview_step <- function(stream_env) {
       if (kes > 1L) {
         on <- substr(kalan, 1L, kes)
         if (identical(mergen_pk_stream_preview_cut(on), on)) {
-          aday <- list(chars = biten$chars + kes, text = paste0(biten$text,
-            pk_numeric_provenance_validate(on, olgular, stream_env$pk_preview_index, stream_env$pk_preview_keys)$kept))
+          aday <- list(chars = biten$chars + kes, text = paste0(biten$text, goster(on)))
         }
       }
     }

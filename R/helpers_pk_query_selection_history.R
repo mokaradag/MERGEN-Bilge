@@ -152,6 +152,7 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
   # Yalnız istekten gelen yıl bağlayıcıdır. Tablodaki tarihler ve sayımlar dönem değildir.
   yeni <- .pk_select_years(user_prompt)
   eski <- .pk_select_years(paste(c(onceki, filtre), collapse = " "))
+  if (!length(yeni) && length(eski) && length(setdiff(.pk_select_years(kalan), eski))) return(NA_character_)
   if (length(yeni) && length(setdiff(eski, yeni))) {
     if (length(eski) != 1L || length(yeni) != 1L || !setequal(.pk_select_years(soru), yeni) ||
         !eski %in% .pk_select_years(onceki) || eski %in% .pk_select_years(paste(references, collapse = " "))) return(NA_character_)
@@ -341,7 +342,7 @@ pk_select_chat_key <- function(chat_history, session = NULL) {
   if (isTRUE(attr(filters, "nested"))) return(NA_character_)
   kosullar <- lapply(filters, function(f) {
     v <- f[["values"]] %||% f[["value"]]
-    if (is.null(f[["values"]]) && isTRUE(f$operation %in% c("less_than", "greater_than"))) v <- v[1L]
+    if (is.null(f[["values"]])) v <- v[1L]
     list(column = f$column, operation = f$operation, logic = f$logic %||% "and",
          values = as.list(as.character(v)))
   })

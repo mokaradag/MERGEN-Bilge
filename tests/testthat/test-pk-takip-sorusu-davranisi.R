@@ -407,6 +407,7 @@ test_that("takipte değişen dönem eski koşulu yeniler ve diğer koşula dokun
   etkin <- pk_select_full_question("2024 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"))
   expect_match(etkin, "2024")
   expect_match(etkin, "Ekip")
+  expect_true(is.na(pk_select_full_question("2026 Alfa bütçesi", b, "Peki bu yıl?", list("Alfa"))))
   expect_false(grepl("2025", etkin))
   expect_false(grepl("2025", .pk_select_agreement_text("Peki 2024 için?", b)))
   expect_true(is.na(pk_select_full_question("2025 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"))))
@@ -462,4 +463,17 @@ test_that("onarım başka sorguyu seçerse reddedilen sorgunun eksiği taşınma
     expect_length(deneme$cagrilar, 3L)
     expect_identical(deneme$secilen$id, "q002")
   })
+})
+
+test_that("eski tek değerli motorun uygulamadığı koşul takipte ve künyede görünmez", {
+  e <- new.env(parent = environment())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_provenance.R"), local = e, encoding = "UTF-8")
+  for (islem in c("exact_match", "contains")) {
+    f <- list(operation = islem, column = "Grup", value = c("Alfa", "Bora"))
+    expect_false(grepl("Bora", .pk_scope_filter(list(f))))
+    expect_false(grepl("Bora", e$.pk_footer_filter_text(f)))
+    f$values <- f$value
+    expect_match(.pk_scope_filter(list(f)), "Bora")
+    expect_match(e$.pk_footer_filter_text(f), "Bora")
+  }
 })

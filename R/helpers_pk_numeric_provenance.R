@@ -296,7 +296,7 @@ pk_numeric_provenance_report <- function(result, query_id = NULL) {
   # Sınırdaki sayı ve birimi tek parça tut. Önceki cümlelerin olgularını koru.
   kuyruk <- substr(on, max(1L, sinir - 120L), sinir)
   if (grepl("[0-9]", kuyruk)) {
-    kes <- regexpr("[-+%]?[0-9][0-9.,%]*([[:blank:]]+[^[:digit:][:punct:][:space:]]*){0,3}$",
+    kes <- regexpr("[-+%]?[0-9][0-9.,%]*([[:blank:]]+[^[:digit:][:punct:][:space:]][^[:punct:][:space:]]*){0,3}[[:blank:]]*$",
                    kuyruk, perl = TRUE)
     if (kes > 0L) on <- substr(on, 1L, sinir - nchar(kuyruk) + kes - 1L)
   }

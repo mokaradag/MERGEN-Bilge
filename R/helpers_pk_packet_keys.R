@@ -92,7 +92,10 @@
     if (length(ch) != 1L || is.na(ch)) return(sprintf("%s=(bos)", s))
     spec <- meta$column_meta[[s]]
     if (is.numeric(v) && identical(spec$unit, "%") && identical(spec$percent_scale, "fraction") &&
-        is.finite(v * 100)) ch <- paste0(.pk_record_label(v * 100), " %")
+        is.finite(v * 100)) {
+      yuzde <- v * 100
+      ch <- paste0(.pk_record_label(yuzde), " %", if (yuzde / 100 != v) paste0(" (oran ", ch, ")"))
+    }
     ch <- gsub("\"", "\\\"", gsub("\\", "\\\\", ch, fixed = TRUE), fixed = TRUE)
     sprintf("%s=\"%s\"", s, ch)
   }, character(1)), collapse = ", ")

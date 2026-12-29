@@ -451,3 +451,42 @@ test_that("sayım sınırındaki eşitler giriş sırasından bağımsız yerel 
     expect_equal(a$other_groups, 3L)
   }
 })
+
+test_that("grup toplamında dolu hücre kaynak satırın eksikliğini gizlemez", {
+  e <- .pk_odak_env()
+  for (ad in c("query_meta_schema", "query_meta_access", "analysis_filters_v2", "result_size"))
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_pk_", ad, ".R")), encoding = "UTF-8", local = e)
+  d <- data.frame(G = c("A", "A", "B"), Tutar = c(10, NA, 20))
+  m <- list(column_meta = list(Tutar = list(role = "measure", additive = TRUE)))
+  f <- list(aggregation = "sum", group_column = "G", focus = list(columns = "Tutar"))
+  ozet <- e$.pk_filtre_ozeti(d, f, list(meta = m))
+  k <- e$pk_packet_coverage(ozet, m)
+  expect_equal(k$rows, 3)
+  expect_equal(k$missing[[2]]$missing, 1)
+  expect_equal(k$missing[[2]]$share, 1/3)
+})
+
+test_that("ölçü toplamındaki eşitlik görünür grup sınırından önce sayılır", {
+  e <- .pk_odak_env()
+  d <- data.frame(G = rep(LETTERS[1:16], 2), Tutar = c(1:16, 100 - (1:16)))
+  m <- list(default_group_by = "G", default_measures = "Tutar", focus_group = TRUE,
+            focus_sort = "Tutar", focus_order = "desc",
+            column_meta = list(Tutar = list(role = "measure", additive = TRUE)))
+  sonuc <- e$pk_packet_groups(d, m)
+  expect_equal(sonuc$tie_count, 16L)
+  expect_length(sonuc$top, 15L)
+  d$Tutar[1] <- 2
+  expect_equal(e$pk_packet_groups(d, m)$tie_count, 1L)
+})
+
+test_that("yüzdeye dönüşürken çakışan oranların olgu kimlikleri ayrılır", {
+  e <- .pk_odak_env()
+  d <- data.frame(Oran = c(.7, .7000000000000001), Tutar = c(3, 9))
+  m <- list(default_group_by = "Oran", default_measures = "Tutar",
+            column_meta = list(Oran = list(unit = "%", percent_scale = "fraction"),
+                               Tutar = list(role = "measure", additive = TRUE)))
+  g <- e$pk_packet_groups(d, m)$top
+  expect_length(g, 2L)
+  expect_false(identical(g[[1]]$group, g[[2]]$group))
+  expect_false(identical(g[[1]]$facts[[1]]$fact_id, g[[2]]$facts[[1]]$fact_id))
+})

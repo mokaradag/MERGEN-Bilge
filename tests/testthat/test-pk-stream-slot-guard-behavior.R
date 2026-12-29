@@ -256,3 +256,20 @@ test_that("gösterim sınırı doğrulanan olguyu bozmaz ve yarım sayı yayıml
   a <- .pk_onizleme_akisi(e, uzun, f)
   expect_identical(tail(a$ekran, 1), e$pk_numeric_provenance_apply(uzun, f, "log")$text)
 })
+
+test_that("sınır değeri ve rakam içeren birimi bölmez", {
+  e <- .pk_onizleme_env()
+  for (birim in c("m2", "m3")) for (sinir in 6:11) {
+    e$mergen_stream_text_char_limit <- function(kind) sinir
+    expect_false(grepl("25", e$.pk_answer_cap(paste("Alan 25", birim, "ve devamı"))))
+  }
+})
+
+test_that("planlama satırı önizlemeden çıkarılırken ham imleç korunur", {
+  e <- .pk_onizleme_env()
+  source(file.path(resolve_repo_root_for_tests(), "R", "utils_common.R"), local = e, encoding = "UTF-8")
+  parcalar <- c("We need to inspect the results.\nAnaliz hazır. ", strrep("Bulgu. ", 100), "Bitti. ")
+  a <- .pk_onizleme_akisi(e, parcalar, .pk_onizleme_olgulari(e))
+  expect_false(any(grepl("We need", a$ekran)))
+  expect_identical(trimws(tail(a$ekran, 1)), e$strip_planner_text(paste0(parcalar, collapse = "")))
+})
