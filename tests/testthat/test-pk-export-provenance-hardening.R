@@ -138,6 +138,11 @@ test_that("P1: indirme dosyayi BELLEGE ALMADAN akitir", {
   expect_false(isTRUE(yanit$content$owned))
   expect_equal(yanit$status, 200L)
 
+  expect_true(yakalanan$data$available())
+  sahte_session$userData$kimlik_nesli <- 1L
+  expect_false(yakalanan$data$available())
+  expect_equal(yakalanan$filter(yakalanan$data, list())$status, 404L)
+
   # Dosya yoksa 404; sessizce bos icerik DONMEZ.
   eksik <- yakalanan$filter(list(path = file.path(tempdir(), "yok_boyle_bir_dosya"),
                                  ctype = "text/csv", fname = "a.csv"), list())

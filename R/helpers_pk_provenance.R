@@ -610,9 +610,21 @@ pk_provenance_decorate <- function(text, session, request_id = NULL, validation_
     if (nzchar(kimlik) && exists(".pk_select_state_read", mode = "function")) try({
       durum <- .pk_select_state_read(session)
       for (k in names(durum)) {
-        if (!identical(durum[[k]]$scope$request, kimlik)) next
-        durum[[k]]$scope$answer <- digest::digest(enc2utf8(sonuc_metin), serialize = FALSE)
-        durum[[k]]$scope$filter <- pending$scope_filter
+        kapsam <- durum[[k]]$pending_scope
+        if (!identical(kapsam$request, kimlik)) next
+        kapsam$answer <- digest::digest(enc2utf8(trimws(sonuc_metin)), serialize = FALSE)
+        kapsam$filter <- pending$scope_filter
+        if (length(pending$facts)) {
+          adlar <- Filter(function(f) is.list(f) && identical(f$aggregation, "record_name"), pending$facts)
+          kapsam$records <- vapply(adlar, function(f) f$display %||% "", character(1), USE.NAMES = FALSE)
+          if (!isTRUE(grepl(",", pending$query_id, fixed = TRUE))) {
+            names(kapsam$records) <- vapply(adlar, function(f) {
+              if (length(f$group_keys) == 3L) paste(f$group_keys[1:2], collapse = "/") else ""
+            }, character(1), USE.NAMES = FALSE)
+          }
+        }
+        durum[[k]]$scope <- kapsam
+        durum[[k]]$pending_scope <- NULL
         .pk_select_state_write(session, durum, touched = k)
         break
       }

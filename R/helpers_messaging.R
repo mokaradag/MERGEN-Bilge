@@ -449,7 +449,7 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
         for (i in seq_along(kartlar)) {
           anahtar <- sub(desen, "\\2", kartlar[i], perl = TRUE)
           if (!identical(sub(desen, "\\1", kartlar[i], perl = TRUE), oturum$token) ||
-              !isTRUE(tryCatch(oturum$downloads$containsKey(anahtar), error = function(e) FALSE))) {
+              !isTRUE(tryCatch(oturum$downloads$get(anahtar)$data$available(), error = function(e) FALSE))) {
             kartlar[i] <- "<em>Ek dosyanın süresi doldu. İndirmek için analizi yeniden çalıştırın.</em>"
           }
         }

@@ -279,10 +279,11 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
         next
       }
       if (length(onceki) && !baglam_hatasi) {
+        ayni <- identical(onceki$id, ayrisik$id)
         tam <- tam %||% onceki$effective_question
-        if (is.na(ayrisik$missing_info)) ayrisik$missing_info <- onceki$missing_info
+        if (ayni && is.na(ayrisik$missing_info)) ayrisik$missing_info <- onceki$missing_info
         if (startsWith(onarim, "Celiski:")) {
-          for (alan in names(onceki$requirements)) {
+          for (alan in setdiff(names(onceki$requirements), if (!ayni) "unsupported")) {
             eski <- onceki$requirements[[alan]]
             if (alan == "entity") {
               if (!is.na(eski)) ayrisik$requirements$entity <- eski

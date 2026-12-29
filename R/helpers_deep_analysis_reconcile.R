@@ -165,9 +165,10 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
 
   ortak <- NULL
   pk_observe_deep <- function(observation) {
-    if (length(observation$filters)) {
-      if (is.null(ortak)) ortak <<- observation$filters
-      else if (!identical(ortak, observation$filters)) ortak <<- structure(list(NULL), nested = TRUE)
+    if (length(observation$filters) || identical(observation$outcome, "Basarili")) {
+      kosullar <- observation$filters %||% list()
+      if (is.null(ortak)) ortak <<- kosullar
+      else if (!identical(ortak, kosullar)) ortak <<- structure(list(NULL), nested = TRUE)
     }
     if (!exists("pk_analysis_observe", mode = "function", inherits = TRUE)) return("")
 

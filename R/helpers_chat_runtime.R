@@ -105,10 +105,7 @@ chat_add_message <- function(session, values, settings_data, output,
 		  new_message$id <- kayit_kimligi
 		}
 
-		if (!is.null(new_message$db_id) && !is.null(new_message$reasoning_content) &&
-			exists("update_message_reasoning_content", mode = "function", inherits = TRUE)) {
-		  try(update_message_reasoning_content(new_db_id, new_message$reasoning_content), silent = TRUE)
-		}
+		# Düşünce metni aynı işlemde yazılıp doğrulanır. İkinci yazım bu denetimi atlar.
     }, error = function(e) {
       if (inherits(e, "mergen_connection_unavailable")) {
         new_message$baglanti_alinamadi <<- TRUE

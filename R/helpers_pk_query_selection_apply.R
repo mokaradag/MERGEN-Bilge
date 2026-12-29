@@ -314,7 +314,7 @@ pk_select_commit_selection <- function(selected_query, session) {
   pk_select_forget_offer(etkin_oturum, sohbet)
   if (!pk_select_remember_query_id(etkin_oturum, selected_query$id, sohbet)) return(invisible(FALSE))
   durum <- .pk_select_state_read(etkin_oturum)
-  durum[[sohbet]]$scope <- list(
+  durum[[sohbet]]$pending_scope <- list(
     request = if (exists("pk_provenance_current_request_id", mode = "function"))
       pk_provenance_current_request_id(etkin_oturum),
     question = selected_query$pk_original_question

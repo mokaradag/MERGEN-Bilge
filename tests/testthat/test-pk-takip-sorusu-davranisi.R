@@ -121,7 +121,8 @@ test_that("uzun cevap sınırlanır ama kaynak bölümü ve filtre korunur", {
   )
   son <- baglam$turns[[length(baglam$turns)]]
   expect_identical(son$role, "assistant")
-  expect_lte(nchar(son$content), .takip_cfg()$history_chars)
+  expect_lte(nchar(son$content), .PK_SELECT_LAST_ANSWER_CHARS)
+  expect_match(son$content, "Bulut Göçü", fixed = TRUE)
   expect_match(son$content, "Program \"Uzay\"", fixed = TRUE)
 
   # Son cevap dışındaki turlar kısa bütçede kalır.
@@ -288,7 +289,8 @@ test_that("geçmişin her turunda indirme adresi çıkarılır ve tablo kaynağ�
   b <- pk_select_follow_up_context(g, NULL, "q001", .takip_cfg(), user_prompt = g[[3]]$content)
   expect_false(grepl("gizli", b$turns[[1]]$content))
   expect_match(b$turns[[2]]$content, "ZEYTIN-A.*KAVAK-B")
-  expect_lte(nchar(b$turns[[2]]$content), 240)
+  expect_lte(nchar(b$turns[[2]]$content), .PK_SELECT_LAST_ANSWER_CHARS)
+  expect_match(b$turns[[2]]$content, "KAVAK-B")
 })
 
 test_that("bozuk takip yanıtı kapsamı eksik bir onaya dönüşmez", {
@@ -387,4 +389,77 @@ test_that("takip kapsamı özne ve sorumluyu birlikte tutar, görüntülenen fil
   expect_true(is.na(.pk_scope_filter(structure(f, nested = TRUE))))
   b$source_filter <- NA_character_
   expect_true(is.na(pk_select_full_question(tam, b, soru, list("R7", "Ali Demir"))))
+})
+
+test_that("bağımsız çok satırlı istek ve adres geçmiş onarımını tetiklemez", {
+  b <- list(turns = list(list(role = "assistant", content = "Eski yanıt")))
+  for (s in c("İstanbul\nbütçesi?", "https://example.invalid/a kaydı")) {
+    expect_null(pk_select_full_question(s, b, s, list()))
+    expect_true(is.na(pk_select_full_question(s, b, "Farklı soru", list())))
+  }
+})
+
+test_that("takipte değişen dönem eski koşulu yeniler ve diğer koşula dokunmaz", {
+  f <- .pk_scope_filter(list(list(column = "Yil", operation = "equals", values = "2025"),
+                             list(column = "Ekip", operation = "equals", values = "Alfa")))
+  b <- list(turns = list(list(role = "user", content = "2025 Alfa bütçesi"),
+                        list(role = "assistant", content = "Alfa")), source_filter = f)
+  etkin <- pk_select_full_question("2024 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"))
+  expect_match(etkin, "2024")
+  expect_match(etkin, "Ekip")
+  expect_false(grepl("2025", etkin))
+  expect_false(grepl("2025", .pk_select_agreement_text("Peki 2024 için?", b)))
+  expect_true(is.na(pk_select_full_question("2025 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"))))
+})
+
+test_that("yalnız kayıt olguları göndermeye kanıt olur ve ilişki filtreye ulaşır", {
+  e <- new.env(parent = environment())
+  for (dosya in c("packet_context_facts", "query_selection_history"))
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_pk_", dosya, ".R")),
+           local = e, encoding = "UTF-8")
+  cevap <- "R7 · Ali Demir\nEk metin Bora"
+  k <- list(records = c("tam/1" = "R7", "tam/1" = "Ali Demir"), answer = digest::digest(enc2utf8(cevap), serialize = FALSE))
+  b <- e$.pk_select_answer_scope(paste0(cevap, "\n"), k)
+  expect_identical(b$records, k$records)
+  b$turns <- list(list(role = "assistant", content = cevap))
+  tam <- "R7 dışında Ali Demir hangi risklerden sorumlu?"
+  expect_match(e$pk_select_full_question(tam, b, "Başka hangi riskleri var?", list("R7", "Ali Demir")), tam, fixed = TRUE)
+  expect_true(is.na(e$pk_select_full_question("Bora bütçesi", b, "Bütçesi?", list("Bora"))))
+  names(b$records)[2] <- "tam/2"
+  expect_false(grepl(tam, e$pk_select_full_question(tam, b, "Başka hangi riskleri var?",
+                                                   list("R7", "Ali Demir")), fixed = TRUE))
+  expect_null(e$.pk_select_answer_scope(paste0(cevap, " ek"), k)$records)
+})
+
+test_that("başlatılan yeni seçim son teslim edilmiş yanıtın kapsamını silmez", {
+  s <- list(userData = new.env(parent = emptyenv()))
+  s$userData$pk_select_state <- list(oda = list(scope = list(answer = "son")))
+  pk_select_commit_selection(list(id = "q002", pk_pending_chat_key = "oda", pk_original_question = "Yeni"), s)
+  expect_identical(.pk_select_state_read(s)$oda$scope$answer, "son")
+  expect_identical(.pk_select_state_read(s)$oda$pending_scope$question, "Yeni")
+})
+
+test_that("derin analizde filtresiz başarı da ortak kapsamı sınırlar", {
+  e <- new.env(parent = environment())
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_deep_analysis_reconcile.R"),
+         local = e, encoding = "UTF-8")
+  e$pk_analysis_observe <- function(...) ""
+  e$pk_provenance_stash <- function(..., filters) filters
+  for (sira in list(1:2, 2:1)) {
+    g <- e$pk_deep_observation_helpers(NULL, NULL, "u", "s", "r", Sys.time())
+    kosullar <- list(list(), list(list(column = "Ad", operation = "equals", values = "Alfa")))
+    for (i in sira) g$observe(list(outcome = "Basarili", filters = kosullar[[i]]))
+    expect_true(is.na(.pk_scope_filter(g$stash("g"))))
+  }
+})
+
+test_that("onarım başka sorguyu seçerse reddedilen sorgunun eksiği taşınmaz", {
+  pk_select_with_env(c(MERGEN_PK_REQUIRE_CAPABILITY_MATCH = "TRUE"), {
+    y <- .takip_secim(.takip_tam_soru, guven = 35L, ikinci = 65L)
+    y <- sub('"unsupported":[]', '"unsupported":["bordro"]', y, fixed = TRUE)
+    y <- sub("gecici", "q001", sub("q001", "q002", sub("q002", "gecici", y)))
+    deneme <- .takip_calistir(c(.TAKIP_ADAYLAR, y, .takip_secim(.takip_tam_soru)))
+    expect_length(deneme$cagrilar, 3L)
+    expect_identical(deneme$secilen$id, "q002")
+  })
 })

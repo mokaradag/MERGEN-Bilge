@@ -19,7 +19,7 @@
 # Dosya SAFTIR: Shiny/DB/ağ bağımlılığı yoktur, worker güvenlidir.
 # ==============================================================================
 
-# Anahtarı yok sayan bir modelin düşünmesi için cevap bütçesine eklenen pay.
+# Anahtarı yok sayan bir modelin düşünmesi için yanıt dahil ayrılan bütçe.
 .LLM_STRUCTURED_THINKING_RESERVE <- 4096L
 
 # Sohbet şablonlarının düşünme etiketi ve günlüğe yazılabilen bitiş nedenleri
@@ -51,7 +51,8 @@ llm_structured_request_body <- function(body, thinking = FALSE) {
 
   cevap_payi <- suppressWarnings(as.integer(body$max_tokens)[1])
   if (length(cevap_payi) == 1L && !is.na(cevap_payi)) {
-    body$max_tokens <- cevap_payi + .LLM_STRUCTURED_THINKING_RESERVE
+    # Düşünme payı küçük istekleri mevcut 4096 sınırının üzerine çıkarmasın.
+    body$max_tokens <- max(cevap_payi, .LLM_STRUCTURED_THINKING_RESERVE)
   }
   body
 }

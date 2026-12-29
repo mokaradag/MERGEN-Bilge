@@ -169,6 +169,7 @@ const canli = () => belge.body.querySelector('.reasoning-live-text');
 assert.equal(bloklar()[0].open, false);
 assert.deepEqual([canli().textContent.length <= 240, canli().textContent.endsWith('a son söz')], [true, true]);
 assert.equal(belge.body.querySelector('.reasoning-live-line').nitelik['aria-hidden'], undefined);
+assert.equal(belge.body.querySelector('.reasoning-summary').nitelik['aria-label'], 'Düşünüyor');
 assert.equal(metin(bloklar()[0]).length, 309, 'blokta metnin tamamı durur');
 balonEkle('m9'); yanitla('r9', 'm9');
 assert.deepEqual([bloklar()[0].open, canli()], [false, null], 'biten blokta canlı satır kalmaz');

@@ -11,7 +11,7 @@ testthat::local_edition(3)
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
   for (dosya in c("helpers_pk_text_turkish.R", "helpers_pk_filter_compile.R",
                   "helpers_pk_filter_group.R", "helpers_pk_filter_policy.R",
-                  "helpers_pk_analysis_packet.R", "helpers_pk_analysis_filters_v2.R", "helpers_pk_filter_focus.R")) {
+                  "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_analysis_filters_v2.R", "helpers_pk_filter_focus.R")) {
     source(file.path(resolve_repo_root_for_tests(), "R", dosya), encoding = "UTF-8", local = env)
   }
   env$pk_row_cap_stage <- function(data, query_meta = NULL) {
@@ -285,4 +285,27 @@ test_that("gerçek sütun adları özetleme değişkenlerini gölgelemez", {
     x <- e$.pk_filtre_ozeti(d, list(aggregation = "group_by", group_column = isim), NULL)
     expect_equal(x[[2]], c(2, 1))
   }
+})
+
+test_that("grup sayımında eşit adaylar tablo ve paket için aynı anahtarla sıralanır", {
+  e <- .pk_soru_odagi_env(1L)
+  d <- data.frame(Ekip = c("Z", "B", "A", "Ç", "Z"))
+  for (yon in c("asc", "desc")) {
+    istek <- list(aggregation = "group_by", filters = list(), group_column = "Ekip",
+                  focus = list(columns = "Adet", group = "Ekip", order = yon))
+    x <- .pk_soru_odagi_uygula(e, istek, d)$veri
+    y <- .pk_soru_odagi_uygula(e, istek, d[5:1, , drop = FALSE])$veri
+    expect_identical(x$Ekip, y$Ekip)
+    expect_length(x$Ekip, 4L)
+  }
+})
+
+test_that("tek gruptaki büyük tam sayı taşması kısmi toplam üretmez", {
+  skip_if_not_installed("bit64")
+  e <- .pk_soru_odagi_env()
+  d <- data.frame(Ekip = c("A", "A", "B"), Tutar = bit64::as.integer64(c("9223372036854775807", "1", "3")))
+  istek <- list(aggregation = "sum", group_column = "Ekip", focus = list(columns = "Tutar"))
+  expect_match(e$.pk_filtre_ozeti(d, istek, NULL), "taşma")
+  d$Tutar[1] <- bit64::as.integer64("9007199254740992")
+  expect_identical(as.character(e$.pk_filtre_ozeti(d, istek, NULL)$Tutar), c("9007199254740993", "3"))
 })

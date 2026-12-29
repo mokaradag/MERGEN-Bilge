@@ -72,10 +72,11 @@ pk_export_serve <- function(session, artifact) {
     url <- tryCatch(
       session$registerDataObj(
         name = kayit_adi,
-        data = list(path = yol, ctype = tur, ek = .pk_export_disposition(dosya$name, dosya$title)),
+        data = list(path = yol, ctype = tur, ek = .pk_export_disposition(dosya$name, dosya$title),
+          available = function() identical(nesil, session$userData$kimlik_nesli %||% 0L) &&
+            identical(sahip_id, session$userData$kimlik_sahibi) && file.exists(yol)),
         filterFunc = function(data, req) {
-          if (!identical(nesil, session$userData$kimlik_nesli %||% 0L) ||
-              !identical(sahip_id, session$userData$kimlik_sahibi) || !file.exists(data$path)) {
+          if (!identical(data$path, yol) || !is.function(data$available) || !isTRUE(data$available())) {
             return(shiny::httpResponse(
               status = 404L, content_type = "text/plain; charset=UTF-8",
               content = "Analiz eki bulunamadi"
@@ -154,11 +155,8 @@ pk_export_serve <- function(session, artifact) {
   yollar <- as.character(paths %||% character(0))
   yollar <- yollar[!is.na(yollar) & nzchar(yollar)]
   if (!length(yollar)) return(invisible(FALSE))
-  if (is.null(session) || is.null(session$userData) || !is.environment(session$userData)) {
-    return(invisible(FALSE))
-  }
-
   ud <- session$userData
+  if (!is.environment(ud)) return(invisible(FALSE))
   mevcut <- tryCatch(ud$pk_export_cleanup_paths, error = function(e) NULL)
   ud$pk_export_cleanup_paths <- unique(c(as.character(mevcut %||% character(0)), yollar))
 
@@ -186,7 +184,7 @@ pk_export_serve <- function(session, artifact) {
           try(unlink(d, recursive = TRUE, force = TRUE), silent = TRUE)
         }
       }
-      tryCatch(ud$pk_export_cleanup_paths <- character(0), error = function(e) NULL)
+      try(ud$pk_export_cleanup_paths <- character(0), silent = TRUE)
     })
     TRUE
   }, silent = TRUE)

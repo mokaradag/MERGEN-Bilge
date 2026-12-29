@@ -132,7 +132,12 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
       if (identical(agg, "sum") || length(karar$focus$order)) karar$focus$columns <- sutunlar
       karar$focus$group <- grup
       if (length(karar$focus$order) && exists(".pk_sira_anahtari", mode = "function")) {
-        sira <- .pk_sira_indeksi(.pk_sira_anahtari(ozet[[sutunlar[1]]]), identical(karar$focus$order, "desc"))
+        if (agg == "group_by" && !identical(sutunlar[1], grup) && anyDuplicated(ozet[[sutunlar[1]]])) {
+          adet <- ozet[[sutunlar[1]]]
+          sira <- order(if (identical(karar$focus$order, "desc")) -adet else adet, .pk_join_key(ozet, grup))
+        } else {
+          sira <- .pk_sira_indeksi(.pk_sira_anahtari(ozet[[sutunlar[1]]]), identical(karar$focus$order, "desc"))
+        }
         ozet <- ozet[sira, , drop = FALSE]
         if (length(attr(ozet, "pk_rows"))) {
           attr(ozet, "pk_rows") <- attr(ozet, "pk_rows")[sira]
@@ -477,11 +482,14 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     # çıkar. `integer64` tipinde `Inf`/`NaN` yoktur; geçerlilik ölçütü
     # yalnızca `is.na()`'dır ve `sum()` bit64'ün kendi yöntemine dağıtılarak
     # kesinliği korur.
+    tasma <- FALSE
     topla <- function(sut) {
       if (inherits(sut, "integer64")) {
         gecerli <- sut[!is.na(sut)]
         if (!length(gecerli)) return(sut[NA_integer_])
-        return(sum(gecerli))
+        toplam <- suppressWarnings(sum(gecerli))
+        if (is.na(toplam)) tasma <<- TRUE
+        return(toplam)
       }
       ham <- suppressWarnings(as.numeric(sut))
       sonlu <- ham[!is.na(ham) & is.finite(ham)]
@@ -497,7 +505,7 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
       names(ozet) <- c(group_col, toplanabilir)
       attr(ozet, "pk_kind") <- "sum"
       attr(ozet, "pk_totals") <- lapply(filtrelenmis[toplanabilir], topla)
-      if (any(vapply(ozet[toplanabilir], function(x) any(is.infinite(x)), logical(1))))
+      if (tasma || any(vapply(ozet[toplanabilir], function(x) any(is.infinite(x)), logical(1))))
         return("Sayısal taşma nedeniyle grup toplamı hesaplanamadı.")
       if (!any(vapply(ozet[toplanabilir], function(x) any(is.finite(x)), logical(1))))
         return("Geçerli gözlem olmadığı için toplam hesaplanamadı.")
@@ -508,7 +516,7 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
       return(ozet)
     }
     toplamlar <- lapply(filtrelenmis[toplanabilir], topla)
-    if (any(vapply(toplamlar, is.infinite, logical(1)))) return("Sayısal taşma nedeniyle toplam hesaplanamadı.")
+    if (tasma || any(vapply(toplamlar, is.infinite, logical(1)))) return("Sayısal taşma nedeniyle toplam hesaplanamadı.")
     if (all(vapply(toplamlar, function(x) is.na(x) || !is.finite(x), logical(1)))) {
       return("Geçerli gözlem olmadığı için toplam hesaplanamadı.")
     }

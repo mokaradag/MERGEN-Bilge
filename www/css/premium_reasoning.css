@@ -190,14 +190,14 @@ body.dusunme-tek-satir .reasoning-block[data-live]:not([open]) .reasoning-live-l
 
 /* --- Hareket: yıldız parlar, metin hafifçe soluklanır --- */
 @media (prefers-reduced-motion: no-preference) {
-  .reasoning-status::before,
-  .reasoning-block[data-live] > .reasoning-summary::before,
-  .streaming-message .streaming-content::after {
+  .animations-enabled .reasoning-status::before,
+  .animations-enabled .reasoning-block[data-live] > .reasoning-summary::before,
+  .animations-enabled .streaming-message .streaming-content::after {
     animation: mb-dusunme-yildiz 2.4s ease-in-out infinite;
   }
 
-  html:not([data-theme="light"]) .reasoning-status-text,
-  html:not([data-theme="light"]) .reasoning-block[data-live] .reasoning-summary-text {
+  :root:not([data-theme="light"]) .animations-enabled .reasoning-status-text,
+  :root:not([data-theme="light"]) .animations-enabled .reasoning-block[data-live] .reasoning-summary-text {
     animation: mb-dusunme-metin 2.4s ease-in-out infinite;
   }
 }

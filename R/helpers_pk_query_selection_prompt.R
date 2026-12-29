@@ -36,7 +36,7 @@ pk_select_follow_up_context <- function(chat_history, prior_query_id, library_id
   turlar <- list()
   kesik <- FALSE
   filtre <- character()
-  govde <- NULL
+  govde <- kayit_adlari <- NULL
   kapsam <- attr(chat_history, "pk_scope", exact = TRUE)
   # Bozuk pencere ayarı geçmişi devre dışı bırakır.
   tur_sayisi <- suppressWarnings(as.integer(cfg$history_turns %||% 0L)[1])
@@ -59,9 +59,11 @@ pk_select_follow_up_context <- function(chat_history, prior_query_id, library_id
         kesik <- nchar(temiz) > cfg$history_chars
         metin <- .pk_select_clip(temiz, cfg$history_chars)
       } else {
-        metin <- .pk_select_last_answer_text(icerik, cfg$history_chars)
+        pay <- if (i == length(son) && grepl("|", icerik, fixed = TRUE)) .PK_SELECT_LAST_ANSWER_CHARS else cfg$history_chars
+        metin <- .pk_select_last_answer_text(icerik, pay)
         kayit <- .pk_select_answer_scope(icerik, kapsam)
         govde <- kayit$body
+        kayit_adlari <- kayit$records
         filtre <- kayit$filter
         if (length(kayit$question) && length(turlar) && identical(turlar[[length(turlar)]]$role, "user")) {
           temiz <- .pk_select_remove_download(kayit$question)
@@ -81,7 +83,7 @@ pk_select_follow_up_context <- function(chat_history, prior_query_id, library_id
     if (nzchar(aday) && aday %in% library_ids) onceki <- aday
   }
 
-  list(turns = turlar, prior_query_id = onceki, truncated_user = kesik, source_filter = filtre, answer_body = govde)
+  list(turns = turlar, prior_query_id = onceki, truncated_user = kesik, source_filter = filtre, answer_body = govde, records = kayit_adlari)
 }
 
 #' Takip bağlamını MESAJLARA çevir (sistem mesajına GÖMÜLMEZ)

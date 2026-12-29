@@ -4,6 +4,9 @@
 #           takip sorusunun önceki cevaba bağlanması.
 # ==============================================================================
 
+.pk_select_years <- function(x) unique(regmatches(x, gregexpr(
+    "(?<![\\p{L}\\p{N}_])(?:19|20)[0-9]{2}(?![\\p{L}\\p{N}_])", x, perl = TRUE))[[1]])
+
 # Takip soruları ("bunların bütçesi", "ilk ikisi") son cevabın İÇERİĞİNE dayanır:
 # varlık adları, tablo ve kaynak bölümü. Diğer turların kısa bütçesi yetmez.
 .PK_SELECT_LAST_ANSWER_CHARS <- 3000L
@@ -98,6 +101,7 @@
 #' örneğin aynısı olan değer yok sayılır; kullanıcının mesajı aynen kullanılır.
 pk_select_full_question <- function(value, context, user_prompt, references = NULL) {
   if (!length(context$turns)) return(NULL)
+  if (!length(references) && is.character(value) && identical(value, user_prompt)) return(NULL)
   ret <- if (!is.null(references) || !is.null(value) && !isTRUE(is.na(value))) NA_character_ else NULL
   if (!is.character(value) || length(value) != 1L ||
       is.na(value) || grepl("[[:cntrl:]]|https?://|```", value, ignore.case = TRUE)) return(ret)
@@ -127,6 +131,7 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
     if (!is.character(ad) || length(ad) != 1L || is.na(ad) || !nzchar(trimws(ad)) ||
         grepl("[[:cntrl:]]|[.]{3}|…|\\\\E|\\{\\{", ad)) return(FALSE)
     ad <- stringi::stri_trans_nfc(ad)
+    if (!is.null(context$records) && !.pk_etiket_gosterimi(ad) %in% stringi::stri_trans_nfc(context$records)) return(FALSE)
     if (grepl("[<>{}]", ad) && !isTRUE(grepl(.pk_etiket_gosterimi(ad), govde, fixed = TRUE))) return(FALSE)
     desen <- paste0("(?<![\\p{L}\\p{N}\\p{M}_])\\Q", ad, "\\E(?![\\p{L}\\p{N}\\p{M}_…])")
     grepl(desen, metin, perl = TRUE) && (bagimsiz || grepl(desen, soru, perl = TRUE))
@@ -145,15 +150,34 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
   filtre <- context$source_filter
   if (anyNA(filtre)) return(NA_character_)
   # Yalnız istekten gelen yıl bağlayıcıdır. Tablodaki tarihler ve sayımlar dönem değildir.
-  yillar <- function(x) unique(regmatches(x, gregexpr(
-    "(?<![\\p{L}\\p{N}_])(?:19|20)[0-9]{2}(?![\\p{L}\\p{N}_])", x, perl = TRUE))[[1]])
-  yeni <- yillar(user_prompt)
-  eski <- yillar(paste(c(onceki, filtre), collapse = " "))
-  if (length(yeni) && length(setdiff(eski, yeni))) return(NA_character_)
+  yeni <- .pk_select_years(user_prompt)
+  eski <- .pk_select_years(paste(c(onceki, filtre), collapse = " "))
+  if (length(yeni) && length(setdiff(eski, yeni))) {
+    if (length(eski) != 1L || length(yeni) != 1L || !setequal(.pk_select_years(soru), yeni) ||
+        !eski %in% .pk_select_years(onceki) || eski %in% .pk_select_years(paste(references, collapse = " "))) return(NA_character_)
+    # Yalnız önceki istekle doğrulanan tek dönem değişebilir. Başka koşullara dokunma.
+    onceki <- gsub(paste0("(?<![\\p{L}\\p{N}_])", eski, "(?![\\p{L}\\p{N}_])"), yeni, onceki, perl = TRUE)
+    if (length(filtre) && eski %in% .pk_select_years(paste(filtre, collapse = " "))) {
+      sinir <- paste0('"values":["', eski, '"]')
+      if (length(gregexpr(sinir, filtre, fixed = TRUE)[[1]]) != 1L) return(NA_character_)
+      filtre <- sub(sinir, paste0('"values":["', yeni, '"]'), filtre, fixed = TRUE)
+      if (eski %in% .pk_select_years(paste(filtre, collapse = " "))) return(NA_character_)
+    }
+  }
+  if (length(references) == 2L && !bagimsiz && length(names(context$records))) {
+    # İki farklı kayıt arasında modelin kendi başına bağ kurmasına izin verme.
+    satir <- function(ad) names(context$records)[which(stringi::stri_trans_nfc(context$records) ==
+      .pk_etiket_gosterimi(stringi::stri_trans_nfc(ad)))]
+    ortak <- setdiff(intersect(satir(references[[1]]), satir(references[[2]])), "")
+    if (length(ortak) == 1L) {
+      if (length(setdiff(.pk_select_years(soru), .pk_select_years(paste(onceki, etkin))))) return(NA_character_)
+      etkin <- paste(etkin, "Aynı kayıttaki gönderme:", soru)
+    } else if (length(ortak)) return(NA_character_)
+  }
   if (nzchar(onceki)) etkin <- paste(etkin, "Önceki soru (yalnızca devam eden kapsam):", onceki)
   if (length(filtre)) etkin <- paste(etkin, filtre)
-  if (!nzchar(onceki) && length(setdiff(yillar(soru), yillar(etkin))) &&
-      length(intersect(yillar(metin), yillar(soru)))) return(NA_character_)
+  if (!nzchar(onceki) && length(setdiff(.pk_select_years(soru), .pk_select_years(etkin))) &&
+      length(intersect(.pk_select_years(metin), .pk_select_years(soru)))) return(NA_character_)
   if (nchar(etkin) > .PK_SELECT_FULL_QUESTION_CHARS) return(NA_character_)
   etkin
 }
@@ -304,7 +328,10 @@ pk_select_chat_key <- function(chat_history, session = NULL) {
 #' dönüyordu.
 .pk_select_agreement_text <- function(user_prompt, context) {
   son <- tail(context$turns, 2L)
-  parcalar <- c(user_prompt, if (length(son) == 2L && identical(son[[1]]$role, "user")) son[[1]]$content)
+  onceki <- if (length(son) == 2L && identical(son[[1]]$role, "user")) son[[1]]$content else ""
+  yeni <- .pk_select_years(user_prompt)
+  if (length(yeni) && length(setdiff(.pk_select_years(onceki), yeni))) return(user_prompt)
+  parcalar <- c(user_prompt, onceki)
   paste(parcalar[!is.na(parcalar)], collapse = " ")
 }
 
@@ -327,9 +354,10 @@ pk_select_chat_key <- function(chat_history, session = NULL) {
   kayit <- list(body = .pk_select_remove_download(parcalar[1]), filter = character())
   if (length(parcalar) > 1L && grepl("\nFiltre: ", tail(parcalar, 1L), fixed = TRUE))
     kayit$filter <- NA_character_
-  if (length(scope$answer) && identical(scope$answer, digest::digest(enc2utf8(text), serialize = FALSE))) {
+  if (length(scope$answer) && identical(scope$answer, digest::digest(enc2utf8(trimws(text)), serialize = FALSE))) {
     if (length(scope$filter)) kayit$filter <- scope$filter
     kayit$question <- scope$question
+    kayit$records <- scope$records
   }
   kayit
 }

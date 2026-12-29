@@ -41,6 +41,8 @@ test_that("düşünen modelde düşünme kapatılır ve cevap bütçesine pay ek
   expect_false(govde$chat_template_kwargs$enable_thinking)
   expect_identical(govde$chat_template_kwargs$custom, "x")
   expect_gt(govde$max_tokens, 400L)
+  expect_lte(govde$max_tokens, 4096L)
+  expect_identical(env$llm_structured_request_body(list(max_tokens = 8192L), TRUE)$max_tokens, 8192L)
 })
 
 test_that("düşünmeyen modelin istek gövdesi değişmez", {

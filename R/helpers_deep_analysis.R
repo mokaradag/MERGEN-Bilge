@@ -426,6 +426,8 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
     exists("pk_select_query_v2", mode = "function", inherits = TRUE)
 
   selected_queries <- if (pk_v2_secim) NULL else {
+    anahtar <- if (exists("pk_select_chat_key", mode = "function")) pk_select_chat_key(chat_history, session)
+    if (length(chat_history) && length(anahtar)) attr(chat_history, "pk_scope") <- .pk_select_state_read(session)[[anahtar]]$scope
     pk_deep_select_multi_queries(user_prompt, query_library, session,
                                  detail_config, stop_check, chat_history)
   }
@@ -465,6 +467,10 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
     }
   }
 
+  if (!pk_v2_secim && length(anahtar) && exists("pk_select_commit_selection", mode = "function")) {
+    selected_queries[[1]]$pk_pending_chat_key <- anahtar
+    pk_select_commit_selection(selected_queries[[1]], session)
+  }
   birincil_meta <- tryCatch(selected_queries[[1]]$meta, error = function(e) NULL); detail_config$query_meta <- birincil_meta  # BİRİNCİL SORGU METADATA'SI BAĞLAM KURUCUYA TAŞINIR: `get_analysis_detail_config()` bu alanı DOLDURMAZ; taşınmazsa `pk_deep_fit_context_budget()` sorgu kapsamlı `MERGEN_PK_PROMPT_CHAR_BUDGET` geçersiz kılmasını YOK SAYAR ve derin analiz KÜRESEL sınırda kırpar.
   deep_query_ceiling <- pk_deep_max_queries(birincil_meta)
   if (length(selected_queries) > deep_query_ceiling) {

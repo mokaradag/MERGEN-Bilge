@@ -180,8 +180,9 @@
     el.open = userOpenChoice === null ? !singleLine : userOpenChoice;
 
     var summary = make("summary", "reasoning-summary");
+    summary.setAttribute("aria-label", LIVE_TITLE);
     summary.appendChild(make("span", "reasoning-summary-text", LIVE_TITLE));
-    // Aynı metin blokta da vardır; ekran okuyucuya ikinci kez okunmaz.
+    // Önizleme okunabilir kalır, düğmenin adı akış boyunca sabittir.
     var liveLine = make("span", "reasoning-live-line");
     liveLine.appendChild(make("span", "reasoning-live-text"));
     summary.appendChild(liveLine);
@@ -219,6 +220,7 @@
     el.removeAttribute("data-live");
     detach(el.querySelector(".reasoning-live-line"));
     detach(el.querySelector(".reasoning-time"));
+    el.querySelector(".reasoning-summary").removeAttribute("aria-label");
     el.querySelector(".reasoning-summary-text").textContent = DONE_TITLE;
     el.open = userOpenChoice === true || (userOpenChoice === null && userScrolledReasoningUp);
   }
