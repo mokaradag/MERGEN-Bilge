@@ -240,13 +240,6 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
     # çözülmemiş yuva jetonları taşıyan DOĞRULANMAMIŞ düzyazı teslim edilirdi.
     # Tekil yol (`R/helpers_pk_telemetry.R`) ile AYNI kural uygulanır.
     if (length(footers) == 0L && is.null(facts)) return(invisible(FALSE))
-    if (length(footers) == 0L) {
-      return(pk_provenance_stash(
-        session, "", request_id = pk_request_id,
-        facts = facts, fallback_text = fallback_text,
-        query_id = query_id, mode = mode
-      ))
-    }
 
     standard_prefix <- "\n\n---\n**Analiz Kaynağı**\n"
     bodies <- vapply(footers, function(footer) {
@@ -258,7 +251,7 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
       sub("\n$", "", body)
     }, character(1))
 
-    combined_footer <- paste0(
+    combined_footer <- if (!length(bodies)) "" else paste0(
       "\n\n---\n",
       "**Analiz Kaynağı (Derin Analiz)**\n",
       paste(bodies, collapse = "\n\n"),

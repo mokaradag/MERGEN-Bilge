@@ -975,7 +975,7 @@ test_that("veritaban\u0131ndan gelen s\u0131radan de\u011ferler Excel dosyas\u01
     "sat\u0131r ba\u015f\u0131 kodu" = data.frame(Metin = c("a_x000D_b", "c"))
   )
 
-  for (bicimli in c(TRUE, FALSE)) {
+  for (bicimli in unique(c(.pk_export_env()$.pk_export_formatted_available(), FALSE))) {
     env <- .pk_export_env()
     if (!bicimli) env$.pk_export_formatted_available <- function() FALSE
     for (ad in names(veriler)) {
@@ -984,7 +984,13 @@ test_that("veritaban\u0131ndan gelen s\u0131radan de\u011ferler Excel dosyas\u01
           identical(sonuc$status, "csv_fallback")) {
         # Biçimsiz yazıcı son boş satırı atarsa CSV nüfusu eksiksiz taşımalı.
         expect_identical(sonuc$format, "csv")
-        expect_length(readLines(sonuc$files[[1]]$path, warn = FALSE), nrow(veriler[[ad]]) + 1L)
+        satirlar <- readLines(sonuc$files[[1]]$path, warn = FALSE, encoding = "UTF-8")
+        expect_length(satirlar, nrow(veriler[[ad]]) + 1L)
+        okunan <- utils::read.csv(text = satirlar, colClasses = "character", blank.lines.skip = FALSE,
+                                  na.strings = character())[[1]]
+        beklenen <- veriler[[ad]][[1]]
+        beklenen[is.na(beklenen)] <- ""
+        expect_identical(okunan, beklenen)
         next
       }
       expect_identical(sonuc$status, "ok", info = sprintf("%s (bi\u00e7imli: %s)", ad, bicimli))
