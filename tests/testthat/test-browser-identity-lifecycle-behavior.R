@@ -528,5 +528,17 @@ test_that("akış balonu kayıtlı sohbeti taslağa dönüştürmez ve taslağı
     v$messages[[2L]]$is_streaming <- FALSE
     session$flushReact()
     expect_equal(kayit(), 2)
+    v$messages[[1L]]$db_id <- 1L
+    v$messages[[2L]]$content <- strrep("ç", 200001L)
+    session$flushReact()
+    expect_equal(kayit(), 2)
+    expect_identical(tail(gonderilen$liste, 1L)[[1]]$type, "clearCurrentChat")
+    v$messages <- list(list(type = "ai", content = "Geçici", is_streaming = TRUE))
+    session$flushReact()
+    adet <- length(gonderilen$liste)
+    v$messages <- list()
+    session$flushReact()
+    expect_gt(length(gonderilen$liste), adet)
+    expect_identical(tail(gonderilen$liste, 1L)[[1]]$type, "clearCurrentChat")
   })
 })

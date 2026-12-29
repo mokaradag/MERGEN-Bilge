@@ -58,6 +58,10 @@
   // null: kullanıcı dokunmadı; true/false: kendi seçtiği açıklık.
   var userOpenChoice = null;
 
+  /** @param {string} tag
+   * @param {string} className
+   * @param {string} [text]
+   * @returns {HTMLElement} */
   function make(tag, className, text) {
     var el = document.createElement(tag);
     el.className = className;
@@ -263,8 +267,7 @@
   /** @param {number} attempt Yerleştirme denemesi. */
   function placeBlock(attempt) {
     if (!hasReasoning()) return;
-    if (shellTimeoutId) clearTimeout(shellTimeoutId);
-    shellTimeoutId = null;
+    cancelPlacement();
     if (!(msgId ? placeInBubble() : placeInHost())) {
       if (state !== "idle" && attempt < SHELL_RETRY_LIMIT) {
         shellTimeoutId = setTimeout(function () { placeBlock(attempt + 1); }, SHELL_RETRY_MS);
@@ -299,11 +302,15 @@
 
   // --- Yaşam döngüsü --------------------------------------------------------
 
+  function cancelPlacement() {
+    if (shellTimeoutId) clearTimeout(shellTimeoutId);
+    shellTimeoutId = null;
+  }
+
   function cleanup() {
     stopTimer();
     stopPhases();
-    if (shellTimeoutId) clearTimeout(shellTimeoutId);
-    shellTimeoutId = null;
+    cancelPlacement();
     detach(statusRow);
     // Yanıtsız kalan blok kabukla birlikte kalkar; yanıttaki blok yerinde kalır.
     if (msgId && isAttached(block) && !block.querySelector(".reasoning-live-line")) {
@@ -334,7 +341,7 @@
     var yeni = sanitizeRequestId(config && config.requestId);
     if (yeni && (yeni === requestId || yeni === closedRequestId)) return;
     // Eski balon son denemeden sonra çizilmiş olabilir. Yeni isteğe karıştırma.
-    if (state === "closing" && msgId && hasReasoning()) placeBlock(SHELL_RETRY_LIMIT);
+    if (state === "closing") placeBlock(SHELL_RETRY_LIMIT);
     cleanup();
     state = "preparing";
     requestId = yeni;
@@ -350,16 +357,13 @@
     if (!payload || !payloadMatchesActiveRequest(payload)) return;
     if (state === "closing") return;
     var text = (payload.delta != null) ? String(payload.delta) : "";
-    if (!text || (!reasoningBuffer && !text.trim())) return;
+    if (!(reasoningBuffer ? text : text.trim())) return;
 
     // Gerçek düşünce metni geldi: hazır aşamalar bırakılır.
     simulatedMode = false;
     stopPhases();
     if (!requestId) requestId = sanitizeRequestId(payload.requestId);
-    if (state === "preparing" && shellTimeoutId) {
-      clearTimeout(shellTimeoutId);
-      shellTimeoutId = null;
-    }
+    if (state === "preparing") cancelPlacement();
     if (state !== "streaming") state = "live";
 
     reasoningBuffer += text;
@@ -381,8 +385,7 @@
   function onStreamStart(payload) {
     if (!payload || !payload.id || !payloadMatchesActiveRequest(payload)) return;
     if (msgId) return;
-    if (shellTimeoutId) clearTimeout(shellTimeoutId);
-    shellTimeoutId = null;
+    cancelPlacement();
     stopTimer();
     stopPhases();
     detach(statusRow);

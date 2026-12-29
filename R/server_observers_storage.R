@@ -21,6 +21,12 @@ mergen_chat_storage_owner <- function(session, master = Sys.getenv("AI_KEYS_MAST
 # yüklemenin kabul ettiği bütçeye sığan EN YENİ mesajlarla sınırlanır.
 mergen_chat_storage_payload <- function(messages, max_messages = 200L,
                                         max_total_chars = 2000000L, max_chars = 200000L) {
+  .mergen_chat_storage_snapshot(messages, max_messages, max_total_chars, max_chars)$messages
+}
+
+# Kalıcı durum kararı yalnızca aynı bütçeye sığan mesajlara aittir.
+.mergen_chat_storage_snapshot <- function(messages, max_messages = 200L,
+                                          max_total_chars = 2000000L, max_chars = 200000L) {
   kayit <- Filter(Negate(is.null), lapply(messages, function(msg) {
     tur <- as.character(msg$type %||% "")[1]
     if (is.na(tur) || !tur %in% c("user", "ai", "assistant", "system")) return(NULL)
@@ -29,16 +35,17 @@ mergen_chat_storage_payload <- function(messages, max_messages = 200L,
     # kaplar ve geri yüklemede sessizce düşerdi.
     icerik <- as.character(msg$content %||% "")[1]
     if (!isTRUE(nchar(icerik, allowNA = TRUE) <= max_chars)) return(NULL)
-    list(type = tur, content = icerik,
-         timestamp = as.character(msg$timestamp %||% "")[1],
-         include_in_context = !isFALSE(msg$include_in_context))
+    list(saved = !is.null(msg$db_id), message = list(
+      type = tur, content = icerik, timestamp = as.character(msg$timestamp %||% "")[1],
+      include_in_context = !isFALSE(msg$include_in_context)))
   }))
   if (length(kayit) > max_messages) kayit <- utils::tail(kayit, max_messages)
   boyut <- vapply(kayit, function(m) {
-    if (is.na(m$content)) 0 else as.numeric(nchar(m$content, type = "bytes"))
+    if (is.na(m$message$content)) 0 else as.numeric(nchar(m$message$content, type = "bytes"))
   }, numeric(1))
   sigan <- rev(cumsum(rev(boyut))) <= max_total_chars
-  kayit[sigan]
+  kayit <- kayit[sigan]
+  list(saved = all(vapply(kayit, `[[`, logical(1), "saved")), messages = lapply(kayit, `[[`, "message"))
 }
 
 # Tarayıcıdan gelen kayıt veridir: yalnızca doğrulanmış düz alanlar alınır,
@@ -126,7 +133,8 @@ storageObserversInit <- function(input, session, output, values, settings_data,
   observeEvent(values$messages, {
     sahip <- mergen_chat_storage_owner(session)
     mesajlar <- Filter(function(m) !isTRUE(m$is_streaming), values$messages)
-    kayit <- list(sahip, values$current_chat_id, mesajlar)
+    bayat <- any(vapply(values$messages, function(m) isTRUE(m$bayat_istem), logical(1)))
+    kayit <- list(sahip, values$current_chat_id, mesajlar, bayat, !length(values$messages))
     if (identical(son_kayit, kayit)) return(invisible(NULL))
     son_kayit <<- kayit
     if (length(values$messages) == 0) {
@@ -137,16 +145,17 @@ storageObserversInit <- function(input, session, output, values, settings_data,
     if (is.null(sahip) || !length(mesajlar)) return(invisible(NULL))
     if (is.null(sohbet_sahibi)) sohbet_sahibi <<- sahip
     # Kalıcı geçmiş karşılama kartından açılır. Çakışmalı geçmiş kurtarma kaydı olamaz.
-    if (!identical(sohbet_sahibi, sahip) ||
-        any(vapply(values$messages, function(m) isTRUE(m$bayat_istem), logical(1))) ||
-        (!is.null(values$current_chat_id) &&
-         all(vapply(mesajlar, function(m) !is.null(m$db_id), logical(1))))) {
+    kayitli <- !is.null(values$current_chat_id)
+    tumu_kayitli <- kayitli && all(vapply(mesajlar, function(m) !is.null(m$db_id), logical(1)))
+    anlik <- if (identical(sohbet_sahibi, sahip) && !bayat && !tumu_kayitli)
+      .mergen_chat_storage_snapshot(mesajlar)
+    if (!length(anlik$messages) || (kayitli && anlik$saved)) {
       session$sendCustomMessage("clearCurrentChat", list())
       return(invisible(NULL))
     }
     session$sendCustomMessage("saveCurrentChat", list(
       owner = sahip,
-      messages = mergen_chat_storage_payload(mesajlar)
+      messages = anlik$messages
     ))
   }, ignoreNULL = FALSE, ignoreInit = TRUE)
 

@@ -11,6 +11,7 @@
   // Araç kendi modelini kullanırken seçili değer listede bulunmayabilir.
   var LISTE_DISI_MODEL = 'Araca özel model';
 
+  /** @param {HTMLElement} kok Model seçicinin kapsayıcısı. */
   function kur(kok) {
     var select = kok.querySelector('select');
     var dugme = kok.querySelector('.mb-model-secim-dugme');
@@ -25,11 +26,16 @@
     var arama = '';
     var sonTus = 0;
 
+    /** @param {KeyboardEvent} olay */
+    function aramaTusu(olay) {
+      return olay.key.length === 1 && olay.key !== ' ' && !olay.ctrlKey && !olay.metaKey && !olay.altKey;
+    }
+
     /** @param {KeyboardEvent} olay
      * @param {number} sira
      * @returns {HTMLElement|false} */
     function harfleBul(olay, sira) {
-      if (olay.key.length !== 1 || olay.key === ' ' || olay.ctrlKey || olay.metaKey || olay.altKey) return false;
+      if (!aramaTusu(olay)) return false;
       var tus = olay.key.normalize('NFC').toLocaleLowerCase('tr-TR');
       var simdi = Date.now();
       arama = simdi - sonTus > 700 || arama === tus ? tus : (arama + tus).slice(0, 80);
@@ -60,11 +66,11 @@
 
     function esitle() {
       var secili = false;
-      ogeler.forEach(function (oge) {
+      for (const oge of ogeler) {
         var eslesti = oge.dataset.deger === select.value;
         oge.setAttribute('aria-selected', eslesti ? 'true' : 'false');
         if (eslesti) secili = oge;
-      });
+      }
       var simge = secili && secili.querySelector('.model-item-icon i');
       dugme.querySelector('.mb-model-secim-simge').replaceChildren(
         simge ? simge.cloneNode(true) : ''
@@ -103,7 +109,7 @@
     });
     dugme.addEventListener('keydown', /** @param {KeyboardEvent} olay */ function (olay) {
       if (olay.isComposing) return;
-      var eslesen = harfleBul(olay, ogeler.findIndex(function (oge) { return oge.dataset.deger === select.value; }));
+      var eslesen = harfleBul(olay, ogeler.findIndex(/** @param {HTMLElement} oge */ function (oge) { return oge.dataset.deger === select.value; }));
       if (eslesen) {
         olay.preventDefault();
         sec(eslesen);
@@ -124,6 +130,26 @@
       ac();
     });
 
+    /** @param {KeyboardEvent} olay
+     * @param {number} sira
+     * @returns {HTMLElement|false} */
+    function gezintiHedefi(olay, sira) {
+      var son = ogeler.length - 1;
+      switch (olay.key) {
+        case 'Home': return ogeler[0];
+        case 'End': return ogeler[son];
+        case 'ArrowDown': return ogeler[Math.min(sira + 1, son)];
+        case 'ArrowUp': return ogeler[Math.max(sira - 1, 0)];
+        case 'PageDown':
+        case 'PageUp': {
+          var adim = Math.max(1, Math.floor(liste.clientHeight / ogeler[sira].offsetHeight) || 1);
+          var yeni = sira + (olay.key === 'PageDown' ? adim : -adim);
+          return ogeler[Math.max(0, Math.min(yeni, son))];
+        }
+        default: return harfleBul(olay, sira);
+      }
+    }
+
     ogeler.forEach(/** @param {HTMLElement} oge @param {number} sira */ function (oge, sira) {
       oge.addEventListener('click', function () { sec(oge); });
       oge.addEventListener('keydown', /** @param {KeyboardEvent} olay */ function (olay) {
@@ -133,16 +159,7 @@
           if (olay.shiftKey) olay.preventDefault();
           return;
         }
-        var hedef = false;
-        if (olay.key === 'ArrowDown') hedef = ogeler[Math.min(sira + 1, ogeler.length - 1)];
-        else if (olay.key === 'ArrowUp') hedef = ogeler[Math.max(sira - 1, 0)];
-        else if (olay.key === 'PageDown' || olay.key === 'PageUp') {
-          var adim = Math.max(1, Math.floor(liste.clientHeight / oge.offsetHeight) || 1);
-          var yeni = sira + (olay.key === 'PageDown' ? adim : -adim);
-          hedef = ogeler[Math.max(0, Math.min(yeni, ogeler.length - 1))];
-        } else if (olay.key === 'Home') hedef = ogeler[0];
-        else if (olay.key === 'End') hedef = ogeler[ogeler.length - 1];
-        else if (olay.key === 'Enter' || olay.key === ' ') {
+        if (olay.key === 'Enter' || olay.key === ' ') {
           olay.preventDefault();
           if (!olay.repeat) sec(oge);
           return;
@@ -152,7 +169,7 @@
           kapat(true);
           return;
         }
-        else hedef = harfleBul(olay, sira);
+        var hedef = gezintiHedefi(olay, sira);
         if (!hedef) return;
         olay.preventDefault();
         hedef.focus();
@@ -160,11 +177,11 @@
     });
 
     // Dışarı tıklanınca ya da odak başka yere geçince liste kapanır.
-    document.addEventListener('pointerdown', function (olay) {
+    document.addEventListener('pointerdown', /** @param {PointerEvent} olay */ function (olay) {
       if (olay.target === liste) olay.preventDefault();
       else if (!kok.contains(olay.target)) kapat(false);
     });
-    kok.addEventListener('focusout', function (olay) {
+    kok.addEventListener('focusout', /** @param {FocusEvent} olay */ function (olay) {
       if (olay.relatedTarget && !kok.contains(olay.relatedTarget)) kapat(false);
     });
 
@@ -184,11 +201,11 @@
   }
 
   function baslat() {
-    document.querySelectorAll('.mb-model-secim').forEach(/** @param {HTMLElement} kok */ function (kok) {
-      if (kok.dataset.hazir) return;
+    for (const kok of document.querySelectorAll('.mb-model-secim')) {
+      if (kok.dataset.hazir) continue;
       kok.dataset.hazir = 'true';
       kur(kok);
-    });
+    }
   }
 
   if (window.jQuery) window.jQuery(document).on('shiny:connected', baslat);

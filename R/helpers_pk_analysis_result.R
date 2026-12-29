@@ -276,6 +276,8 @@
       kisa <- paket
       for (n in rev(seq_along(paket$groups$top))) {
         kisa$groups$top <- head(paket$groups$top, n)
+        # Dar özetin görünmeyen grupları tam paketin kalanlar yuvasıyla aynı değildir.
+        if (n < length(paket$groups$top)) kisa$groups$other_groups <- 0L
         satirlar <- .pk_render_groups(kisa)
         if (nchar(satirlar) + 50L <= yazi$budget) break
       }
