@@ -396,10 +396,12 @@ pk_provenance_stash <- function(session, footer, request_id = NULL,
     return(invisible(FALSE))
   }
 
+  kapsam <- if (length(filters)) try(.pk_scope_filter(filters), silent = TRUE)
+  if (inherits(kapsam, "try-error")) kapsam <- NA_character_
   tryCatch({
     store[[.pk_provenance_slot]] <- list(
       footer = alt_bilgi,
-      scope_filter = if (length(filters)) tryCatch(.pk_scope_filter(filters), error = function(e) NA_character_),
+      scope_filter = kapsam,
       request_id = kimlik,
       facts = facts,
       fallback_text = fallback_text,

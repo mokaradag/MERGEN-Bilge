@@ -437,3 +437,17 @@ test_that("uzun grup etiketinde toplu olgu kimlikleri tekil karşılıklarıyla 
     }
   }
 })
+
+test_that("sayım sınırındaki eşitler giriş sırasından bağımsız yerel anahtar sırasını korur", {
+  e <- .pk_odak_env()
+  d <- data.frame(Grup = c("Z", "B", "A", "Ç", NA), Adet = c(4L, 4L, 4L, 1L, 1L))
+  for (yon in c("asc", "desc")) {
+    m <- list(default_group_by = "Grup", focus_group = TRUE, group_count = "Adet", focus_order = yon)
+    a <- e$pk_packet_groups(d, m, "s", 2L)
+    b <- e$pk_packet_groups(d[5:1, ], m, "s", 2L)
+    expect_identical(a, b)
+    expect_equal(a$tie_count, if (yon == "asc") 2L else 3L)
+    expect_equal(a$other_rows, if (yon == "asc") 12L else 6L)
+    expect_equal(a$other_groups, 3L)
+  }
+})

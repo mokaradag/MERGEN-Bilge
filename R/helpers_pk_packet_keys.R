@@ -106,3 +106,16 @@
   }
   x
 }
+
+# Sayımda sınırdaki eşitlerin tümü adaydır. Yerel etiket sırası yalnız bu
+# adaylarda gerekir. Görünmeyenlerin toplamları tam kümeden hesaplanır.
+.pk_gorunur_gruplar <- function(sirali, sayimlar, top_n, sayim) {
+  n <- max(1L, suppressWarnings(as.integer(top_n)))
+  if (!sayim || !length(sirali)) return(utils::head(sirali, n))
+  adet <- as.integer(sayimlar[sirali])
+  esik <- adet[min(n, length(adet))]
+  aday <- seq_len(max(which(adet == esik)))
+  artan <- adet[1] < adet[length(adet)]
+  sira <- order(if (artan) adet[aday] else -adet[aday], sirali[aday])
+  utils::head(sirali[sira], n)
+}

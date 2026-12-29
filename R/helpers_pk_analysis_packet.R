@@ -512,7 +512,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
   # üretebilirdi.
   anahtar <- .pk_join_key(data, gruplar)
   agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows")
-  sayimlar <- if (!length(agirlik)) table(anahtar) else if (anyDuplicated(anahtar)) tapply(agirlik, anahtar, sum)
+  sayimlar <- if (!length(agirlik)) table(anahtar) else if (!length(meta$group_count) || anyDuplicated(anahtar)) tapply(agirlik, anahtar, sum)
               else stats::setNames(agirlik, anahtar)
   sirali <- names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
   uyari <- NULL
@@ -528,7 +528,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
     if (length(sira)) sirali <- sira else uyari <- "Ölçüye göre sıralama yapılamadı. Gruplar kayıt sayısına göre gösterildi."
   }
   bag <- if (length(meta$group_count) && length(sirali) && !isTRUE(meta$focus_sort %in% gruplar)) sum(sayimlar == sayimlar[sirali[1]])
-  gorunur <- utils::head(sirali, max(1L, suppressWarnings(as.integer(top_n))))
+  gorunur <- .pk_gorunur_gruplar(sirali, sayimlar, top_n, length(bag) > 0L)
 
   # İNDEKS HARİTASI TEK GEÇİŞTE KURULUR: `which(anahtar == ad)` `lapply()` içinde çağrıldığında anahtar vektörü GÖRÜNÜR GRUP SAYISI kadar (varsayılan `MERGEN_PK_GROUP_TOPN` = 15) baştan sona taranıyordu. `split()` aynı haritayı tek geçişte üretir; grup SIRASI `gorunur` tarafından belirlendiği için çıktı DEĞİŞMEZ.
   indeks_haritasi <- local({ k <- which(anahtar %in% gorunur); split(k, anahtar[k]) })  # İNDEKS HARİTASI YALNIZCA GÖRÜNÜR GRUPLAR İÇİN KURULUR: tam `split()` FARKLI grup sayısı kadar liste ögesi ayırırdı (yüksek kardinaliteli `default_group_by` sütununda yüz binlerce öge). Tek geçiş ve çıktı sırası DEĞİŞMEZ.
