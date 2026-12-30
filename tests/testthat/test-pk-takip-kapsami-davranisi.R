@@ -305,6 +305,7 @@ test_that("yıla benzeyen yeni proje numarası eski numaranın koşulunu kaldır
   expect_false(grepl("1234", etkin, fixed = TRUE))
   expect_false(is.na(sor("PRJ-2025 bütçesi", "Peki PRJ-2025?", "PRJ-2025", "PRJ-2025", ProjeKodu = "PRJ-1234")))
   expect_false(is.na(sor("2025 numaralı projenin bütçesi", "Peki 2025 numaralı proje?", "2025 numaralı proje", "2025", ProjeNo = "123")))
+  expect_false(is.na(sor("2025 numaralı projenin bütçesi", "Peki 2025 numaralı proje?", "2025 numaralı proje", 2025L, ProjeNo = "1234")))
   # Yıl isteği proje koşulunu kaldıramaz, sorudan alınmayan yeni değer kanıt olmaz.
   expect_true(is.na(sor("2025 bütçesi", "Peki 2025 yılı için?", "2025 yılı", NULL, ProjeNo = "1234")))
   expect_true(is.na(sor("2025 bütçesi", "Peki 2025 yılı için?", "2025 yılı", "1235", ProjeNo = "1234")))

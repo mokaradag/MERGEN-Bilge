@@ -34,7 +34,8 @@
     if (is.na(no) || is.na(dayanak) || !gecer(istek, dayanak)) return(NULL)
     # Yalnız dönem değiştiren söz, dönem taşımayan koşulu kaldıramaz. Yıla benzeyen
     # sayının o koşulun yeni değeri olduğunu model ayrıca bildirmelidir.
-    yeni <- stringi::stri_trans_nfc(pk_select_scalar_string(d$new_value))
+    yeni <- if (is.numeric(d$new_value)) format(d$new_value, scientific = FALSE, trim = TRUE, digits = 15L) else d$new_value
+    yeni <- stringi::stri_trans_nfc(pk_select_scalar_string(yeni))
     if (length(.pk_select_years(dayanak)) && !length(.pk_select_years(paste(degerler[[no]], collapse = " "))) &&
         (is.na(yeni) || !gecer(dayanak, yeni))) return(NULL)
     sira <- c(sira, no)
