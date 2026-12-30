@@ -214,10 +214,10 @@ test_that("v2 derin analizde kimliksiz ilk soru tek söyleşi kaydı açar", {
 test_that("puan çelişkisi giderilince geçersiz kimlik geri gelmez, geçerli gereksinim korunur", {
   lib <- pk_select_test_library()
   olcu <- .pk_select_query_capabilities(lib[[2]])[1]
-  yanit <- function(id, guven, diger, diger_guven, olculer) as.character(jsonlite::toJSON(list(
+  yanit <- function(id, guven, diger, diger_guven, olculer, eksik = list()) as.character(jsonlite::toJSON(list(
     id = id, confidence = guven, reason = "gerekçe", missing_info = NULL,
     alternates = list(list(id = diger, confidence = diger_guven), list(id = "q003", confidence = 10L), list(id = "q004", confidence = 5L)),
-    requirements = list(entity = NULL, measures = as.list(olculer), dates = list(), dimensions = list(), group_by = list(), unsupported = list())
+    requirements = list(entity = NULL, measures = as.list(olculer), dates = list(), dimensions = list(), group_by = list(), unsupported = eksik)
   ), auto_unbox = TRUE, null = "null"))
   llm <- pk_select_stub_llm(list('{"candidates":["q001","q002","q003","q004"]}',
     yanit("q001", 70L, "q002", 95L, c(olcu, "measure.typo")), yanit("q002", 95L, "q001", 20L, character())))
@@ -225,6 +225,15 @@ test_that("puan çelişkisi giderilince geçersiz kimlik geri gelmez, geçerli g
   utils::capture.output(sonuc <- pk_select_query_v2("Bütçe nedir?", lib, list(), llm_fn = llm$fn))
   expect_identical(sonuc$id, "q002")
   expect_identical(unlist(sonuc$pk_selection$requirements$measures), olcu)
+  # Karşılanmayan ihtiyaç onarımda silinmez, katı kipte seçimi durdurur.
+  onarim <- paste(vapply(llm$log$calls[[3]]$messages, function(m) m$content, ""), collapse = " ")
+  expect_match(onarim, "measure.typo.*unsupported alanina yaz")
+  llm <- pk_select_stub_llm(list('{"candidates":["q001","q002","q003","q004"]}',
+    yanit("q001", 70L, "q002", 95L, c(olcu, "measure.typo")), yanit("q002", 95L, "q001", 20L, olcu, list("maliyet tutarı"))))
+  utils::capture.output(sonuc <- pk_select_with_env(c(MERGEN_PK_REQUIRE_CAPABILITY_MATCH = "TRUE"),
+    pk_select_query_v2("Bütçe nedir?", lib, list(), llm_fn = llm$fn)))
+  expect_null(sonuc$id)
+  expect_true(nzchar(sonuc$refusal_message))
 })
 
 test_that("seçenek düğmesi sunucudan tıklamaya kadar teklif kimliğini ve sırayı korur", {
@@ -285,6 +294,18 @@ test_that("koşul yalnız kullanıcının kendi sözüne dayanarak kalkar", {
   expect_match(etkin, '"2024"', fixed = TRUE)
   # Tam soruda hâlâ geçen değerin koşulu kalkmış sayılmaz.
   expect_true(is.na(sor("Alfa ekibinin 2025 maliyeti", "Peki 2025 ve hepsi?", c(.kapsam_kalkan("hepsi", 1), .kapsam_kalkan("2025", 2)))))
+})
+
+test_that("yıla benzeyen yeni proje numarası eski numaranın koşulunu kaldırır", {
+  sor <- function(tam, soz, dayanak, ...) pk_select_full_question(tam,
+    .kapsam_baglam("Önceki soru", "Toplam 10", .kapsam_kosul(...)), soz, list(), .kapsam_kalkan(dayanak, 1))
+  etkin <- sor("2025 numaralı projenin bütçesi", "Peki 2025 numaralı proje?", "2025 numaralı proje", ProjeNo = "1234")
+  expect_false(is.na(etkin))
+  expect_false(grepl("1234", etkin, fixed = TRUE))
+  expect_false(is.na(sor("PRJ-2025 bütçesi", "Peki PRJ-2025?", "PRJ-2025", ProjeKodu = "PRJ-1234")))
+  # Dönem koşulu dururken yıl isteği proje koşulunu kaldıramaz.
+  expect_true(is.na(sor("2025 bütçesi", "Peki 2025?", "2025", ProjeNo = "1234", Yil = "2024")))
+  expect_true(is.na(sor("2025 bütçesi", "Peki 2025?", "2025", ProjeKodu = "PRJ-1234")))
 })
 
 test_that("aralığın yalnız bir ucu kalkabilir", {

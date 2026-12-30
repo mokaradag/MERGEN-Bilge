@@ -358,7 +358,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
     error = function(e) NULL
   )
   yetenek <- if (is.list(kontrol) && identical(kontrol$status, "unknown_capability")) sprintf(
-    "requirements icinde IZINLI OLMAYAN yetenek kimligi var: %s. Yalnizca izinli listedeki kimlikleri kullan.",
+    "requirements icinde IZINLI OLMAYAN yetenek kimligi var: %s. Yalnizca izinli listedeki kimlikleri kullan. Kullanicinin istedigi veri secilen sorguda yoksa ihtiyaci silme, unsupported alanina yaz.",
     paste(kontrol$unknown, collapse = ", ")
   )
   en_guclu <- .pk_select_sort_by_confidence(pass_b$alternates %||% list())
