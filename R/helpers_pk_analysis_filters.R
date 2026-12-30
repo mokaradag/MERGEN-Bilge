@@ -186,7 +186,7 @@ if (!exists(".pk_filter_observation_order", inherits = FALSE) ||
   invisible(observation)
 }
 
-pk_filter_observation_take <- function(info) {
+pk_filter_observation_take <- function(info, consume = TRUE) {
   info <- if (is.list(info)) info else list()
   key <- .pk_filter_observation_key(
     info$request_id,
@@ -198,6 +198,7 @@ pk_filter_observation_take <- function(info) {
   if (!exists(key, envir = .pk_filter_observation_state, inherits = FALSE)) return(NULL)
 
   observation <- get(key, envir = .pk_filter_observation_state, inherits = FALSE)
+  if (!isTRUE(consume)) return(observation)
   rm(list = key, envir = .pk_filter_observation_state)
   .pk_filter_observation_order$keys <-
     .pk_filter_observation_order$keys[.pk_filter_observation_order$keys != key]

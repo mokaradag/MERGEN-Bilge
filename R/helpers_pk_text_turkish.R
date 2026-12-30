@@ -223,3 +223,12 @@ repair_turkish_latin1_letters <- function(x, eligible = NULL) {
   x[onarilacak] <- stringi::stri_trans_char(utf8[onarilacak], h$kaynak, h$hedef)
   x
 }
+
+# Bir metnin tam sözcük olarak geçtiği yerler. Komşu karakter harf, rakam ya da
+# birleşen işaretse geçiş sayılmaz. `sag`, sağda ayrıca yasaklanan karakterlerdir.
+.pk_tam_gecisler <- function(metin, aranan, sag = "") {
+  yer <- stringi::stri_locate_all_fixed(metin, aranan, overlap = TRUE)[[1]]
+  if (is.na(yer[1L, 1L])) return(yer[0L, , drop = FALSE])
+  bitisik <- function(i, ek = "") stringi::stri_detect_charclass(substring(metin, i, i), paste0("[\\p{L}\\p{N}\\p{M}_", ek, "]"))
+  yer[!bitisik(yer[, 1L] - 1L) & !bitisik(yer[, 2L] + 1L, sag), , drop = FALSE]
+}

@@ -14,7 +14,7 @@ if (!exists("pk_select_test_library", mode = "function")) {
 pk_select_source_chain_for_tests()
 
 .takip_onceki_soru <- "En çok geciken 5 proje hangisi?"
-.takip_etkin_soru <- "Peki bunların bütçesi ne? İlgili kayıtlar: Motor Test Standı, Bulut Göçü Önceki soru (yalnızca devam eden kapsam): En çok geciken 5 proje hangisi? Filtre: Program \"Uzay\""
+.takip_etkin_soru <- "Peki bunların bütçesi ne? İlgili kayıtlar: Motor Test Standı, Bulut Göçü Önceki soru (yalnızca konu ve ölçü; koşul olarak yalnız Filtre geçerlidir): En çok geciken 5 proje hangisi? Filtre: [{\"column\":\"Program\",\"operation\":\"exact_match\",\"logic\":\"and\",\"values\":[\"Uzay\"]}]"
 .takip_tam_soru <- "Motor Test Standı ve Bulut Göçü projelerinin bütçesi nedir?"
 
 .takip_cevap <- function(dolgu = 0L) {
@@ -33,7 +33,8 @@ pk_select_source_chain_for_tests()
     list(type = "user", content = soru)
   )
   attr(gecmis, "pk_scope") <- list(answer = digest::digest(enc2utf8(cevap), serialize = FALSE),
-                                   filter = 'Filtre: Program "Uzay"')
+                                   filter = .pk_scope_filter(list(list(
+                                     column = "Program", operation = "exact_match", values = "Uzay"))))
   gecmis
 }
 
@@ -41,7 +42,7 @@ pk_select_source_chain_for_tests()
   pk_select_normalize_config(list(
     timeout_sec = 20L, recall_n = 4L, min_confidence = 50L, min_margin = 15L,
     disagree_penalty = 0L, desc_chars = 220L, sample_chars = 120L, sample_n = 2L,
-    history_turns = 2L, name_chars = 120L, keyword_chars = 160L, history_chars = 240L,
+    history_turns = 2L, name_chars = 120L, keyword_chars = 160L, history_chars = 240L, answer_chars = 3000L,
     pass_b_chars = 24000L, pass_a_chars = 60000L
   ))
 }
@@ -62,6 +63,7 @@ pk_select_source_chain_for_tests()
   if (!is.null(tam_soru)) {
     govde$context_names <- list("Motor Test Standı", "Bulut Göçü")
     govde$standalone_question <- tam_soru
+    govde$dropped_columns <- list()
   }
   as.character(jsonlite::toJSON(govde, auto_unbox = TRUE, null = "null"))
 }
@@ -160,10 +162,7 @@ test_that("bozuk tam soruda bildirilen kayıtlar sessizce düşürülemez", {
                      list("dizi", "değer"), 42L)) {
     yanit <- .takip_secim(deger)
     sonuc <- .takip_calistir(c(.TAKIP_ADAYLAR, yanit, yanit))
-    if (is.null(deger)) {
-      expect_identical(sonuc$secilen$id, "q002")
-      expect_identical(pk_select_effective_question(sonuc$secilen, soru), soru)
-    } else if (identical(deger, soru)) {
+    if (identical(deger, soru)) {
       expect_match(sonuc$secilen$pk_effective_question, "Motor Test Standı")
     } else {
       expect_null(sonuc$secilen$id)
@@ -404,13 +403,15 @@ test_that("takipte değişen dönem eski koşulu yeniler ve diğer koşula dokun
                              list(column = "Ekip", operation = "equals", values = "Alfa")))
   b <- list(turns = list(list(role = "user", content = "2025 Alfa bütçesi"),
                         list(role = "assistant", content = "Alfa")), source_filter = f)
-  etkin <- pk_select_full_question("2024 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"))
+  etkin <- pk_select_full_question("2024 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"), list("Yil"))
   expect_match(etkin, "2024")
   expect_match(etkin, "Ekip")
-  expect_true(is.na(pk_select_full_question("2026 Alfa bütçesi", b, "Peki bu yıl?", list("Alfa"))))
+  expect_true(is.na(pk_select_full_question("2026 Alfa bütçesi", b, "Peki bu yıl?", list("Alfa"), list())))
   expect_false(grepl("2025", etkin))
   expect_false(grepl("2025", .pk_select_agreement_text("Peki 2024 için?", b)))
-  expect_true(is.na(pk_select_full_question("2025 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"))))
+  # Bildirim yoksa ya da yürütülmemiş bir koşulu adlandırıyorsa kapsam tahmin edilmez.
+  for (d in list(NULL, list("Donem"), list(list("Yil"))))
+    expect_true(is.na(pk_select_full_question("2024 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"), d)))
 })
 
 test_that("yalnız kayıt olguları göndermeye kanıt olur ve ilişki filtreye ulaşır", {
@@ -424,11 +425,12 @@ test_that("yalnız kayıt olguları göndermeye kanıt olur ve ilişki filtreye 
   expect_identical(b$records, k$records)
   b$turns <- list(list(role = "assistant", content = cevap))
   tam <- "R7 dışında Ali Demir hangi risklerden sorumlu?"
-  expect_match(e$pk_select_full_question(tam, b, "Başka hangi riskleri var?", list("R7", "Ali Demir")), tam, fixed = TRUE)
+  expect_match(e$pk_select_full_question(tam, b, "Başka hangi riskleri var?", list("R7", "Ali Demir")),
+               "R7, Ali Demir (aynı kayıtta)", fixed = TRUE)
   expect_true(is.na(e$pk_select_full_question("Bora bütçesi", b, "Bütçesi?", list("Bora"))))
   names(b$records)[2] <- "tam/2"
-  expect_false(grepl(tam, e$pk_select_full_question(tam, b, "Başka hangi riskleri var?",
-                                                   list("R7", "Ali Demir")), fixed = TRUE))
+  expect_false(grepl("aynı kayıtta", e$pk_select_full_question(tam, b, "Başka hangi riskleri var?",
+                                                              list("R7", "Ali Demir")), fixed = TRUE))
   expect_null(e$.pk_select_answer_scope(paste0(cevap, " ek"), k)$records)
 })
 

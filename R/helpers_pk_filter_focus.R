@@ -12,6 +12,7 @@
 # ==============================================================================
 
 .PK_FOCUS_COLUMNS_MAX <- 8L
+.PK_FOCUS_COUNT <- "Adet"  # R'nin grup sayımında ürettiği sütun
 
 #' Filtre istemine eklenen soru odağı bölümü
 pk_filter_focus_prompt <- function() {
@@ -26,7 +27,8 @@ pk_filter_focus_prompt <- function() {
     "Adları MEVCUT SÜTUNLAR listesindeki yazımıyla aynen kullan. Soru bir ",
     "kırılım ya da karşılaştırma istiyorsa o sütunu 'group_column' alanına yaz.\n",
     "Soru bir uç ya da sıra soruyorsa İLK odak sütununun yönünü 'order' alanına ",
-    "yaz: büyükten küçüğe \"desc\", küçükten büyüğe \"asc\". Sormuyorsa null.\n\n"
+    "yaz: büyükten küçüğe \"desc\", küçükten büyüğe \"asc\". Sormuyorsa null.\n",
+    "Gruplar kayıt sayısına göre sıralanacaksa ilk ad olarak \"", .PK_FOCUS_COUNT, "\" yaz.\n\n"
   )
 }
 
@@ -50,11 +52,20 @@ pk_filter_focus <- function(parsed, data) {
 
   ham <- as.character(unlist(parsed$focus_columns, use.names = FALSE))
   ham <- ham[!is.na(ham) & nzchar(trimws(ham))]
+  grup <- adlar(parsed$group_column)
+  # Sayım sütunu kaynakta yoktur, R onu gruplarken üretir. Yönü burada kaybolmaz.
+  sayim <- length(grup) == 1L && isTRUE(tolower(trimws(unlist(parsed$aggregation)[1])) %in% c("group_by", "count")) &&
+    (!length(ham) || (identical(trimws(ham[1]), .PK_FOCUS_COUNT) && !length(adlar(ham[1]))))
+  if (sayim) ham <- ham[-1]
+  # Gruptan sonra gelen ilk ad sorulan ölçüdür. Bulunamazsa başka ölçü yerine geçmez.
+  olcu <- Filter(function(ad) !any(adlar(ad) %in% grup), ham)
   list(
     columns = utils::head(adlar(ham), .PK_FOCUS_COLUMNS_MAX),
-    invalid_primary = if (length(ham) && !length(adlar(ham[1]))) TRUE,
-    group = adlar(parsed$group_column),
-    order = if (!length(adlar(unlist(parsed$focus_columns)[1]))) character(0) else utils::head(intersect(
+    invalid_primary = if (!sayim && length(ham) && !length(adlar(ham[1]))) TRUE,
+    invalid_measure = if (length(olcu) && !length(adlar(olcu[1]))) TRUE,
+    count_order = if (sayim) TRUE,
+    group = grup,
+    order = if (!sayim && !length(adlar(ham[1]))) character(0) else utils::head(intersect(
       as.character(unlist(parsed$order, use.names = FALSE)), c("desc", "asc")
     ), 1L)
   )
@@ -75,7 +86,7 @@ pk_focus_view <- function(data, focus, max_rows = nrow(data), max_cols = ncol(da
   gorunum <- list(rows = nrow(data), cols = ncol(data))
   sira <- seq_len(nrow(data))
   if (length(focus$order) && identical(bildirilen[1], names(data)[one[1]])) {
-    anahtar <- .pk_sira_anahtari(data[[one[1]]])
+    anahtar <- .pk_sira_anahtari(data[[one[1]]], isTRUE(focus$date_sort))
     if (!all(is.na(anahtar)) && (!is.list(anahtar) || inherits(anahtar, "POSIXt"))) {
       sira <- .pk_sira_indeksi(anahtar, identical(focus$order, "desc"))
       gorunum$sort_type <- if (inherits(anahtar, c("Date", "POSIXt"))) "date" else if (is.character(anahtar)) "text" else "numeric"
@@ -87,18 +98,22 @@ pk_focus_view <- function(data, focus, max_rows = nrow(data), max_cols = ncol(da
   gorunum
 }
 
-.pk_sira_anahtari <- function(x) {
+.pk_sira_anahtari <- function(x, tarih_rolu = FALSE) {
   if (is.factor(x)) x <- as.character(x)
+  # Tarih rolündeki metin sütununda çözülemeyen hücre sona gider, sıra metne dönmez.
+  if (tarih_rolu && is.character(x)) return(.pk_zaman_anahtari(x) %||% rep(NA_real_, length(x)))
   if (is.character(x)) {
     x[!nzchar(trimws(x))] <- NA_character_
     aday <- x[!is.na(x)]
-    if (!length(aday) || !grepl("^[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}$|^[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}$", aday[1])) return(x)
-    bicim <- if (substr(aday[1], 3, 3) == ".") "%d.%m.%Y" else if (substr(aday[1], 5, 5) == "/") "%Y/%m/%d" else "%Y-%m-%d"
+    # Yalnız rakam ve tarih ayracından oluşan on karakter tarih biçimidir.
+    tarihsi <- function(v) nchar(v) == 10L & !stringi::stri_detect_charclass(v, "[^0-9./\\-]")
+    if (!length(aday) || !tarihsi(aday[1])) return(x)
     u <- unique(aday)
-    tarih <- as.Date(u, format = bicim)
-    if (all(!is.na(tarih) & format(tarih, bicim) == u)) return(tarih[match(x, u)])
-    if (all(grepl("^[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}$|^[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}$", u)))
-      return(rep(NA_real_, length(x)))
+    for (bicim in c("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d")) {
+      tarih <- as.Date(u, format = bicim)
+      if (all(!is.na(tarih) & format(tarih, bicim) == u)) return(tarih[match(x, u)])
+    }
+    if (all(tarihsi(u))) return(rep(NA_real_, length(x)))
   }
   if (is.numeric(x) && !inherits(x, "integer64")) x[!is.finite(x)] <- NA
   x

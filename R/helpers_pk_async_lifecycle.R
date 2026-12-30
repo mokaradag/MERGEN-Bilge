@@ -114,7 +114,7 @@ mergen_pk_residual_budget_sec <- function(request) {
       list(cip)
     }
     for (aday in adaylar) {
-      deger <- suppressWarnings(trimws(as.character(aday)[1]))
+      deger <- suppressWarnings(stringi::stri_trim_both(as.character(aday)[1]))
       if (length(deger) == 1L && !is.na(deger) && nzchar(deger)) return(deger)
     }
     ""

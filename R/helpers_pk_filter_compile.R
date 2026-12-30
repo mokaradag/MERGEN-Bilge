@@ -161,14 +161,14 @@ pk_filter_normalize_leaf <- function(f) {
     logic = birlesim,
     ok = nzchar(sutun) && length(degerler) > 0L && bilinen_islem && bilinen_birlesim,
     reason = if (!nzchar(sutun)) {
-      "filtre sutunu belirtilmemis"
+      "filtrelenecek alan belirtilmemiş"
     } else if (!length(degerler)) {
-      "filtre degeri bos"
+      "filtre değeri boş"
     } else if (!bilinen_islem) {
       # Tanınmayan işlem SESSİZCE eşitliğe düşürülmez.
-      sprintf("desteklenmeyen filtre islemi: '%s'", islem)
+      "desteklenmeyen karşılaştırma işlemi"
     } else if (!bilinen_birlesim) {
-      sprintf("desteklenmeyen filtre birlestirmesi: '%s'", birlesim_ham)
+      "desteklenmeyen koşul birleştirmesi"
     } else {
       NA_character_
     }
@@ -414,7 +414,7 @@ pk_filter_normalize_leaf <- function(f) {
 #' @return list(ok, mask, reason)
 pk_filter_leaf_mask <- function(data, leaf, query = NULL) {
   if (!isTRUE(leaf$ok)) {
-    return(list(ok = FALSE, mask = NULL, reason = leaf$reason %||% "gecersiz filtre"))
+    return(list(ok = FALSE, mask = NULL, reason = leaf$reason %||% "filtre geçersiz"))
   }
   if (!(leaf$column %in% names(data))) {
     return(list(ok = FALSE, mask = NULL, reason = "sütun veri kümesinde bulunamadı"))
@@ -458,18 +458,14 @@ pk_filter_leaf_mask <- function(data, leaf, query = NULL) {
     if (leaf$operation %in% c(PK_FILTER_LOWER_OPS, PK_FILTER_UPPER_OPS)) {
       return(list(
         ok = FALSE, mask = NULL,
-        reason = sprintf(
-          "'%s' araliksal islemi bu sutun turunde uygulanamaz", leaf$operation
-        )
+        reason = "aralık koşulu bu alanın türüne uygulanamaz"
       ))
     }
   }
   if (mantiksal && leaf$operation %in% c("contains", "not_contains", "starts_with")) {
     return(list(
       ok = FALSE, mask = NULL,
-      reason = sprintf(
-        "'%s' metinsel islemi mantiksal sutunda uygulanamaz", leaf$operation
-      )
+      reason = "metin koşulu evet/hayır türündeki bir alana uygulanamaz"
     ))
   }
 

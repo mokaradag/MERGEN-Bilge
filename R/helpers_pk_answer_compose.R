@@ -583,6 +583,27 @@ pk_attachment_is_served <- function(artifact) {
     length(artifact$files %||% list()) > 0L
 }
 
+# Yanıta basılan tablo görünümü. Blok ve takip adları AYNI görünümü okur.
+.pk_compose_view <- function(decision, data, query_meta = NULL, focus = NULL) {
+  if (!exists("pk_focus_view", mode = "function", inherits = TRUE)) return(list(data = data))
+  sinir <- if (identical(decision$mode, "inline_table")) {
+    .pk_compose_int_cfg("MERGEN_PK_INLINE_MAX_ROWS", query_meta, 15L)
+  } else decision$preview_rows
+  pk_focus_view(data, focus, .pk_compose_int_or(sinir, 15L),
+                .pk_compose_int_cfg("MERGEN_PK_INLINE_MAX_COLS", query_meta, 8L))
+}
+
+#' Tabloda görünen satırların adları (metin ve kimlik sütunları)
+pk_compose_visible_names <- function(decision, data, query_meta = NULL, focus = NULL) {
+  gorunum <- .pk_compose_view(decision, data, query_meta, focus)$data
+  if (!is.data.frame(gorunum) || !nrow(gorunum)) return(list())
+  if (!identical(decision$mode, "inline_table")) gorunum <- utils::head(gorunum, .pk_compose_int_or(decision$preview_rows, 15L))
+  gorunum <- gorunum[seq_len(min(ncol(gorunum), .pk_compose_int_cfg("MERGEN_PK_INLINE_MAX_COLS", query_meta, 8L)))]
+  ad_mi <- vapply(names(gorunum), function(s) is.character(gorunum[[s]]) || is.factor(gorunum[[s]]) ||
+    identical(query_meta$column_meta[[s]]$role, "identifier"), logical(1))
+  lapply(seq_len(nrow(gorunum)), function(i) .pk_kayit_adlari(gorunum[i, ad_mi, drop = FALSE]))
+}
+
 #' @param focus Filtre adımında doğrulanmış soru odağı; tabloyu öne alır, sıralar.
 pk_compose_block <- function(decision, data, artifact = NULL, meta = list(),
                              query_meta = NULL, focus = NULL) {
@@ -592,10 +613,7 @@ pk_compose_block <- function(decision, data, artifact = NULL, meta = list(),
   ic_satir <- .pk_compose_int_cfg("MERGEN_PK_INLINE_MAX_ROWS", query_meta, 15L)
   ic_sutun <- .pk_compose_int_cfg("MERGEN_PK_INLINE_MAX_COLS", query_meta, 8L)
 
-  gorunum <- if (exists("pk_focus_view", mode = "function", inherits = TRUE)) {
-    sinir <- if (identical(decision$mode, "inline_table")) ic_satir else decision$preview_rows
-    pk_focus_view(data, focus, .pk_compose_int_or(sinir, 15L), ic_sutun)
-  } else list(data = data)
+  gorunum <- .pk_compose_view(decision, data, query_meta, focus)
 
   if (identical(decision$mode, "inline_table")) {
     # `inline_table` kipinde EK ÜRETİLMEZ; kırpma notu bunu bilmelidir.

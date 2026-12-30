@@ -188,7 +188,10 @@ call_local_llm <- function(chat_history, current_settings) {
         (exists("pk_stage_halted", mode = "function") && isTRUE(pk_stage_halted()))
       request_timeout_sec <- son_an - proc.time()[["elapsed"]]
       if (!iptal && request_timeout_sec >= 0.001) {
-        anahtarsiz <- llm_structured_body_without_switch(body)
+        anahtarsiz <- llm_structured_body_without_switch(body, max_tokens_val)
+        # İşletmenin belirlediği belirteç sınırı yinelemede de geçerlidir.
+        if (exists("apply_model_request_overrides", mode = "function", inherits = TRUE))
+          anahtarsiz$max_tokens <- apply_model_request_overrides(anahtarsiz, selected_model)$max_tokens
         response <- istek_gonder(anahtarsiz)
       }
     }

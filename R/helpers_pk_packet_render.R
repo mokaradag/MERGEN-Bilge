@@ -51,7 +51,7 @@ pk_fact_aggregation_label <- function(aggregation) {
     sum = "Toplam", mean = "Ortalama", median = "Medyan",
     min = "En düşük", max = "En yüksek", sd = "Standart sapma",
     p05 = "%5'lik değer", p25 = "%25'lik değer", p75 = "%75'lik değer", p95 = "%95'lik değer",
-    iqr_outliers = "Uç değer sayısı", weighted_mean = "Ağırlıklı ortalama",
+    row_count = "Kayıt sayısı", iqr_outliers = "Uç değer sayısı", weighted_mean = "Ağırlıklı ortalama",
     latest = "En yeni değer", distribution = "Dağılım",
     kod
   )
@@ -306,7 +306,12 @@ pk_fact_aggregation_label <- function(aggregation) {
     }
     if (!is.null(packet$focus)) {
       tek <- .pk_focus_single_line(alt, packet$scope$aggregation)
-      if (!is.null(tek)) return(paste(c(baslik, if (isTRUE(basi$n_excluded > 0L)) gozlem, tek), collapse = "\n"))
+      if (!is.null(tek)) {
+        # Sorulan hesap yapılamadıysa nedeni tek değerin yanında kalır.
+        eksik <- Filter(function(o) is.null(o$value) && o$column %in% packet$focus$requested, alt)
+        return(paste(c(baslik, if (isTRUE(basi$n_excluded > 0L)) gozlem, tek,
+                       vapply(eksik, .pk_render_fact_line, character(1))), collapse = "\n"))
+      }
       alt <- .pk_focus_fact_lines(alt, packet$focus)
     }
     paste(c(baslik, gozlem, vapply(alt, .pk_render_fact_line, character(1))), collapse = "\n")
@@ -515,7 +520,7 @@ pk_fact_aggregation_label <- function(aggregation) {
               .pk_render_marker(gruplama, "group_rows", satir$group))
     } else ""
     ad <- .pk_render_safe_text(.pk_etiket_gosterimi(satir$group), 3000L)
-    if (isTRUE(grepl("[0-9]", satir$group)) && nchar(satir$group) <= 1000L)
+    if (isTRUE(stringi::stri_detect_charclass(satir$group, "[0-9]")) && nchar(satir$group) <= 1000L)
       ad <- paste(ad, .pk_render_marker(gruplama, "record_name", satir$group))
     sprintf("- %s%s%s", ad, satir_bilgisi,
             if (length(parcalar)) paste0(": ", paste(parcalar, collapse = " ; ")) else "")
@@ -688,14 +693,15 @@ pk_packet_render <- function(packet, budget = NULL, query_meta = NULL) {
     examples = 0L, top_k = 3L, coverage = FALSE, secondary = TRUE,
     note = "Ornek satirlar ve kapsama detayi butce nedeniyle GONDERILMEDI."
   )
+  odakli <- !is.null(packet$focus) || !is.null(packet$highlights)
+  kirilim_kalir <- odakli && isTRUE(packet$focus$explicit_group) && length(packet$groups$top) > 0L
   basamaklar[[length(basamaklar) + 1L]] <- list(
     examples = 0L, top_k = NULL, coverage = FALSE, secondary = FALSE,
-    note = paste("Butce nedeniyle YALNIZCA kapsam, filtre ve sayisal olgular gonderildi;",
-                 "ornek satir, one cikan kayit, kategorik dagilim, tarih ve grup",
-                 "kirilimi DUSURULDU.")
+    note = paste0("Butce nedeniyle YALNIZCA kapsam, filtre", if (kirilim_kalir) ", grup kirilimi",
+                  " ve sayisal olgular gonderildi; ornek satir, one cikan kayit, kategorik dagilim",
+                  if (kirilim_kalir) " ve tarih DUSURULDU." else ", tarih ve grup kirilimi DUSURULDU.")
   )
 
-  odakli <- !is.null(packet$focus) || !is.null(packet$highlights)
   sabit <- c(.pk_render_boundary(), .pk_render_scope(packet), .pk_render_filters(packet))
   gruplar <- .pk_render_groups(packet)
   kayitlar <- if (odakli) .pk_render_highlights(packet)

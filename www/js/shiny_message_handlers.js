@@ -231,11 +231,12 @@ $(document).ready(function() {
 		: [data.followups];
 
 	  followups = followups
-		.map(function(q) {
-		  return normalizeMessageText(q).trim();
+		.map(function(q, index) {
+		  // Sıra numarası sunucudaki teklif sırasıdır. Boş etiket onu kaydırmaz.
+		  return { metin: normalizeMessageText(q).trim(), sira: String(index + 1) };
 		})
 		.filter(function(q) {
-		  return q.length > 0;
+		  return q.metin.length > 0;
 		});
 
 	  if (!followups.length) return;
@@ -291,15 +292,16 @@ $(document).ready(function() {
 	  var listDiv = document.createElement('div');
 	  listDiv.className = 'followup-suggestions-list';
 
-	  followups.forEach(function(question, index) {
+	  followups.forEach(function(oge) {
+		var question = oge.metin;
 		var btn = document.createElement('button');
 		btn.type = 'button';
 		btn.className = 'followup-option';
 		btn.setAttribute('data-question', question);
 		if (secenekMi && data.offer) {
           btn.setAttribute('data-teklif', data.offer);
-          btn.setAttribute('data-sira', String(index + 1));
-          btn.setAttribute('aria-label', String(index + 1) + '. ' + question);
+          btn.setAttribute('data-sira', oge.sira);
+          btn.setAttribute('aria-label', oge.sira + '. ' + question);
         }
 
 		var textSpan = document.createElement('span');

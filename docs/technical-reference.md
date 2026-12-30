@@ -1021,6 +1021,7 @@ Son premium reasoning / thinking UI regresyon dilimi de aynı deterministik test
 
 - `tests/scripts/dusunce_akisi_davranisi.js` (gerçek `premium_reasoning.js`, sahte DOM)
 - `tests/testthat/test-dusunce-akisi-gorunumu-davranisi.R`
+- `tests/scripts/secenek_dugmesi_davranisi.js` (takip seçeneği düğmeleri, sahte DOM)
 - `tests/testthat/test-e2e-premium-reasoning-ui-regression.R`
 
 Son streaming istemci request-id güvenliği regresyon dilimi de aynı deterministik test mimarisine eklenmiştir:

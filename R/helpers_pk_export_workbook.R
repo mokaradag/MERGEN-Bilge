@@ -34,8 +34,9 @@
 # Yalnız yazıcı girdisini kodla. Doğrulama özgün hücreleri karşılaştırır.
 .pk_excel_metin <- function(df) {
   kodla <- function(x) {
-    x <- gsub("_(?=x[0-9A-Fa-f]{4}_)", "_x005F_", x, perl = TRUE)
-    bos <- !is.na(x) & grepl("^[ \\t\\n\\r]+$", x, perl = TRUE)
+    # Alt çizgi her zaman kaçırılabilir; okuyucu özgün metni geri verir.
+    x <- gsub("_x", "_x005F_x", x, fixed = TRUE)
+    bos <- !is.na(x) & nzchar(x) & !nzchar(trimws(x))
     if (!any(bos)) return(x)
     for (k in c(" ", "\t", "\n", "\r")) {
       x[bos] <- gsub(k, sprintf("_x%04X_", utf8ToInt(k)), x[bos], fixed = TRUE)
@@ -96,7 +97,8 @@
     x <- range(x, finite = TRUE)
     yuzde <- isTRUE(endsWith(bicim %||% "", "%"))
     if (yuzde) x <- x * 100
-    hane <- if (is.null(bicim)) 4L else nchar(sub("^[^.]*[.]?", "", sub("%$", "", bicim)))
+    kesir <- if (length(bicim)) strsplit(bicim, ".", fixed = TRUE)[[1]][-1]
+    hane <- if (is.null(bicim)) 4L else sum(nchar(gsub("%", "", kesir, fixed = TRUE)))
     metin <- paste0(format(round(x, hane), nsmall = hane, scientific = FALSE,
                            big.mark = ".", decimal.mark = ","), if (yuzde) "%" else "")
   } else metin <- as.character(utils::head(x, 500L))
@@ -148,7 +150,7 @@
   ad <- trimws(as.character(query_name %||% "")[1])
   if (is.na(ad) || !nzchar(ad)) return(NULL)
   ad <- enc2utf8(ad)
-  temiz <- gsub('[[:cntrl:]<>:"/\\\\|?*]', "_", ad)
+  temiz <- stringi::stri_replace_all_charclass(ad, "[\\p{Cc}<>:\"/\\\\|?*]", "_")
   if (!identical(temiz, ad) || nchar(ad, type = "bytes") > 180L) {
     prefix <- substr(temiz, 1L, 80L)
     while (nchar(prefix, type = "bytes") > 168L) prefix <- substr(prefix, 1L, nchar(prefix) - 1L)

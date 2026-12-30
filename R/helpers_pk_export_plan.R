@@ -214,6 +214,20 @@ pk_export_info_sheet <- function(context = list(), plan = list()) {
             as.character(f$operation %||% "exact_match")[1],
             paste(as.character(f[["values"]] %||% f[["value"]] %||% ""), collapse = ", "))
   }, character(1))
+  # Bağlaç, maskeyi kuran kuralla aynıdır: `or` yaprağı aynı sütundaki açık parçaya
+  # katılır, diğerleri yeni parça başlatır. Parçalar VE ile bağlanır.
+  if (length(filtre_metni) > 1L && !isTRUE(attr(filtreler, "nested"))) {
+    al <- function(ad) vapply(filtreler, function(f) as.character((if (is.list(f)) f[[ad]]) %||% NA)[1], character(1))
+    grup <- factor(al("column"), exclude = NULL)
+    grup <- factor(grup, levels = unique(grup), exclude = NULL)
+    filtre_metni <- vapply(split(seq_along(filtre_metni), grup), function(i) {
+      parca <- cumsum(c(TRUE, !al("logic")[i[-1]] %in% "or"))
+      metin <- tapply(filtre_metni[i], parca, paste, collapse = " VEYA ")
+      cok <- length(metin) > 1L & tabulate(parca) > 1L
+      metin[cok] <- paste0("(", metin[cok], ")")
+      paste(metin, collapse = " VE ")
+    }, character(1), USE.NAMES = FALSE)
+  }
 
   bolumler <- if (identical(plan$status, "ok") && length(plan$parts) > 0L) {
     paste(vapply(plan$parts, function(p) p$sheet, character(1)), collapse = ", ")

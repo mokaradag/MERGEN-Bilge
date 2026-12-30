@@ -97,8 +97,9 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
   messages <- list(list(role = "system", content = system_instruction), list(role = "user", content = user_prompt))
   if (length(chat_history) && exists("pk_select_follow_up_context", mode = "function")) {
     baglam <- pk_select_follow_up_context(chat_history, NULL, character(), pk_select_config(), user_prompt)
-    messages <- .pk_select_assemble(paste(system_instruction, .pk_select_full_question_rule(baglam)),
-                                    baglam, user_prompt, NULL)
+    messages <- .pk_select_assemble(paste(system_instruction, .pk_select_full_question_rule(baglam),
+      if (length(baglam$turns)) "Bu alanlari ayni JSON nesnesinde 'matches' yanina yaz. HICBIRINI atlama."),
+      baglam, user_prompt, NULL)
   }
 
   tryCatch({
@@ -178,7 +179,7 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
 
     parsed <- jsonlite::fromJSON(content, simplifyVector = FALSE)
 
-    tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt, parsed$context_names)
+    tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt, parsed$context_names, parsed$dropped_columns)
     if (isTRUE(is.na(tam))) return(structure(list(), netlestir = TRUE))
     yasak <- if (exists("pk_retrieval_excluded_ids", mode = "function")) pk_retrieval_excluded_ids(library, user_prompt)
     dislandi <- FALSE

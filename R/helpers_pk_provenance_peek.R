@@ -43,6 +43,22 @@ pk_provenance_peek <- function(session, request_id = NULL) {
   pending
 }
 
+#' Durdurulan isteğin ekini bırak
+#'
+#' Yarım yanıt sonlandırılırken olgular, kip, yedek metin ve künye hâlâ
+#' gereklidir. Oturumsuz sunum dosyayı siler ve ek kartını bağlantısız yapar.
+pk_provenance_release_artifact <- function(session, request_id = NULL) {
+  pending <- pk_provenance_peek(session, request_id = request_id)
+  if (!is.list(pending$artifact)) return(invisible(FALSE))
+  kalan <- try(mergen_pk_serve_worker_artifact(c(pending$artifact, list(
+    pk_answer_block = pending$footer, pk_fallback_text = pending$fallback_text)), NULL)$result, silent = TRUE)
+  mergen_pk_cleanup_worker_artifact(pending$artifact)
+  if (is.list(kalan)) pending[c("footer", "fallback_text")] <- kalan[c("pk_answer_block", "pk_fallback_text")]
+  pending$artifact <- NULL
+  assign(.pk_provenance_slot, pending, envir = .pk_provenance_store(session))
+  invisible(TRUE)
+}
+
 pk_provenance_pending_mode <- function(session, request_id = NULL) {
   pending <- pk_provenance_peek(session, request_id = request_id)
   if (is.null(pending)) return(NA_character_)

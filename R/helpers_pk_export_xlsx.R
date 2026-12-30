@@ -561,12 +561,15 @@ pk_export_verify_file <- function(path, plan, sheets) {
       yol <- sprintf("xl/worksheets/sheet%d.xml", match(sayfa, mevcut))
       bag <- unz(path, yol, open = "rb")
       xml <- tryCatch(rawToChar(readBin(bag, "raw", 4096L)), finally = close(bag))
-      boyut <- regexec('<dimension ref="(?:[A-Z]+[0-9]+:)?([A-Z]+)([0-9]+)"', xml, perl = TRUE, useBytes = TRUE)
-      son <- regmatches(xml, boyut)[[1]]
-      if (length(son) != 3L) return(list(ok = FALSE, reason = "Sayfa boyutu okunamadı."))
+      son <- strsplit(xml, '<dimension ref="', fixed = TRUE, useBytes = TRUE)[[1]][2]
+      son <- utils::tail(strsplit(strsplit(son, "\"", fixed = TRUE, useBytes = TRUE)[[1]][1], ":", fixed = TRUE)[[1]], 1L)
+      kodlar <- if (is.na(son)) integer(0) else utf8ToInt(son)
+      harf <- kodlar >= 65L & kodlar <= 90L
+      satir <- suppressWarnings(as.numeric(intToUtf8(kodlar[!harf])))
+      if (!any(harf) || is.na(satir)) return(list(ok = FALSE, reason = "Sayfa boyutu okunamadı."))
       sutun <- 0
-      for (kod in utf8ToInt(son[2])) sutun <- 26 * sutun + kod - 64
-      if (sutun > ncol(beklenen) || as.numeric(son[3]) != nrow(beklenen) + 1L) {
+      for (kod in kodlar[harf]) sutun <- 26 * sutun + kod - 64
+      if (sutun > ncol(beklenen) || satir != nrow(beklenen) + 1L) {
         return(list(ok = FALSE, reason = sprintf("%s sayfasında beklenmeyen satır veya sütun sayısı.", sayfa)))
       }
 

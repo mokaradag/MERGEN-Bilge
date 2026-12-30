@@ -176,15 +176,38 @@ mb_mesaj_satirlari <- function(metin) {
   birlestir(koru | (dize & blokta))
 }
 
+# Bu oturumda sunulmayan analiz dosyası bağlantılarını açıklamayla değiştirir.
+mb_suresi_dolan_ekler <- function(html, oturum_kodu, hazir_mi) {
+  parcalar <- strsplit(html, "<a ", fixed = TRUE)[[1]]
+  sonuc <- c(parcalar[1], paste0("<a ", parcalar[-1], recycle0 = TRUE))
+  for (i in seq_along(parcalar)[-1]) {
+    son <- regexpr("</a>", parcalar[i], fixed = TRUE)[1]
+    acilis <- strsplit(parcalar[i], ">", fixed = TRUE)[[1]][1]
+    adres <- strsplit(acilis, 'href="session/', fixed = TRUE)[[1]]
+    if (son < 1L || length(adres) < 2L) next
+    # Adres: session/<oturum>/dataobj/<anahtar>?...
+    yol <- strsplit(strsplit(adres[2], "\"", fixed = TRUE)[[1]][1], "/", fixed = TRUE)[[1]]
+    if (length(yol) < 3L || yol[2] != "dataobj" || !startsWith(yol[3], "pk_export_")) next
+    anahtar <- strsplit(yol[3], "?", fixed = TRUE)[[1]][1]
+    if (!identical(yol[1], oturum_kodu) || !hazir_mi(anahtar)) sonuc[i] <- paste0(
+      "<em>Ek dosyanın süresi doldu. İndirmek için analizi yeniden çalıştırın.</em>", substring(parcalar[i], son + 4L))
+  }
+  paste(sonuc, collapse = "")
+}
+
 # R'nin cevabın SONUNA eklediği analiz künyesini gövdeden ayırır. Sınır, alt bilgi
 # kurucusunun yazdığı sabit metindir; gövde aynı metni alıntılarsa SON geçiş alınır.
 mb_analiz_kunyesi_ayir <- function(content) {
   parcalar <- strsplit(content, "\n\n---\n**Analiz Kaynağı", fixed = TRUE)[[1]]
   if (length(parcalar) < 2L) return(NULL)
   son <- length(parcalar)
-  if (!grepl("^( \\(Derin Analiz\\))?\\*\\*\\n[^[:space:]]", parcalar[son]) ||
-      grepl("\n[[:blank:]]*(```|~~~)", parcalar[son]) ||
-      (!startsWith(parcalar[son], " (Derin Analiz)") && grepl("\n[[:blank:]]*\n", parcalar[son]))) return(NULL)
+  # Başlık satırı kurucunun yazdığı biçimdedir. Künye kod çiti, tek analizde boş satır taşımaz.
+  satirlar <- strsplit(parcalar[son], "\n", fixed = TRUE)[[1]]
+  derin <- identical(satirlar[1], " (Derin Analiz)**")
+  if (length(satirlar) < 2L || !(derin || identical(satirlar[1], "**"))) return(NULL)
+  sade <- trimws(satirlar[-1])
+  if (!nzchar(sade[1]) || !startsWith(satirlar[2], sade[1]) || any(startsWith(sade, "```") | startsWith(sade, "~~~")) ||
+      (!derin && !all(nzchar(sade)))) return(NULL)
   govde <- paste(parcalar[-son], collapse = "\n\n---\n**Analiz Kaynağı")
   if (exists("pk_compose_close_markdown", mode = "function") &&
       !identical(pk_compose_close_markdown(govde), govde)) return(NULL)
@@ -443,17 +466,8 @@ render_message_bubble_ui <- function(msg, settings, is_last_user_message = FALSE
       # canlı akışın bıraktığı yerde ve biçimde çizilir.
       if (is.character(msg$html_content) && isTRUE(grepl("/dataobj/pk_export_", msg$html_content, fixed = TRUE))) {
         oturum <- shiny::getDefaultReactiveDomain()
-        desen <- '<a\\b[^>]*href="session/([^/"]+)/dataobj/(pk_export_[A-Za-z0-9_]+)[?][^"]*"[^>]*>.*?</a>'
-        konum <- gregexpr(desen, msg$html_content, perl = TRUE)
-        kartlar <- regmatches(msg$html_content, konum)[[1]]
-        for (i in seq_along(kartlar)) {
-          anahtar <- sub(desen, "\\2", kartlar[i], perl = TRUE)
-          if (!identical(sub(desen, "\\1", kartlar[i], perl = TRUE), oturum$token) ||
-              !isTRUE(tryCatch(oturum$downloads$get(anahtar)$data$available(), error = function(e) FALSE))) {
-            kartlar[i] <- "<em>Ek dosyanın süresi doldu. İndirmek için analizi yeniden çalıştırın.</em>"
-          }
-        }
-        regmatches(msg$html_content, konum) <- list(kartlar)
+        msg$html_content <- mb_suresi_dolan_ekler(msg$html_content, oturum$token, function(anahtar)
+          isTRUE(tryCatch(oturum$downloads$get(anahtar)$data$available(), error = function(e) FALSE)))
       }
       reasoning_archive_html <- ""
       reasoning_text_for_archive <- msg$reasoning_content %||% msg$reasoning_trace %||% NULL

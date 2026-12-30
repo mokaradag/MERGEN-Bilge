@@ -117,7 +117,10 @@ pk_degradations_from_filter_status <- function(status) {
 
   if (duz) txt <- stringi::stri_replace_all_fixed(txt, c("&", "<", ">"),
     c("&amp;", "&lt;", "&gt;"), vectorize_all = FALSE)
-  if (duz) stringi::stri_replace_all_regex(txt, "([\\\\`*_{}\\[\\]()<>!|])", "\\\\$1") else txt
+  if (!duz) return(txt)
+  # Ters bölü önce kaçırılır.
+  ozel <- c("\\", "`", "*", "_", "{", "}", "[", "]", "(", ")", "<", ">", "!", "|")
+  stringi::stri_replace_all_fixed(txt, ozel, paste0("\\", ozel), vectorize_all = FALSE)
 }
 
 # Tek filtrenin okunur hâli. Bilinmeyen işlem ANLAMI UYDURULMADAN, işlem adıyla
@@ -129,9 +132,15 @@ pk_degradations_from_filter_status <- function(status) {
   deger <- as.character((f[["values"]] %||% f[["value"]]) %||% "")
   if (is.null(f[["values"]])) deger <- deger[1]
   if (length(deger) > 1L) {
-    sayi <- if (all(grepl("^-?[0-9]+$", deger)) && any(nchar(deger) >= 16L)) {
+    sayi <- if (all(nzchar(deger) & !stringi::stri_detect_charclass(sub("-", "", deger, fixed = TRUE), "[^0-9]")) && any(nchar(deger) >= 16L)) {
       suppressWarnings(bit64::as.integer64(deger))
     } else suppressWarnings(as.numeric(deger))
+    if (!all(is.finite(sayi))) {
+      # Tarih sınırı motorla aynı sırada karşılaştırılır.
+      saat <- if (op %in% c("less_than", "less_or_equal", "to", "max")) "23:59:59" else "00:00:00"
+      zaman <- try(as.POSIXct(ifelse(nchar(deger) == 10L, paste(deger, saat), deger), tz = "UTC"), silent = TRUE)
+      sayi <- if (inherits(zaman, "try-error")) NA_real_ else as.numeric(zaman)
+    }
     if (all(is.finite(sayi))) {
       if (op %in% c("greater_than", "greater_or_equal", "from", "min")) deger <- deger[if (inherits(sayi, "integer64")) bit64::order(sayi)[1] else which.min(sayi)]
       if (op %in% c("less_than", "less_or_equal", "to", "max")) deger <- deger[if (inherits(sayi, "integer64")) bit64::order(sayi, decreasing = TRUE)[1] else which.max(sayi)]
@@ -402,6 +411,7 @@ pk_provenance_stash <- function(session, footer, request_id = NULL,
     store[[.pk_provenance_slot]] <- list(
       footer = alt_bilgi,
       scope_filter = kapsam,
+      scope_dropped = attr(filters, "dropped", exact = TRUE),
       request_id = kimlik,
       facts = facts,
       fallback_text = fallback_text,
@@ -614,6 +624,7 @@ pk_provenance_decorate <- function(text, session, request_id = NULL, validation_
         if (!identical(kapsam$request, kimlik)) next
         kapsam$answer <- digest::digest(enc2utf8(trimws(sonuc_metin)), serialize = FALSE)
         kapsam$filter <- pending$scope_filter
+        kapsam$dropped <- pending$scope_dropped
         if (length(pending$facts)) {
           adlar <- Filter(function(f) is.list(f) && identical(f$aggregation, "record_name"), pending$facts)
           kapsam$records <- vapply(adlar, function(f) f$display %||% "", character(1), USE.NAMES = FALSE)

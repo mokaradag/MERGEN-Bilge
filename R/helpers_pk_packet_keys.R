@@ -24,6 +24,93 @@
   x
 }
 
+# Tarihten sonra gelen saatin gün başına göre saniyesi (UTC farkı düşülmüş).
+# Saniye, kesir ve fark isteğe bağlıdır. Saat yoksa ya da bir bileşen aralık
+# dışındaysa `NA` döner.
+.pk_saat_saniyesi <- function(x) {
+  u <- unique(x)
+  # Bileşen, ayrıştırılıp yeniden yazıldığında aynı metni vermelidir.
+  oku <- function(metin, bicim) {
+    t <- strptime(metin, bicim, tz = "UTC")
+    ifelse(!is.na(t) & format(t, bicim) == metin & t$sec < 60, t$hour * 3600 + t$min * 60 + t$sec, NA_real_)
+  }
+  sonuc <- ifelse(substr(u, 11L, 11L) %in% c(" ", "T"), oku(substr(u, 12L, 16L), "%H:%M"), NA_real_)
+  kalan <- substring(u, 17L)
+  saniyeli <- startsWith(kalan, ":") %in% TRUE
+  sonuc[saniyeli] <- sonuc[saniyeli] + oku(paste0("00:", substr(kalan[saniyeli], 2L, 3L)), "%M:%S")
+  kalan[saniyeli] <- substring(kalan[saniyeli], 4L)
+  kesirli <- saniyeli & startsWith(kalan, ".") %in% TRUE
+  hane <- nchar(kalan[kesirli]) - 1L - nchar(stringi::stri_trim_left(substring(kalan[kesirli], 2L), "[^0-9]"))
+  sonuc[kesirli] <- sonuc[kesirli] + ifelse(hane > 0L, suppressWarnings(as.numeric(paste0("0", substr(kalan[kesirli], 1L, hane + 1L)))), NA_real_)
+  kalan[kesirli] <- substring(kalan[kesirli], hane + 2L)
+  fark <- ifelse(startsWith(kalan, " "), substring(kalan, 2L), kalan)
+  bolge <- !is.na(fark) & nzchar(kalan) & fark != "Z"
+  isaret <- c("+" = 1, "-" = -1)[substr(fark[bolge], 1L, 1L)]
+  sade <- sub(":", "", substring(fark[bolge], 2L), fixed = TRUE)
+  sonuc[bolge] <- sonuc[bolge] - unname(isaret) * oku(sade, "%H%M")
+  sonuc[match(x, u)]
+}
+
+# Geçerli saat metni; yoksa `NA`.
+.pk_saat_eki <- function(x) {
+  ifelse(is.na(.pk_saat_saniyesi(x)), NA_character_, trimws(substring(x, 12L)))
+}
+
+# Metadata `role = "date"` diyebilir ama `convert_date_columns()` ayrıştırma
+# oranı düşük olduğunda sütunu BİLEREK karakter bırakır. Ayrıştırılamayan bir
+# sütuna `as.Date()` uygulamak tüm v2 isteğini düşürürdü.
+.pk_as_date_safe <- function(values) {
+  if (inherits(values, "Date")) return(values)
+  if (inherits(values, "POSIXt")) {
+    # ZAMAN DİLİMİ KORUNUR.
+    #
+    # `as.Date.POSIXct()` varsayılan olarak UTC uygular; `tzone` alanını YOK
+    # SAYAR. `Europe/Istanbul` ile saklanan `2024-03-01 00:30` bu yüzden
+    # `2024-02-29` oluyor ve yerel gece yarısına yakın kayıtlar YANLIŞ güne/aya
+    # düşüyordu (paket zaman penceresi ve aylık dağılım hatalı yayımlanırdı).
+    tz <- attr(values, "tzone")
+    tz <- if (is.character(tz) && length(tz) >= 1L && !is.na(tz[1]) && nzchar(tz[1])) {
+      tz[1]
+    } else {
+      # `Sys.timezone()` platform saat dilimi çözülemediğinde `NA_character_`
+      # döner; depo `%||%` yalnızca `is.null()` denetler, dolayısıyla NA
+      # geçip `as.Date(..., tz = NA)` "invalid 'tz' value" hatası verirdi.
+      yerel <- tryCatch(Sys.timezone(), error = function(e) NA_character_)
+      if (is.character(yerel) && length(yerel) == 1L &&
+          !is.na(yerel) && nzchar(yerel)) yerel else "UTC"
+    }
+    return(as.Date(values, tz = tz))
+  }
+
+  if (is.character(values)) {
+    u <- unique(values)
+    # Gün katı biçimle, kalan metin geçerli bir saat olarak doğrulanır.
+    gun <- substr(u, 1L, 10L)
+    gun[!is.na(u) & nchar(u) > 10L & is.na(.pk_saat_eki(u))] <- NA_character_
+    tarih <- as.Date(rep(NA_character_, length(u)))
+    for (bicim in c("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d")) {
+      x <- as.Date(gun, format = bicim)
+      i <- which(!is.na(x) & format(x, bicim) == gun)
+      tarih[i] <- x[i]
+      if (!anyNA(tarih)) break
+    }
+    cikti <- tarih[match(values, u)]
+  } else cikti <- suppressWarnings(tryCatch(as.Date(values), error = function(e) NULL))
+  if (is.null(cikti) || !inherits(cikti, "Date")) return(NULL)
+  if (all(is.na(cikti)) && any(!is.na(values))) return(NULL)
+  cikti
+}
+
+# Tarih rolündeki sütunun sıralama anahtarı. Saat varsa an, yoksa gün verir;
+# çözülemeyen hücre `NA` olur ve sona gider.
+.pk_zaman_anahtari <- function(x) {
+  tarih <- .pk_as_date_safe(x)
+  if (is.null(tarih) || !is.character(x)) return(tarih)
+  saniye <- .pk_saat_saniyesi(x)
+  if (all(is.na(saniye))) return(tarih)
+  as.POSIXct(as.numeric(tarih) * 86400 + ifelse(is.na(saniye), 0, saniye), origin = "1970-01-01", tz = "UTC")
+}
+
 # Ayraç çakışmasız birleşik anahtar: her parça bayt uzunluğu ön ekiyle yazılır,
 # eksik değer ayrı bir jetonla kodlanır.
 .pk_join_key <- function(data, columns) {
@@ -42,7 +129,7 @@
     ch <- if (inherits(v, "POSIXt")) {
       sprintf("%.17g", as.numeric(v))
     } else if (is.double(v) && !inherits(v, c("integer64", "Date"))) {
-      sprintf("%.17g", v)
+      sprintf("%.17g", v + 0)  # eksi sıfır ile sıfır aynı anahtardır
     } else if (inherits(v, "Date")) {
       format(v)
     } else {
@@ -86,28 +173,54 @@
 # ÖNCE kaçışlanır; aksi hâlde `\"` dizisi belirsiz kalırdı.
 .pk_group_label <- function(data, columns, index, meta = NULL) {
   paste(vapply(columns, function(s) {
-    v <- data[[s]][index]
-    # KESIRLI SANIYE ETIKETTE DE KORUNUR: `.pk_join_key()` ayni saniyedeki iki damgayi AYIRIR; etiket birlestirirse iki grup AYNI `fact_id`yi alir ve dogru alintilanan bir deger DIGER grubun olgusuna karsi dogrulanirdi.
-    ch <- if (inherits(v, "POSIXt")) .pk_posix_label(v) else if (inherits(v, "Date")) format(v) else .pk_record_label(v)
+    ch <- .pk_hucre_etiketi(data[[s]][index], meta$column_meta[[s]])
     if (length(ch) != 1L || is.na(ch)) return(sprintf("%s=(bos)", s))
-    spec <- meta$column_meta[[s]]
-    if (is.numeric(v) && identical(spec$unit, "%") && identical(spec$percent_scale, "fraction") &&
-        is.finite(v * 100)) {
-      yuzde <- v * 100
-      ch <- paste0(.pk_record_label(yuzde), " %", if (yuzde / 100 != v) paste0(" (oran ", ch, ")"))
-    }
     ch <- gsub("\"", "\\\"", gsub("\\", "\\\\", ch, fixed = TRUE), fixed = TRUE)
     sprintf("%s=\"%s\"", s, ch)
   }, character(1)), collapse = ", ")
 }
 
+# Bir boyut hücresinin görünen metni. Grup ve kategori aynı ölçeği, aynı tarih
+# gösterimini ve aynı eksiklik kuralını kullanır.
+.pk_hucre_etiketi <- function(v, spec = NULL) {
+  # KESIRLI SANIYE ETIKETTE DE KORUNUR: `.pk_join_key()` ayni saniyedeki iki damgayi AYIRIR; etiket birlestirirse iki grup AYNI `fact_id`yi alir ve dogru alintilanan bir deger DIGER grubun olgusuna karsi dogrulanirdi.
+  ch <- if (inherits(v, "POSIXt") && length(v) == 1L) .pk_posix_label(v) else if (inherits(v, "Date")) format(v) else .pk_record_label(v)
+  if (is.numeric(v) && !inherits(v, c("Date", "integer64"))) {
+    if (identical(spec$role, "date")) {
+      i <- which(is.finite(v) & v == floor(v))
+      gun <- .pk_as_date_safe(v[i])
+      if (!is.null(gun)) ch[i] <- format(gun)
+    } else if (identical(spec$unit, "%") && identical(spec$percent_scale, "fraction")) {
+      i <- which(is.finite(v * 100))
+      yuzde <- v[i] * 100
+      ch[i] <- paste0(.pk_record_label(yuzde), " %", ifelse(yuzde / 100 != v[i], paste0(" (oran ", ch[i], ")"), ""))
+    }
+  }
+  ch[is.na(v)] <- NA_character_
+  ch
+}
+
 .pk_record_label <- function(v) {
   x <- as.character(v)
   if (is.double(v) && !inherits(v, c("integer64", "Date", "POSIXt"))) {
-    i <- which(is.finite(v) & (as.numeric(x) != v | abs(v) >= 1e14))
-    x[i] <- sprintf("%.17g", v[i])
+    # Ondalık ayıracı virgül olan oturumda da geri dönüş denetimi çalışır.
+    ayirac <- getOption("OutDec")
+    i <- which(is.finite(v) & (as.numeric(sub(ayirac, ".", x, fixed = TRUE)) != v | abs(v) >= 1e14))
+    x[i] <- sub(".", ayirac, sprintf("%.17g", v[i]), fixed = TRUE)
   }
   x
+}
+
+# Bir satırın takip sorusunda anılabilecek adları. Boş hücre ad değildir.
+.pk_kayit_adlari <- function(row, meta = NULL) {
+  adlar <- unlist(lapply(names(row), function(s) .pk_hucre_etiketi(row[[s]], meta$column_meta[[s]])), use.names = FALSE)
+  adlar[!is.na(adlar) & nzchar(trimws(adlar)) & nchar(adlar) <= 1000L]
+}
+
+# Yanıtta ve istemde görünen kayıt adı. Uzun ad kısaltılır.
+.pk_gorunen_ad <- function(metin) {
+  metin <- stringi::stri_replace_all_charclass(metin, "\\p{Cc}", " ")
+  .pk_etiket_gosterimi(if (nchar(metin) > 1000L) paste0(substr(metin, 1L, 80L), "…") else metin)
 }
 
 # Sayımda sınırdaki eşitlerin tümü adaydır. Yerel etiket sırası yalnız bu

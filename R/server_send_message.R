@@ -238,7 +238,7 @@ sendMessageInit <- function(
     shinyjs::runjs("$('#send_stop_btn').addClass('stop-mode');")
     # Erişilebilirlik: durdur kipinde ekran okuyucu etiketi (aria-label) de güncellenir.
     shinyjs::runjs("$('#send_stop_btn').attr('title', 'Durdur').attr('aria-label', 'Üretimi durdur');")
-    if (skip_mcp_once) quick_action_skip_mcp(FALSE)
+    if (skip_mcp_once || teklif) quick_action_skip_mcp(FALSE)
     if (is.function(session$userData$mergen_istem_kabul_bildir)) session$userData$mergen_istem_kabul_bildir(user_prompt_msg)  # kabul, eşzamanlı analizden ÖNCE iletilir
 
     values$is_sending <- TRUE

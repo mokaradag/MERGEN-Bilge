@@ -126,11 +126,7 @@ pk_filter_primary_column <- function(query, filter_columns) {
     } else {
       ""
     }
-    neden <- d$reason %||% ""
-    if (!neden %in% c("sütun veri kümesinde bulunamadı", "değer sütun türüne dönüştürülemedi",
-                      "bu analizde bu alana göre filtreleme tanımlı değil")) {
-      neden <- "koşul bu alanda desteklenmiyor"
-    }
+    neden <- d$reason %||% "koşul bu alanda desteklenmiyor"
     paste0(etiket, gosterim, " (", neden, ")")
   }, character(1))
 

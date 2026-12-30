@@ -17,7 +17,11 @@ class Dugum {
   }
   get isConnected() { let d = this; while (d.parentNode) d = d.parentNode; return d === belge.body; }
   get textContent() { return this.metin + this.children.map(c => c.textContent).join(''); }
-  set textContent(v) { this.children.forEach(c => { c.parentNode = null; }); this.children = []; this.metin = String(v); }
+  set textContent(v) { this.children.forEach(c => { c.parentNode = null; }); this.children = [];
+    if (this.ad === '#text') this.metin = String(v); else { this.metin = ''; if (String(v)) this.appendChild(dugum('#text', { metin: String(v) })); } }
+  get lastChild() { return this.children[this.children.length - 1] || null; }
+  get length() { return this.metin.length; }
+  deleteData(bas, adet) { this.metin = this.metin.slice(0, bas) + this.metin.slice(bas + adet); }
   appendChild(c) { return this.insertBefore(c, null); }
   insertBefore(c, once) {
     if (c.parentNode) c.parentNode.removeChild(c);
@@ -247,8 +251,6 @@ kur(); kabukEkle(); basla('ilk', false); dusun('ilk', 'Önceki düşünce');
 yanitla('ilk', 'ilk-yanit'); api.onResetChatState(); balonEkle('ilk-yanit');
 ilerlet(10); basla('ikinci', false); dusun('ikinci', 'Yeni düşünce');
 assert.equal(metin(belge.getElementById('message_wrapper_ilk-yanit').querySelector('.reasoning-block')), 'Önceki düşünce');
-console.log('dusunce_akisi_davranisi: OK');
-
 // Son denemeden geç eklenen balon, sonlandırmada bir kez daha aranır.
 kur(); kabukEkle(); basla('gec', false); dusun('gec', 'Açıklama');
 belge.body.removeChild(belge.getElementById('typing-animation-wrapper'));
@@ -256,3 +258,21 @@ yanitla('gec', 'gec-balon'); ilerlet(2300); balonEkle('gec-balon');
 api.finalize({requestId: 'gec', id: 'gec-balon'}); api.onResetChatState();
 assert.equal(bloklar().length, 1);
 assert.equal(metin(bloklar()[0]), 'Açıklama');
+
+// Yanıt biterken aynı metnin düğümleri yerinde kalır, kullanıcının seçimi silinmez.
+kur(); kabukEkle(); basla('secim', false); dusun('secim', 'Birinci adım'); dusun('secim', ' ve ikinci.\n\n');
+balonEkle('secim-yanit'); yanitla('secim', 'secim-yanit'); ilerlet(100);
+const secilenDugum = bloklar()[0].querySelector('.reasoning-archive-text').children[0];
+api.finalize({ requestId: 'secim', id: 'secim-yanit', reasoningTrace: null });
+assert.equal(secilenDugum.isConnected, true);
+dusun('secim', ' geç parça');
+api.finalize({ requestId: 'secim', id: 'secim-yanit', reasoningTrace: 'İkinci iz' });
+assert.equal(metin(bloklar()[0]), 'Birinci adım ve ikinci.\n\n'.trimEnd(), 'ilk sonlandırma kalıcıdır');
+api.onResetChatState();
+assert.equal(secilenDugum.isConnected, true);
+// Sunucu metni kısalttıysa arşiv yine güncellenir.
+kur(); kabukEkle(); basla('kisa', false); dusun('kisa', 'Uzun düşünce');
+balonEkle('kisa-yanit'); yanitla('kisa', 'kisa-yanit'); ilerlet(100);
+api.finalize({ requestId: 'kisa', id: 'kisa-yanit', reasoningTrace: 'Uzun…' });
+assert.equal(metin(bloklar()[0]), 'Uzun…');
+console.log('dusunce_akisi_davranisi: OK');

@@ -212,6 +212,8 @@ if (exists(".pk_deep_analysis_process_base", inherits = FALSE)) {
     }
 
     yerel$pk_engine_is_v2 <- function() FALSE
+    # Söyleşi anahtarını yalnız v2 seçicisi çözer. İkinci çözüm ayrı bir kayıt açardı.
+    yerel$pk_select_chat_key <- function(...) character(0)
 
     # DIŞ iptal kapısı, aşağıdaki köprünün KENDİ `stop_check` parametresi
     # tarafından gölgelenmeden önce yakalanır.

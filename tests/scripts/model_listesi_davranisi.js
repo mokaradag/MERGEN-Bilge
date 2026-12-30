@@ -154,4 +154,25 @@ p.ogeler[2].yay('keydown', {key: 'PageUp'});
 assert.equal(belge.odak, p.ogeler[0]);
 p.ogeler[0].yay('keydown', {key: 'PageDown'});
 assert.equal(belge.odak, p.ogeler[2]);
+// Kapalı listede odak dışarı çıkınca arama yeniden başlar, içeride sürer.
+p = kur();
+p.dugme.yay('keydown', { key: 'i' });
+assert.equal(p.select.value, 'm2');
+p.kok.yay('focusout', { relatedTarget: belge });
+p.dugme.yay('keydown', { key: 'ü' });
+assert.equal(p.select.value, 'm3');
+// Çift harfle başlayan ad tam yazılınca bulunur, yinelenen tek harf gezinir.
+p = kur();
+['Llama', 'LLaVA', 'Lambda'].forEach((ad, i) => { p.ogeler[i].querySelector('.model-name').textContent = ad; });
+p.select.value = 'm2';
+p.dugme.yay('click');
+for (const key of 'llama') belge.odak.yay('keydown', { key });
+belge.odak.yay('keydown', { key: 'Enter' });
+assert.equal(p.select.value, 'm1');
+p.dugme.yay('click');
+belge.odak.yay('keydown', { key: 'l' }); belge.odak.yay('keydown', { key: 'l' });
+assert.equal(belge.odak, p.ogeler[2]);
+['Lale', 'Birinci', 'Lamba'].forEach((ad, i) => { p.ogeler[i].querySelector('.model-name').textContent = ad; });
+belge.odak.yay('keydown', { key: 'a' }); belge.odak.yay('keydown', { key: 'm' });
+assert.equal(belge.odak, p.ogeler[2]);
 console.log('model_listesi_davranisi: OK');

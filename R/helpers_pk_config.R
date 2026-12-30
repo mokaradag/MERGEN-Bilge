@@ -335,6 +335,14 @@ pk_config_spec <- list(
     min = 40L,
     max = 800L
   ),
+  # Tablo taşıyan SON yanıtın ayrı karakter bütçesi. "İlk ikisi" gibi takip soruları
+  # tablodaki adları görmeyi gerektirir; tur başına kısa bütçe bu satırları keserdi.
+  MERGEN_PK_SELECT_ANSWER_CHARS = list(
+    type = "integer",
+    default = 3000L,
+    min = 40L,
+    max = 3000L
+  ),
   # Geçiş B aday bloklarının TOPLAM karakter bütçesi. Aday SAYISI tek başına
   # bağlamı sınırlamaz: tek bir geniş sorgu tüm açıklama/örnek/sütun
   # metadata'sıyla pencereyi taşırabilir.

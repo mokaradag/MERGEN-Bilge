@@ -618,7 +618,7 @@ test_that("TANINMAYAN `logic` belirteci SESSIZCE `and` olmaz", {
     ))
     expect_true(length(sonuc$dropped) > 0L, info = belirtec)
     nedenler <- vapply(sonuc$dropped, function(d) as.character(d$reason)[1], character(1))
-    expect_true(any(grepl("birlestirme", nedenler, fixed = TRUE)), info = belirtec)
+    expect_true(any(grepl("birleştirme", nedenler, fixed = TRUE)), info = belirtec)
   }
 
   # BİLİNEN belirteçler ve BEYANSIZ yapraklar davranışı DEĞİŞMEZ.

@@ -212,7 +212,7 @@ handle_true_streaming_mode <- function(ctx) {
     final_text <- enc2utf8(normalize_llm_scalar_content(final_text))
 
     # Olgulu yanıtta sınır ham yuva kimliğine değil, çözülen gösterime uygulanır.
-    if (!stream_env$pk_block_mode && is.null(stream_env$pk_preview_facts)) final_text <- mergen_stream_apply_text_cap(
+    if (is.null(tryCatch(pk_provenance_peek(session, stream_env$req_id)$facts, error = function(e) NULL))) final_text <- mergen_stream_apply_text_cap(
       final_text, mergen_stream_text_char_limit("text"),
       note = "\n\n*(Yanıt çok uzun olduğu için yapılandırılmış üst sınırda kısaltıldı.)*",
       metric_name = "stream_text_truncated"

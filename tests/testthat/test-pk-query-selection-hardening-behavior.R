@@ -28,7 +28,7 @@ pk_select_source_chain_for_tests()
     timeout_sec = 20L, recall_n = 5L, min_confidence = 50L, min_margin = 15L,
     disagree_penalty = 15L, desc_chars = 220L, sample_chars = 120L,
     sample_n = 2L, history_turns = 2L, name_chars = 120L, keyword_chars = 160L,
-    history_chars = 240L, pass_b_chars = 24000L, pass_a_chars = 60000L
+    history_chars = 240L, answer_chars = 3000L, pass_b_chars = 24000L, pass_a_chars = 60000L
   )
   if (length(ust)) taban[names(ust)] <- ust
   pk_select_normalize_config(taban)
@@ -377,7 +377,7 @@ test_that("dışarıdan verilen `cfg` YENİDEN doğrulanır", {
     timeout_sec = 20L, recall_n = 1L, min_confidence = 50L, min_margin = 15L,
     disagree_penalty = 15L, desc_chars = 220L, sample_chars = 120L,
     sample_n = 2L, history_turns = 2L, name_chars = 120L, keyword_chars = 160L,
-    history_chars = 240L, pass_b_chars = 24000L, pass_a_chars = 60000L
+    history_chars = 240L, answer_chars = 3000L, pass_b_chars = 24000L, pass_a_chars = 60000L
   )
   karar <- pk_select_run("soru", pk_select_test_library(),
                          llm_fn = function(...) stop("cagrilmamali"), cfg = sahte)
@@ -492,16 +492,23 @@ test_that("v1 uyumlu tabloda ETKİN güven ve TÜM alternatif skorları görün�
   expect_equal(satir("q003")$ai_score, 60)
 })
 
-test_that("model kaynaklı gerekçe SATIR TABANLI günlüğü bozamaz", {
-  cikti <- utils::capture.output(
-    pk_select_log_selection(list(
-      name = "Sentetik", relevance_score = 80, selection_method = "ai_two_pass",
-      selection_reason = "x\n[PK_ANALIZ] SAHTE KAYIT"
-    ))
-  )
-  expect_equal(length(grep("^\\[PK_ANALIZ\\]", cikti)), 1L)
-  expect_false(any(grepl("SAHTE KAYIT", cikti, fixed = TRUE)))
-  expect_false(any(grepl("^\\[PK_ANALIZ\\] SAHTE KAYIT", cikti)))
+test_that("dış kaynaklı metin SATIR TABANLI günlüğü bozamaz", {
+  sahte <- "x\n[PK_ANALIZ] SAHTE KAYIT"
+  gecis_a <- "{\"candidates\":[\"q001\",\"q002\",\"q003\",\"q004\"]}"
+  kimlikli <- .pk_selhard_pass_b(requirements = as.character(jsonlite::toJSON(list(
+    entity = NULL, measures = list(), dates = list(), dimensions = list(sahte), group_by = list(),
+    unsupported = list()), auto_unbox = TRUE, null = "null")))
+  cikti <- utils::capture.output({
+    pk_select_log_selection(list(name = sahte, relevance_score = 80, selection_method = "ai_two_pass"))
+    for (yanitlar in list(list(gecis_a, kimlikli, kimlikli), list(simpleError(sahte))))
+      pk_select_query_v2("Proje bütçesi nedir?", pk_select_test_library(), list(),
+                         llm_fn = pk_select_stub_llm(yanitlar)$fn, cfg = .pk_selhard_cfg())
+    # Karar hattının kendi hatası da aynı temizleyiciden geçer.
+    pk_select_query_v2("Proje bütçesi nedir?", pk_select_test_library(), list(),
+                       llm_fn = function(...) stop(sahte), cfg = structure(list(), class = "bozuk"))
+  })
+  expect_true(any(grepl("SAHTE KAYIT", cikti, fixed = TRUE)))
+  expect_false(any(startsWith(trimws(cikti), "[PK_ANALIZ] SAHTE KAYIT")))
 })
 
 test_that("CEZA SIFIR iken bile sözlüksel uyuşmazlık RAPORLANIR", {
@@ -898,29 +905,34 @@ test_that("Geçiş A TOPLAM bütçesi aşılırsa kapalı başarısız olunur", 
                 grepl("seçim", karar$message_tr, fixed = TRUE))
 })
 
-test_that("geçerli ve uydurulmuş yetenek birlikte gelse de bilinmeyen iddia engellenir", {
-  pk_test_pin_config("MERGEN_PK_REQUIRE_CAPABILITY_MATCH", FALSE)
-  kimlikler <- pk_select_capability_ids(pk_select_test_registry())
+test_that("onarımdan sonra kalan uydurma kimlik doğru seçimi durdurmaz ve bildirilir", {
+  kati <- function(deger, kod) {
+    pk_test_pin_config("MERGEN_PK_REQUIRE_CAPABILITY_MATCH", deger)
+    force(kod)
+  }
   lib <- pk_select_test_library()
-  yetenek <- .pk_select_query_capabilities(lib[[1]])
-
-  gecis_b <- list(
-    ok = TRUE, id = "q001", confidence = 95L, reason = "gerekce",
-    alternates = list(list(id = "q002", confidence = 20L)),
-    requirements = list(
-      entity = NULL, measures = yetenek[1], dates = character(0),
-      dimensions = "dimension.project", group_by = character(0),
-      unsupported = character(0)
-    ),
-    missing_info = NA_character_
-  )
-
-  karar <- pk_select_decide(gecis_b, c("q001", "q002"),
-                            pk_select_library_index(lib), .pk_selhard_cfg(),
-                            capability_ids = kimlikler)
-
-  expect_identical(karar$status, PK_SELECT_STATUS_UNKNOWN_CAPABILITY)
-  expect_true(any(grepl("dimension.project", karar$disclosures, fixed = TRUE)))
+  gerek <- function(olculer) sprintf(
+    '{"entity":null,"measures":%s,"dates":[],"dimensions":["dimension.project"],"group_by":[],"unsupported":[]}', olculer)
+  olcu <- as.character(jsonlite::toJSON(.pk_select_query_capabilities(lib[[1]])[1]))
+  sec <- function(olculer) {
+    b <- .pk_selhard_pass_b(id = "q001", confidence = 95, requirements = gerek(olculer),
+                            alternates = '[{"id":"q002","confidence":20},{"id":"q003","confidence":10},{"id":"q004","confidence":5}]')
+    llm <- pk_select_stub_llm(list('{"candidates":["q001","q002","q003","q004"]}', b, b))
+    sonuc <- NULL
+    utils::capture.output(sonuc <- pk_select_query_v2("Proje bütçesi nedir?", lib, list(), llm_fn = llm$fn, cfg = .pk_selhard_cfg()))
+    expect_length(llm$log$calls, 3L)
+    sonuc
+  }
+  kati(FALSE, {
+    sonuc <- sec(olcu)
+    expect_identical(sonuc$id, "q001")
+    expect_false("dimension.project" %in% unlist(sonuc$pk_selection$requirements))
+    expect_identical(sonuc$pk_selection$capability_unknown, "dimension.project")
+    expect_true(PK_SELECT_UNVERIFIED_NOTE %in% pk_select_disclosures(sonuc))
+    # Doğrulanabilir hiçbir iddia kalmıyorsa seçim onaylanmaz.
+    expect_identical(sec("[]")$pk_selection$status, PK_SELECT_STATUS_UNKNOWN_CAPABILITY)
+  })
+  kati(TRUE, expect_identical(sec(olcu)$pk_selection$status, PK_SELECT_STATUS_UNKNOWN_CAPABILITY))
 })
 
 test_that("Geçiş B daraltılmış yükü bildirilen bütçeyi AŞMAZ", {
@@ -1025,8 +1037,8 @@ test_that("kayıt defteri YOKKEN uydurma kimlik temizliği kapıyı AÇMAZ", {
   expect_identical(karar$status, PK_SELECT_STATUS_UNKNOWN_CAPABILITY)
 })
 
-test_that("reddedilen seçim yeniden onaylanırken bilinmeyen gereksinim korunur", {
-  pk_test_pin_config("MERGEN_PK_REQUIRE_CAPABILITY_MATCH", FALSE)
+test_that("reddedilen seçim katı kipte yeniden onaylanırken bilinmeyen gereksinim korunur", {
+  pk_test_pin_config("MERGEN_PK_REQUIRE_CAPABILITY_MATCH", TRUE)
   kimlikler <- pk_select_capability_ids(pk_select_test_registry())
   lib <- pk_select_test_library()
   yetenek <- .pk_select_query_capabilities(lib[[1]])

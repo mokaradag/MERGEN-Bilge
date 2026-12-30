@@ -158,6 +158,8 @@ mergen_session_owner_transition <- function(user_data, eski_uid, yeni_uid, yetki
     user_data$ai_api_key <- NULL
     user_data$file_summary_jobs <- list()
     user_data$pk_select_state <- NULL
+    ek <- user_data$pk_provenance_pending$artifact
+    if (is.list(ek)) try(mergen_pk_cleanup_worker_artifact(ek), silent = TRUE)
     user_data$pk_provenance_pending <- NULL
   }
   sinyal <- user_data$kimlik_sinyali

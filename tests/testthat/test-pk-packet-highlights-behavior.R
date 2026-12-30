@@ -368,7 +368,7 @@ test_that("sayım kırılımında kimlik ve adet ayrılır, sıralama ve pay kor
     kat <- e$pk_packet_categorical(d, list(group_count = "Adet"), "Ekip")[[1]]
     expect_equal(kat$top[[1]]$share, 0.7)
     expect_equal(kat$total, 10)
-    ad <- Filter(function(o) identical(o$aggregation, "record_name"), e$pk_packet_all_facts(p))
+    ad <- Filter(function(o) identical(o$aggregation, "record_name") && !identical(o$column, "__ad__"), e$pk_packet_all_facts(p))
     expect_length(ad, 2L)
     expect_match(e$pk_packet_render(p)$text, e$pk_fact_reference_token(ad[[1]]$fact_id), fixed = TRUE)
   }

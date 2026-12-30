@@ -25,6 +25,7 @@
 # Sohbet şablonlarının düşünme etiketi ve günlüğe yazılabilen bitiş nedenleri
 # (protokol sabitleri; eşleşme birebirdir).
 .LLM_THINKING_TAGS <- c("think", "thinking")
+.LLM_THINKING_BOUNDARIES <- 8L  # denenecek en çok kapanış etiketi
 .LLM_FINISH_REASONS <- c("stop", "length", "tool_calls", "content_filter")
 
 #' Model bu çağrıda düşünebilir mi?
@@ -58,12 +59,19 @@ llm_structured_request_body <- function(body, thinking = FALSE) {
 }
 
 #' Reddedilen istekten sonra gönderilecek gövde (anahtar yoksa `NULL`)
-llm_structured_body_without_switch <- function(body) {
+#'
+#' @param answer_tokens Çağıranın istediği cevap bütçesi. Anahtar kalkınca model
+#'   düşünür; cevap bütçesi büyükse düşünme payı üstüne eklenir.
+llm_structured_body_without_switch <- function(body, answer_tokens = NULL) {
   sablon <- body$chat_template_kwargs
   if (!is.list(sablon) || is.null(sablon$enable_thinking)) return(NULL)
 
   sablon$enable_thinking <- NULL
   body$chat_template_kwargs <- if (length(sablon)) sablon else NULL
+  cevap_payi <- suppressWarnings(as.integer(answer_tokens %||% NA)[1])
+  if (isTRUE(cevap_payi > .LLM_STRUCTURED_THINKING_RESERVE %/% 2L) && length(body$max_tokens)) {
+    body$max_tokens <- max(body$max_tokens, cevap_payi + .LLM_STRUCTURED_THINKING_RESERVE)
+  }
   body
 }
 
@@ -77,15 +85,34 @@ llm_structured_strip_thinking <- function(text) {
   if (is.na(metin)) return("")
   metin <- trimws(metin)
   # İlk gerçek kapanıştan sonraki JSON içindeki etiketler veridir.
-  if (.llm_structured_fenced(metin) || (grepl('^[{"\\[]', metin) && jsonlite::validate(metin))) return(metin)
-  for (etiket in .LLM_THINKING_TAGS) {
-    if (!startsWith(metin, paste0("<", etiket, ">"))) next
-    son <- paste0("</", etiket, ">")
-    i <- regexpr(son, metin, fixed = TRUE)[1]
-    if (i < 0L) return("")
-    return(trimws(substring(metin, i + nchar(son))))
+  if (.llm_structured_complete(metin) || (startsWith(metin, "\"") && jsonlite::validate(metin))) return(metin)
+  acilis <- .LLM_THINKING_TAGS[startsWith(metin, paste0("<", .LLM_THINKING_TAGS, ">"))]
+  son <- paste0("</", if (length(acilis)) acilis[1] else .LLM_THINKING_TAGS, ">")
+  yer <- do.call(rbind, stringi::stri_locate_all_fixed(metin, son))[, 2L]
+  bitisler <- utils::head(sort(yer) + 1L, .LLM_THINKING_BOUNDARIES)
+  if (!length(bitisler)) return(if (length(acilis)) "" else metin)
+  # Düşünme metni kapanış etiketi örneği içerebilir. Devamı tam JSON olan ilk sınır seçilir.
+  for (i in bitisler) {
+    kalan <- trimws(substring(metin, i))
+    if (.llm_structured_complete(kalan)) return(kalan)
   }
-  trimws(sub("(?s)^.*?</think(?:ing)?>", "", metin, perl = TRUE))
+  trimws(substring(metin, bitisler[1]))
+}
+
+# Tek parça JSON nesnesi/dizisi ya da onu saran kod bloğu mu?
+.llm_structured_complete <- function(x) {
+  .llm_structured_json(x) || !is.null(.llm_structured_fence_body(x))
+}
+
+# Düşünme düğümlerini her düzeyde eler; geriye metin kalmazsa `NULL` döner.
+.llm_without_thinking <- function(node) {
+  if (!is.list(node)) return(node)
+  if (is.null(names(node))) {
+    kalan <- Filter(Negate(is.null), lapply(node, .llm_without_thinking))
+    return(if (length(kalan)) kalan)
+  }
+  if (isTRUE(node$type %in% c("reasoning", "thinking", "reasoning_content"))) return(NULL)
+  .llm_without_thinking(node[["text"]]) %||% .llm_without_thinking(node[["content"]])
 }
 
 #' Yapılandırılmış yanıtın GERÇEK cevap metni
@@ -98,27 +125,24 @@ llm_structured_answer_text <- function(response_content, allow_reasoning_fallbac
   if (!is.list(secim)) secim <- NULL
   bitis <- secim$finish_reason %||% response_content$finish_reason
   if (!is.null(bitis) && !identical(bitis, "stop") && !identical(bitis, "length")) return("")
-  icerik <- ""
+  cevap <- ""
+  dolu <- FALSE
   for (dugum in list(secim$message$content, secim$delta$content, secim$delta$text, secim$text,
                      response_content$text, response_content$content, response_content$message$content)) {
-    if (is.list(dugum)) {
-      parca <- if (is.null(names(dugum))) dugum else list(dugum)
-      dugum <- Filter(function(x) !is.list(x) ||
-        (!isTRUE(x$type %in% c("reasoning", "thinking", "reasoning_content")) &&
-         (!is.null(x$text) || !is.null(x$content))), parca)
-    }
-    icerik <- normalize_llm_text_node(dugum)
-    if (nzchar(trimws(icerik))) break
+    # Yalnız düşünme taşıyan alan, sonraki alandaki gerçek cevabı gizlemez.
+    icerik <- normalize_llm_text_node(.llm_without_thinking(dugum))
+    dolu <- dolu || nzchar(trimws(icerik))
+    cevap <- llm_structured_strip_thinking(icerik)
+    if (nzchar(cevap)) break
   }
-  cevap <- llm_structured_strip_thinking(icerik)
   if (nzchar(cevap)) {
-    if (!identical(bitis, "length") || .llm_structured_fenced(cevap) ||
-        (grepl("^[{\\[]", cevap) && jsonlite::validate(cevap))) return(cevap)
-    return("")
+    tam <- .llm_structured_complete(cevap)
+    if (identical(bitis, "length") && !tam) return("")
+    # Çağıranlar yalnız ters tırnaklı çiti tanır; doğrulanan tildeli çit burada kalkar.
+    return(if (tam && startsWith(cevap, "~~~")) .llm_structured_fence_body(cevap) else cevap)
   }
-  if (!isTRUE(allow_reasoning_fallback)) return("")
+  if (dolu || !isTRUE(allow_reasoning_fallback)) return("")
 
-  if (nzchar(trimws(icerik))) return("")
   dusunme <- llm_structured_strip_thinking(parcalar$reasoning)
   if (!startsWith(dusunme, "{") || !endsWith(dusunme, "}")) return("")
   if (isTRUE(jsonlite::validate(dusunme))) dusunme else ""
@@ -143,39 +167,23 @@ llm_structured_log_line <- function(response_content, answer, switch_dropped = F
   )
 }
 
-# Yalnızca sözleşmedeki anahtarı açıkça reddeden tanı yeniden denenebilir.
+# Uç nokta gönderdiğimiz anahtarı hata iletisinde anıyorsa istek anahtarsız BİR kez
+# yinelenir. İletinin sözcükleri yorumlanmaz: uç noktalar aynı reddi farklı yazar,
+# gereksiz yineleme ise yalnızca aynı hatayı döndürür.
 llm_structured_switch_rejected <- function(error) {
-  if (!is.character(error) || length(error) != 1L || is.na(error)) return(FALSE)
-  katla <- function(x) chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", x)
-  tani <- tryCatch(jsonlite::parse_json(error), error = function(e) NULL)
-  alanlar <- c("chat_template_kwargs", "enable_thinking")
-  if (is.list(tani)) {
-    if (is.list(tani$detail) && length(tani$detail)) {
-      return(all(vapply(tani$detail, function(d) {
-        if (!is.list(d) || !(isTRUE(d$type %in% c("extra_forbidden", "value_error.extra")) ||
-            (is.null(d$type) && identical(d$msg, "Extra inputs are not permitted")))) return(FALSE)
-        yol <- unlist(d$loc, use.names = FALSE)
-        if (identical(yol[1], "body")) yol <- yol[-1]
-        identical(yol, alanlar) || (length(yol) == 1L && yol %in% alanlar)
-      }, logical(1))))
-    }
-    hata <- tani$error %||% tani
-    if (is.list(hata) && !is.null(hata$param) &&
-        !isTRUE(hata$param %in% c(alanlar, "chat_template_kwargs.enable_thinking"))) return(FALSE)
-    error <- if (is.list(hata)) hata$message %||% hata$detail else hata
-    if (!is.character(error) || length(error) != 1L) return(FALSE)
-    if (is.list(hata) && !is.null(hata$param) &&
-        grepl("^(extra_forbidden|extra inputs are not permitted|unsupported|unknown (field|parameter))\\.?$", katla(error)))
-      return(TRUE)
-  }
-  alan <- "[\u0027\" ]*(?<!\\.)\\b(?:chat_template_kwargs(?:\\.enable_thinking)?|enable_thinking)\\b(?!\\.[[:alnum:]_])[\u0027\" ]*"
-  red <- "(?:unknown|unrecognized|unsupported|unexpected|extra_forbidden|not supported|not permitted|extra inputs are not permitted)"
-  grepl(paste0(red, "(?:\\s+(?:keyword|argument|field|parameter|key))*\\s*:?\\s*", alan,
-               "|", alan, "\\s*(?:is\\s+)?", red), katla(error), perl = TRUE)
+  is.character(error) && length(error) == 1L && !is.na(error) &&
+    any(stringi::stri_detect_fixed(error, c("chat_template_kwargs", "enable_thinking"), case_insensitive = TRUE))
 }
 
-.llm_structured_fenced <- function(x) {
-  if (!grepl("^(~~~|```)", x)) return(FALSE)
-  m <- regmatches(x, regexec("(?s)^(~~~|```)(?:json)?\\s*([\\[{].*[\\]}])\\s*\\1$", x, perl = TRUE))[[1]]
-  length(m) == 3L && isTRUE(jsonlite::validate(m[3]))
+# Tek kod çitine sarılmış geçerli JSON'un içi; öyle değilse `NULL`.
+.llm_structured_fence_body <- function(x) {
+  cit <- substr(x, 1L, 3L)
+  if (!cit %in% c("~~~", "```") || nchar(x) < 7L || !endsWith(x, cit)) return(NULL)
+  ic <- trimws(substr(x, 4L, nchar(x) - 3L))
+  if (startsWith(ic, "json")) ic <- trimws(substring(ic, 5L))
+  if (.llm_structured_json(ic)) ic
+}
+
+.llm_structured_json <- function(x) {
+  (startsWith(x, "{") || startsWith(x, "[")) && isTRUE(jsonlite::validate(x))
 }

@@ -38,12 +38,24 @@
       if (!aramaTusu(olay)) return false;
       var tus = olay.key.normalize('NFC').toLocaleLowerCase('tr-TR');
       var simdi = Date.now();
-      arama = simdi - sonTus > 700 || arama === tus ? tus : (arama + tus).slice(0, 80);
+      arama = simdi - sonTus > 700 ? tus : (arama + tus).slice(0, 80);
       sonTus = simdi;
-      var bas = Math.max(0, sira + (arama === tus ? 1 : 0));
+      var ilk = arama.charAt(0);
+      var tekrar = 1;
+      while (arama.charAt(tekrar) === ilk) tekrar += 1;
+      // Yinelenen tek harf seçenekler arasında gezinir. Farklı harf gelince önce
+      // yazılan tam önek aranır, çift harfle başlayan adlar böyle bulunur.
+      if (tekrar === arama.length) return onekiBul(ilk, sira + 1);
+      return onekiBul(arama, sira) || onekiBul(arama.slice(tekrar - 1), sira);
+    }
+
+    /** @param {string} onek
+     * @param {number} bas
+     * @returns {HTMLElement|false} */
+    function onekiBul(onek, bas) {
       for (var i = 0; i < ogeler.length; i++) {
-        var aday = ogeler[(bas + i) % ogeler.length];
-        if (!aday.disabled && aday.querySelector('.model-name').textContent.trim().normalize('NFC').toLocaleLowerCase('tr-TR').startsWith(arama)) {
+        var aday = ogeler[(Math.max(0, bas) + i) % ogeler.length];
+        if (!aday.disabled && aday.querySelector('.model-name').textContent.trim().normalize('NFC').toLocaleLowerCase('tr-TR').startsWith(onek)) {
           return aday;
         }
       }
@@ -182,6 +194,7 @@
       else if (!kok.contains(olay.target)) kapat(false);
     });
     kok.addEventListener('focusout', /** @param {FocusEvent} olay */ function (olay) {
+      if (!kok.contains(olay.relatedTarget)) arama = '';
       if (olay.relatedTarget && !kok.contains(olay.relatedTarget)) kapat(false);
     });
 

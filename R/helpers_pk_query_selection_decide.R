@@ -26,7 +26,7 @@ pk_select_chips <- function(ids, library_index, scores = NULL) {
 
   lapply(ids, function(kimlik) {
     kayit <- library_index[[kimlik]]
-    ad <- trimws(as.character(kayit$name)[1])
+    ad <- stringi::stri_trim_both(as.character(kayit$name)[1])
     list(
       id = kimlik,
       name = if (is.na(ad) || !nzchar(ad)) kimlik else ad,
@@ -145,6 +145,15 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     ))
   }
 
+  # Onarım hakkı bitmiştir. Katı kipte bilinmeyen iddia yine reddedilir.
+  bilinmeyen <- character(0)
+  istenen <- if (is.list(pass_b)) pass_b$requirements
+  if (is.list(pass_b) && isTRUE(pass_b$ok) && !pk_select_strict_capability()) {
+    bilinen <- .pk_select_known_claims(pass_b, library_index, capability_ids)
+    pass_b$requirements <- bilinen$requirements
+    bilinmeyen <- bilinen$unknown
+  }
+
   secilebilir <- setdiff(candidates_ids, pass_b$excluded)
   if (isTRUE(lexical$excluded_by_not_for)) secilebilir <- setdiff(secilebilir, pass_b$id)
   if (pk_select_strict_capability()) {
@@ -186,7 +195,6 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
   }
 
   dogrulama <- pk_select_validate_requirements(secilen, pass_b$requirements, capability_ids)
-  # Bilinmeyen bir iddiayı silmek, kalan iddialarla yanlış bir onay üretebilir.
   cipler <- pk_select_ranked_chips(pass_b, secilebilir, library_index)
 
   ortak <- list(
@@ -195,14 +203,16 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     reason = pass_b$reason,
     requirements = pass_b$requirements,
     capability_status = dogrulama$status,
-    capability_unknown = dogrulama$unknown %||% character(0),
+    capability_unknown = union(bilinmeyen, dogrulama$unknown),
     capability_canonicalized = dogrulama$canonicalized %||% character(0),
     alternate_scores = .pk_select_alternate_scores(pass_b),
     lexical = lexical
   )
 
   # Doğrulanamayan iddia, kapı GEÇİLSE bile yanıtın kaynak bölümünde bildirilir.
-  kapasite_uyarisi <- character(0)
+  kapasite_uyarisi <- if (length(bilinmeyen)) pk_select_unverified_note(sprintf(
+    "Tanımlı olmayan yetenek kimliği yok sayıldı: %s.", paste(bilinmeyen, collapse = ", ")
+  ), bilinmeyen, istenen) else character(0)
   if (identical(dogrulama$status, "capability_missing")) {
     kapasite_uyarisi <- pk_select_unverified_note(sprintf(
       "Seçilen analiz şu anlamsal iddiayı metadata'sında beyan etmiyor: %s.",

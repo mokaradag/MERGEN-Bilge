@@ -317,7 +317,8 @@ pk_select_commit_selection <- function(selected_query, session) {
   durum[[sohbet]]$pending_scope <- list(
     request = if (exists("pk_provenance_current_request_id", mode = "function"))
       pk_provenance_current_request_id(etkin_oturum),
-    question = selected_query$pk_original_question
+    question = selected_query$pk_original_question,
+    topic = attr(selected_query$pk_effective_question, "konu", exact = TRUE)
   )
   .pk_select_state_write(etkin_oturum, durum, touched = sohbet)
 }

@@ -265,6 +265,65 @@ test_that("sınır değeri ve rakam içeren birimi bölmez", {
   }
 })
 
+test_that("sınır, çözülen değeri birimi ve adıyla birlikte tutar ya da bütünüyle bırakır", {
+  e <- .pk_onizleme_env()
+  sinirla <- function(metin, n, olgular = NULL) {
+    e$mergen_stream_text_char_limit <- function(kind) n
+    sub(e$.PK_ANSWER_CAP_NOTE, "", e$.pk_answer_cap(metin, olgular), fixed = TRUE)
+  }
+  for (birim in c("TL/saat", "kg/m2", "kg/m³", "kişi/saat", "ton karbon", "°C")) {
+    metin <- paste("Birim değer 100", birim, "olarak hesaplandı ve eklendi")
+    tam <- nchar(paste("Birim değer 100", birim))
+    for (n in 13:(tam - 1L)) expect_false(grepl("100", sinirla(metin, n)), info = paste(birim, n))
+    olgu <- list(list(fact_id = "a", display = paste("100", birim)))
+    for (n in 13:(tam - 1L)) expect_false(grepl("100", sinirla(metin, n, olgu)), info = paste(birim, n))
+  }
+  for (n in 7:24) expect_false(grepl("2026", sinirla("Zaman 2026-12-29 11:29:37 kaydı", n)))
+  expect_false(grepl("1", sinirla(paste0(strrep("1", 160), " son"), 130)))
+  ad <- list(list(fact_id = "a", display = "Kuzey Hattı Yenileme"))
+  expect_identical(sinirla("Proje: Kuzey Hattı Yenileme bitti", 15, ad), "Proje: ")
+  expect_match(sinirla("Toplam 1.250 TL oldu. Diğer konu sürüyor ve bitmedi", 40), "1.250 TL oldu. Diğer konu", fixed = TRUE)
+})
+
+test_that("yalnız başlık kalan yanıt her sınırda deterministik yedeğe döner", {
+  e <- .pk_onizleme_env()
+  f <- .pk_onizleme_olgulari(e)
+  ham <- paste0(strrep("## Genel bakış\n", 80), "Hesap 987654 TL.")
+  for (n in c(1000L, 2000L)) {
+    e$mergen_stream_text_char_limit <- function(kind) n
+    sonuc <- e$pk_numeric_provenance_apply(ham, f, "block", "Yedek özet")
+    expect_true(sonuc$blocked)
+    expect_match(sonuc$text, "Yedek özet", fixed = TRUE)
+  }
+})
+
+test_that("pencere sınırında bölünen birim ve baştaki tek yuva önizlemeyi durdurmaz", {
+  e <- .pk_onizleme_env()
+  f <- e$pk_measure_facts(c(1000, 250), "Karbon", list(label = "Karbon", unit = "ton karbon"), additive = TRUE)
+  j <- .pk_onizleme_jetonu(e, f)
+  for (bosluk in 0:14) {
+    parcalar <- c(paste0(strrep("a", 4096L - nchar(j) - bosluk), " ", j, " ton "), "karbon oldu. ", "Sonraki cümle geldi. ")
+    a <- .pk_onizleme_akisi(e, parcalar, f)
+    expect_match(tail(a$ekran, 1), "Sonraki cümle", fixed = TRUE)
+    expect_false(any(grepl("karbon\\s+ton", a$ekran)))
+  }
+  f <- .pk_onizleme_olgulari(e)
+  j <- .pk_onizleme_jetonu(e, f)
+  parcalar <- c(paste("Toplam", j, "oldu. "), rep(strrep("metin ", 160), 7), "Bir cümle. ", "Son cümle. ")
+  a <- .pk_onizleme_akisi(e, parcalar, f)
+  expect_match(tail(a$ekran, 1), "Son cümle", fixed = TRUE)
+  expect_identical(tail(a$ekran, 1), e$pk_numeric_provenance_validate(paste0(parcalar, collapse = ""), f)$kept)
+})
+
+test_that("art arda kod işaretli adların ikisi de çözülür", {
+  e <- .pk_onizleme_env()
+  ad <- function(id, d) list(fact_id = id, display = d, value = d, aggregation = "record_name", group_keys = id)
+  s <- e$pk_numeric_provenance_validate("`{{fact:a}}`{{fact:b}}` son", list(ad("a", "Alfa"), ad("b", "Beta")))
+  expect_match(s$kept, "Alfa", fixed = TRUE)
+  expect_match(s$kept, "Beta", fixed = TRUE)
+  expect_false(grepl("fact:", s$kept, fixed = TRUE))
+})
+
 test_that("planlama satırı önizlemeden çıkarılırken ham imleç korunur", {
   e <- .pk_onizleme_env()
   source(file.path(resolve_repo_root_for_tests(), "R", "utils_common.R"), local = e, encoding = "UTF-8")

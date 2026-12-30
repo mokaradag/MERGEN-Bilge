@@ -50,6 +50,18 @@ if (!exists("pk_telemetry_log_analysis", mode = "function", inherits = TRUE)) {
   NULL
 }
 
+# Uygulanan koşullar ve uygulanamayanların değerleri. Uygulanamayan değer takip
+# sorusuna önceki soru metni üzerinden koşul olarak dönmemelidir.
+.pk_observation_scope <- function(observation) {
+  dusen <- unlist(lapply(observation$dropped_filters, function(d) {
+    f <- if (is.list(d) && is.list(d$filter)) d$filter
+    f[["values"]] %||% f[["value"]]
+  }), use.names = FALSE)
+  uygulanan <- observation$applied_filters %||% list()
+  if (length(dusen)) attr(uygulanan, "dropped") <- unique(as.character(dusen))
+  uygulanan
+}
+
 .pk_dropped_filter_degradations <- function(dropped_filters) {
   if (!is.list(dropped_filters) || length(dropped_filters) == 0L) return(list())
 
@@ -146,7 +158,7 @@ if (!exists("pk_telemetry_log_analysis", mode = "function", inherits = TRUE)) {
   dropped_degradations <- list()
   if (is.list(filter_observation)) {
     info$filtered_rows <- filter_observation$matched_rows %||% info$filtered_rows
-    info$filters <- filter_observation$applied_filters %||% list()
+    info$filters <- .pk_observation_scope(filter_observation)
     dropped_degradations <- .pk_dropped_filter_degradations(
       filter_observation$dropped_filters %||% list()
     )

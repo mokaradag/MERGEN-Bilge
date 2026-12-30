@@ -207,22 +207,39 @@ pk_packet_context_facts <- function(packet, scope = NULL) {
   }
 
   for (satir in (g$top %||% list())) {
-    if (!isTRUE(grepl("[0-9]", satir$group)) || nchar(satir$group) > 1000L) next
+    if (!isTRUE(stringi::stri_detect_charclass(satir$group, "[0-9]")) || nchar(satir$group) > 1000L) next
     ad <- pk_fact_record("record", gruplama, "record_name", scope = scope, group_keys = satir$group)
     ad$display <- .pk_etiket_gosterimi(satir$group)
     out[[length(out) + 1L]] <- ad
   }
-  unname(out)
+  c(unname(out), pk_record_name_facts(lapply(g$top %||% list(), function(satir) satir$names), "grup", scope))
+}
+
+#' Yanıtta görünen satırların ad olguları
+#'
+#' Takip sorusunun gönderme yapabileceği adlar yalnızca buradan ve öne çıkan
+#' kayıtlardan gelir. Üç parçalı anahtar aynı satırdaki adları birbirine bağlar.
+pk_record_name_facts <- function(rows, source, scope = NULL) {
+  unlist(lapply(seq_along(rows), function(i) lapply(seq_along(rows[[i]]), function(j) {
+    olgu <- pk_fact_record("record", "__ad__", "record_name", scope = scope, group_keys = c(source, i, j))
+    olgu$display <- .pk_etiket_gosterimi(rows[[i]][j])
+    olgu
+  })), recursive = FALSE)
 }
 
 .pk_etiket_gosterimi <- function(metin) {
-  metin <- gsub("[[:cntrl:]]", " ", enc2utf8(metin))
+  metin <- stringi::stri_replace_all_charclass(enc2utf8(metin), "\\p{Cc}", " ")
   metin <- stringi::stri_replace_all_fixed(metin,
     c("&", "#", "{", "}", "[", "]", "<", ">", "  "),
     c("&amp;", "&#35;", "&#123;", "&#125;", "&#91;", "&#93;", "&lt;", "&gt;", " &#160;"),
     vectorize_all = FALSE)
-  metin <- stringi::stri_replace_all_regex(metin, "([\\\\`*_()!|~])", "\\\\$1")
-  stringi::stri_replace_first_regex(metin, "^([0-9]{0,9})([.+-])(?=\\s)", "$1\\\\$2")
+  ozel <- c("\\", "`", "*", "_", "(", ")", "!", "|", "~")
+  metin <- stringi::stri_replace_all_fixed(metin, ozel, paste0("\\", ozel), vectorize_all = FALSE)
+  # Satır başındaki "1. ", "- " ve "+ " liste işareti olmasın.
+  rakam <- nchar(metin) - nchar(stringi::stri_trim_left(metin, "[^0-9]"))
+  liste <- rakam <= 9L & substring(metin, rakam + 1L, rakam + 1L) %in% c(".", "+", "-") &
+    substring(metin, rakam + 2L, rakam + 2L) == " "
+  ifelse(liste, paste0(substr(metin, 1L, rakam), "\\", substring(metin, rakam + 1L)), metin)
 }
 
 # İSTEK DEĞERİ METNİ: tek satır, yuva söz dizimi taşımaz, sınırlı uzunluk.

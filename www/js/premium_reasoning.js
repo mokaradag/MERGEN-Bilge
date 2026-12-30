@@ -40,6 +40,7 @@
 
   // idle | preparing | live | streaming
   var state = "idle";
+  var finalized = false;
   var msgId = null;
   var requestId = null;
   // Biten isteğin geç kalan parçası yeni bir blok açmasın.
@@ -309,6 +310,25 @@
     shellTimeoutId = null;
   }
 
+  /** Aynı metni yeniden yazmak kullanıcının seçimini siler.
+   * @param {string} text Kalıcı düşünce metni. */
+  function writeArchive(text) {
+    var target = block.querySelector(".reasoning-archive-text");
+    var shown = target.textContent;
+    if (shown.trim() !== text.trim()) {
+      target.textContent = text.trim();
+      return;
+    }
+    // Yalnız sondaki boşluk silinir. Düğümler yerinde kaldığı için seçim korunur.
+    for (var extra = shown.length - shown.trimEnd().length; extra > 0;) {
+      var last = target.lastChild;
+      var part = Math.min(extra, last.length);
+      last.deleteData(last.length - part, part);
+      if (!last.length) target.removeChild(last);
+      extra -= part;
+    }
+  }
+
   function cleanup() {
     stopTimer();
     stopPhases();
@@ -316,8 +336,7 @@
     detach(statusRow);
     // Yanıtsız kalan blok kabukla birlikte kalkar; yanıttaki blok yerinde kalır.
     if (msgId && isAttached(block) && !block.querySelector(".reasoning-live-line")) {
-      var text = block.querySelector(".reasoning-archive-text");
-      text.textContent = text.textContent.trim();
+      writeArchive(block.querySelector(".reasoning-archive-text").textContent);
     } else if (isAttached(block)) {
       if (block.contains(document.activeElement)) {
         var input = document.getElementById("user_input");
@@ -332,6 +351,7 @@
     msgId = null;
     reasoningBuffer = "";
     startedAt = null;
+    finalized = false;
     simulatedMode = false;
     phaseIndex = 0;
     userScrolledReasoningUp = false;
@@ -357,7 +377,7 @@
 
   function onReasoningDelta(payload) {
     if (!payload || !payloadMatchesActiveRequest(payload)) return;
-    if (state === "closing") return;
+    if (state === "closing" || finalized) return;
     var text = (payload.delta != null) ? String(payload.delta) : "";
     if (!(reasoningBuffer ? text : text.trim())) return;
 
@@ -401,9 +421,12 @@
 
   function finalize(payload) {
     if (!payload || !msgId || payload.id !== msgId || !payloadMatchesActiveRequest(payload)) return;
+    // İlk sonlandırma kalıcıdır. Yinelenen olay arşivi değiştiremez.
+    if (finalized) return;
+    finalized = true;
     if (typeof payload.reasoningTrace === "string") reasoningBuffer = payload.reasoningTrace;
     if (!isAttached(block) || block.querySelector(".reasoning-live-line")) placeBlock(0);
-    else block.querySelector(".reasoning-archive-text").textContent = reasoningBuffer.trim();
+    else writeArchive(reasoningBuffer);
   }
 
   function onResetChatState() {

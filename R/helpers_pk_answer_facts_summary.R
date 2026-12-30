@@ -78,6 +78,25 @@ pk_compose_facts_prompt_summary <- function(facts, limit = 12L) {
   paste(c("**Hesaplanan degerler (yuvali)**", satirlar), collapse = "\n")
 }
 
+# Sorulan ama hesaplanamayan ölçülerin kısa açıklaması. Modele giden teknik not
+# kullanıcıya gösterilmez, neden durum kodundan yazılır.
+.pk_eksik_hesaplar <- function(facts, packet) {
+  toplam <- identical(packet$scope$aggregation, "sum")
+  eksik <- Filter(function(o) is.list(o) && is.null(o$value) && o$column %in% packet$focus$requested &&
+    o$aggregation %in% c("distribution", "weighted_mean", "latest", if (toplam) "sum"), facts %||% list())
+  metin <- vapply(eksik, function(o) {
+    islem <- if (identical(o$aggregation, "distribution")) { if (toplam) "toplam" else "özet" } else
+      switch(o$aggregation, weighted_mean = "ağırlıklı ortalama", latest = "en yeni değer", "toplam")
+    neden <- switch(as.character(o$status %||% "")[1],
+      unavailable_no_finite_values = "geçerli değer yok", invalid_weight_set = "ağırlıklar geçersiz",
+      weighted_mean_unavailable = "ağırlık bilgisi eksik", ambiguous_latest = "aynı tarihte birden çok değer var",
+      grain_violation = "yinelenen satırlar var", unsupported_precision = "sayı hassasiyeti yetersiz",
+      non_finite_result = "sonuç sayısal sınırı aşıyor", insufficient_data = "yeterli veri yok", "veri uygun değil")
+    paste0(o$label %||% o$column, ": ", islem, " hesaplanamadı, ", neden)
+  }, character(1), USE.NAMES = FALSE)
+  unique(metin)
+}
+
 #' Olgulardan deterministik kısa özet
 #'
 #' `block` kipinde (§5.11) model düzyazısı reddedildiğinde kullanıcıya
@@ -93,20 +112,24 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
   secim <- .pk_compose_summary_pick(facts, limit)
   limit <- .pk_compose_int_or(limit, 12L)
   secilen <- secim$selected
-  kayitlar <- unlist(packet$highlights$sections, recursive = FALSE, use.names = FALSE)
+  bolumler <- packet$highlights$sections
+  kayitlar <- unlist(bolumler, recursive = FALSE, use.names = FALSE)
+  uclar <- rep(names(bolumler) %||% character(0), lengths(bolumler))
   somut <- vapply(utils::head(kayitlar, limit), function(k) {
     ad <- vapply(k$names, function(f) if (length(f$label %||% f$column)) paste0(.pk_etiket_gosterimi(f$label %||% f$column), ": ", f$display) else f$display, character(1))
     bilgi <- vapply(k$facts, function(f) paste(f$label, f$display), character(1))
     paste0("- ", paste(c(ad, bilgi), collapse = " · "))
   }, character(1))
+  # Karşı uç, sorulan ucun devamı gibi okunmasın.
+  for (uc in c("en_dusuk", "en_yuksek")) {
+    ilk <- match(uc, utils::head(uclar, limit))
+    if (!is.na(ilk)) somut[ilk] <- paste0(if (uc == "en_dusuk") "En düşük kayıtlar:\n" else "En yüksek kayıtlar:\n", somut[ilk])
+  }
   if (isTRUE(packet$focus$explicit_group) && length(packet$groups$top)) {
     somut <- vapply(utils::head(packet$groups$top, limit), function(g) {
       olgular <- .pk_compose_summary_pick(g$facts, max(3L, length(packet$focus$requested)))$selected
-      eksik <- Filter(function(o) is.null(o$value) && o$column %in% packet$focus$requested &&
-        o$aggregation %in% c("distribution", "weighted_mean", "latest", if (identical(packet$scope$aggregation, "sum")) "sum"), g$facts)
       deger <- vapply(olgular, function(f) paste(f$label, pk_fact_aggregation_label(f$aggregation), f$display), character(1))
-      deger <- c(deger, vapply(eksik, function(o) paste(o$label, pk_fact_aggregation_label(o$aggregation),
-        "hesaplanamadı", o$note %||% ""), character(1)))
+      deger <- c(deger, .pk_eksik_hesaplar(g$facts, packet))
       etiket <- .pk_etiket_gosterimi(g$group)
       paste0("- ", etiket, " · ",
         if (!length(deger) && identical(packet$scope$aggregation, "sum")) "Toplam hesaplanamadı" else
@@ -116,10 +139,14 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
     if (isTRUE(packet$groups$tie_count > 1L))
       somut <- c(sprintf("- İlk sırayı paylaşan grup sayısı: %d", packet$groups$tie_count), somut)
     if (kalan > 0L) somut <- c(somut, sprintf("- %d grup daha gösterilmedi.", kalan))
-  } else if (length(packet$highlights$ties$facts) == 2L) {
-    bag <- packet$highlights$ties
-    somut <- c(sprintf("- %s %s · %s kayıt", if (identical(bag$end, "en_dusuk")) "En düşük" else "En yüksek",
-                       bag$facts[[1]]$display, bag$facts[[2]]$display), somut)
+  } else {
+    if (length(packet$highlights$ties$facts) == 2L) {
+      bag <- packet$highlights$ties
+      somut <- c(sprintf("- %s %s · %s kayıt", if (identical(bag$end, "en_dusuk")) "En düşük" else "En yüksek",
+                         bag$facts[[1]]$display, bag$facts[[2]]$display), somut)
+    }
+    eksik <- .pk_eksik_hesaplar(facts, packet)
+    if (length(eksik)) somut <- c(somut, paste("-", eksik))
   }
   uyarilar <- vapply(packet$warnings, function(x) .pk_footer_sanitize(x, 400L, duz = TRUE), character(1))
   if (!length(secilen) && !length(somut)) return(paste(uyarilar, collapse = "\n"))

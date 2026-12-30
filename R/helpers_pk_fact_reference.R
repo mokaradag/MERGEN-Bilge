@@ -325,6 +325,7 @@ pk_fact_display_value <- function(olgu) {
     if (!sayisal && vurus$start > 1L &&
         substr(txt, vurus$start - 1L, vurus$start - 1L) == "`" &&
         substr(txt, vurus$end + 1L, vurus$end + 1L) == "`" &&
+        !(length(duzenlemeler) && duzenlemeler[[length(duzenlemeler)]]$end >= vurus$start - 1L) &&
         substr(txt, vurus$start - 2L, vurus$start - 2L) != "`" &&
         substr(txt, vurus$end + 2L, vurus$end + 2L) != "`") {
       vurus$start <- vurus$start - 1L

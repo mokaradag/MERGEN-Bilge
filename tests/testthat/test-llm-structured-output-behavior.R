@@ -172,7 +172,7 @@ test_that("uyumluluk isteği yalnız anahtar reddinde kalan süreyle ve iptal ed
   expect_length(kayit, 1L)
 })
 
-test_that("metin ve nesne yanıtları ile gerçek alan reddi ayırt edilir", {
+test_that("anahtarı anmayan hata yineleme başlatmaz", {
   e <- .yapisal_ortam()
   j <- '{"not":"</think>"}'
   expect_identical(e$llm_structured_answer_text(j), j)
@@ -184,8 +184,8 @@ test_that("metin ve nesne yanıtları ile gerçek alan reddi ayırt edilir", {
   on.exit(unlink(dosya), add = TRUE)
   writeLines(tani, dosya)
   expect_false(e$llm_structured_switch_rejected(dosya))
-  for (hata in c(sub("enable_thinking", "other", tani), "unknown field top_k. Supported fields: chat_template_kwargs",
-                 "other.enable_thinking is unsupported", '{"error":{"param":"top_k","message":"unsupported enable_thinking"}}')) {
+  # Uç noktanın cümlesi yorumlanmaz. Anahtar anılmıyorsa sebep başkadır.
+  for (hata in list("unknown field top_k", '{"error":{"param":"top_k","message":"bilinmeyen alan"}}', "", NA_character_, NULL)) {
     expect_false(e$llm_structured_switch_rejected(hata))
   }
 })
@@ -198,7 +198,6 @@ test_that("gerçek JSON yanıtı taslaktan ve boş seçenekten önce gelir", {
   yanit$text <- list(list(text = '{"son'), list(text = 'uc":1}'))
   expect_identical(e$llm_structured_answer_text(yanit), j)
   expect_true(e$llm_structured_switch_rejected("Unknown field enable_thinking."))
-  expect_false(e$llm_structured_switch_rejected("Unknown field enable_thinking.alt"))
 })
 
 test_that("düşünme örneği ve boş içerik son JSON yanıtını gölgelemez", {
@@ -206,11 +205,60 @@ test_that("düşünme örneği ve boş içerik son JSON yanıtını gölgelemez"
   j <- '{"sonuc":1}'
   ornek <- '~~~json\n{"taslak":1}\n~~~'
   expect_identical(e$llm_structured_answer_text(.yapisal_yanit(paste0(ornek, "</think>", j))), j)
-  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(ornek, NULL, "length")), ornek)
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(ornek, NULL, "length")), '{"taslak":1}')
   r <- .yapisal_yanit(" ")
   r$choices[[1]]$text <- j
   expect_identical(e$llm_structured_answer_text(r), j)
   r <- .yapisal_yanit(list(list(type = "reasoning", reasoning_content = '{"taslak":1}'), list(type = "text", text = j)))
   expect_identical(e$llm_structured_answer_text(r, FALSE), j)
   expect_true(e$llm_structured_switch_rejected("UNKNOWN FIELD ENABLE_THINKING"))
+})
+
+test_that("anahtarsız yinelemede uzun cevaba düşünme payı eklenir", {
+  e <- .yapisal_ortam()
+  govde <- function(n) e$llm_structured_request_body(list(max_tokens = n), TRUE)
+  expect_identical(e$llm_structured_body_without_switch(govde(4000L), 4000L)$max_tokens, 8096L)
+  # Kısa cevapta ilk isteğin payı zaten yeterlidir.
+  expect_identical(e$llm_structured_body_without_switch(govde(500L), 500L)$max_tokens, 4096L)
+})
+
+test_that("tildeli JSON çiti ayrıştırıcıya kadar taşınmaz", {
+  e <- .yapisal_ortam()
+  j <- '{"candidates":["q001","q002"]}'
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(paste0("~~~json\n", j, "\n~~~"))), j)
+  # Eksik çit doğrulanmadığı için olduğu gibi kalır.
+  eksik <- paste0("~~~json\n", j)
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(eksik)), eksik)
+})
+
+test_that("yalnız düşünme taşıyan alan ve iç içe düğüm cevabı gizlemez", {
+  e <- .yapisal_ortam()
+  j <- '{"candidates":["q001","q002"]}'
+  yanit <- .yapisal_yanit("<think>taslak</think>")
+  yanit$choices[[1]]$text <- j
+  expect_identical(e$llm_structured_answer_text(yanit, FALSE), j)
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit("<think>taslak")), "")
+
+  ic <- list(list(type = "reasoning", text = '{"id":"taslak"}'))
+  dugum <- function(x) .yapisal_yanit(list(list(type = "message", content = x)))
+  expect_identical(e$llm_structured_answer_text(dugum(ic), FALSE), "")
+  expect_identical(e$llm_structured_answer_text(dugum(c(ic, list(list(type = "text", text = j)))), FALSE), j)
+})
+
+test_that("düşünmedeki örnek kapanış etiketi geçerli JSON yanıtını bozmaz", {
+  e <- .yapisal_ortam()
+  j <- '{"id":"q1"}'
+  metin <- paste0('Örnek: {"etiket":"</think>"} değil.</think>', j)
+  for (x in c(metin, paste0("<think>", metin)))
+    expect_identical(e$llm_structured_answer_text(.yapisal_yanit(x)), j)
+  # Nihai yanıtın içindeki gerçek etiket korunur.
+  gercek <- '{"not":"</think>{}"}'
+  expect_identical(e$llm_structured_strip_thinking(paste0("<think>a</think>", gercek)), gercek)
+})
+
+test_that("reddedilen alan açıkça anılırsa yineleme yapılır", {
+  e <- .yapisal_ortam()
+  hata <- function(alan) sprintf('{"error":{"message":"Unrecognized request argument supplied: %s"}}', alan)
+  expect_true(e$llm_structured_switch_rejected(hata("chat_template_kwargs")))
+  expect_false(e$llm_structured_switch_rejected(hata("top_k")))
 })

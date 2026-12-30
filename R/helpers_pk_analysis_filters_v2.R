@@ -114,6 +114,7 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
       karar$focus$unsorted <- TRUE
       karar$disclosures <- c(karar$disclosures, "Sayısal olmayan ölçü sıralanamadı.")
     }
+    if (identical(query$meta$column_meta[[sut]]$role, "date")) karar$focus$date_sort <- TRUE
   }
   if (!identical(karar$action, "refuse") && nzchar(agg) && !agg %in% c("list", "none")) {
     ozet <- .pk_filtre_ozeti(sonuc, talimat, query)
@@ -125,9 +126,19 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
           karar$sum_warning <- paste("Toplamı hesaplanamayan ölçüler:", paste(eksik, collapse = ", "))
           karar$disclosures <- c(karar$disclosures, karar$sum_warning)
         }
+        tasan <- names(Filter(function(x) is.na(x) || is.infinite(x), attr(ozet, "pk_totals")))
+        tasan <- Filter(function(s) any(is.finite(ozet[[s]])), tasan)
+        if (length(tasan)) karar$disclosures <- c(karar$disclosures, paste(
+          "Genel toplam sayısal sınırı aştığı için hesaplanmadı:", paste(tasan, collapse = ", ")))
+        if (length(karar$focus$order) && length(karar$focus$columns) && !karar$focus$columns[1] %in% names(ozet)) {
+          # Sıralama sütunu özette kalmadıysa yönü başka ölçüye aktarılmaz.
+          karar$focus$order <- NULL
+          karar$focus$unsorted <- TRUE
+          karar$disclosures <- c(karar$disclosures, "Gruplar istenen sütuna göre sıralanamadı.")
+        }
       }
       sutunlar <- c(setdiff(names(ozet), grup), grup)
-      if (length(karar$focus$order) && length(karar$focus$columns) &&
+      if (!isTRUE(karar$focus$count_order) && length(karar$focus$order) && length(karar$focus$columns) &&
           karar$focus$columns[1] %in% sutunlar) sutunlar <- unique(c(karar$focus$columns[1], sutunlar))
       if (identical(agg, "sum") || length(karar$focus$order)) karar$focus$columns <- sutunlar
       karar$focus$group <- grup
@@ -136,7 +147,8 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
           adet <- ozet[[sutunlar[1]]]
           sira <- order(if (identical(karar$focus$order, "desc")) -adet else adet, .pk_join_key(ozet, grup))
         } else {
-          sira <- .pk_sira_indeksi(.pk_sira_anahtari(ozet[[sutunlar[1]]]), identical(karar$focus$order, "desc"))
+          sira <- .pk_sira_indeksi(.pk_sira_anahtari(ozet[[sutunlar[1]]], isTRUE(karar$focus$date_sort)),
+                                   identical(karar$focus$order, "desc"))
         }
         ozet <- ozet[sira, , drop = FALSE]
         if (length(attr(ozet, "pk_rows"))) {
@@ -147,7 +159,8 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
     }
     if (is.character(ozet)) {
       karar$disclosures <- c(karar$disclosures, paste("İstenen özetleme uygulanamadı.", ozet))
-      karar$aggregation_error <- ozet
+      # Kayıtlar korunuyorsa sonuç hata değildir. Özet açıklama olarak eklenir.
+      if (!isTRUE(attr(ozet, "kayitlar_korunur"))) karar$aggregation_error <- ozet
       if (!identical(agg, "sum")) {
         karar$action <- "refuse"
         karar$refusal_message <- ozet
@@ -428,7 +441,7 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     }
     sayisal <- names(filtrelenmis)[vapply(filtrelenmis, is.numeric, logical(1))]
     toplanabilir <- setdiff(.pk_v2_additive_columns(query, sayisal), query$pre_aggregated_columns)
-    if (isTRUE(filter_instructions$focus$invalid_primary)) return("İstenen ana ölçü doğrulanamadı.")
+    if (isTRUE(filter_instructions$focus$invalid_primary) || isTRUE(filter_instructions$focus$invalid_measure)) return("İstenen ana ölçü doğrulanamadı.")
     odak <- setdiff(filter_instructions$focus$columns, group_col)
     if (length(odak) && !odak[1] %in% sayisal &&
         (identical(meta$column_meta[[odak[1]]]$role, "measure") || !odak[1] %in% names(filtrelenmis)))
@@ -450,8 +463,8 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
           olgular <- pk_measure_facts(x, sut, spec, aggregate_blocked = TRUE)
           orta <- Filter(function(o) identical(o$aggregation, "median") && !is.null(o$value), olgular)
           if (length(orta) != 1L) return(ret)
-          paste0(ret, " Kayıt sayısı: ", eslesen, ". Geçerli değer sayısı: ", orta[[1]]$n_finite,
-                 ". Medyan: ", orta[[1]]$display, ".")
+          structure(paste0(ret, " Kayıt sayısı: ", eslesen, ". Geçerli değer sayısı: ", orta[[1]]$n_finite,
+                           ". Medyan: ", orta[[1]]$display, "."), kayitlar_korunur = TRUE)
         }, error = function(e) ret))
       }
       toplanabilir <- intersect(istenen, toplanabilir)
@@ -504,8 +517,9 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
       ozet <- as.data.frame(dt[, lapply(.SD, topla), by = "grup"])
       names(ozet) <- c(group_col, toplanabilir)
       attr(ozet, "pk_kind") <- "sum"
+      grup_tasma <- tasma
       attr(ozet, "pk_totals") <- lapply(filtrelenmis[toplanabilir], topla)
-      if (tasma || any(vapply(ozet[toplanabilir], function(x) any(is.infinite(x)), logical(1))))
+      if (grup_tasma || any(vapply(ozet[toplanabilir], function(x) any(is.infinite(x)), logical(1))))
         return("Sayısal taşma nedeniyle grup toplamı hesaplanamadı.")
       if (!any(vapply(ozet[toplanabilir], function(x) any(is.finite(x)), logical(1))))
         return("Geçerli gözlem olmadığı için toplam hesaplanamadı.")

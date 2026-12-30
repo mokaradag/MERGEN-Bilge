@@ -75,7 +75,7 @@ chatInputObserversInit <- function(input, session, values, settings_data,
 
       # İşçi tamamlanmış, ancak ek henüz nihai mesaja ulaşmamış olabilir.
       if (is.list(session$userData$pk_provenance_pending$artifact))
-        try(pk_provenance_take(session, request_id = kimlik), silent = TRUE)
+        try(pk_provenance_release_artifact(session, request_id = kimlik), silent = TRUE)
       stop_generation(TRUE)
       active_request_id(paste0("cancelled_", as.numeric(Sys.time())))
     }

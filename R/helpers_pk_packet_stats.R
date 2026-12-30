@@ -66,7 +66,8 @@ pk_fmt_number <- function(x, decimals = NULL, unit = NULL) {
 
   ondalik <- suppressWarnings(as.integer(decimals %||% NA_integer_))
   if (is.na(ondalik) || ondalik < 0L) {
-    ondalik <- if (isTRUE(all.equal(num, trunc(num))) && abs(num) < 1e15) 0L else 2L
+    # Göreli tolerans büyük tutarların kuruşunu yutar. Gösterilecek basamak esastır.
+    ondalik <- if (round(num, 2L) == trunc(num) && abs(num) < 1e15) 0L else 2L
   }
   ondalik <- min(ondalik, 9L)
 

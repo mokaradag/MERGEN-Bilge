@@ -135,16 +135,29 @@
     const codeFragments = [];
     let html = safety.escapeHtml(text);
 
-    html = html.replace(/\\\\|\\`|`([^`]+)`/g, function(match, code) {
-      if (code === undefined) return match.endsWith('`') ? '&#96;' : '&#92;';
-      const token = '\u0000MERGEN_INLINE_CODE_' + codeFragments.length + '\u0000';
-      codeFragments.push('<code class="inline-code">' + code + '</code>');
-      return token;
-    });
+    // Kaçışlı ters tırnak kod başlatmaz; kod içindeki ters bölü değişmez.
+    let taranan = '';
+    for (let i = 0; i < html.length; i += 1) {
+      const iki = html.slice(i, i + 2);
+      const son = html[i] === '`' ? html.indexOf('`', i + 1) : -1;
+      if (iki === '\\\\' || iki === '\\`') {
+        taranan += iki === '\\`' ? '&#96;' : '&#92;';
+        i += 1;
+      } else if (son > i + 1) {
+        taranan += '\u0000MERGEN_INLINE_CODE_' + codeFragments.length + '\u0000';
+        codeFragments.push('<code class="inline-code">' + html.slice(i + 1, son) + '</code>');
+        i = son;
+      } else taranan += html[i];
+    }
+    html = taranan;
 
     // Kayıt adlarındaki Markdown kaçışlarını biçimlendirmeden önce koru.
-    html = html.replace(/&amp;(amp|lt|gt|quot|#39|#35|#123|#125|#91|#93|#160);/g, '&$1;')
-      .replace(/\\([\\*~_\[\]()|#+.!-])/g, (_, c) => '&#' + c.charCodeAt(0) + ';');
+    '#39 #35 #123 #125 #91 #93 #160 lt gt quot amp'.split(' ').forEach(function(ad) {
+      html = html.split('&amp;' + ad + ';').join('&' + ad + ';');
+    });
+    Array.from('*~_[]()|#+.!-').forEach(function(c) {
+      html = html.split('\\' + c).join('&#' + c.charCodeAt(0) + ';');
+    });
     html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
 

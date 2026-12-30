@@ -42,8 +42,8 @@ mergen_pk_serve_worker_artifact <- function(result, session) {
   if (!tamam) {
     yeni <- list(status = "failed", files = list(), message = "İndirme bağlantısı oluşturulamadı.")
     if (is.character(result$pk_fallback_text))
-      result$pk_fallback_text <- sub("hesaplanan değer daha var; tamamı ek dosyanın Özet sayfasındadır\\.\\)_", "hesaplanan değer daha var; bu yanıtta gösterilmedi.)_",
-                                     result$pk_fallback_text)
+      result$pk_fallback_text <- sub("hesaplanan değer daha var; tamamı ek dosyanın Özet sayfasındadır.)_", "hesaplanan değer daha var; bu yanıtta gösterilmedi.)_",
+                                     result$pk_fallback_text, fixed = TRUE)
   }
   result$pk_attachment <- yeni
 

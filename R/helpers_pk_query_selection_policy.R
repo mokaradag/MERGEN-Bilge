@@ -102,6 +102,19 @@ pk_select_need_policy <- function(pass_b, min_confidence) {
   )
 }
 
+# Kayıt defterinde olmayan kimlik sorgu hakkında kanıt değildir. Kalan iddialar
+# kapıdan yine geçer. Doğrulanabilir iddia kalmıyorsa hiçbir şey düşürülmez.
+.pk_select_known_claims <- function(pass_b, library_index, capability_ids = NULL) {
+  ayni <- list(requirements = pass_b$requirements, unknown = character(0))
+  kimlik <- as.character(pass_b$id %||% "")[1]
+  if (!length(capability_ids %||% pk_select_capability_ids(NULL)) || !kimlik %in% names(library_index)) return(ayni)
+  bilinmeyen <- tryCatch(pk_select_validate_requirements(library_index[[kimlik]], pass_b$requirements,
+                                                         capability_ids)$unknown, error = function(e) NULL)
+  temiz <- pk_select_drop_unknown_requirements(pass_b$requirements, bilinmeyen)
+  if (is.null(temiz) || pk_select_requirements_empty(temiz)) return(ayni)
+  list(requirements = temiz, unknown = bilinmeyen)
+}
+
 #' Kullanıcının AÇIKÇA seçtiği analiz için yetenek kapısı
 #'
 #' Teklifle saklanan gereksinimler yeniden doğrulanır. Kullanıcının kendi

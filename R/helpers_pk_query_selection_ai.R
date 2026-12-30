@@ -269,12 +269,12 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
     ayrisik <- pk_select_parse_pass_b(cagri$text, ilan_edilen)
 
     if (isTRUE(ayrisik$ok)) {
-      tam <- pk_select_full_question(ayrisik$standalone_question, context, user_prompt, ayrisik$context_names)
+      tam <- pk_select_full_question(ayrisik$standalone_question, context, user_prompt, ayrisik$context_names, ayrisik$dropped_columns)
       if (isTRUE(is.na(tam)) || (baglam_hatasi && is.null(tam))) {
         if (deneme == 2L) return(list(ok = FALSE, id = NA_character_, status = PK_SELECT_STATUS_MALFORMED,
                                       invalid_reference = TRUE, attempts = deneme))
         baglam_hatasi <- TRUE
-        onarim <- "Son cevaptan dogrulanabilen kayit adlarini ve tam soruyu eksiksiz yaz."
+        onarim <- "Son cevaptan dogrulanabilen kayit adlarini, tam soruyu ve istenen diger takip alanlarini eksiksiz yaz."
         onceki <- ayrisik
         next
       }
@@ -283,10 +283,10 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
         tam <- tam %||% onceki$effective_question
         if (ayni && is.na(ayrisik$missing_info)) ayrisik$missing_info <- onceki$missing_info
         if (startsWith(onarim, "Celiski:")) {
+          onceki$requirements <- .pk_select_known_claims(onceki, library_index, capability_ids)$requirements
           for (alan in setdiff(names(onceki$requirements), if (!ayni) "unsupported")) {
             eski <- onceki$requirements[[alan]]
-            if (alan == "entity") {
-              if (!is.na(eski)) ayrisik$requirements$entity <- eski
+            if (alan == "entity") { if (!is.na(eski)) ayrisik$requirements$entity <- eski
             } else ayrisik$requirements[[alan]] <- union(eski, ayrisik$requirements[[alan]])
           }
         }

@@ -63,49 +63,6 @@
 # Sorulmayan sınırlılık cevaba taşınmasın diye ilgili satırların sonuna eklenir.
 .PK_PACKET_ONLY_IF_ASKED <- "Soru bunu gerektirmiyorsa cevapta anılmaz."
 
-# Metadata `role = "date"` diyebilir ama `convert_date_columns()` ayrıştırma
-# oranı düşük olduğunda sütunu BİLEREK karakter bırakır. Ayrıştırılamayan bir
-# sütuna `as.Date()` uygulamak tüm v2 isteğini düşürürdü.
-.pk_as_date_safe <- function(values) {
-  if (inherits(values, "Date")) return(values)
-  if (inherits(values, "POSIXt")) {
-    # ZAMAN DİLİMİ KORUNUR.
-    #
-    # `as.Date.POSIXct()` varsayılan olarak UTC uygular; `tzone` alanını YOK
-    # SAYAR. `Europe/Istanbul` ile saklanan `2024-03-01 00:30` bu yüzden
-    # `2024-02-29` oluyor ve yerel gece yarısına yakın kayıtlar YANLIŞ güne/aya
-    # düşüyordu (paket zaman penceresi ve aylık dağılım hatalı yayımlanırdı).
-    tz <- attr(values, "tzone")
-    tz <- if (is.character(tz) && length(tz) >= 1L && !is.na(tz[1]) && nzchar(tz[1])) {
-      tz[1]
-    } else {
-      # `Sys.timezone()` platform saat dilimi çözülemediğinde `NA_character_`
-      # döner; depo `%||%` yalnızca `is.null()` denetler, dolayısıyla NA
-      # geçip `as.Date(..., tz = NA)` "invalid 'tz' value" hatası verirdi.
-      yerel <- tryCatch(Sys.timezone(), error = function(e) NA_character_)
-      if (is.character(yerel) && length(yerel) == 1L &&
-          !is.na(yerel) && nzchar(yerel)) yerel else "UTC"
-    }
-    return(as.Date(values, tz = tz))
-  }
-
-  if (is.character(values)) {
-    u <- unique(values)
-    gun <- sub("^([0-9]{4}-[0-9]{2}-[0-9]{2})[ T][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z?$", "\\1", u)
-    tarih <- as.Date(rep(NA_character_, length(u)))
-    for (bicim in c("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d")) {
-      x <- as.Date(gun, format = bicim)
-      i <- which(!is.na(x) & format(x, bicim) == gun)
-      tarih[i] <- x[i]
-      if (!anyNA(tarih)) break
-    }
-    cikti <- tarih[match(values, u)]
-  } else cikti <- suppressWarnings(tryCatch(as.Date(values), error = function(e) NULL))
-  if (is.null(cikti) || !inherits(cikti, "Date")) return(NULL)
-  if (all(is.na(cikti)) && any(!is.na(values))) return(NULL)
-  cikti
-}
-
 # Kimlik benzeri sayısal sütun sezgisi (yalnızca metadata YOKKEN kullanılır).
 # Üretim sorguları bugün Tier-0 olduğu için proje/WBS kodları, yıllar ve durum
 # kodları aksi hâlde medyan/yüzdelik olguları üretirdi.
@@ -200,7 +157,7 @@ pk_packet_categorical <- function(data, meta, columns, top_k = 10L) {
   toplam <- sum(agirlik)
 
   lapply(columns, function(sutun) {
-    degerler <- .pk_blank_to_na(.pk_record_label(data[[sutun]]))
+    degerler <- .pk_blank_to_na(.pk_hucre_etiketi(data[[sutun]], meta$column_meta[[sutun]]))
     gecerli <- degerler[!is.na(degerler)]
     farkli <- unique(gecerli)
 
@@ -514,13 +471,16 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
   agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows")
   sayimlar <- if (!length(agirlik)) table(anahtar) else if (!length(meta$group_count) || anyDuplicated(anahtar)) tapply(agirlik, anahtar, sum)
               else stats::setNames(agirlik, anahtar)
-  sirali <- names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
+  # Grup toplamı satırları tabloda gösterilen sırayla gelir. Eşitler o sırayı korur.
+  hazir <- identical(meta$summary_kind, "sum") && !anyDuplicated(anahtar)
+  sirali <- if (hazir) anahtar else names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
   uyari <- NULL
   if (isTRUE(meta$focus_group) &&
       (identical(meta$focus_order, "asc") || identical(meta$focus_order, "desc"))) {
     sira <- if (length(meta$focus_sort) && meta$focus_sort %in% gruplar) {
       x <- data[[meta$focus_sort]][match(sirali, anahtar)]
-      sirali[.pk_sira_indeksi(.pk_sira_anahtari(x), identical(meta$focus_order, "desc"))]
+      k <- .pk_sira_anahtari(x, identical(meta$column_meta[[meta$focus_sort]]$role, "date"))
+      if (!all(is.na(k))) sirali[.pk_sira_indeksi(k, identical(meta$focus_order, "desc"))]
     } else if (length(meta$group_count)) names(sayimlar)[order(as.integer(sayimlar), decreasing = identical(meta$focus_order, "desc"))]
     else if (length(meta$focus_sort) && meta$focus_sort %in% olculer)
       .pk_odak_grup_sirasi(data, meta, meta$focus_sort, anahtar, sirali, aggregate_blocked)
@@ -540,7 +500,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
     ))
     olgular <- unlist(olgular, recursive = FALSE)
     if (identical(meta$summary_kind, "sum")) olgular <- .pk_toplam_olgulari(olgular, data, idx)
-    list(group = etiket, rows = as.integer(sayimlar[ad]), facts = olgular)
+    list(group = etiket, rows = as.integer(sayimlar[ad]), facts = olgular, names = .pk_kayit_adlari(data[idx[1], gruplar, drop = FALSE], meta))
   })
   digerler <- setdiff(sirali, gorunur)
   list(
@@ -596,7 +556,10 @@ pk_packet_build <- function(data, query, context = list()) {
       meta$column_meta[[names(data)[1]]]$role <- "dimension"
     meta$column_meta[[meta$group_count]] <- list(role = "measure", label = "Kayıt sayısı")
   }
+  sayim <- identical(context$aggregation, "count") && nrow(data) == 1L
+  if (sayim) context$focus <- NULL
   roller <- .pk_packet_roles(data, meta)
+  if (sayim) roller$measure <- roller$dimension <- character(0)
   meta$pre_aggregated_columns <- onceden_toplu <- as.character(context$pre_aggregated_columns %||% character(0))
   olcu_sutunlari <- setdiff(roller$measure, c(onceden_toplu, if (isTRUE(context$aggregation %in% c("sum", "group_by"))) context$focus$group, meta$group_count))
 
@@ -759,6 +722,7 @@ pk_packet_build <- function(data, query, context = list()) {
 
   if (identical(context$aggregation, "sum")) olgular <- .pk_toplam_olgulari(olgular, data)
   if (identical(context$aggregation, "group_by")) olgular <- list()
+  if (sayim) olgular <- list(.pk_count_fact("__sayim__", "row_count", data[[2]], data[[1]], scope = kapsam))
   list(
     scope = list(
       query_id = query$id %||% NA_character_,

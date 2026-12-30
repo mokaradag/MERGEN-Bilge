@@ -1,0 +1,261 @@
+# ==============================================================================
+# Dosya Yolu: tests/testthat/test-pk-takip-kapsami-davranisi.R
+# Açıklama: Teslim edilen yanıttan sonraki soruya hangi adların, koşulların ve
+#           konunun taşındığını sınar. Tekil, zincirleme ve derin analizi kapsar.
+# ==============================================================================
+
+testthat::local_edition(3)
+
+if (!exists("pk_select_test_library", mode = "function")) {
+  source(file.path(resolve_repo_root_for_tests(), "tests", "testthat", "helper_pk_selection.R"),
+         encoding = "UTF-8")
+}
+pk_select_source_chain_for_tests()
+source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_packet_context_facts.R"), encoding = "UTF-8", local = globalenv())
+
+.kapsam_yukle <- function(dosyalar) {
+  e <- new.env(parent = globalenv())
+  for (d in dosyalar) source(file.path(resolve_repo_root_for_tests(), "R", paste0(d, ".R")), local = e, encoding = "UTF-8")
+  e
+}
+
+.kapsam_kosul <- function(...) {
+  degerler <- list(...)
+  .pk_scope_filter(lapply(names(degerler), function(ad)
+    list(column = ad, operation = "equals", values = degerler[[ad]])))
+}
+
+.kapsam_baglam <- function(soru, cevap, filtre = character(), konu = NULL) {
+  list(turns = list(list(role = "user", content = soru), list(role = "assistant", content = cevap)),
+       source_filter = filtre, topic = konu, scope_known = TRUE)
+}
+
+test_that("model cümlesindeki doğrulanmamış koşul etkin soruya kopyalanmaz", {
+  b <- .kapsam_baglam("Riskleri göster", "R7 · Ali Demir")
+  b$records <- c("tam/1" = "R7", "tam/1" = "Ali Demir")
+  etkin <- pk_select_full_question("R7 kritik mi ve Ali Demir yalnız Ankara kayıtlarında kaç risk taşıyor?",
+                                   b, "Bu kaç risk taşıyor?", list("R7", "Ali Demir"))
+  expect_match(etkin, "R7, Ali Demir (aynı kayıtta)", fixed = TRUE)
+  expect_false(grepl("Ankara|kritik", etkin))
+})
+
+test_that("proje numarası dönem sayılmaz, kalkan koşul yalnız bildirilen sütundur", {
+  b <- .kapsam_baglam("2021 numaralı projenin 2024 bütçesi", "2021 bütçesi 10",
+                      .kapsam_kosul(ProjeNo = "2021", Yil = "2024"))
+  etkin <- pk_select_full_question("2021 numaralı projenin 2025 bütçesi", b, "Peki 2025?", list(), list("Yil"))
+  expect_match(etkin, "2021 numaralı projenin … bütçesi", fixed = TRUE)
+  expect_match(etkin, "ProjeNo", fixed = TRUE)
+  expect_false(grepl("2024", etkin, fixed = TRUE))
+})
+
+test_that("tarih aralığı değişince ve bütün yıllar istenince eski dönem kalkar", {
+  aralik <- .pk_scope_filter(list(
+    list(column = "Tarih", operation = "greater_or_equal", values = "2024-01-01"),
+    list(column = "Tarih", operation = "less_or_equal", values = "2024-06-30"),
+    list(column = "Ekip", operation = "equals", values = "Alfa")))
+  b <- .kapsam_baglam("Alfa ekibinin ilk yarı maliyeti", "Toplam 10", aralik)
+  etkin <- pk_select_full_question("Alfa ekibinin ikinci yarı maliyeti", b, "Peki ikinci yarı?", list(), list("Tarih"))
+  expect_false(grepl("2024-0", etkin, fixed = TRUE))
+  expect_match(etkin, "Önceki koşulu kalkan sütunlar: Tarih", fixed = TRUE)
+  expect_match(etkin, "Alfa", fixed = TRUE)
+
+  b <- .kapsam_baglam("2024 maliyeti", "Toplam 10", .kapsam_kosul(Yil = "2024"))
+  etkin <- pk_select_full_question("Bütün yılların maliyeti", b, "Bütün yıllar için?", list(), list("Yil"))
+  expect_match(etkin, "Filtre: yok", fixed = TRUE)
+  expect_false(grepl("2024", etkin, fixed = TRUE))
+})
+
+test_that("yazım farkı olan aynı soru bağımsız kalır, eksik takip alanı onarıma gider", {
+  b <- .kapsam_baglam("Eski soru", "Eski yanıt")
+  for (s in c("ISPARTA  bütçesi nedir", "Isparta butcesi nedir?", "ısparta bütçesi nedir ?"))
+    expect_null(pk_select_full_question(s, b, "Isparta bütçesi nedir?", list()))
+  expect_true(is.na(pk_select_full_question(NULL, b, "Peki bunlar?", NULL)))
+  expect_true(is.na(pk_select_full_question("Başka kentin bütçesi", .kapsam_baglam("", "Eski yanıt"), "Bütçesi?", list())))
+})
+
+.kapsam_teslim <- function(s, e, soru, etkin, cevap, filtreler = NULL, olgular = NULL, istek = "r1", anahtar = "oda") {
+  s$userData$pk_provenance_request_id <- istek
+  pk_select_commit_selection(list(id = "q002", pk_pending_chat_key = anahtar, pk_original_question = soru,
+                                  pk_effective_question = etkin), s)
+  durum <- .pk_select_state_read(s)
+  durum[[anahtar]]$pending_scope$request <- istek
+  .pk_select_state_write(s, durum, anahtar)
+  e$pk_provenance_stash(s, "\n\n---\n**Analiz Kaynağı**\nBütçe\n", istek, facts = olgular, filters = filtreler)
+  e$pk_provenance_decorate(cevap, s, istek)
+}
+
+test_that("üçüncü takipte ilk konu ve yürütülen koşullar kaybolmaz", {
+  e <- .kapsam_yukle("helpers_pk_provenance")
+  s <- list(userData = new.env(parent = emptyenv()))
+  f <- list(list(column = "Yil", operation = "equals", values = "2025"))
+  cfg <- pk_select_config()
+  ilk <- .kapsam_teslim(s, e, "2024 proje maliyetleri", NULL, "Atlas pahalı.",
+                        list(modifyList(f[[1]], list(values = "2024"))))
+  baglam <- function(gecmis, soru) {
+    attr(gecmis, "pk_scope") <- .pk_select_state_read(s)$oda$scope
+    pk_select_follow_up_context(gecmis, NULL, "q002", cfg, user_prompt = soru)
+  }
+  g <- list(list(type = "user", content = "2024 proje maliyetleri"), list(type = "ai", content = ilk))
+  ikinci <- pk_select_full_question("2025 proje maliyetleri", baglam(g, "Peki 2025?"), "Peki 2025?", list(), list("Yil"))
+  yanit <- .kapsam_teslim(s, e, "Peki 2025?", ikinci, "Bora pahalı.", f, istek = "r2")
+  g <- c(g, list(list(type = "user", content = "Peki 2025?"), list(type = "ai", content = yanit)))
+  b <- baglam(g, "En yüksek hangisi?")
+  ucuncu <- pk_select_full_question("2025 yılında en yüksek proje maliyeti hangisi?", b, "En yüksek hangisi?", list(), list())
+  expect_match(ucuncu, "proje maliyetleri", fixed = TRUE)
+  expect_match(ucuncu, '"2025"', fixed = TRUE)
+  expect_false(grepl("2024", ucuncu, fixed = TRUE))
+  expect_match(.pk_select_agreement_text("En yüksek hangisi?", b), "proje maliyetleri", fixed = TRUE)
+})
+
+test_that("uygulanamayan koşul soru metniyle takibe geri dönmez", {
+  e <- .kapsam_yukle(c("helpers_pk_provenance", "helpers_pk_telemetry_base", "helpers_pk_telemetry"))
+  gozlem <- list(applied_filters = list(list(column = "Ekip", operation = "equals", values = "Alfa")),
+                 dropped_filters = list(list(filter = list(column = "Il", value = "Ankara"), reason = "politika")))
+  s <- list(userData = new.env(parent = emptyenv()))
+  cevap <- .kapsam_teslim(s, e, "Alfa ekibinin Ankara maliyeti", NULL, "Toplam 10.", e$.pk_observation_scope(gozlem))
+  kapsam <- .pk_select_answer_scope(cevap, .pk_select_state_read(s)$oda$scope)
+  expect_identical(kapsam$question, "Alfa ekibinin … maliyeti")
+  expect_match(kapsam$filter, "Alfa", fixed = TRUE)
+})
+
+test_that("görünen grup adları ve ara tablo satırları takipte anılabilir, metindeki ad anılamaz", {
+  e <- .kapsam_yukle(c("helpers_pk_filter_focus", "helpers_pk_packet_keys", "helpers_pk_packet_stats",
+                       "helpers_pk_packet_context_facts", "helpers_pk_packet_highlights",
+                       "helpers_pk_analysis_packet", "helpers_pk_result_size",
+                       "helpers_pk_export_plan", "helpers_pk_answer_compose", "helpers_pk_provenance"))
+  s <- list(userData = new.env(parent = emptyenv()))
+  gruplar <- data.frame(Departman = c("Satış", "ArGe1"), Adet = c(4L, 2L))
+  paket <- e$pk_packet_build(gruplar, list(id = "q", meta = list()),
+                             list(aggregation = "group_by", focus = list(group = "Departman")))
+  olgular <- e$pk_packet_context_facts(paket)
+  cevap <- .kapsam_teslim(s, e, "Departman sayıları", NULL, "Satış 4, ArGe1 2. Uydurma ad.", olgular = olgular)
+  b <- .pk_select_answer_scope(cevap, .pk_select_state_read(s)$oda$scope)
+  expect_true(all(c("Satış", "ArGe1") %in% b$records))
+  expect_false("Uydurma" %in% b$records)
+
+  tablo <- data.frame(ProjeAdi = sprintf("P%02d", 1:20), Yonetici = paste("Kişi", letters[1:20]), Tutar = 200 - 1:20)
+  odak <- list(columns = "Tutar", order = "desc")
+  adlar <- e$pk_compose_visible_names(list(mode = "inline_table"), tablo, list(), odak)
+  expect_length(adlar, 15L)
+  olgular <- e$pk_record_name_facts(adlar, "tablo")
+  cevap <- .kapsam_teslim(s, e, "Pahalı projeler", NULL, "P06 ve P17 · Kişi f", olgular = olgular, istek = "r2")
+  b <- c(.pk_select_answer_scope(cevap, .pk_select_state_read(s)$oda$scope),
+         list(turns = list(list(role = "assistant", content = cevap))))
+  b$answer_body <- b$body
+  expect_match(pk_select_full_question("P06 kimin?", b, "Altıncı kimin?", list("P06")), "P06", fixed = TRUE)
+  expect_true(is.na(pk_select_full_question("P17 kimin?", b, "Bu kimin?", list("P17"))))
+  expect_match(pk_select_full_question("P06 ve Kişi f", b, "Altıncı kimin?", list("P06", "Kişi f")), "aynı kayıtta", fixed = TRUE)
+})
+
+test_that("derin analizde yalnız başarılı sorguların uygulanan koşulu taşınır", {
+  e <- .kapsam_yukle(c("helpers_pk_analysis_filters_base", "helpers_pk_analysis_filters", "helpers_pk_telemetry_base", "helpers_pk_telemetry",
+                       "helpers_deep_analysis_reconcile"))
+  e$pk_analysis_observe <- function(...) ""
+  e$pk_provenance_stash <- function(..., filters) filters
+  alfa <- list(column = "Ekip", operation = "equals", values = "Alfa")
+  yil <- list(column = "Yil", operation = "equals", values = "2025")
+  uygula <- function(gozlemler, uygulanan = list()) {
+    g <- e$pk_deep_observation_helpers(NULL, NULL, "u", "s", "r", Sys.time())
+    for (ad in names(uygulanan))
+      e$.pk_filter_observation_store(list(request_id = "r", query_id = ad, question = "s"), uygulanan[[ad]])
+    for (o in gozlemler) g$observe(o)
+    g$stash("künye")
+  }
+  basarili <- list(query_id = "a", outcome = "Basarili", filters = list(alfa))
+  red <- list(query_id = "b", outcome = "Reddedildi", filters = list(yil))
+  for (sira in list(list(basarili, red), list(red, basarili)))
+    expect_match(.pk_scope_filter(uygula(sira)), "Alfa", fixed = TRUE)
+  expect_true(is.na(.pk_scope_filter(uygula(list(basarili, modifyList(red, list(outcome = "Basarili")))))))
+
+  # İstenen ama uygulanamayan koşul kapsama girmez, değeri unutulacaklara eklenir.
+  istenen <- modifyList(basarili, list(filters = list(alfa, yil)))
+  sonuc <- uygula(list(istenen), list(a = list(applied_filters = list(alfa),
+    dropped_filters = list(list(filter = yil, reason = "tür uyuşmuyor")))))
+  expect_length(sonuc, 1L)
+  expect_identical(attr(sonuc, "dropped"), "2025")
+})
+
+test_that("v2 derin analizde kimliksiz ilk soru tek söyleşi kaydı açar", {
+  s <- list(userData = new.env(parent = emptyenv()))
+  temel <- function(user_prompt, chat_history, session, detail_level, stop_check) {
+    anahtar <- pk_select_chat_key(chat_history, session)
+    find_multiple_queries_with_ai(user_prompt, list(), session)
+    anahtar
+  }
+  e <- new.env(parent = globalenv())
+  e$pk_deep_analysis_process <- temel
+  e$pk_engine_is_v2 <- function(...) TRUE
+  e$pk_analysis_observe <- e$execute_single_deep_query <- e$pk_deep_select_multi_queries <- function(...) NULL
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_query_selection_deep.R"), local = e, encoding = "UTF-8")
+  e$pk_select_queries_v2 <- function(prompt, library, chat_history, session, ...) {
+    list(primary = list(id = "q001", pk_pending_chat_key = pk_select_chat_key(ilk, session)))
+  }
+  ilk <- list(list(type = "user", content = "2025 bütçesi"))
+  expect_length(e$pk_deep_analysis_process("2025 bütçesi", ilk, s), 0L)
+  expect_length(.pk_select_state_read(s), 1L)
+  k <- names(.pk_select_state_read(s))
+  pk_select_commit_selection(list(id = "q001", pk_pending_chat_key = k, pk_original_question = "2025 bütçesi"), s)
+  takip <- c(ilk, list(list(type = "ai", content = "120 TL"), list(type = "user", content = "Peki 2026?")))
+  expect_identical(pk_select_prior_query_id(s, pk_select_chat_key(takip, s)), "q001")
+})
+
+test_that("puan çelişkisi giderilince geçersiz kimlik geri gelmez, geçerli gereksinim korunur", {
+  lib <- pk_select_test_library()
+  olcu <- .pk_select_query_capabilities(lib[[2]])[1]
+  yanit <- function(id, guven, diger, diger_guven, olculer) as.character(jsonlite::toJSON(list(
+    id = id, confidence = guven, reason = "gerekçe", missing_info = NULL,
+    alternates = list(list(id = diger, confidence = diger_guven), list(id = "q003", confidence = 10L), list(id = "q004", confidence = 5L)),
+    requirements = list(entity = NULL, measures = as.list(olculer), dates = list(), dimensions = list(), group_by = list(), unsupported = list())
+  ), auto_unbox = TRUE, null = "null"))
+  llm <- pk_select_stub_llm(list('{"candidates":["q001","q002","q003","q004"]}',
+    yanit("q001", 70L, "q002", 95L, c(olcu, "measure.typo")), yanit("q002", 95L, "q001", 20L, character())))
+  sonuc <- NULL
+  utils::capture.output(sonuc <- pk_select_query_v2("Bütçe nedir?", lib, list(), llm_fn = llm$fn))
+  expect_identical(sonuc$id, "q002")
+  expect_identical(unlist(sonuc$pk_selection$requirements$measures), olcu)
+})
+
+test_that("seçenek düğmesi sunucudan tıklamaya kadar teklif kimliğini ve sırayı korur", {
+  node <- Sys.which("node")
+  skip_if(!nzchar(node), "Node kullanılamıyor")
+  skip_if_not_installed("withr")
+  ortam <- .kapsam_yukle(c("helpers_pk_async_lifecycle", "server_observers_chat_ui"))
+  ortam$showToast <- function(...) uyari <<- uyari + 1L
+  giden <- NULL
+  uyari <- 0L
+  s <- list(userData = new.env(parent = emptyenv()), sendCustomMessage = function(tur, ileti) giden <<- list(tur, ileti))
+  lib <- pk_select_library_index(list(list(id = "q1", name = "\u00a0"), list(id = "q2", name = paste0("Bütçe", "\u00a0")), list(id = "q3", name = "Takvim")))
+  secim <- pk_select_chips(names(lib), lib)
+  attr(secim, "sohbet") <- "oda"
+  pk_select_remember_offer(s, secim, "oda", question = "Soru")
+  expect_true(ortam$mergen_pk_emit_chips(list(session = s), secim, "ileti-1"))
+  expect_identical(giden[[1]], "updateFollowupSuggestions")
+  expect_identical(giden[[2]][c("kind", "offer")], list(kind = "secenek", offer = "ileti-1"))
+  expect_identical(unlist(giden[[2]]$followups), c("q1", "Bütçe", "Takvim"))
+
+  betik <- file.path(resolve_repo_root_for_tests(), "tests", "scripts", "secenek_dugmesi_davranisi.js")
+  # Türkçe yük komut satırında kod sayfasına bağlı kalmasın.
+  yuk <- stringi::stri_escape_unicode(as.character(jsonlite::toJSON(giden[[2]], auto_unbox = TRUE, null = "null")))
+  yuk <- gsub('\\"', '"', yuk, fixed = TRUE)
+  cikti <- withr::with_envvar(c(NODE_OPTIONS = NA), suppressWarnings(
+    system2(node, c(shQuote(betik), shQuote(yuk)), stdout = TRUE, stderr = TRUE, timeout = 60)))
+  expect_null(attr(cikti, "status"), info = paste(cikti, collapse = "\n"))
+
+  shiny::testServer(function(input, output, session) {
+    session$userData$pk_select_state <- .pk_select_state_read(s)
+    session$userData$giden <- list()
+    ortam$chatUIObserversInit(input, session, shiny::reactiveValues(saved_chats = list(), messages = list(list(id = "ileti-1", type = "ai", content = "x"))),
+      start_new_chat = function() NULL, send_message = function(p) session$userData$giden <- c(session$userData$giden, list(p)),
+      render_welcome_screen = function(...) NULL, settings_data = NULL)
+  }, {
+    session$flushReact()
+    tikla <- function(...) { session$setInputs(followup_question_clicked = list(...)); session$flushReact() }
+    tikla(text = "Bütçe", teklif = "ileti-1", sira = "2", nonce = 1)
+    expect_identical(vapply(session$userData$giden, function(p) p$text, ""), "2")
+    tikla(text = "Bütçe", teklif = "ileti-0", sira = "2", nonce = 2)
+    tikla(text = "Bütçe", teklif = "ileti-1", sira = "9", nonce = 3)
+    expect_length(session$userData$giden, 1L)
+  })
+  expect_identical(uyari, 2L)
+  expect_identical(pk_select_resolve_user_choice(s, "2", "oda"), "q2")
+})

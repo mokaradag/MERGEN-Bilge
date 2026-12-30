@@ -272,16 +272,20 @@
       pk_compose_facts_prompt_summary(paket$facts)
     ), collapse = "\n")
 
-    if (identical(paket$scope$aggregation, "group_by") && length(paket$groups$top)) {
+    if ((identical(paket$scope$aggregation, "group_by") || isTRUE(paket$focus$explicit_group)) && length(paket$groups$top)) {
+      # Filtre ve eşleşen kayıt yuvası kırılımla birlikte kalır. Sınır tüm metne uygulanır.
+      # Genel toplamlar yalnız gruplardan yer kalırsa eklenir.
+      ust <- paste(.pk_render_filters(paket), "Yalnızca bütçeye sığan ilk gruplar gösteriliyor.", sep = "\n\n")
+      genel <- if (identical(paket$scope$aggregation, "sum")) pk_compose_facts_prompt_summary(paket$facts)
       kisa <- paket
       for (n in rev(seq_along(paket$groups$top))) {
         kisa$groups$top <- head(paket$groups$top, n)
         # Dar özetin görünmeyen grupları tam paketin kalanlar yuvasıyla aynı değildir.
         if (n < length(paket$groups$top)) kisa$groups$other_groups <- 0L
-        satirlar <- .pk_render_groups(kisa)
-        if (nchar(satirlar) + 50L <= yazi$budget) break
+        ozet <- paste(ust, .pk_render_groups(kisa), sep = "\n")
+        if (nchar(ozet) <= yazi$budget) break
       }
-      ozet <- paste("Yalnızca bütçeye sığan ilk gruplar gösteriliyor.", satirlar, sep = "\n")
+      if (length(genel) && nchar(ozet) + nchar(genel) + 2L <= yazi$budget) ozet <- paste(ozet, genel, sep = "\n\n")
     }
     if (nchar(ozet, type = "chars") <= yazi$budget) {
       yazi$text <- ozet
@@ -382,7 +386,8 @@
     # Grup kırılımındaki ve bağlam bölümlerindeki olgular da doğrulama
     # indeksine girer; aksi hâlde DOĞRU alıntılanmış bir grup toplamı
     # `unknown_fact` sayılırdı.
-    pk_facts = tum_olgular,
+    pk_facts = c(tum_olgular, pk_record_name_facts(
+      pk_compose_visible_names(karar, filtered_data, meta, policy$focus), "tablo", paket$scope$scope_signature)),
     pk_answer_block = blok,
     pk_attachment = artefakt,
     pk_fallback_text = pk_compose_facts_summary(paket$facts,

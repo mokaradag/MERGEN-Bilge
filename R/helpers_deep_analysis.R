@@ -467,10 +467,6 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
     }
   }
 
-  if (!pk_v2_secim && length(anahtar) && exists("pk_select_commit_selection", mode = "function")) {
-    selected_queries[[1]]$pk_pending_chat_key <- anahtar
-    pk_select_commit_selection(selected_queries[[1]], session)
-  }
   birincil_meta <- tryCatch(selected_queries[[1]]$meta, error = function(e) NULL); detail_config$query_meta <- birincil_meta  # BİRİNCİL SORGU METADATA'SI BAĞLAM KURUCUYA TAŞINIR: `get_analysis_detail_config()` bu alanı DOLDURMAZ; taşınmazsa `pk_deep_fit_context_budget()` sorgu kapsamlı `MERGEN_PK_PROMPT_CHAR_BUDGET` geçersiz kılmasını YOK SAYAR ve derin analiz KÜRESEL sınırda kırpar.
   deep_query_ceiling <- pk_deep_max_queries(birincil_meta)
   if (length(selected_queries) > deep_query_ceiling) {
@@ -513,6 +509,9 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
       deep_halt_status <- as.character(deep_gate$status)[1]
       break
     }
+    # Seçim ancak iptal ve süre kapılarından sonra kalıcılaşır.
+    if (i == 1L && !pk_v2_secim && length(anahtar) && exists("pk_select_commit_selection", mode = "function"))
+      pk_select_commit_selection(c(selected_queries[[1]], list(pk_pending_chat_key = anahtar)), session)
 
     selected_query <- selected_queries[[i]]
     cat(sprintf("[DEEP_ANALYSIS] Sorgu %d/%d işleniyor: '%s'\n",

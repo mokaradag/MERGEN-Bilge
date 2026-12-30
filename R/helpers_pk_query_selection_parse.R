@@ -271,7 +271,8 @@ pk_select_parse_pass_b <- function(text, candidate_ids) {
   # KATI ÜST DÜZEY ANAHTAR KÜMESİ: sessizce yok sayılan bir alan, şema kaymasında
   # ÇELİŞKİLİ bir seçimi otomatik çalıştırabilirdi; onarım yoluna gönderilir.
   izinli_alanlar <- c("id", "confidence", "reason", "alternates",
-                      "requirements", "missing_info", "context_names", "standalone_question")
+                      "requirements", "missing_info", "context_names", "standalone_question",
+                      "dropped_columns")
   fazla <- setdiff(names(ayrisik), izinli_alanlar)
   if (length(fazla)) {
     return(.pk_select_pass_b_empty(sprintf(
@@ -341,6 +342,7 @@ pk_select_parse_pass_b <- function(text, candidate_ids) {
     missing_info = eksik$value,
     # İSTEĞE BAĞLI: yokluğu ya da bozukluğu seçimi geçersiz kılmaz.
     context_names = ayrisik[["context_names"]],
+    dropped_columns = ayrisik[["dropped_columns"]],
     standalone_question = pk_select_scalar_string(ayrisik$standalone_question),
     error = NA_character_
   )
