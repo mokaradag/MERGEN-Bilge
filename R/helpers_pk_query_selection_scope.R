@@ -27,17 +27,16 @@
   degerler <- lapply(leaves, function(f) stringi::stri_trans_nfc(as.character(unlist(f$values))))
   istek <- stringi::stri_trans_nfc(user_prompt)
   gecer <- function(metin, aranan) nzchar(trimws(aranan)) && nrow(.pk_tam_gecisler(metin, aranan)) > 0L
-  kalip <- function(x) chartr("123456789", "000000000", x)
   sira <- integer()
   for (d in dropped) {
     no <- if (is.list(d)) pk_select_scalar_integer(d$no, min = 1L, max = length(leaves)) else NA
     dayanak <- if (is.list(d)) stringi::stri_trans_nfc(trimws(pk_select_scalar_string(d$evidence))) else NA
     if (is.na(no) || is.na(dayanak) || !gecer(istek, dayanak)) return(NULL)
-    # Yalnız dönem değiştiren söz, dönem taşımayan koşulu kaldıramaz. Aynı biçimde
-    # bir numara taşıyan koşulda ise yıla benzeyen sayı yeni numaradır.
+    # Yalnız dönem değiştiren söz, dönem taşımayan koşulu kaldıramaz. Yıla benzeyen
+    # sayının o koşulun yeni değeri olduğunu model ayrıca bildirmelidir.
+    yeni <- stringi::stri_trans_nfc(pk_select_scalar_string(d$new_value))
     if (length(.pk_select_years(dayanak)) && !length(.pk_select_years(paste(degerler[[no]], collapse = " "))) &&
-        !any(vapply(kalip(degerler[[no]]), function(v) grepl("0", v, fixed = TRUE) && gecer(kalip(dayanak), v), logical(1))))
-      return(NULL)
+        (is.na(yeni) || !gecer(dayanak, yeni))) return(NULL)
     sira <- c(sira, no)
   }
   # Tam soruda hâlâ geçen değerin koşulu kalkmış sayılmaz.

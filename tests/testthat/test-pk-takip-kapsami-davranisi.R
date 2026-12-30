@@ -297,15 +297,18 @@ test_that("koşul yalnız kullanıcının kendi sözüne dayanarak kalkar", {
 })
 
 test_that("yıla benzeyen yeni proje numarası eski numaranın koşulunu kaldırır", {
-  sor <- function(tam, soz, dayanak, ...) pk_select_full_question(tam,
-    .kapsam_baglam("Önceki soru", "Toplam 10", .kapsam_kosul(...)), soz, list(), .kapsam_kalkan(dayanak, 1))
-  etkin <- sor("2025 numaralı projenin bütçesi", "Peki 2025 numaralı proje?", "2025 numaralı proje", ProjeNo = "1234")
+  sor <- function(tam, soz, dayanak, yeni, ...) pk_select_full_question(tam,
+    .kapsam_baglam("Önceki soru", "Toplam 10", .kapsam_kosul(...)), soz, list(),
+    list(list(no = 1L, evidence = dayanak, new_value = yeni)))
+  etkin <- sor("2025 numaralı projenin bütçesi", "Peki 2025 numaralı proje?", "2025 numaralı proje", "2025", ProjeNo = "1234")
   expect_false(is.na(etkin))
   expect_false(grepl("1234", etkin, fixed = TRUE))
-  expect_false(is.na(sor("PRJ-2025 bütçesi", "Peki PRJ-2025?", "PRJ-2025", ProjeKodu = "PRJ-1234")))
-  # Dönem koşulu dururken yıl isteği proje koşulunu kaldıramaz.
-  expect_true(is.na(sor("2025 bütçesi", "Peki 2025?", "2025", ProjeNo = "1234", Yil = "2024")))
-  expect_true(is.na(sor("2025 bütçesi", "Peki 2025?", "2025", ProjeKodu = "PRJ-1234")))
+  expect_false(is.na(sor("PRJ-2025 bütçesi", "Peki PRJ-2025?", "PRJ-2025", "PRJ-2025", ProjeKodu = "PRJ-1234")))
+  expect_false(is.na(sor("2025 numaralı projenin bütçesi", "Peki 2025 numaralı proje?", "2025 numaralı proje", "2025", ProjeNo = "123")))
+  # Yıl isteği proje koşulunu kaldıramaz, sorudan alınmayan yeni değer kanıt olmaz.
+  expect_true(is.na(sor("2025 bütçesi", "Peki 2025 yılı için?", "2025 yılı", NULL, ProjeNo = "1234")))
+  expect_true(is.na(sor("2025 bütçesi", "Peki 2025 yılı için?", "2025 yılı", "1235", ProjeNo = "1234")))
+  expect_true(is.na(sor("2025 bütçesi", "Peki 2025?", "2025", "2025", ProjeNo = "1234", Yil = "2024")))
 })
 
 test_that("aralığın yalnız bir ucu kalkabilir", {

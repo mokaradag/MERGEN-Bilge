@@ -96,7 +96,7 @@
     if (length(.pk_scope_leaves(context$source_filter))) paste0(
       "9. dropped_conditions: ONCEKI YANITIN KAPSAMI icindeki numarali kosullardan son sorunun DEGISTIRDIGI ",
       "ya da KALDIRDIGI her biri icin {\"no\": kosul numarasi, \"evidence\": son sorudan AYNEN kopyalanan, ",
-      "o degisikligi isteyen soz}. Baska donem ya da butun donemler istenirse donem kosullarini yaz. ",
+      "o degisikligi isteyen soz, \"new_value\": kosulun son sorudaki yeni degeri, kosul tumuyle kalkiyorsa null}. Baska donem ya da butun donemler istenirse donem kosullarini yaz. ",
       "Araligin yalniz bir siniri degisiyorsa yalniz o kosulu yaz. Suren kosulu yazma; proje numarasi ",
       "donem degildir. Hepsi suruyorsa [].\n"
     ),
