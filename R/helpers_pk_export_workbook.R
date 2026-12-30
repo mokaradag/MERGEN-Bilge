@@ -60,7 +60,7 @@
 .pk_export_number_format <- function(cmeta, percent = FALSE) {
   if (!is.list(cmeta)) return(NULL)
 
-  ondalik <- suppressWarnings(as.integer(cmeta$decimals %||% NA_integer_))
+  ondalik <- suppressWarnings(as.integer(cmeta$decimals %||% NA_integer_))[1]
   if (!is.na(ondalik)) ondalik <- max(0L, min(ondalik, 9L))
 
   kesirli <- function(basamak, onek) {

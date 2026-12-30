@@ -220,6 +220,28 @@ test_that("anahtarsız yinelemede uzun cevaba düşünme payı eklenir", {
   expect_identical(e$llm_structured_body_without_switch(govde(4000L), 4000L)$max_tokens, 8096L)
   # Kısa cevapta ilk isteğin payı zaten yeterlidir.
   expect_identical(e$llm_structured_body_without_switch(govde(500L), 500L)$max_tokens, 4096L)
+  # Ek pay işletmenin genel çıktı sınırını aşmaz.
+  withr::with_envvar(c(MERGEN_MAX_OUTPUT_TOKENS = "6000"),
+    expect_identical(e$llm_structured_body_without_switch(govde(4000L), 4000L)$max_tokens, 6000L))
+})
+
+test_that("uç noktaya özgü bitiş nedeni tam JSON'u düşürmez", {
+  e <- .yapisal_ortam()
+  j <- '{"candidates":["q001"]}'
+  for (neden in c("eos", "end_turn", "STOP", "length"))
+    expect_identical(e$llm_structured_answer_text(.yapisal_yanit(j, NULL, neden)), j, info = neden)
+  for (neden in c("eos", "length"))
+    expect_identical(e$llm_structured_answer_text(.yapisal_yanit('{"candidates":["q0', NULL, neden)), "", info = neden)
+  for (neden in c("content_filter", "tool_calls", "function_call", "CONTENT_FILTER"))
+    expect_identical(e$llm_structured_answer_text(.yapisal_yanit(j, NULL, neden)), "", info = neden)
+})
+
+test_that("düşünme alanındaki çitli tam nesne kabul edilir, dizi ve yarım nesne edilmez", {
+  e <- .yapisal_ortam()
+  j <- '{"candidates":["q001"]}'
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(NULL, paste0("```json\n", j, "\n```"))), j)
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(NULL, "```json\n[1]\n```")), "")
+  expect_identical(e$llm_structured_answer_text(.yapisal_yanit(NULL, paste0("```json\n", j))), "")
 })
 
 test_that("tildeli JSON çiti ayrıştırıcıya kadar taşınmaz", {

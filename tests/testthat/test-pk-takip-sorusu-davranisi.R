@@ -63,7 +63,7 @@ pk_select_source_chain_for_tests()
   if (!is.null(tam_soru)) {
     govde$context_names <- list("Motor Test Standı", "Bulut Göçü")
     govde$standalone_question <- tam_soru
-    govde$dropped_columns <- list()
+    govde$dropped_conditions <- list()
   }
   as.character(jsonlite::toJSON(govde, auto_unbox = TRUE, null = "null"))
 }
@@ -403,20 +403,22 @@ test_that("takipte değişen dönem eski koşulu yeniler ve diğer koşula dokun
                              list(column = "Ekip", operation = "equals", values = "Alfa")))
   b <- list(turns = list(list(role = "user", content = "2025 Alfa bütçesi"),
                         list(role = "assistant", content = "Alfa")), source_filter = f)
-  etkin <- pk_select_full_question("2024 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"), list("Yil"))
+  etkin <- pk_select_full_question("2024 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"),
+                                   list(list(no = 1L, evidence = "2024")))
   expect_match(etkin, "2024")
   expect_match(etkin, "Ekip")
   expect_true(is.na(pk_select_full_question("2026 Alfa bütçesi", b, "Peki bu yıl?", list("Alfa"), list())))
   expect_false(grepl("2025", etkin))
   expect_false(grepl("2025", .pk_select_agreement_text("Peki 2024 için?", b)))
-  # Bildirim yoksa ya da yürütülmemiş bir koşulu adlandırıyorsa kapsam tahmin edilmez.
-  for (d in list(NULL, list("Donem"), list(list("Yil"))))
+  # Bildirim yoksa, bilinmeyen koşulu gösteriyorsa ya da dayanağı soruda yoksa kapsam tahmin edilmez.
+  for (d in list(NULL, list("Yil"), list(no = 1L, evidence = "2024"), list(list(no = 3L, evidence = "2024")),
+                 list(list(no = 1L)), list(list(no = 1L, evidence = "2023"))))
     expect_true(is.na(pk_select_full_question("2024 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"), d)))
 })
 
 test_that("yalnız kayıt olguları göndermeye kanıt olur ve ilişki filtreye ulaşır", {
   e <- new.env(parent = environment())
-  for (dosya in c("packet_context_facts", "query_selection_history"))
+  for (dosya in c("packet_context_facts", "query_selection_scope", "query_selection_history"))
     source(file.path(resolve_repo_root_for_tests(), "R", paste0("helpers_pk_", dosya, ".R")),
            local = e, encoding = "UTF-8")
   cevap <- "R7 · Ali Demir\nEk metin Bora"
@@ -477,5 +479,21 @@ test_that("eski tek değerli motorun uygulamadığı koşul takipte ve künyede 
     f$values <- f$value
     expect_match(.pk_scope_filter(list(f)), "Bora")
     expect_match(e$.pk_footer_filter_text(f), "Bora")
+  }
+})
+
+test_that("onarım yanıtı alınamazsa takip sorusunun amacı korunur", {
+  # İlk yanıt puan çelişkisi taşır, ikinci yanıt bozuk ya da hatalıdır.
+  celiskili <- .takip_secim(.takip_tam_soru, guven = 40L, ikinci = 90L)
+  beklenen <- NULL
+  for (ikinci in list("{", simpleError("zaman aşımı"))) {
+    g <- .takip_gecmis()
+    s <- list(userData = new.env(parent = emptyenv()))
+    k <- pk_select_chat_key(g, s)
+    s$userData$pk_select_state[[k]]$scope <- attr(g, "pk_scope")
+    sonuc <- NULL
+    utils::capture.output(sonuc <- pk_select_run("Peki bunların bütçesi ne?", pk_select_test_library(), g,
+      llm_fn = pk_select_stub_llm(list(.TAKIP_ADAYLAR, celiskili, ikinci))$fn, cfg = .takip_cfg()))
+    expect_match(sonuc$intent, .takip_onceki_soru, fixed = TRUE)
   }
 })

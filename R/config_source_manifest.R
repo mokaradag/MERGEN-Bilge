@@ -362,7 +362,7 @@ source_manifest_sections <- list(
     "R/helpers_pk_query_selection_parse.R", "R/helpers_pk_query_selection_policy.R",  # politika karardan ONCE
     "R/helpers_pk_query_selection_decide.R",
     "R/helpers_pk_query_selection_degraded.R",
-    "R/helpers_pk_query_selection_history.R",
+    "R/helpers_pk_query_selection_scope.R", "R/helpers_pk_query_selection_history.R",  # yanıt kapsamı geçmişten ÖNCE
     "R/helpers_pk_query_selection_session.R",
     "R/helpers_pk_query_selection_seed.R",
     "R/helpers_pk_query_selection_ai.R",

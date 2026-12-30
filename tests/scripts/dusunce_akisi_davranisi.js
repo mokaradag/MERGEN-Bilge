@@ -275,4 +275,13 @@ kur(); kabukEkle(); basla('kisa', false); dusun('kisa', 'Uzun düşünce');
 balonEkle('kisa-yanit'); yanitla('kisa', 'kisa-yanit'); ilerlet(100);
 api.finalize({ requestId: 'kisa', id: 'kisa-yanit', reasoningTrace: 'Uzun…' });
 assert.equal(metin(bloklar()[0]), 'Uzun…');
+
+// Sunucunun kendi durum satırıyla çizdiği kabuğa (görsel üretimi) ikinci satır eklenmez.
+kur();
+kabukEkle().querySelector('.ai-message').appendChild(dugum('div', { className: 'reasoning-status' }, [
+  dugum('span', { className: 'reasoning-status-text', metin: 'Görsel oluşturuluyor...' })]));
+basla('gorsel', true); ilerlet(6000);
+assert.equal(belge.body.tumu('.reasoning-status').length, 1);
+assert.equal(durum(), 'Görsel oluşturuluyor...');
+assert.equal(zamanlayici.size, 0);
 console.log('dusunce_akisi_davranisi: OK');

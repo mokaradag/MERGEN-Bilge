@@ -218,6 +218,10 @@ handle_true_streaming_mode <- function(ctx) {
       metric_name = "stream_text_truncated"
     )$text
 
+    # Yarım kalan yanıt bağlama girmez, önceki tam yanıtın kapsamını da değiştirmez.
+    if (!isTRUE(request_success) && exists("pk_select_take_scope", mode = "function"))
+      try(pk_select_take_scope(session, list(request_id = stream_env$req_id)), silent = TRUE)
+
     # PK köken bilgisi metin sınırından sonra, sunucuda eklenir.
     pk_akis <- tryCatch(
       mergen_pk_stream_validated_text(

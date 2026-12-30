@@ -282,7 +282,9 @@
   # öne çıkan kayıtlar). İkisi de sınırdaki dosyaları büyütmemek için ayrıdır.
   # 104 -> 105: `helpers_pk_filter_focus.R` (modelin bildirdiği soru odağı).
   # 105 -> 106: `helpers_pk_export_workbook.R` (çalışma kitabı biçimi).
-  analysis_helpers = list(first = "R/helpers_pk_async_cancel.R", last = "R/helpers_pk_query_selection_apply.R", n = 106L),
+  # 106 -> 107: `helpers_pk_query_selection_scope.R` (teslim edilen yanıtın kapsamı;
+  # geçmiş dosyası 25 fonksiyon sınırına geldiği için ayrıldı).
+  analysis_helpers = list(first = "R/helpers_pk_async_cancel.R", last = "R/helpers_pk_query_selection_apply.R", n = 107L),
   sso_identity_helpers = list(first = "R/helpers_sso_jwks_cache.R", last = "R/helpers_logout_url.R", n = 4L),
   # Bilinçli güncelleme: R/helpers_release_evidence.R (release kanıt artifact
   # okuyucusu) health_checks'ten önce bölüme eklendi; 6 -> 7 dosya.
@@ -808,7 +810,8 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # R/helpers_pk_query_selection_policy.R ve R/helpers_pk_packet_highlights.R.
   # 526L -> 528L: R/helpers_pk_filter_focus.R ve R/helpers_pk_export_workbook.R.
   # 528L -> 529L: R/helpers_model_gorunumu.R (model listelerinin ortak öğesi).
-  expect_equal(length(runtime), 529L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  # 529L -> 530L: R/helpers_pk_query_selection_scope.R (yanıt kapsamı).
+  expect_equal(length(runtime), 530L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

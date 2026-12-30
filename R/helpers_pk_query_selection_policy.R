@@ -103,15 +103,16 @@ pk_select_need_policy <- function(pass_b, min_confidence) {
 }
 
 # Kayıt defterinde olmayan kimlik sorgu hakkında kanıt değildir. Kalan iddialar
-# kapıdan yine geçer. Doğrulanabilir iddia kalmıyorsa hiçbir şey düşürülmez.
-.pk_select_known_claims <- function(pass_b, library_index, capability_ids = NULL) {
+# kapıdan yine geçer. Doğrulanabilir iddia kalmıyorsa hiçbir şey düşürülmez;
+# `keep_last = FALSE` tanımsız kimliği o durumda da düşürür.
+.pk_select_known_claims <- function(pass_b, library_index, capability_ids = NULL, keep_last = TRUE) {
   ayni <- list(requirements = pass_b$requirements, unknown = character(0))
   kimlik <- as.character(pass_b$id %||% "")[1]
   if (!length(capability_ids %||% pk_select_capability_ids(NULL)) || !kimlik %in% names(library_index)) return(ayni)
   bilinmeyen <- tryCatch(pk_select_validate_requirements(library_index[[kimlik]], pass_b$requirements,
                                                          capability_ids)$unknown, error = function(e) NULL)
   temiz <- pk_select_drop_unknown_requirements(pass_b$requirements, bilinmeyen)
-  if (is.null(temiz) || pk_select_requirements_empty(temiz)) return(ayni)
+  if (is.null(temiz) || (keep_last && pk_select_requirements_empty(temiz))) return(ayni)
   list(requirements = temiz, unknown = bilinmeyen)
 }
 
@@ -199,9 +200,13 @@ pk_teklif_gecerli <- function(session, mesajlar, kimlik, metin, sira = NULL) {
         gecmis <- mesajlar[seq_len(son)]
         if (exists("mergen_prepare_context_messages", mode = "function"))
           gecmis <- mergen_prepare_context_messages(gecmis)
+        # Gönderim yolu dosya sayısı iletisini imzalamaz, burada da sayılmaz.
+        gecmis <- Filter(function(m) is.null(m$content) ||
+          !any(grepl("[ Toplam Dosya Sayısı:", m$content, fixed = TRUE)), gecmis)
         pencere <- .pk_select_history_signatures(utils::tail(gecmis, length(onceki)))
-        if (!.pk_select_history_overlap(onceki, pencere) &&
-            !.pk_select_first_follow_up_match(onceki, pencere)) return(FALSE)
+        # Kimliksiz ilk soruda tek imza vardır ve pencere aynı uzunluğa kırpılmıştır.
+        ilk <- length(onceki) == 1L && startsWith(onceki, "user|") && identical(onceki, pencere)
+        if (!ilk && !.pk_select_history_overlap(onceki, pencere)) return(FALSE)
       }
       if (!is.character(metin) || length(metin) != 1L || is.na(metin)) return(FALSE)
       if (is.null(sira)) return(!is.na(pk_select_resolve_user_choice(session, metin, k)))

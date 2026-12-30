@@ -27,6 +27,7 @@
 .LLM_THINKING_TAGS <- c("think", "thinking")
 .LLM_THINKING_BOUNDARIES <- 8L  # denenecek en çok kapanış etiketi
 .LLM_FINISH_REASONS <- c("stop", "length", "tool_calls", "content_filter")
+.LLM_FINISH_NO_ANSWER <- c("content_filter", "tool_calls", "function_call")
 
 #' Model bu çağrıda düşünebilir mi?
 #'
@@ -70,7 +71,11 @@ llm_structured_body_without_switch <- function(body, answer_tokens = NULL) {
   body$chat_template_kwargs <- if (length(sablon)) sablon else NULL
   cevap_payi <- suppressWarnings(as.integer(answer_tokens %||% NA)[1])
   if (isTRUE(cevap_payi > .LLM_STRUCTURED_THINKING_RESERVE %/% 2L) && length(body$max_tokens)) {
-    body$max_tokens <- max(body$max_tokens, cevap_payi + .LLM_STRUCTURED_THINKING_RESERVE)
+    pay <- cevap_payi + .LLM_STRUCTURED_THINKING_RESERVE
+    # İşletmenin genel çıktı sınırı bu ek payla aşılmaz.
+    ust <- suppressWarnings(as.integer(Sys.getenv("MERGEN_MAX_OUTPUT_TOKENS", "")))
+    if (isTRUE(ust >= 256L)) pay <- min(pay, ust)
+    body$max_tokens <- max(body$max_tokens, pay)
   }
   body
 }
@@ -123,8 +128,11 @@ llm_structured_answer_text <- function(response_content, allow_reasoning_fallbac
   if (!is.list(response_content)) return(llm_structured_strip_thinking(parcalar$content))
   secim <- if (length(response_content$choices)) response_content$choices[[1]]
   if (!is.list(secim)) secim <- NULL
-  bitis <- secim$finish_reason %||% response_content$finish_reason
-  if (!is.null(bitis) && !identical(bitis, "stop") && !identical(bitis, "length")) return("")
+  bitis <- as.character(secim$finish_reason %||% response_content$finish_reason %||% "stop")[1]
+  bitis <- stringi::stri_trans_tolower(if (is.na(bitis)) "stop" else bitis, locale = "en")
+  # Yalnız cevap taşımayan nedenler reddedilir. Uç noktaya özgü diğer adlarda
+  # karar, içeriğin tam JSON olmasına bağlıdır.
+  if (bitis %in% .LLM_FINISH_NO_ANSWER) return("")
   cevap <- ""
   dolu <- FALSE
   for (dugum in list(secim$message$content, secim$delta$content, secim$delta$text, secim$text,
@@ -137,13 +145,14 @@ llm_structured_answer_text <- function(response_content, allow_reasoning_fallbac
   }
   if (nzchar(cevap)) {
     tam <- .llm_structured_complete(cevap)
-    if (identical(bitis, "length") && !tam) return("")
+    if (bitis != "stop" && !tam) return("")
     # Çağıranlar yalnız ters tırnaklı çiti tanır; doğrulanan tildeli çit burada kalkar.
     return(if (tam && startsWith(cevap, "~~~")) .llm_structured_fence_body(cevap) else cevap)
   }
   if (dolu || !isTRUE(allow_reasoning_fallback)) return("")
 
   dusunme <- llm_structured_strip_thinking(parcalar$reasoning)
+  dusunme <- .llm_structured_fence_body(dusunme) %||% dusunme
   if (!startsWith(dusunme, "{") || !endsWith(dusunme, "}")) return("")
   if (isTRUE(jsonlite::validate(dusunme))) dusunme else ""
 }

@@ -14,7 +14,7 @@
 execute_single_deep_query <- function(query, user_prompt, session, rls_info,
                                       detail_config, stop_check = NULL,
                                       chat_history = NULL) {
-  query_name <- query$name %||% "Bilinmeyen Sorgu"
+  query_name <- query$name <- query$name %||% "Bilinmeyen Sorgu"  # filtre tanısı da aynı adla saklanır
   query_started_at <- Sys.time()
   finish_result <- function(result,
                             filter_status = "not_reached",
@@ -511,7 +511,7 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
     }
     # Seçim ancak iptal ve süre kapılarından sonra kalıcılaşır.
     if (i == 1L && !pk_v2_secim && length(anahtar) && exists("pk_select_commit_selection", mode = "function"))
-      pk_select_commit_selection(c(selected_queries[[1]], list(pk_pending_chat_key = anahtar)), session)
+      pk_select_commit_selection(c(selected_queries[[1]], list(pk_pending_chat_key = anahtar, pk_original_question = yazilan_soru)), session)
 
     selected_query <- selected_queries[[i]]
     cat(sprintf("[DEEP_ANALYSIS] Sorgu %d/%d işleniyor: '%s'\n",

@@ -43,7 +43,7 @@ pk_required_helpers <- list(
       file.path("R", c("helpers_pk_query_selection_parse.R", "helpers_pk_query_selection_policy.R")),
       file.path("R", "helpers_pk_query_selection_decide.R"),
       file.path("R", "helpers_pk_query_selection_degraded.R"),
-      file.path("R", "helpers_pk_query_selection_history.R"),
+      file.path("R", c("helpers_pk_query_selection_scope.R", "helpers_pk_query_selection_history.R")),
       file.path("R", "helpers_pk_query_selection_session.R"),
       file.path("R", "helpers_pk_query_selection_seed.R"),
       file.path("R", "helpers_pk_query_selection_ai.R"),

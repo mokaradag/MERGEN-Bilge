@@ -164,3 +164,62 @@ test_that("yalnız düşünce metni bozulursa yanıt kaydedilir, yanıt bozulurs
     expect_false(inherits(hata, "mergen_reasoning_loss"))
   }
 })
+
+test_that("ileti kaydı bozulan düşünce metnini çıkarır, bozulan yanıtı hiç yazmaz", {
+  skip_if_not_installed("RSQLite")
+  e <- new.env(parent = globalenv())
+  for (d in c("helpers_db_encoding", "helpers_db_chat_mutations"))
+    source(file.path(resolve_repo_root_for_tests(), "R", paste0(d, ".R")), encoding = "UTF-8", local = e)
+  bozuk <- "\u00c4\u00b1\u00c5\u0178lem"
+  dene <- function(boz) {
+    conn <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+    on.exit(DBI::dbDisconnect(conn))
+    DBI::dbExecute(conn, "CREATE TABLE MB_Messages (MessageID INTEGER PRIMARY KEY, ChatID INTEGER, MessageContent TEXT,
+      MessageType TEXT, MessageTimestamp TEXT, MessageOrder INTEGER, ReasoningContent TEXT)")
+    asil <- DBI::dbGetQuery
+    e$validate_message_content <- function(...) TRUE
+    e$dbGetQuery <- function(...) DBI::dbGetQuery(...)
+    e$db_acquire_tx_connection <- function(...) list(conn = conn)
+    e$db_release_tx_connection <- e$log_warn <- function(...) NULL
+    # SQL Server yazımı SQLite'a çevrilir. Eklenen satırda yalnız istenen alan bozulur.
+    sonuc <- testthat::with_mocked_bindings(
+      tryCatch(e$save_message_to_db(1L, list(type = "ai", content = "Temiz yanıt", reasoning_content = "Kısa düşünce")),
+               error = identity),
+      dbGetQuery = function(conn, statement, ..., params = NULL) {
+        if (grepl("INFORMATION_SCHEMA", statement, fixed = TRUE)) return(data.frame(COLUMN_NAME = "ReasoningContent"))
+        statement <- sub("ISNULL(", "IFNULL(", sub(" WITH (UPDLOCK, HOLDLOCK)", "", statement, fixed = TRUE), fixed = TRUE)
+        if (grepl("OUTPUT INSERTED.MessageID AS MessageID", statement, fixed = TRUE)) {
+          statement <- paste(sub("OUTPUT INSERTED.MessageID AS MessageID", "", statement, fixed = TRUE), "RETURNING MessageID")
+          params[[boz]] <- bozuk
+        }
+        if (is.null(params)) asil(conn, statement) else asil(conn, statement, params = unname(params))
+      }, .package = "DBI")
+    list(sonuc = sonuc, satir = asil(conn, "SELECT MessageContent, ReasoningContent FROM MB_Messages"))
+  }
+  dusunce <- dene(6L)
+  expect_identical(dusunce$sonuc, 1L, info = if (inherits(dusunce$sonuc, "error")) conditionMessage(dusunce$sonuc))
+  expect_identical(dusunce$satir$MessageContent, "Temiz yanıt")
+  expect_true(is.na(dusunce$satir$ReasoningContent))
+  # Yanıt metni bozulduysa işlem bütünüyle geri alınır.
+  yanit <- dene(2L)
+  expect_s3_class(yanit$sonuc, "error")
+  expect_identical(nrow(yanit$satir), 0L)
+})
+
+test_that("yarım kalan akış önceki tam yanıtın kapsamını değiştirmez", {
+  e <- .teslim_env()
+  cagrilar <- list()
+  e$pk_select_take_scope <- function(session, pending, answer = NULL) {
+    cagrilar[[length(cagrilar) + 1L]] <<- list(istek = pending$request_id, tam = !is.null(answer))
+    NULL
+  }
+  f <- .teslim_olgu(e)
+  .teslim_akisi(e, "Yarım yanıt", "log", f, durdur = TRUE)
+  # Bekleyen kapsam yanıta bağlanmadan tüketilir, künye adımı sonradan bulamaz.
+  expect_false(cagrilar[[1]]$tam)
+  expect_identical(cagrilar[[1]]$istek, "A")
+  cagrilar <- list()
+  .teslim_akisi(e, "Tam yanıt", "log", f)
+  expect_true(all(vapply(cagrilar, `[[`, logical(1), "tam")))
+  expect_length(cagrilar, 1L)
+})

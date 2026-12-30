@@ -146,7 +146,8 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
       call_local_llm(messages, list(
         model_selection = model_name,
         temperature = 0.0,
-        max_output_tokens = 500,
+        # Eşleşmeler ve takip alanları aynı JSON'a sığmalıdır.
+        max_output_tokens = max(500L, 200L + 100L * as.integer(max_queries)) + if (length(baglam$turns)) .PK_SELECT_FOLLOW_UP_TOKENS else 0L,
         enable_mcp_tools = FALSE, structured_output = TRUE,
         shiny_session = session,
         api_key_override = api_key_val,
@@ -179,9 +180,9 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
 
     parsed <- jsonlite::fromJSON(content, simplifyVector = FALSE)
 
-    tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt, parsed$context_names, parsed$dropped_columns)
+    tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt, parsed$context_names, parsed$dropped_conditions)
     if (isTRUE(is.na(tam))) return(structure(list(), netlestir = TRUE))
-    yasak <- if (exists("pk_retrieval_excluded_ids", mode = "function")) pk_retrieval_excluded_ids(library, user_prompt)
+    yasak <- if (exists("pk_retrieval_excluded_ids", mode = "function")) pk_retrieval_excluded_ids(library, if (length(tam)) .pk_select_agreement_text(user_prompt, baglam) else user_prompt)
     dislandi <- FALSE
     selected <- list()
     selected_indices <- integer(0)

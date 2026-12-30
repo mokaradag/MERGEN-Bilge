@@ -229,6 +229,8 @@ pk_record_name_facts <- function(rows, source, scope = NULL) {
 
 .pk_etiket_gosterimi <- function(metin) {
   metin <- stringi::stri_replace_all_charclass(enc2utf8(metin), "\\p{Cc}", " ")
+  # Olgu gösterimi kenar boşluğunu atar. İki taraf aynı adı görmelidir.
+  metin <- stringi::stri_trim_both(metin)
   metin <- stringi::stri_replace_all_fixed(metin,
     c("&", "#", "{", "}", "[", "]", "<", ">", "  "),
     c("&amp;", "&#35;", "&#123;", "&#125;", "&#91;", "&#93;", "&lt;", "&gt;", " &#160;"),

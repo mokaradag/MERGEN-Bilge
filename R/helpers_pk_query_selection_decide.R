@@ -210,15 +210,16 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
   )
 
   # Doğrulanamayan iddia, kapı GEÇİLSE bile yanıtın kaynak bölümünde bildirilir.
-  kapasite_uyarisi <- if (length(bilinmeyen)) pk_select_unverified_note(sprintf(
-    "Tanımlı olmayan yetenek kimliği yok sayıldı: %s.", paste(bilinmeyen, collapse = ", ")
-  ), bilinmeyen, istenen) else character(0)
-  if (identical(dogrulama$status, "capability_missing")) {
-    kapasite_uyarisi <- pk_select_unverified_note(sprintf(
-      "Seçilen analiz şu anlamsal iddiayı metadata'sında beyan etmiyor: %s.",
-      paste(as.character(dogrulama$missing %||% character(0)), collapse = ", ")
-    ), dogrulama$missing, pass_b$requirements)
-  }
+  # Tanımsız ve beyan edilmemiş kimlikler birlikte bulunabilir, ikisi de bildirilir.
+  beyansiz <- if (identical(dogrulama$status, "capability_missing")) as.character(dogrulama$missing %||% character(0))
+  ayrinti <- c(
+    if (length(bilinmeyen)) sprintf(
+      "Tanımlı olmayan yetenek kimliği yok sayıldı: %s.", paste(bilinmeyen, collapse = ", ")),
+    if (identical(dogrulama$status, "capability_missing")) sprintf(
+      "Seçilen analiz şu anlamsal iddiayı metadata'sında beyan etmiyor: %s.", paste(beyansiz, collapse = ", "))
+  )
+  kapasite_uyarisi <- if (length(ayrinti))
+    pk_select_unverified_note(ayrinti, c(bilinmeyen, beyansiz), istenen) else character(0)
 
   # DIŞLANAN SORGU ÇİPLERDEN ANLAMSAL KAPIDAN ÖNCE ÇIKARILIR (PR #719 incelemesi, P2): filtreleme eskiden yalnızca aşağıdaki `not_for` dalındaydı, ama `.pk_select_semantic_gate()` ONDAN ÖNCE çalışır ve her erken dönüşünde `cipler` listesini OLDUĞU GİBİ yayımlar. `missing_info` dönüşünde saklanan gereksinimler onayı geçebildiği için kullanıcı, metadata'nın UYGUN DEĞİL işaretlediği sorguyu çipe basarak çalıştırabiliyordu; `pk_select_confirmed_decision()` `not_for` denetimini YENİDEN yapmaz.
   eksikler <- pk_select_need_policy(pass_b, cfg$min_confidence)

@@ -175,4 +175,13 @@ assert.equal(belge.odak, p.ogeler[2]);
 ['Lale', 'Birinci', 'Lamba'].forEach((ad, i) => { p.ogeler[i].querySelector('.model-name').textContent = ad; });
 belge.odak.yay('keydown', { key: 'a' }); belge.odak.yay('keydown', { key: 'm' });
 assert.equal(belge.odak, p.ogeler[2]);
+// Uzun yazımda en yeni harfler korunur: eski harflerin ardından gelen ad bulunur.
+p = kur();
+p.dugme.yay('click');
+const uzun = 'k'.repeat(79) + 'mn';
+p.ogeler[2].querySelector('.model-name').textContent = uzun.slice(1);
+for (const key of uzun.slice(0, -1)) belge.odak.yay('keydown', { key });
+p.ogeler[0].focus();
+belge.odak.yay('keydown', { key: uzun.slice(-1) });
+assert.equal(belge.odak, p.ogeler[2]);
 console.log('model_listesi_davranisi: OK');

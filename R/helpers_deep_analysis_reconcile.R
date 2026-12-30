@@ -164,11 +164,11 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
   pk_started_at <- started_at
 
   ortak <- dusen <- NULL
-  # Takip kapsamı yalnızca yanıta giren sorguların GERÇEKTEN uygulanan koşullarıdır.
+  # Takip kapsamı yalnızca yanıta giren sorguların GERÇEKTEN uygulanan koşullarıdır. v1 tanısı yoksa kapsam belirsizdir.
   kapsami_isle <- function(info) {
     if (!identical(info$outcome, "Basarili")) return()
     gozlem <- tryCatch(pk_filter_observation_take(info, consume = FALSE), error = function(e) NULL)
-    kosullar <- if (is.list(gozlem)) .pk_observation_scope(gozlem) else info$filters %||% list()
+    kosullar <- if (is.list(gozlem)) .pk_observation_scope(gozlem) else if (!length(info$filters) || identical(info$engine, "v2")) info$filters %||% list() else structure(list(NULL), nested = TRUE)
     dusen <<- union(dusen, attr(kosullar, "dropped"))
     attr(kosullar, "dropped") <- NULL
     ortak <<- if (is.null(ortak) || identical(ortak, kosullar)) kosullar else structure(list(NULL), nested = TRUE)

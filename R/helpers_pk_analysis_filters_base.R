@@ -176,7 +176,8 @@ extract_filter_criteria_from_prompt <- function(user_prompt, data_context, avail
     "  \"aggregation\": \"list\",\n",
     "  \"group_column\": null,\n",
     "  \"focus_columns\": [ ... ],\n",
-    "  \"order\": null\n",
+    "  \"order\": null,\n",
+    "  \"order_by_count\": false\n",
     "}\n\n",
     if (exists("pk_filter_focus_prompt", mode = "function", inherits = TRUE)) pk_filter_focus_prompt(),
 

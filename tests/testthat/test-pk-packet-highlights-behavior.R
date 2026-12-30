@@ -10,7 +10,7 @@ testthat::local_edition(3)
 .pk_odak_env <- function() {
   env <- new.env(parent = globalenv())
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
-  for (dosya in c("helpers_pk_config.R", "helpers_pk_text_turkish.R",
+  for (dosya in c("helpers_pk_ascii_tokens.R", "helpers_pk_config.R", "helpers_pk_text_turkish.R",
                   "helpers_pk_prompt_budget.R", "helpers_pk_fact_reference.R",
                   "helpers_pk_fact_reference_scan.R", "helpers_pk_precision.R",
                   "helpers_pk_filter_focus.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R",

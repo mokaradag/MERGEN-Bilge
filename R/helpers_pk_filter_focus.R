@@ -28,7 +28,8 @@ pk_filter_focus_prompt <- function() {
     "kırılım ya da karşılaştırma istiyorsa o sütunu 'group_column' alanına yaz.\n",
     "Soru bir uç ya da sıra soruyorsa İLK odak sütununun yönünü 'order' alanına ",
     "yaz: büyükten küçüğe \"desc\", küçükten büyüğe \"asc\". Sormuyorsa null.\n",
-    "Gruplar kayıt sayısına göre sıralanacaksa ilk ad olarak \"", .PK_FOCUS_COUNT, "\" yaz.\n\n"
+    "Gruplar kayıt sayısına göre sıralanacaksa 'order_by_count' alanına true yaz. ",
+    "Aynı adlı bir sütun olsa bile sayım bu alanla belirtilir.\n\n"
   )
 }
 
@@ -53,10 +54,15 @@ pk_filter_focus <- function(parsed, data) {
   ham <- as.character(unlist(parsed$focus_columns, use.names = FALSE))
   ham <- ham[!is.na(ham) & nzchar(trimws(ham))]
   grup <- adlar(parsed$group_column)
-  # Sayım sütunu kaynakta yoktur, R onu gruplarken üretir. Yönü burada kaybolmaz.
-  sayim <- length(grup) == 1L && isTRUE(tolower(trimws(unlist(parsed$aggregation)[1])) %in% c("group_by", "count")) &&
-    (!length(ham) || (identical(trimws(ham[1]), .PK_FOCUS_COUNT) && !length(adlar(ham[1]))))
-  if (sayim) ham <- ham[-1]
+  tur <- pk_ascii_token(unlist(parsed$aggregation)[1])
+  # Sayım sütunu kaynakta yoktur, R onu gruplarken üretir. Kaynakta aynı adlı bir
+  # sütun bulunabildiği için sayım ayrı alanla seçilir.
+  sayac_adi <- length(ham) && identical(trimws(ham[1]), .PK_FOCUS_COUNT) && !length(adlar(ham[1]))
+  sayim <- length(grup) == 1L && any(tur %in% c("group_by", "count")) &&
+    (!length(ham) || sayac_adi || any(pk_ascii_token(unlist(parsed$order_by_count)[1]) %in% "true"))
+  if (sayim && sayac_adi) ham <- ham[-1]
+  # Odaksız grup toplamında yön korunur, sıralanacak ölçü özetten belirlenir.
+  odaksiz_toplam <- !length(ham) && length(grup) == 1L && any(tur %in% "sum")
   # Gruptan sonra gelen ilk ad sorulan ölçüdür. Bulunamazsa başka ölçü yerine geçmez.
   olcu <- Filter(function(ad) !any(adlar(ad) %in% grup), ham)
   list(
@@ -65,8 +71,8 @@ pk_filter_focus <- function(parsed, data) {
     invalid_measure = if (length(olcu) && !length(adlar(olcu[1]))) TRUE,
     count_order = if (sayim) TRUE,
     group = grup,
-    order = if (!sayim && !length(adlar(ham[1]))) character(0) else utils::head(intersect(
-      as.character(unlist(parsed$order, use.names = FALSE)), c("desc", "asc")
+    order = if (!sayim && !odaksiz_toplam && !length(adlar(ham[1]))) character(0) else utils::head(intersect(
+      pk_ascii_token(unlist(parsed$order, use.names = FALSE)), c("desc", "asc")
     ), 1L)
   )
 }
@@ -105,15 +111,16 @@ pk_focus_view <- function(data, focus, max_rows = nrow(data), max_cols = ncol(da
   if (is.character(x)) {
     x[!nzchar(trimws(x))] <- NA_character_
     aday <- x[!is.na(x)]
-    # Yalnız rakam ve tarih ayracından oluşan on karakter tarih biçimidir.
-    tarihsi <- function(v) nchar(v) == 10L & !stringi::stri_detect_charclass(v, "[^0-9./\\-]")
+    # Yalnız rakam ve ayraçla başlayan on karakter tarih OLABİLİR. Kararı ayrıştırma verir.
+    tarihsi <- function(v) nchar(v) >= 10L & !stringi::stri_detect_charclass(substr(v, 1L, 10L), "[^0-9./\\-]")
     if (!length(aday) || !tarihsi(aday[1])) return(x)
     u <- unique(aday)
-    for (bicim in c("%Y-%m-%d", "%d.%m.%Y", "%Y/%m/%d")) {
-      tarih <- as.Date(u, format = bicim)
-      if (all(!is.na(tarih) & format(tarih, bicim) == u)) return(tarih[match(x, u)])
-    }
-    if (all(tarihsi(u))) return(rep(NA_real_, length(x)))
+    zaman <- .pk_zaman_anahtari(u)
+    # Karma gün/ay yazımı tek takvime çevrilmez.
+    bicim <- ifelse(substr(u, 3L, 3L) == ".", ".", substr(u, 5L, 5L))
+    if (!is.null(zaman) && !anyNA(zaman) && length(unique(bicim)) == 1L) return(zaman[match(x, u)])
+    # Bir bölümü tarih olan sütun metin sırasına düşmez. Hiçbiri tarih değilse koddur.
+    if (!is.null(zaman) && all(tarihsi(u))) return(rep(NA_real_, length(x)))
   }
   if (is.numeric(x) && !inherits(x, "integer64")) x[!is.finite(x)] <- NA
   x

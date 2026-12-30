@@ -498,15 +498,28 @@ test_that("dış kaynaklı metin SATIR TABANLI günlüğü bozamaz", {
   kimlikli <- .pk_selhard_pass_b(requirements = as.character(jsonlite::toJSON(list(
     entity = NULL, measures = list(), dates = list(), dimensions = list(sahte), group_by = list(),
     unsupported = list()), auto_unbox = TRUE, null = "null")))
+  asil <- .pk_select_decide_for_request
+  ev <- environment(pk_select_query_v2)
+  vekil <- function(f) assign(".pk_select_decide_for_request", f, envir = ev)
+  withr::defer(vekil(asil))
   cikti <- utils::capture.output({
     pk_select_log_selection(list(name = sahte, relevance_score = 80, selection_method = "ai_two_pass"))
     for (yanitlar in list(list(gecis_a, kimlikli, kimlikli), list(simpleError(sahte))))
       pk_select_query_v2("Proje bütçesi nedir?", pk_select_test_library(), list(),
                          llm_fn = pk_select_stub_llm(yanitlar)$fn, cfg = .pk_selhard_cfg())
     # Karar hattının kendi hatası da aynı temizleyiciden geçer.
+    vekil(function(...) stop(sahte))
+    pk_select_query_v2("Proje bütçesi nedir?", pk_select_test_library(), list(), cfg = .pk_selhard_cfg())
+    vekil(function(...) {
+      karar <- asil(...)
+      karar$capability_canonicalized <- stats::setNames("measure.butce", sahte)
+      karar
+    })
     pk_select_query_v2("Proje bütçesi nedir?", pk_select_test_library(), list(),
-                       llm_fn = function(...) stop(sahte), cfg = structure(list(), class = "bozuk"))
+                       llm_fn = pk_select_stub_llm(list(gecis_a, .pk_selhard_pass_b()))$fn, cfg = .pk_selhard_cfg())
   })
+  expect_true(any(grepl("kanonik=x", cikti, fixed = TRUE)))
+  expect_true(any(grepl("secim hatti hata verdi", cikti, fixed = TRUE)))
   expect_true(any(grepl("SAHTE KAYIT", cikti, fixed = TRUE)))
   expect_false(any(startsWith(trimws(cikti), "[PK_ANALIZ] SAHTE KAYIT")))
 })

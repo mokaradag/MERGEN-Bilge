@@ -38,7 +38,7 @@
       if (!aramaTusu(olay)) return false;
       var tus = olay.key.normalize('NFC').toLocaleLowerCase('tr-TR');
       var simdi = Date.now();
-      arama = simdi - sonTus > 700 ? tus : (arama + tus).slice(0, 80);
+      arama = simdi - sonTus > 700 ? tus : (arama + tus).slice(-80);
       sonTus = simdi;
       var ilk = arama.charAt(0);
       var tekrar = 1;

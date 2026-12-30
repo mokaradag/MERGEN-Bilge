@@ -140,8 +140,12 @@ pk_export_csv_neutralize <- function(df) {
 
   for (j in seq_along(df)) {
     s <- df[[j]]
-    if (is.double(s) && !is.object(s) && any(abs(s) >= 1e15, na.rm = TRUE)) {
-      df[[j]] <- ifelse(is.na(s), NA_character_, sprintf("%.17g", s))
+    if (is.double(s) && !is.object(s) && any(is.finite(s) & abs(s) >= 1e15)) {
+      # Yalnız büyük değer 17 basamak ister. Küçüklerde ikilik artık görünmesin.
+      df[[j]] <- ifelse(is.na(s), NA_character_, sprintf(ifelse(abs(s) >= 1e15, "%.17g", "%.15g"), s))
+      # Sayı yazımında olmayan eksi sonsuz, metin hücresinde formül sanılır.
+      eksi <- which(is.infinite(s) & s < 0)
+      df[[j]][eksi] <- paste0("'", df[[j]][eksi])
       next
     }
     if (!is.list(s) && !is.object(s)) next

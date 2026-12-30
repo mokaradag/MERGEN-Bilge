@@ -9,7 +9,7 @@ testthat::local_edition(3)
 .pk_soru_odagi_env <- function(tavan = 100L) {
   env <- new.env(parent = globalenv())
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
-  for (dosya in c("helpers_pk_text_turkish.R", "helpers_pk_filter_compile.R",
+  for (dosya in c("helpers_pk_ascii_tokens.R", "helpers_pk_text_turkish.R", "helpers_pk_filter_compile.R",
                   "helpers_pk_filter_group.R", "helpers_pk_filter_policy.R",
                   "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_analysis_filters_v2.R", "helpers_pk_filter_focus.R")) {
     source(file.path(resolve_repo_root_for_tests(), "R", dosya), encoding = "UTF-8", local = env)

@@ -117,7 +117,8 @@ pk_select_degraded_candidates <- function(index, prompt, library_index,
   # Eskiden `restrict_ids` KOŞULSUZ ekleniyordu; pozitif skorlu üçten az aday
   # varsa SIFIR skorlu kimlikler çipe dönüşüyor ve kullanıcıya soruyla ilgisi
   # kanıtlanmamış seçenekler sunuluyordu (`pk_select_chips()` üst sınırı 3).
-  if (!is.null(restrict_ids) && length(restrict_ids)) {
+  # Boş küme "aday yok" demektir, kısıtlamasızlık yalnız `NULL` ile bildirilir.
+  if (!is.null(restrict_ids)) {
     kimlikler <- kimlikler[kimlikler %in% as.character(restrict_ids)]
   }
 
@@ -137,7 +138,7 @@ pk_select_degraded_candidates <- function(index, prompt, library_index,
   # adımının reddettiği sorgu çalıştırılabiliyordu. Kısıtlama varsa önceki
   # kimlik ancak o kümenin ÜYESİYSE eklenir.
   if (!is.na(onceki) && !is.null(library_index[[onceki]])) {
-    kisitli <- !is.null(restrict_ids) && length(restrict_ids)
+    kisitli <- !is.null(restrict_ids)
     if (!kisitli || onceki %in% as.character(restrict_ids)) {
       kimlikler <- unique(c(onceki, kimlikler))
     }

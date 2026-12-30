@@ -569,7 +569,9 @@ pk_export_verify_file <- function(path, plan, sheets) {
       if (!any(harf) || is.na(satir)) return(list(ok = FALSE, reason = "Sayfa boyutu okunamadı."))
       sutun <- 0
       for (kod in kodlar[harf]) sutun <- 26 * sutun + kod - 64
-      if (sutun > ncol(beklenen) || satir != nrow(beklenen) + 1L) {
+      # Yazıcı sondaki boş kaydı yazmayabilir. Değer taşıyan son kayıt ise eksik olamaz.
+      dolu <- Reduce(`|`, lapply(beklenen, function(x) !is.na(x) & nzchar(as.character(x))), rep(FALSE, nrow(beklenen)))
+      if (sutun > ncol(beklenen) || satir > nrow(beklenen) + 1L || satir < max(0L, which(dolu)) + 1L) {
         return(list(ok = FALSE, reason = sprintf("%s sayfasında beklenmeyen satır veya sütun sayısı.", sayfa)))
       }
 

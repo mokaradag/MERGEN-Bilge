@@ -46,7 +46,9 @@
   fark <- ifelse(startsWith(kalan, " "), substring(kalan, 2L), kalan)
   bolge <- !is.na(fark) & nzchar(kalan) & fark != "Z"
   isaret <- c("+" = 1, "-" = -1)[substr(fark[bolge], 1L, 1L)]
-  sade <- sub(":", "", substring(fark[bolge], 2L), fixed = TRUE)
+  # Yalnız SSDD ve SS:DD yazımı geçerlidir.
+  sade <- substring(fark[bolge], 2L)
+  sade <- ifelse(substr(sade, 3L, 3L) == ":", paste0(substr(sade, 1L, 2L), substring(sade, 4L)), sade)
   sonuc[bolge] <- sonuc[bolge] - unname(isaret) * oku(sade, "%H%M")
   sonuc[match(x, u)]
 }
@@ -180,6 +182,9 @@
   }, character(1)), collapse = ", ")
 }
 
+# 1970'ten sayılan gün için olağan aralık (1990-2049).
+.PK_GUN_SAYISI <- as.integer(as.Date(c("1990-01-01", "2049-12-31")))
+
 # Bir boyut hücresinin görünen metni. Grup ve kategori aynı ölçeği, aynı tarih
 # gösterimini ve aynı eksiklik kuralını kullanır.
 .pk_hucre_etiketi <- function(v, spec = NULL) {
@@ -187,7 +192,8 @@
   ch <- if (inherits(v, "POSIXt") && length(v) == 1L) .pk_posix_label(v) else if (inherits(v, "Date")) format(v) else .pk_record_label(v)
   if (is.numeric(v) && !inherits(v, c("Date", "integer64"))) {
     if (identical(spec$role, "date")) {
-      i <- which(is.finite(v) & v == floor(v))
+      # Yıl (2024), YYYYAAGG ve Excel sıra numarası gün sayısı değildir, ham kalır.
+      i <- which(is.finite(v) & v == floor(v) & v >= .PK_GUN_SAYISI[1] & v <= .PK_GUN_SAYISI[2])
       gun <- .pk_as_date_safe(v[i])
       if (!is.null(gun)) ch[i] <- format(gun)
     } else if (identical(spec$unit, "%") && identical(spec$percent_scale, "fraction")) {

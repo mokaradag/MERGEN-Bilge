@@ -41,6 +41,8 @@ test_that("saat bileşenleri tek tek doğrulanır", {
   expect_identical(saniye(c(" 10:15", "T10:15:30", " 10:15:30.25+03:00", " 00:10 -0330", " 10:15Z")),
                    c(36900, 36930, 26130.25, 13200, 36900))
   expect_true(all(is.na(saniye(c("", " 24:00", " 10:60", " 10:15:60", " 10:15:30.", " 10:15+3", " 9:15", "x10:15")))))
+  # Fark yazımında iki nokta yalnız saat ile dakika arasında olabilir.
+  expect_true(all(is.na(saniye(c(" 10:15+:0300", " 10:15+030:0", " 10:15+0300:")))))
 })
 
 test_that("yalnız bu oturumda sunulmayan analiz dosyaları açıklamaya dönüşür", {

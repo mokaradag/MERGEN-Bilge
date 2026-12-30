@@ -224,3 +224,40 @@ test_that("analiz adı tek başına gerekli dönem bilgisini tamamlamaz", {
     expect_identical(sec()$status, PK_SELECT_STATUS_MISSING_INFO)
   })
 })
+
+test_that("tanımsız ve beyan edilmemiş kimlikler birlikte açıklanır", {
+  pk_select_with_env(character(0), {
+    gecis <- .pk_politika_cevap()
+    gecis$requirements$measures <- "labor.planned_hours"
+    gecis$requirements$dates <- "date.uydurma"
+    karar <- pk_select_decide(gecis, .pk_politika_adaylar, pk_select_library_index(pk_select_test_library()),
+                              pk_select_config())
+    metin <- paste(karar$disclosures, collapse = " ")
+    for (kimlik in c("labor.planned_hours", "date.uydurma")) expect_match(metin, kimlik, fixed = TRUE)
+  })
+})
+
+test_that("bütün adaylar dışlanınca kısıtlama kalkmış sayılmaz", {
+  kutuphane <- pk_select_library_index(pk_select_test_library())
+  dizin <- pk_retrieval_build_index(pk_select_test_library())
+  aday <- function(...) pk_select_degraded_candidates(dizin, "proje bütçesi", kutuphane, ...)
+  expect_true(length(aday()) > 0L)
+  expect_length(aday(restrict_ids = character(0), prior_query_id = "q001"), 0L)
+})
+
+test_that("kimliksiz ilk sorunun seçeneği tıklanabilir, dosya sayısı iletisi eşleşmeyi bozmaz", {
+  s <- list(userData = new.env(parent = emptyenv()))
+  ilk <- list(type = "user", content = "Bütçe")
+  k <- pk_select_chat_key(list(ilk), s)
+  pk_select_remember_offer(s, list(list(id = "q001", name = "Bütçe")), k, question = ilk$content)
+  durum <- .pk_select_state_read(s)
+  durum[[k]]$offer_message <- "m"
+  .pk_select_state_write(s, durum, k)
+  teklif <- list(id = "m", type = "ai", content = "Seçiniz")
+  dosya <- list(type = "user", content = "Belge\n[ Toplam Dosya Sayısı: 1 ]")
+  gecerli <- function(...) pk_teklif_gecerli(s, list(...), "m", "Bütçe", "1")
+  expect_true(gecerli(ilk, teklif))
+  expect_true(gecerli(dosya, ilk, teklif))
+  expect_true(gecerli(ilk, dosya, teklif))
+  expect_false(gecerli(list(type = "user", content = "Takvim"), teklif))
+})

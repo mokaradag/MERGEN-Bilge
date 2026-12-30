@@ -15,6 +15,8 @@
 .PK_SELECT_LAST_ANSWER_CHARS <- 3000L
 # Modelin yazdığı tam soru bir cümledir; bundan uzunu soru değildir.
 .PK_SELECT_FULL_QUESTION_CHARS <- 1000L
+# Takip alanları (tam soru, en çok 10 ad, kalkan koşullar) için ek çıktı payı.
+.PK_SELECT_FOLLOW_UP_TOKENS <- 700L
 .PK_SELECT_FULL_QUESTION_SAMPLE <- "Sorunun tek basina anlasilan tam hali"
 .PK_SELECT_CONTEXT_NAME_SAMPLE <- "Onceki cevapta yazan ad"
 .PK_SELECT_SOURCE_MARK <- "\n\n---\n**Analiz Kaynağı"
@@ -92,30 +94,14 @@
     "Yeni konuda soruyu aynen kopyala. Kullanicinin istemedigi kosulu ",
     "EKLEME. Isteklerin tamamini, donemi ve dislamalari koru. Tek satir yaz.\n",
     if (length(.pk_scope_leaves(context$source_filter))) paste0(
-      "9. dropped_columns: ONCEKI YANITIN KAPSAMI icindeki kosullardan son sorunun DEGISTIRDIGI ya da ",
-      "KALDIRDIGI kosullarin 'column' degerleri, aynen. Baska donem ya da butun donemler istenirse ",
-      "donemi tasiyan sutunu yaz. Suren kosulu yazma; proje numarasi donem degildir. Hepsi suruyorsa [].\n"
+      "9. dropped_conditions: ONCEKI YANITIN KAPSAMI icindeki numarali kosullardan son sorunun DEGISTIRDIGI ",
+      "ya da KALDIRDIGI her biri icin {\"no\": kosul numarasi, \"evidence\": son sorudan AYNEN kopyalanan, ",
+      "o degisikligi isteyen soz}. Baska donem ya da butun donemler istenirse donem kosullarini yaz. ",
+      "Araligin yalniz bir siniri degisiyorsa yalniz o kosulu yaz. Suren kosulu yazma; proje numarasi ",
+      "donem degildir. Hepsi suruyorsa [].\n"
     ),
     "\n"
   )
-}
-
-# Önceki yanıtın yürütülen koşulları. Okunamayan kapsamda bırakılabilecek yaprak yoktur.
-.pk_scope_leaves <- function(filter) {
-  if (length(filter) != 1L || is.na(filter)) return(list())
-  yapraklar <- tryCatch(jsonlite::fromJSON(sub("Filtre: ", "", filter, fixed = TRUE), simplifyVector = FALSE),
-                        error = function(e) NULL)
-  Filter(function(f) is.list(f) && is.character(f$column), if (is.list(yapraklar)) yapraklar)
-}
-
-# Artık geçerli olmayan koşul değerini önceki sorudan çıkarır. Değer, yürütülen yapraktan gelir.
-.pk_scope_forget_values <- function(text, values) {
-  for (v in unique(as.character(unlist(values)))) {
-    if (is.na(v) || !nzchar(trimws(v))) next
-    yer <- .pk_tam_gecisler(text, enc2utf8(v))
-    for (i in rev(seq_len(nrow(yer)))) stringi::stri_sub(text, yer[i, 1L], yer[i, 2L]) <- "…"
-  }
-  text
 }
 
 # Yazım farkı (harf büyüklüğü, Türkçe karakter, boşluk) soruyu takip sorusu yapmaz.
@@ -196,14 +182,14 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
         stringi::stri_detect_charclass(ad, "\\p{Cc}") || any(stringi::stri_detect_fixed(ad, c("...", "…", "{{")))) return(FALSE)
     ad <- stringi::stri_trans_nfc(ad)
     if (!is.null(context$records) && !.pk_etiket_gosterimi(ad) %in% stringi::stri_trans_nfc(context$records)) return(FALSE)
-    if (stringi::stri_detect_charclass(ad, "[<>{}]") && !isTRUE(grepl(.pk_etiket_gosterimi(ad), govde, fixed = TRUE))) return(FALSE)
+    if (stringi::stri_detect_charclass(ad, "[<>\\{\\}]") && !isTRUE(grepl(.pk_etiket_gosterimi(ad), govde, fixed = TRUE))) return(FALSE)
     nrow(.pk_tam_gecisler(metin, ad, "…")) > 0L && (bagimsiz || nrow(.pk_tam_gecisler(soru, ad, "…")) > 0L)
   }
   if (!all(vapply(references, dogrula, logical(1)))) return(NA_character_)
   kalan <- soru
   for (ad in references) kalan <- gsub(stringi::stri_trans_nfc(ad), "", kalan, fixed = TRUE)
   etiket <- strsplit(kalan, "<", fixed = TRUE)[[1]][-1]
-  if (stringi::stri_detect_charclass(kalan, "[{}]") ||
+  if (stringi::stri_detect_charclass(kalan, "[\\{\\}]") ||
       any(stringi::stri_detect_charclass(substr(etiket, 1L, 1L), "[\\p{L}/!]") & grepl(">", etiket, fixed = TRUE))) return(NA_character_)
   # Model metninden koşul kopyalama. Kapsamı kullanıcının kendi sözleriyle taşı.
   etkin <- user_prompt
@@ -221,25 +207,32 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
   }
   filtre <- context$source_filter
   if (anyNA(filtre)) return(NA_character_)
+  konu <- context$topic
   yapraklar <- .pk_scope_leaves(filtre)
   birakilan <- character()
   if (length(yapraklar)) {
-    # Hangi koşulun sürdüğünü model bildirir. Ad, yürütülen koşullarda birebir aranır.
-    sutunlar <- vapply(yapraklar, function(f) f$column, character(1))
-    if (is.null(dropped) || !all(vapply(dropped, function(x)
-      is.character(x) && length(x) == 1L && x %in% sutunlar, logical(1)))) return(NA_character_)
-    birakilan <- unique(unlist(dropped, use.names = FALSE))
-    if (length(birakilan)) {
-      kalkan <- sutunlar %in% birakilan
-      onceki <- .pk_scope_forget_values(onceki, lapply(yapraklar[kalkan], function(f) f$values))
+    # Hangi koşulun kalktığını model bildirir, dayanağını R kullanıcının sözünde arar.
+    sira <- .pk_scope_dropped(dropped, yapraklar, user_prompt, soru)
+    if (is.null(sira)) return(NA_character_)
+    kalkan <- seq_along(yapraklar) %in% sira
+    birakilan <- unique(vapply(yapraklar[kalkan], function(f) f$column, character(1)))
+    suren <- unlist(lapply(yapraklar[!kalkan], function(f) f$values))
+    eskiyen <- setdiff(unlist(lapply(yapraklar[kalkan], function(f) f$values)), suren)
+    # Yeni bir yıl istenirken tam soruda anılmayan eski yıl koşulu sürdürülmez.
+    donem <- .pk_select_years(paste(suren, collapse = " "))
+    if (length(setdiff(.pk_select_years(user_prompt), donem)) && length(setdiff(donem, .pk_select_years(soru))) &&
+        !length(.pk_select_years(paste(eskiyen, collapse = " ")))) return(NA_character_)
+    if (any(kalkan)) {
+      onceki <- .pk_scope_forget_values(onceki, eskiyen)
+      konu <- unlist(lapply(konu, .pk_scope_forget_values, eskiyen))
       filtre <- if (!all(kalkan)) paste("Filtre:", jsonlite::toJSON(yapraklar[!kalkan], auto_unbox = TRUE, null = "null"))
     }
   }
   # Yeni istekte dönem yokken modelin eklediği yıl doğrulanamaz.
-  eski <- .pk_select_years(paste(c(onceki, context$topic, filtre), collapse = " "))
+  eski <- .pk_select_years(paste(c(onceki, konu, filtre), collapse = " "))
   if (!length(.pk_select_years(user_prompt)) && !length(birakilan) && length(eski) &&
       length(setdiff(.pk_select_years(kalan), eski))) return(NA_character_)
-  konu <- c(context$topic, onceki[nzchar(onceki)])
+  konu <- c(konu, onceki[nzchar(onceki)])
   if (length(konu)) etkin <- paste(etkin, if (isTRUE(context$scope_known))
     "Önceki soru (yalnızca konu ve ölçü; koşul olarak yalnız Filtre geçerlidir):" else
     "Önceki soru (yalnızca devam eden kapsam):", paste(konu, collapse = " "))
@@ -248,7 +241,7 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
   else if (length(konu) && isTRUE(context$scope_known)) etkin <- paste(etkin, "Filtre: yok")
   if (!nzchar(onceki) && length(setdiff(.pk_select_years(soru), .pk_select_years(etkin))) &&
       length(intersect(.pk_select_years(metin), .pk_select_years(soru)))) return(NA_character_)
-  if (nchar(etkin) > .PK_SELECT_FULL_QUESTION_CHARS) return(NA_character_)
+  if (nchar(etkin) > .PK_SELECT_EFFECTIVE_CHARS) return(NA_character_)
   # Zincirin ilk konusu ve son sorusu yeterlidir. Aradaki kısa sorular birikmez.
   if (length(konu)) attr(etkin, "konu") <- unique(konu[c(1L, length(konu))])
   etkin
@@ -410,35 +403,6 @@ pk_select_chat_key <- function(chat_history, session = NULL) {
   }
   parcalar <- c(user_prompt, context$topic, onceki)
   paste(parcalar[!is.na(parcalar)], collapse = " ")
-}
-
-# Görsel kısaltma veya kaçış uygulamadan yalnızca yürütülen yaprakları taşı.
-.pk_scope_filter <- function(filters) {
-  if (!length(filters)) return(character())
-  if (isTRUE(attr(filters, "nested"))) return(NA_character_)
-  kosullar <- lapply(filters, function(f) {
-    v <- f[["values"]] %||% f[["value"]]
-    if (is.null(f[["values"]])) v <- v[1L]
-    list(column = f$column, operation = f$operation, logic = f$logic %||% "and",
-         values = as.list(as.character(v)))
-  })
-  metin <- paste("Filtre:", jsonlite::toJSON(kosullar, auto_unbox = TRUE, null = "null"))
-  if (nchar(metin) > 600L) NA_character_ else metin
-}
-
-.pk_select_answer_scope <- function(text, scope) {
-  parcalar <- strsplit(text, .PK_SELECT_SOURCE_MARK, fixed = TRUE)[[1]]
-  kayit <- list(body = .pk_select_remove_download(parcalar[1]), filter = character())
-  if (length(parcalar) > 1L && grepl("\nFiltre: ", tail(parcalar, 1L), fixed = TRUE))
-    kayit$filter <- NA_character_
-  if (length(scope$answer) && identical(scope$answer, digest::digest(enc2utf8(trimws(text)), serialize = FALSE))) {
-    if (length(scope$filter)) kayit$filter <- scope$filter
-    kayit$question <- .pk_scope_forget_values(scope$question, scope$dropped)
-    kayit$topic <- scope$topic
-    kayit$known <- TRUE
-    kayit$records <- scope$records
-  }
-  kayit
 }
 
 #' Geçmişin sonundaki MEVCUT isteği ayıkla

@@ -107,7 +107,7 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
     karar$refusal_message <- "İstenen kırılımın tüm sütunları doğrulanamadı."
     sonuc <- sonuc[0, , drop = FALSE]
   }
-  if (length(talimat$focus$columns) && length(talimat$focus$order)) {
+  if (length(talimat$focus$columns) && length(talimat$focus$order) && !isTRUE(talimat$focus$count_order)) {
     sut <- talimat$focus$columns[1]
     if (identical(query$meta$column_meta[[sut]]$role, "measure") && !is.numeric(data[[sut]])) {
       karar$focus$order <- NULL
@@ -130,12 +130,14 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
         tasan <- Filter(function(s) any(is.finite(ozet[[s]])), tasan)
         if (length(tasan)) karar$disclosures <- c(karar$disclosures, paste(
           "Genel toplam sayısal sınırı aştığı için hesaplanmadı:", paste(tasan, collapse = ", ")))
-        if (length(karar$focus$order) && length(karar$focus$columns) && !karar$focus$columns[1] %in% names(ozet)) {
-          # Sıralama sütunu özette kalmadıysa yönü başka ölçüye aktarılmaz.
-          karar$focus$order <- NULL
-          karar$focus$unsorted <- TRUE
-          karar$disclosures <- c(karar$disclosures, "Gruplar istenen sütuna göre sıralanamadı.")
-        }
+      }
+      # Sıralama sütunu özette yoksa ya da birden çok ölçü adaysa yön başka sütuna aktarılmaz.
+      belirsiz <- if (length(karar$focus$columns)) !karar$focus$columns[1] %in% names(ozet)
+        else agg == "sum" && length(setdiff(names(ozet), grup)) > 1L
+      if (length(karar$focus$order) && !isTRUE(karar$focus$count_order) && belirsiz) {
+        karar$focus$order <- karar$focus$date_sort <- NULL
+        karar$focus$unsorted <- TRUE
+        karar$disclosures <- c(karar$disclosures, "Gruplar istenen sütuna göre sıralanamadı.")
       }
       sutunlar <- c(setdiff(names(ozet), grup), grup)
       if (!isTRUE(karar$focus$count_order) && length(karar$focus$order) && length(karar$focus$columns) &&
@@ -440,7 +442,8 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
       }
     }
     sayisal <- names(filtrelenmis)[vapply(filtrelenmis, is.numeric, logical(1))]
-    toplanabilir <- setdiff(.pk_v2_additive_columns(query, sayisal), query$pre_aggregated_columns)
+    # Kırılım sütunu aynı sorguda hem anahtar hem ölçü olamaz.
+    toplanabilir <- setdiff(.pk_v2_additive_columns(query, sayisal), c(query$pre_aggregated_columns, group_col))
     if (isTRUE(filter_instructions$focus$invalid_primary) || isTRUE(filter_instructions$focus$invalid_measure)) return("İstenen ana ölçü doğrulanamadı.")
     odak <- setdiff(filter_instructions$focus$columns, group_col)
     if (length(odak) && !odak[1] %in% sayisal &&
@@ -512,9 +515,14 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
     if (!is.null(group_col)) {
       if (!group_col %in% names(filtrelenmis) || group_col %in% toplanabilir)
         return("İstenen kırılım bu toplam için geçerli değil.")
+      if (inherits(filtrelenmis[[group_col]], "POSIXlt")) filtrelenmis[[group_col]] <- as.POSIXct(filtrelenmis[[group_col]])
       dt <- data.table::as.data.table(filtrelenmis[c(group_col, toplanabilir)])
       data.table::setnames(dt, c("grup", paste0("v", seq_along(toplanabilir))))
-      ozet <- as.data.frame(dt[, lapply(.SD, topla), by = "grup"])
+      # Sayımlar toplamla aynı gruplamada üretilir. Ayrı eşleştirme 64 bit ve
+      # tarih-saat anahtarlarında grupları birbirine karıştırabilir.
+      hesap <- as.data.frame(dt[, c(lapply(.SD, topla), list(.N), lapply(.SD, function(x) sum(is.finite(x)))), by = "grup"])
+      n_olcu <- length(toplanabilir)
+      ozet <- hesap[seq_len(n_olcu + 1L)]
       names(ozet) <- c(group_col, toplanabilir)
       attr(ozet, "pk_kind") <- "sum"
       grup_tasma <- tasma
@@ -523,10 +531,8 @@ pk_apply_smart_filters_v2 <- function(data, filter_instructions, query = NULL) {
         return("Sayısal taşma nedeniyle grup toplamı hesaplanamadı.")
       if (!any(vapply(ozet[toplanabilir], function(x) any(is.finite(x)), logical(1))))
         return("Geçerli gözlem olmadığı için toplam hesaplanamadı.")
-      indis <- match(filtrelenmis[[group_col]], ozet[[group_col]])
-      attr(ozet, "pk_rows") <- tabulate(indis, nrow(ozet))
-      attr(ozet, "pk_finite") <- lapply(filtrelenmis[toplanabilir], function(x)
-        tabulate(indis[is.finite(x)], nrow(ozet)))
+      attr(ozet, "pk_rows") <- hesap[[n_olcu + 2L]]
+      attr(ozet, "pk_finite") <- stats::setNames(as.list(hesap[n_olcu + 2L + seq_len(n_olcu)]), toplanabilir)
       return(ozet)
     }
     toplamlar <- lapply(filtrelenmis[toplanabilir], topla)

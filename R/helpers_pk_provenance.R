@@ -132,12 +132,12 @@ pk_degradations_from_filter_status <- function(status) {
   deger <- as.character((f[["values"]] %||% f[["value"]]) %||% "")
   if (is.null(f[["values"]])) deger <- deger[1]
   if (length(deger) > 1L) {
-    sayi <- if (all(nzchar(deger) & !stringi::stri_detect_charclass(sub("-", "", deger, fixed = TRUE), "[^0-9]")) && any(nchar(deger) >= 16L)) {
+    sayi <- if (all(!is.na(deger) & nzchar(deger) & !stringi::stri_detect_charclass(sub("-", "", deger, fixed = TRUE), "[^0-9]")) && any(nchar(deger) >= 16L)) {
       suppressWarnings(bit64::as.integer64(deger))
     } else suppressWarnings(as.numeric(deger))
     if (!all(is.finite(sayi))) {
-      # Tarih sınırı motorla aynı sırada karşılaştırılır.
-      saat <- if (op %in% c("less_than", "less_or_equal", "to", "max")) "23:59:59" else "00:00:00"
+      # Tarih sınırı motorla aynı ana genişler: yalnız kapsayıcı üst sınır ve katı alt sınır gün sonudur.
+      saat <- if (op %in% c("less_or_equal", "to", "max", "greater_than")) "23:59:59" else "00:00:00"
       zaman <- try(as.POSIXct(ifelse(nchar(deger) == 10L, paste(deger, saat), deger), tz = "UTC"), silent = TRUE)
       sayi <- if (inherits(zaman, "try-error")) NA_real_ else as.numeric(zaman)
     }
@@ -617,29 +617,9 @@ pk_provenance_decorate <- function(text, session, request_id = NULL, validation_
     if (is.na(dogrulama)) dogrulama <- is.null(pending$facts)
     sonuc_metin <- paste0(base_txt, footer)
     # Yalnız aynı isteğin teslim edilen yanıtına bağla. Künye metni kanıt değildir.
-    if (nzchar(kimlik) && exists(".pk_select_state_read", mode = "function")) try({
-      durum <- .pk_select_state_read(session)
-      for (k in names(durum)) {
-        kapsam <- durum[[k]]$pending_scope
-        if (!identical(kapsam$request, kimlik)) next
-        kapsam$answer <- digest::digest(enc2utf8(trimws(sonuc_metin)), serialize = FALSE)
-        kapsam$filter <- pending$scope_filter
-        kapsam$dropped <- pending$scope_dropped
-        if (length(pending$facts)) {
-          adlar <- Filter(function(f) is.list(f) && identical(f$aggregation, "record_name"), pending$facts)
-          kapsam$records <- vapply(adlar, function(f) f$display %||% "", character(1), USE.NAMES = FALSE)
-          if (!isTRUE(grepl(",", pending$query_id, fixed = TRUE))) {
-            names(kapsam$records) <- vapply(adlar, function(f) {
-              if (length(f$group_keys) == 3L) paste(f$group_keys[1:2], collapse = "/") else ""
-            }, character(1), USE.NAMES = FALSE)
-          }
-        }
-        durum[[k]]$scope <- kapsam
-        durum[[k]]$pending_scope <- NULL
-        .pk_select_state_write(session, durum, touched = k)
-        break
-      }
-    }, silent = TRUE)
+    pending$request_id <- kimlik
+    if (exists("pk_select_take_scope", mode = "function"))
+      try(pk_select_take_scope(session, pending, sonuc_metin), silent = TRUE)
     sonuc_metin
   }, error = function(e) {
     dogrulama <<- FALSE

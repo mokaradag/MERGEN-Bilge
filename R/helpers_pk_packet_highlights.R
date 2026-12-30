@@ -103,7 +103,7 @@ pk_packet_focus <- function(request, data, meta, roles, measures) {
     if (.pk_precision_loss(data[[column]][row])) {
       if (!inherits(data[[column]], "integer64")) return(NULL)
       f <- pk_fact_record("record", column, "record_value", spec = spec, scope = scope, group_keys = key)
-      f$display <- as.character(data[[column]][row])
+      f$display <- pk_fmt_number(data[[column]][row], spec$decimals, spec$unit)
       return(f)
     }
     olgu <- pk_fact_record(

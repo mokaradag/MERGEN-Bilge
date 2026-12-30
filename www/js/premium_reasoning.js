@@ -152,6 +152,12 @@
       shellTimeoutId = setTimeout(function () { ensureStatusRow(attempt + 1); }, SHELL_RETRY_MS);
       return;
     }
+    // Kabuk kendi durum satırıyla geldiyse (görsel üretimi) ikinci satır eklenmez.
+    if (host.querySelector(".reasoning-status")) {
+      stopTimer();
+      stopPhases();
+      return;
+    }
     statusRow = buildStatusRow(simulatedMode ? PHASES[phaseIndex] : LIVE_TITLE);
     (host.querySelector(".ai-message") || host).appendChild(statusRow);
     autoScrollOuter();
@@ -370,9 +376,9 @@
     if (config && config.panel === false) return;
     simulatedMode = !!(config && config.simulated);
     startedAt = Date.now();
-    ensureStatusRow(0);
     startTimer();
     if (simulatedMode) phaseTimerId = setInterval(advancePhase, PHASE_INTERVAL_MS);
+    ensureStatusRow(0);
   }
 
   function onReasoningDelta(payload) {

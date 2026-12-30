@@ -9,7 +9,7 @@ testthat::local_edition(3)
 .ozet_env <- function() {
   e <- new.env(parent = globalenv())
   e$`%||%` <- function(a, b) if (is.null(a)) b else a
-  for (d in c("config", "text_turkish", "query_meta_schema", "query_meta_access", "prompt_budget", "result_size",
+  for (d in c("ascii_tokens", "config", "text_turkish", "query_meta_schema", "query_meta_access", "prompt_budget", "result_size",
               "fact_reference", "fact_reference_scan", "precision", "filter_focus", "packet_stats",
               "packet_context_facts", "packet_keys", "analysis_packet", "packet_highlights", "packet_render",
               "filter_compile", "filter_policy", "analysis_filters", "analysis_filters_v2", "numeric_provenance",
@@ -73,6 +73,8 @@ test_that("tam sayı toplamları kayıpsız sıralanır", {
   expect_match(s$paket$groups$top[[1]]$group, "B", fixed = TRUE)
   expect_null(s$paket$groups$ranking_warning)
   yedek <- e$pk_compose_facts_summary(s$paket$facts, packet = s$paket)
+  # Bulunamayan grup -1 döndürür ve sıra denetimini boşuna geçirirdi.
+  for (g in c("G=\"A\"", "G=\"B\"")) expect_true(grepl(g, yedek, fixed = TRUE), info = g)
   expect_lt(regexpr("G=\"B\"", yedek, fixed = TRUE), regexpr("G=\"A\"", yedek, fixed = TRUE))
 })
 
@@ -361,4 +363,81 @@ test_that("istem bütçesi aşılınca grup toplamları, filtre ve eşleşen kay
   }
   expect_gt(gorulen, 1L)
   expect_identical(calistir("sum", sabit + 100L)$type, "error_message")
+})
+
+test_that("kaynakta Adet sütunu varken sayım yalnız ayrı alanla istenir", {
+  e <- .ozet_env()
+  veri <- data.frame(G = c("A", "A", "B"), Adet = c(1, 1, 50))
+  talimat <- list(aggregation = "group_by", group_column = "G", focus_columns = "Adet", order = "desc")
+  expect_null(e$pk_filter_focus(talimat, veri)$count_order)
+  s <- .ozet_calistir(e, veri, c(talimat, list(order_by_count = TRUE)))
+  expect_true(s$karar$focus$count_order)
+  expect_identical(s$ozet$G, c("A", "B"))
+  # Alan metin olarak da gelebilir. Belirsiz değer sayım seçmez.
+  expect_true(e$pk_filter_focus(c(talimat, list(order_by_count = " True ")), veri)$count_order)
+  expect_null(e$pk_filter_focus(c(talimat, list(order_by_count = "belki")), veri)$count_order)
+})
+
+test_that("protokol kodları harf büyüklüğünden ve yerel ayardan etkilenmez", {
+  e <- .ozet_env()
+  veri <- data.frame(G = c("A", "B"), Tutar = c(1, 2))
+  odak <- e$pk_filter_focus(list(aggregation = "SUM", group_column = "G", focus_columns = "Tutar", order = " DESC "), veri)
+  expect_identical(odak$order, "desc")
+})
+
+test_that("odaksız toplamda tek ölçü sıralanır, birden çok ölçüde belirsizlik açıklanır", {
+  e <- .ozet_env()
+  veri <- data.frame(G = c("A", "B"), Tutar = c(1, 2), Saat = c(9, 3))
+  talimat <- list(aggregation = "sum", group_column = "G", order = "desc")
+  s <- .ozet_calistir(e, veri[1:2], talimat, list(Tutar = .olcu()))
+  expect_identical(s$ozet$G, c("B", "A"))
+  s <- .ozet_calistir(e, veri, talimat, list(Tutar = .olcu(), Saat = .olcu()))
+  expect_true(s$karar$focus$unsorted)
+  expect_match(paste(s$karar$disclosures, collapse = " "), "istenen sütuna göre sıralanamadı")
+})
+
+test_that("grup sayımında sonuçta bulunmayan sıralama sütunu açıklanır", {
+  e <- .ozet_env()
+  veri <- data.frame(G = c("A", "A", "B"), Tutar = c(1, 1, 9))
+  s <- .ozet_calistir(e, veri, list(aggregation = "group_by", group_column = "G", focus_columns = "Tutar",
+                                    order = "desc"), list(Tutar = .olcu()))
+  expect_true(s$karar$focus$unsorted)
+  expect_match(paste(s$karar$disclosures, collapse = " "), "istenen sütuna göre sıralanamadı")
+})
+
+test_that("64 bit ve tarih-saat gruplarında payda her grubun kendi satırlarıdır", {
+  skip_if_not_installed("bit64")
+  e <- .ozet_env()
+  # Sıfır ile eksik 64 bit değer ve POSIXlt anahtarı ayrı eşleştirmede karışıyordu.
+  anahtarlar <- list(
+    bit64::as.integer64(c("0", NA, NA)),
+    bit64::as.integer64(c("9007199254740992", "9007199254740993", "9007199254740993")),
+    as.POSIXlt(as.POSIXct("2025-01-01 10:00:00", tz = "UTC") + c(0, 1, 1))
+  )
+  for (anahtar in anahtarlar) {
+    veri <- data.frame(Tutar = c(1, 2, NA))
+    veri$G <- anahtar
+    ozet <- .ozet_calistir(e, veri, list(aggregation = "sum", group_column = "G", focus_columns = "Tutar"),
+                           list(Tutar = .olcu()))$ozet
+    expect_equal(nrow(ozet), 2L)
+    expect_equal(attr(ozet, "pk_rows"), c(1L, 2L))
+    expect_equal(attr(ozet, "pk_finite")$Tutar, c(1L, 1L))
+  }
+})
+
+test_that("kırılım sütunu aynı anda ölçü olarak toplanmaz", {
+  e <- .ozet_env()
+  veri <- data.frame(Yil = c(2024, 2024, 2025), Tutar = c(1, 2, 3))
+  s <- .ozet_calistir(e, veri, list(aggregation = "sum", group_column = "Yil"), list(Yil = .olcu(), Tutar = .olcu()))
+  expect_length(s$karar$aggregation_error, 0L)
+  expect_equal(s$ozet$Yil, c(2024, 2025))
+  expect_equal(s$ozet$Tutar, c(3, 3))
+})
+
+test_that("kod sütunu metin sırasını, saatli gün başı yazımı takvim sırasını kullanır", {
+  e <- .ozet_env()
+  kod <- c("10.20.3000", "01.99.0001", "05.45.0002")
+  sira <- function(x) e$.pk_sira_indeksi(e$.pk_sira_anahtari(x), FALSE)
+  expect_identical(sira(kod), c(2L, 3L, 1L))
+  expect_identical(sira(c("02.01.2025 08:00", "01.02.2025 07:00", "02.01.2025 07:30")), c(3L, 1L, 2L))
 })

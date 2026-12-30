@@ -123,8 +123,11 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
   # Karşı uç, sorulan ucun devamı gibi okunmasın.
   for (uc in c("en_dusuk", "en_yuksek")) {
     ilk <- match(uc, utils::head(uclar, limit))
-    if (!is.na(ilk)) somut[ilk] <- paste0(if (uc == "en_dusuk") "En düşük kayıtlar:\n" else "En yüksek kayıtlar:\n", somut[ilk])
+    if (!is.na(ilk)) somut[ilk] <- paste0("\n", if (uc == "en_dusuk") "En düşük kayıtlar:\n\n" else "En yüksek kayıtlar:\n\n", somut[ilk])
   }
+  # Boş satır olmazsa başlık ve genel değerler önceki maddenin devamı sayılır.
+  son_uc <- utils::tail(which(utils::head(uclar, limit) %in% c("en_dusuk", "en_yuksek")), 1L)
+  if (length(son_uc)) somut[son_uc] <- paste0(somut[son_uc], "\n")
   if (isTRUE(packet$focus$explicit_group) && length(packet$groups$top)) {
     somut <- vapply(utils::head(packet$groups$top, limit), function(g) {
       olgular <- .pk_compose_summary_pick(g$facts, max(3L, length(packet$focus$requested)))$selected

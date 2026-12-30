@@ -311,14 +311,16 @@ pk_numeric_provenance_report <- function(result, query_id = NULL) {
     aday <- aday[-length(aday)]
   }
   gosterim <- unique(vapply(facts %||% list(), pk_fact_display_value, character(1), USE.NAMES = FALSE))
-  gosterim <- gosterim[!is.na(gosterim)]
-  if (length(gosterim)) {
+  gosterim <- gosterim[!is.na(gosterim) & nzchar(gosterim)]
+  # Kesim geri çekilince başka bir değerin içine düşebilir. Hiçbiri bölünmeyene dek sürer.
+  while (length(gosterim) && kes > 0L) {
     en <- max(nchar(gosterim))
     bas <- max(1L, kes - en + 1L)
-    yer <- stringi::stri_locate_all_fixed(stringi::stri_sub(text, bas, kes + en), gosterim)
+    yer <- stringi::stri_locate_all_fixed(stringi::stri_sub(text, bas, kes + en), gosterim, overlap = TRUE)
     yer <- do.call(rbind, yer) + bas - 1L
     ic <- which(yer[, 1] <= kes & yer[, 2] > kes)
-    if (length(ic)) kes <- min(yer[ic, 1]) - 1L
+    if (!length(ic)) break
+    kes <- min(yer[ic, 1]) - 1L
   }
   paste0(substr(text, 1L, kes), .PK_ANSWER_CAP_NOTE)
 }

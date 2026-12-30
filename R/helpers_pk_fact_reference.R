@@ -191,7 +191,9 @@ pk_fact_display_value <- function(olgu) {
   # veriden gelen bir gösterim kullanıcıya görünen metnin yapısını bozabilir.
   gosterim <- gsub("[[:cntrl:]]+", " ", gosterim)
   gosterim <- gsub("[{}]", "", gosterim)
-  trimws(gsub("[[:space:]]+", " ", gosterim))
+  gosterim <- trimws(gsub("[[:space:]]+", " ", gosterim))
+  # Yalnız ayraçtan oluşan gösterim temizlenince boş kalır, değer sayılmaz.
+  if (nzchar(gosterim)) gosterim else NA_character_
 }
 
 # Metindeki tüm jeton eşleşmelerini konumlarıyla bulur.

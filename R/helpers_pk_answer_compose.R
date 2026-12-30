@@ -600,8 +600,8 @@ pk_compose_visible_names <- function(decision, data, query_meta = NULL, focus = 
   if (!identical(decision$mode, "inline_table")) gorunum <- utils::head(gorunum, .pk_compose_int_or(decision$preview_rows, 15L))
   gorunum <- gorunum[seq_len(min(ncol(gorunum), .pk_compose_int_cfg("MERGEN_PK_INLINE_MAX_COLS", query_meta, 8L)))]
   ad_mi <- vapply(names(gorunum), function(s) is.character(gorunum[[s]]) || is.factor(gorunum[[s]]) ||
-    identical(query_meta$column_meta[[s]]$role, "identifier"), logical(1))
-  lapply(seq_len(nrow(gorunum)), function(i) .pk_kayit_adlari(gorunum[i, ad_mi, drop = FALSE]))
+    identical(query_meta$column_meta[[s]]$role, "id"), logical(1))
+  lapply(seq_len(nrow(gorunum)), function(i) .pk_kayit_adlari(gorunum[i, ad_mi, drop = FALSE], query_meta))
 }
 
 #' @param focus Filtre adımında doğrulanmış soru odağı; tabloyu öne alır, sıralar.

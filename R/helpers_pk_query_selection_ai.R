@@ -27,13 +27,13 @@
 .PK_SELECT_PASS_B_PER_CANDIDATE <- 60L
 .PK_SELECT_PASS_B_MAX_TOKENS <- 2000L
 
-.pk_select_pass_b_tokens <- function(candidate_n) {
+.pk_select_pass_b_tokens <- function(candidate_n, follow_up = FALSE) {
   n <- suppressWarnings(as.integer(candidate_n)[1])
   if (!length(n) || is.na(n) || n < 1L) n <- 1L
   min(
     .PK_SELECT_PASS_B_MAX_TOKENS,
     .PK_SELECT_PASS_B_BASE_TOKENS + .PK_SELECT_PASS_B_PER_CANDIDATE * n
-  )
+  ) + if (isTRUE(follow_up)) .PK_SELECT_FOLLOW_UP_TOKENS else 0L
 }
 
 #' Seçim için etkin API anahtarını çöz
@@ -238,7 +238,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
 
   onceki <- NULL
   baglam_hatasi <- FALSE
-  belirtec <- .pk_select_pass_b_tokens(length(candidate_ids))
+  belirtec <- .pk_select_pass_b_tokens(length(candidate_ids), length(context$turns) > 0L)
   # KIRPMA BİLGİSİ HER DÖNÜŞ YOLUNDA TAŞINIR: zaman aşımı / LLM erişilemez /
   # kimlik hatası dalları da metadata daraltılmışken oluşur ve kullanıcı
   # seyreltme açıklamasını görmelidir.
@@ -257,7 +257,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
       }
       return(list(ok = FALSE, id = NA_character_, confidence = NA_integer_,
                   alternates = list(), requirements = onceki$requirements,
-                  excluded = onceki$excluded, effective_question = onceki$effective_question,
+                  excluded = onceki$excluded, intent = onceki$intent, effective_question = onceki$effective_question,
                   missing_info = onceki$missing_info %||% NA_character_, reason = NA_character_,
                   status = cagri$status, error = NA_character_, attempts = deneme,
                   invalid_reference = baglam_hatasi, blocks_clipped = kirpildi))
@@ -269,7 +269,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
     ayrisik <- pk_select_parse_pass_b(cagri$text, ilan_edilen)
 
     if (isTRUE(ayrisik$ok)) {
-      tam <- pk_select_full_question(ayrisik$standalone_question, context, user_prompt, ayrisik$context_names, ayrisik$dropped_columns)
+      tam <- pk_select_full_question(ayrisik$standalone_question, context, user_prompt, ayrisik$context_names, ayrisik$dropped_conditions)
       if (isTRUE(is.na(tam)) || (baglam_hatasi && is.null(tam))) {
         if (deneme == 2L) return(list(ok = FALSE, id = NA_character_, status = PK_SELECT_STATUS_MALFORMED,
                                       invalid_reference = TRUE, attempts = deneme))
@@ -283,7 +283,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
         tam <- tam %||% onceki$effective_question
         if (ayni && is.na(ayrisik$missing_info)) ayrisik$missing_info <- onceki$missing_info
         if (startsWith(onarim, "Celiski:")) {
-          onceki$requirements <- .pk_select_known_claims(onceki, library_index, capability_ids)$requirements
+          onceki$requirements <- .pk_select_known_claims(onceki, library_index, capability_ids, keep_last = FALSE)$requirements
           for (alan in setdiff(names(onceki$requirements), if (!ayni) "unsupported")) {
             eski <- onceki$requirements[[alan]]
             if (alan == "entity") { if (!is.na(eski)) ayrisik$requirements$entity <- eski
@@ -326,6 +326,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
       ayrisik$requirements <- onceki$requirements
       ayrisik$missing_info <- onceki$missing_info
       ayrisik$effective_question <- onceki$effective_question
+      ayrisik$intent <- onceki$intent
       ayrisik$excluded <- onceki$excluded
     }
     ayrisik$status <- PK_SELECT_STATUS_MALFORMED
@@ -351,28 +352,24 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
   secilen <- if (as.character(pass_b$id %||% "")[1] %in% names(library_index)) library_index[[pass_b$id]] else NULL  # `[[` EKSİK/ADSIZ anahtarda `NULL` DÖNDÜRMEZ, "subscript out of bounds" FIRLATIR; `bloklar$ids` boşken satır 267 `candidate_ids`e düşüyor ve kütüphanede OLMAYAN bir tohum kimliği buraya gelebiliyordu.
   if (is.null(secilen)) return(NA_character_)
 
-  en_guclu <- .pk_select_sort_by_confidence(pass_b$alternates %||% list())
-  if (length(en_guclu) && isTRUE(en_guclu[[1]]$confidence > pass_b$confidence)) {
-    return(sprintf(
-      "Celiski: id=%s icin confidence %d, alternates icindeki %s icin %d. En uygun adayi id alanina yaz.",
-      pass_b$id, pass_b$confidence, en_guclu[[1]]$id, en_guclu[[1]]$confidence
-    ))
-  }
-
   # DOĞRULAYICI İSTİSNASI ONARIM KAPISINDAN KAÇMAZ: `pk_select_run_pass_b()` yerel bir yakalayıcı içinde çalışmaz; buradan kaçan bir istisna isteği, normal karar yolunun ürettiği tipli `validator_error` reddi yerine `internal_error` yapardı. Hata durumunda onarım DENENMEZ ve karar politikasına bırakılır.
   kontrol <- tryCatch(
     pk_select_validate_requirements(secilen, pass_b$requirements, capability_ids),
     error = function(e) NULL
   )
-  if (!is.list(kontrol)) return(NA_character_)
-  if (identical(kontrol$status, "unknown_capability")) {
-    return(sprintf(
-      "requirements icinde IZINLI OLMAYAN yetenek kimligi var: %s. Yalnizca izinli listedeki kimlikleri kullan.",
-      paste(kontrol$unknown, collapse = ", ")
-    ))
+  yetenek <- if (is.list(kontrol) && identical(kontrol$status, "unknown_capability")) sprintf(
+    "requirements icinde IZINLI OLMAYAN yetenek kimligi var: %s. Yalnizca izinli listedeki kimlikleri kullan.",
+    paste(kontrol$unknown, collapse = ", ")
+  )
+  en_guclu <- .pk_select_sort_by_confidence(pass_b$alternates %||% list())
+  if (length(en_guclu) && isTRUE(en_guclu[[1]]$confidence > pass_b$confidence)) {
+    # Tanımsız kimlik de aynı onarımda bildirilir. Yoksa ikinci yanıt onu sessizce atlayabilir.
+    return(paste(c(sprintf(
+      "Celiski: id=%s icin confidence %d, alternates icindeki %s icin %d. En uygun adayi id alanina yaz.",
+      pass_b$id, pass_b$confidence, en_guclu[[1]]$id, en_guclu[[1]]$confidence
+    ), yetenek), collapse = " "))
   }
-
-  NA_character_
+  yetenek %||% NA_character_
 }
 
 #' Kütüphaneyi kararlı kimliğe göre indeksle (D13)
@@ -600,6 +597,7 @@ pk_select_run <- function(user_prompt, library, chat_history = NULL,
     karar$requirements <- gecis_b$requirements
     karar$missing_info <- gecis_b$missing_info
     karar$effective_question <- gecis_b$effective_question
+    karar$intent <- gecis_b$intent
     karar$invalid_reference <- gecis_b$invalid_reference
     karar$chips <- Filter(function(cip) cip$id %in% setdiff(aday_kimlikler, gecis_b$excluded) &&
       is.null(pk_select_confirmed_gate(library_index[[cip$id]], cip$id, gecis_b$requirements)$decision), karar$chips)
