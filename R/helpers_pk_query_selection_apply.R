@@ -279,6 +279,7 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
   }
 
   indeks <- pk_select_library_index(library)
+  pk_select_reopen_offer(session, chat_key, chat_history, prompt)
   onay <- pk_select_confirmed_decision(session, prompt, indeks, chat_key)
   if (!is.null(onay)) {
     onay$candidate_ids <- onay$query_id
@@ -317,7 +318,7 @@ pk_select_commit_selection <- function(selected_query, session) {
   durum[[sohbet]]$pending_scope <- list(
     request = if (exists("pk_provenance_current_request_id", mode = "function"))
       pk_provenance_current_request_id(etkin_oturum),
-    question = selected_query$pk_original_question,
+    question = selected_query$pk_original_question, roles = .pk_scope_roles(selected_query$meta$column_meta),
     topic = attr(selected_query$pk_effective_question, "konu", exact = TRUE)
   )
   .pk_select_state_write(etkin_oturum, durum, touched = sohbet)

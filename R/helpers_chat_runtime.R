@@ -91,9 +91,14 @@ chat_add_message <- function(session, values, settings_data, output,
       msg_to_persist <- new_message
       if (tanilama) msg_to_persist$type <- "ai_diagnostic"
       if (!identical(type, "user") && is.character(msg_to_persist$content) && nchar(msg_to_persist$content) > 19900) {
+        # Kaynak bölümü metinden ayrı korunur. Açılan söyleşide uygulanan filtre kaybolmaz.
+        yer <- tail(gregexpr("\n\n---\n**Analiz Kaynağı", msg_to_persist$content, fixed = TRUE)[[1]], 1L)
+        kunye <- if (yer > 0L) substring(msg_to_persist$content, yer) else ""
+        if (nchar(kunye) > 9000L) kunye <- ""
         msg_to_persist$content <- paste0(
-          substr(msg_to_persist$content, 1, 19500),
-          "\n\n[Not: Mesaj çok uzun olduğu için yalnızca veritabanına kaydedilen kısım kısaltıldı. Ekrandaki içerik tamdır.]"
+          substr(msg_to_persist$content, 1, 19500 - nchar(kunye)),
+          "\n\n[Not: Mesaj çok uzun olduğu için yalnızca veritabanına kaydedilen kısım kısaltıldı. Ekrandaki içerik tamdır.]",
+          kunye
         )
       }
 		new_db_id <- save_message_safely(values$current_chat_id, msg_to_persist, current_user_id)

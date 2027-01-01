@@ -45,7 +45,7 @@ test_that("model cümlesindeki doğrulanmamış koşul etkin soruya kopyalanmaz"
 test_that("proje numarası dönem sayılmaz, kalkan koşul yalnız bildirilen sütundur", {
   b <- .kapsam_baglam("2021 numaralı projenin 2024 bütçesi", "2021 bütçesi 10",
                       .kapsam_kosul(ProjeNo = "2021", Yil = "2024"))
-  etkin <- pk_select_full_question("2021 numaralı projenin 2025 bütçesi", b, "Peki 2025?", list(), .kapsam_kalkan("2025", 2))
+  etkin <- pk_select_full_question("2021 numaralı projenin 2025 bütçesi", b, "Peki 2025?", list(), .kapsam_kalkan("2025", 2), list(2L))
   expect_match(etkin, "2021 numaralı projenin … bütçesi", fixed = TRUE)
   expect_match(etkin, "ProjeNo", fixed = TRUE)
   expect_false(grepl("2024", etkin, fixed = TRUE))
@@ -101,7 +101,7 @@ test_that("üçüncü takipte ilk konu ve yürütülen koşullar kaybolmaz", {
     pk_select_follow_up_context(gecmis, NULL, "q002", cfg, user_prompt = soru)
   }
   g <- list(list(type = "user", content = "2024 proje maliyetleri"), list(type = "ai", content = ilk))
-  ikinci <- pk_select_full_question("2025 proje maliyetleri", baglam(g, "Peki 2025?"), "Peki 2025?", list(), .kapsam_kalkan("2025", 1))
+  ikinci <- pk_select_full_question("2025 proje maliyetleri", baglam(g, "Peki 2025?"), "Peki 2025?", list(), .kapsam_kalkan("2025", 1), list(1L))
   yanit <- .kapsam_teslim(s, e, "Peki 2025?", ikinci, "Bora pahalı.", f, istek = "r2")
   g <- c(g, list(list(type = "user", content = "Peki 2025?"), list(type = "ai", content = yanit)))
   b <- baglam(g, "En yüksek hangisi?")
@@ -161,18 +161,22 @@ test_that("derin analizde yalnız başarılı sorguların uygulanan koşulu taş
   yil <- list(column = "Yil", operation = "equals", values = "2025")
   motor_v2 <- TRUE
   e$pk_engine_is_v2 <- function(...) motor_v2
-  uygula <- function(gozlemler, uygulanan = list()) {
+  uygula <- function(gozlemler, uygulanan = list(), kunye = "künye") {
     g <- e$pk_deep_observation_helpers(NULL, NULL, "u", "s", "r", Sys.time())
     for (ad in names(uygulanan))
       e$.pk_filter_observation_store(list(request_id = "r", query_id = ad, question = "s"), uygulanan[[ad]])
     for (o in gozlemler) g$observe(o)
-    g$stash("künye")
+    g$stash(kunye)
   }
   basarili <- list(query_id = "a", outcome = "Basarili", filters = list(alfa))
   red <- list(query_id = "b", outcome = "Reddedildi", filters = list(yil))
   for (sira in list(list(basarili, red), list(red, basarili)))
     expect_match(.pk_scope_filter(uygula(sira)), "Alfa", fixed = TRUE)
   expect_true(is.na(.pk_scope_filter(uygula(list(basarili, modifyList(red, list(outcome = "Basarili")))))))
+
+  # Gözlem yazılamayıp künye boş kalsa da bilinen koşul saklanır. Başarılı sorgu yoksa kapsam koşulsuz sayılmaz.
+  expect_match(.pk_scope_filter(uygula(list(basarili), kunye = character())), "Alfa", fixed = TRUE)
+  expect_true(is.na(.pk_scope_filter(uygula(list(red)))))
 
   # Eski motorda tanı kaydı yoksa istenen koşul doğrulanmış sayılmaz.
   motor_v2 <- FALSE
@@ -234,6 +238,12 @@ test_that("puan çelişkisi giderilince geçersiz kimlik geri gelmez, geçerli g
     pk_select_query_v2("Bütçe nedir?", lib, list(), llm_fn = llm$fn)))
   expect_null(sonuc$id)
   expect_true(nzchar(sonuc$refusal_message))
+  # İlk yanıttaki ölçülerin hepsi geçersizse onarılan yanıt onları devralmaz.
+  llm <- pk_select_stub_llm(list('{"candidates":["q001","q002","q003","q004"]}',
+    yanit("q001", 70L, "q002", 95L, "measure.typo"), yanit("q002", 95L, "q001", 20L, olcu)))
+  utils::capture.output(sonuc <- pk_select_with_env(c(MERGEN_PK_REQUIRE_CAPABILITY_MATCH = "TRUE"),
+    pk_select_query_v2("Bütçe nedir?", lib, list(), llm_fn = llm$fn)))
+  expect_identical(sonuc$id, "q002")
 })
 
 test_that("seçenek düğmesi sunucudan tıklamaya kadar teklif kimliğini ve sırayı korur", {
@@ -292,8 +302,11 @@ test_that("koşul yalnız kullanıcının kendi sözüne dayanarak kalkar", {
   etkin <- sor("Bütün ekiplerin 2024 maliyeti", "Bütün ekipler için?", .kapsam_kalkan("Bütün ekipler", 1))
   expect_false(grepl("Alfa", etkin, fixed = TRUE))
   expect_match(etkin, '"2024"', fixed = TRUE)
-  # Tam soruda hâlâ geçen değerin koşulu kalkmış sayılmaz.
-  expect_true(is.na(sor("Alfa ekibinin 2025 maliyeti", "Peki 2025 ve hepsi?", c(.kapsam_kalkan("hepsi", 1), .kapsam_kalkan("2025", 2)))))
+  # Tam soruda hâlâ geçen değerin koşulu kalkmış sayılmaz, değişen filtre olarak görünür.
+  etkin <- pk_select_full_question("Alfa ekibinin 2025 maliyeti", b, "Peki 2025 ve hepsi?", list(),
+                                   c(.kapsam_kalkan("hepsi", 1), .kapsam_kalkan("2025", 2)), list(2L))
+  expect_match(etkin, 'Değişen filtre .*"Ekip".*"Alfa"')
+  expect_false(grepl("2024|kalkan sütunlar: Ekip", etkin))
 })
 
 test_that("yıla benzeyen yeni proje numarası eski numaranın koşulunu kaldırır", {
@@ -349,4 +362,98 @@ test_that("odada farklı soranın takip sorusu önceki yanıta bağlanır", {
   etkin <- pk_select_full_question("Atlas projesinin sorumlusu kim?", b, "Bunun sorumlusu kim?", list("Atlas"))
   expect_match(etkin, "Atlas", fixed = TRUE)
   expect_match(etkin, "Alfa ekibinin 2024 maliyeti", fixed = TRUE)
+})
+
+# Modelin bildirdiği değişiklik: sıra, kullanıcının sözü, yeni değer.
+.kapsam_degisen <- function(no, soz, yeni = NULL) list(no = no, evidence = soz, new_value = yeni)
+
+test_that("yıl taşıyan söz ay ve çeyrek koşulunu değiştirebilir", {
+  sor <- function(tam, soz, kalkan, donem, ...) pk_select_full_question(tam,
+    .kapsam_baglam("Önceki soru", "Toplam 10", .kapsam_kosul(...)), soz, list(), kalkan, donem)
+  etkin <- sor("2024'ün tamamının maliyeti", "2024'ün tamamı?", list(.kapsam_degisen(2L, "2024'ün tamamı")), list(1L, 2L), Yil = "2024", Ay = "Mart")
+  expect_match(etkin, '"column":"Yil".*"2024"')
+  expect_false(grepl("Mart", etkin, fixed = TRUE))
+  expect_false(is.na(sor("Nisan 2024 maliyeti", "Nisan 2024?", list(.kapsam_degisen(2L, "Nisan 2024", 4L)), list(1L, 2L), Yil = "2024", Ay = "3")))
+  # Durum değeri çeyrek sözünde geçse de dönem dışı koşul yerinde kalır.
+  etkin <- sor("Aktif kayıtların 2024 birinci çeyrek maliyeti", "1. çeyrek?", list(.kapsam_degisen(2L, "1. çeyrek", "1")), list(2L), Aktif = "1", Ceyrek = "3")
+  expect_match(etkin, '"column":"Aktif"', fixed = TRUE)
+  expect_false(grepl('"column":"Ceyrek"', etkin, fixed = TRUE))
+})
+
+test_that("yıla benzeyen kimlik dönem sayılmaz", {
+  for (no in c("2024", "2025", "PRJ-2025")) {
+    b <- .kapsam_baglam("Önceki soru", "Toplam 10", .kapsam_kosul(ProjeNo = no))
+    red <- function(donem) pk_select_full_question("2026 bütçesi", b, "Peki 2026 yılı için?", list(),
+                                                   list(.kapsam_degisen(1L, "2026 yılı")), donem)
+    expect_true(is.na(red(list())))
+    # Sütunun tanımlı rolü kimlikse modelin dönem bildirimi geçersizdir.
+    b$roles <- c(ProjeNo = "id")
+    expect_true(is.na(red(list(1L))))
+    # Süren proje koşulu yeni yıl isteğini reddettirmez.
+    etkin <- pk_select_full_question("Projenin 2026 yılı bütçesi", b, "Peki 2026 yılı için?", list(), list(), list())
+    expect_match(etkin, paste0('"', no, '"'), fixed = TRUE)
+  }
+  # Tarih rolündeki sütun model bildirmese de dönemdir. Değişmeyen eski yıl sürdürülmez.
+  b <- .kapsam_baglam("2024 maliyeti", "Toplam 10", .kapsam_kosul(Yil = "2024"))
+  b$roles <- c(Yil = "date")
+  expect_true(is.na(pk_select_full_question("2025 maliyeti", b, "Peki 2025?", list(), list(), list())))
+  expect_false(is.na(pk_select_full_question("2025 maliyeti", b, "Peki 2025?", list(), .kapsam_kalkan("2025", 1), list())))
+  meta <- list(Yil = list(role = "date"), Proje = list(role = "dimension", entity = "proje"), No = list(role = "id"), Tutar = list(role = "measure"), Bos = list())
+  expect_identical(.pk_scope_roles(meta), c(Yil = "date", Proje = "id", No = "id", Tutar = "measure", Bos = ""))
+  expect_null(.pk_scope_roles(NULL))
+})
+
+test_that("karşılaştırma, ekleme ve çıkarma eski değeri kaldırmaz", {
+  sor <- function(tam, soz, kalkan, donem = list(), filtre) pk_select_full_question(tam,
+    .kapsam_baglam("Önceki soru", "Toplam 10", filtre), soz, list(), kalkan, donem)
+  tek <- .kapsam_kosul(Yil = "2024")
+  etkin <- sor("2024 maliyetini 2023 ile karşılaştır", "2023 ile karşılaştır", list(.kapsam_degisen(1L, "2023 ile karşılaştır", "2023")), list(1L), tek)
+  expect_match(etkin, 'Değişen filtre .*"2024"')
+  expect_false(grepl("kalkan sütunlar|Filtre: yok", etkin))
+  etkin <- sor("Ankara ve İzmir maliyeti", "İzmir'i de ekle", list(.kapsam_degisen(1L, "İzmir'i de ekle", "İzmir")), filtre = .kapsam_kosul(Il = "Ankara"))
+  expect_match(etkin, 'Değişen filtre .*"Ankara"')
+  etkin <- sor("Uzay dışındaki programlar", "Peki diğer programlar?", list(.kapsam_degisen(1L, "diğer programlar")), filtre = .kapsam_kosul(Program = "Uzay"))
+  expect_match(etkin, 'Değişen filtre .*"Uzay"')
+  coklu <- .pk_scope_filter(list(list(column = "Il", operation = "in", values = c("Ankara", "İzmir"))))
+  etkin <- sor("Ankara maliyeti", "İzmir'i çıkar", list(.kapsam_degisen(1L, "İzmir'i çıkar")), filtre = coklu)
+  expect_match(etkin, 'Değişen filtre .*"Ankara"')
+  # Çok değerli koşulda yalnız bir ad değişirse öbür ad korunur.
+  ekipler <- .pk_scope_filter(list(list(column = "Ekip", operation = "in", values = c("Alfa", "Beta"))))
+  etkin <- sor("Alfa ve Gamma ekiplerinin maliyeti", "Diğer ekip kalsın, Beta yerine Gamma kullan",
+               list(.kapsam_degisen(1L, "Beta yerine Gamma", "Gamma")), filtre = ekipler)
+  expect_match(etkin, 'Değişen filtre .*"Alfa"')
+  # Yeni değer eskisinin yerini aldıysa koşul kalkar.
+  etkin <- sor("Gamma ekibinin maliyeti", "Peki Gamma?", list(.kapsam_degisen(1L, "Gamma", "Gamma")), filtre = ekipler)
+  expect_match(etkin, "kalkan sütunlar: Ekip", fixed = TRUE)
+  expect_false(grepl("Alfa|Beta", etkin))
+  # Tarih aralığında eski dönem yılıyla anılır.
+  aralik <- .pk_scope_filter(list(list(column = "Tarih", operation = "greater_or_equal", values = "2024-01-01"),
+                                  list(column = "Tarih", operation = "less_or_equal", values = "2024-12-31")))
+  etkin <- sor("2024 maliyetini 2023 ile karşılaştır", "2023 ile karşılaştır",
+               lapply(1:2, .kapsam_degisen, "2023 ile karşılaştır", "2023"), list(1L, 2L), aralik)
+  expect_match(etkin, "Değişen filtre .*2024-01-01.*2024-12-31")
+})
+
+test_that("kalan koşulların VE ile VEYA bölümleri korunur", {
+  yaprak <- function(deger, bag) list(column = "Ekip", operation = "contains", logic = bag, values = list(deger))
+  yapraklar <- list(yaprak("A", "and"), yaprak("B", "and"), yaprak("C", "or"))
+  bag <- function(sira) vapply(.pk_scope_keep(yapraklar, sira), `[[`, "", "logic")
+  expect_identical(bag(c(1L, 3L)), c("and", "and"))
+  expect_identical(bag(2:3), c("and", "or"))
+  expect_identical(bag(1:2), c("and", "and"))
+  expect_length(.pk_scope_keep(yapraklar, integer()), 0L)
+})
+
+test_that("örtüşen ve yinelenen değerler önceki sorudan tek parça silinir", {
+  expect_identical(.pk_scope_forget_values("Ankara Metro ve Ankara bütçesi", c("Ankara", "Ankara Metro")), "… ve … bütçesi")
+  expect_identical(.pk_scope_forget_values("A A A A xyz", c("A A", "A")), "… xyz")
+  expect_identical(.pk_scope_forget_values("Plan Plan Plan END", "Plan Plan"), "… END")
+  expect_identical(.pk_scope_forget_values("Ankaralı ekip", "Ankara"), "Ankaralı ekip")
+  expect_identical(.pk_scope_forget_values("Değişmez", character()), "Değişmez")
+})
+
+test_that("geçersiz koşul sırası ve bozuk dönem listesi kapsamı genişletmez", {
+  b <- .kapsam_baglam("2024 maliyeti", "Toplam 10", .kapsam_kosul(Yil = "2024"))
+  for (bozuk in list(NULL, list(0L), list(7L), list("bir"), list(NULL), list(a = list()), "1"))
+    expect_true(is.na(pk_select_full_question("2025 maliyeti", b, "Peki 2025?", list(), .kapsam_kalkan("2025", 1), bozuk)))
 })

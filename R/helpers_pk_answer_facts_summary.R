@@ -125,10 +125,10 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
     ilk <- match(uc, utils::head(uclar, limit))
     if (!is.na(ilk)) somut[ilk] <- paste0("\n", if (uc == "en_dusuk") "En düşük kayıtlar:\n\n" else "En yüksek kayıtlar:\n\n", somut[ilk])
   }
-  # Boş satır olmazsa başlık ve genel değerler önceki maddenin devamı sayılır.
-  son_uc <- utils::tail(which(utils::head(uclar, limit) %in% c("en_dusuk", "en_yuksek")), 1L)
-  if (length(son_uc)) somut[son_uc] <- paste0(somut[son_uc], "\n")
+  # Araya paragraf girmezse genel değerler son ucun maddeleri sayılır.
+  genel <- if (any(utils::head(uclar, limit) %in% c("en_dusuk", "en_yuksek"))) "\nGenel değerler:\n"
   if (isTRUE(packet$focus$explicit_group) && length(packet$groups$top)) {
+    genel <- NULL
     somut <- vapply(utils::head(packet$groups$top, limit), function(g) {
       olgular <- .pk_compose_summary_pick(g$facts, max(3L, length(packet$focus$requested)))$selected
       deger <- vapply(olgular, function(f) paste(f$label, pk_fact_aggregation_label(f$aggregation), f$display), character(1))
@@ -149,7 +149,10 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
                          bag$facts[[1]]$display, bag$facts[[2]]$display), somut)
     }
     eksik <- .pk_eksik_hesaplar(facts, packet)
-    if (length(eksik)) somut <- c(somut, paste("-", eksik))
+    if (length(eksik)) {
+      somut <- c(somut, genel, paste("-", eksik))
+      genel <- NULL
+    }
   }
   uyarilar <- vapply(packet$warnings, function(x) .pk_footer_sanitize(x, 400L, duz = TRUE), character(1))
   if (!length(secilen) && !length(somut)) return(paste(uyarilar, collapse = "\n"))
@@ -170,6 +173,9 @@ pk_compose_facts_summary <- function(facts, limit = 12L,
     })
   }
 
-  metin <- paste(c("**Hesaplanan değerler**", somut, satirlar, uyarilar), collapse = "\n")
-  if (exists(".pk_answer_cap", mode = "function")) .pk_answer_cap(metin) else metin
+  metin <- paste(c("**Hesaplanan değerler**", somut, if (length(satirlar)) genel, satirlar, uyarilar), collapse = "\n")
+  if (!exists(".pk_answer_cap", mode = "function")) return(metin)
+  # Kesim hiçbir değerin sayısını biriminden ayırmasın.
+  .pk_answer_cap(metin, c(facts, packet$highlights$facts,
+                          unlist(lapply(packet$groups$top, `[[`, "facts"), recursive = FALSE)))
 }

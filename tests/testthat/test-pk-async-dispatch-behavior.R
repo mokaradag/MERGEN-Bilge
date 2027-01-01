@@ -33,7 +33,8 @@
                   "helpers_pk_async_marker_store.R", "helpers_pk_async_request_markers.R",
                   "helpers_pk_async_session_registry.R",
                   "helpers_pk_async_routing.R",
-                  "helpers_pk_async_lifecycle.R", "helpers_pk_async_artifact.R", "helpers_pk_async_apply.R")) {
+                  "helpers_pk_async_lifecycle.R", "helpers_pk_async_artifact.R", "helpers_pk_async_apply.R",
+                  "helpers_pk_query_selection_seed.R")) {
     source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
   }
   source(file.path(repo_root, "R", "server_handler_pk_async.R"),
@@ -97,6 +98,10 @@
     cleanup_send_message = function(...) kayit$cleanup <- kayit$cleanup + 1L,
     add_message_fn = function(icerik, tur) {
       kayit$mesajlar[[length(kayit$mesajlar) + 1L]] <- list(content = icerik, type = tur)
+      # Üretimdeki gibi ileti listeye kimliğiyle girer ve kimliği geri döner.
+      ileti <- list(id = paste0("ileti_", length(kayit$mesajlar)), content = icerik, type = tur)
+      values$messages <- c(values$messages, list(ileti))
+      ileti
     },
     continue_fn = function(messages, max_tokens = NULL) {
       kayit$devam[[length(kayit$devam) + 1L]] <- list(messages = messages, max_tokens = max_tokens)
@@ -443,6 +448,16 @@ test_that("iptal ve zaman aşımı AYRI kullanıcı mesajları üretir", {
   expect_false(identical(iptal_metni, sure_metni))
   expect_true(grepl("Durduruldu", iptal_metni, fixed = TRUE))
   expect_true(grepl("ayrılan sürede", sure_metni, fixed = TRUE))
+  expect_true(h1$ctx$values$messages[[1]]$pk_yanitsiz)
+  expect_true(h2$ctx$values$messages[[1]]$pk_yanitsiz)
+
+  # Modele gitmeyen ret de yanıtsız sayılır, modele giden analiz ileti eklemez.
+  arm_ret <- .pk_arm_async(env, worker_result = list(status = "ok", result = "Hangi analizi kastettiniz?", session_writes = list()))
+  h3 <- .pk_ctx(env)
+  env$mergen_pk_analysis_execute(h3$ctx)
+  arm_ret$fire()
+  expect_identical(h3$ctx$values$messages[[1]]$content, "Hangi analizi kastettiniz?")
+  expect_true(h3$ctx$values$messages[[1]]$pk_yanitsiz)
 })
 
 # PROMISE GERİ ÇAĞRISI ANA SHINY SÜRECİNDE çalışır. Orada `mergen_pk_run_sync()`

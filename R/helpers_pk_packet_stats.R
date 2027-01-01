@@ -69,8 +69,10 @@ pk_fmt_number <- function(x, decimals = NULL, unit = NULL) {
   ondalik <- suppressWarnings(as.integer(decimals %||% NA_integer_))
   if (tam_sayi && (is.na(ondalik) || ondalik < 0L)) ondalik <- 0L
   if (is.na(ondalik) || ondalik < 0L) {
-    # Göreli tolerans büyük tutarların kuruşunu yutar. Gösterilecek basamak esastır.
-    ondalik <- if (round(num, 2L) == trunc(num) && abs(num) < 1e15) 0L else 2L
+    # Tam sayıdaki kayan nokta artığı basılmaz, gerçek kesir iki basamakla görünür.
+    # Tolerans büyük tutarların kuruşundan küçük kalır.
+    artik <- abs(num - round(num))
+    ondalik <- if (artik <= min(0.004, max(1e-9, abs(num) * 1e-14)) && abs(num) < 1e15) 0L else 2L
   }
   ondalik <- min(ondalik, 9L)
 
@@ -80,6 +82,8 @@ pk_fmt_number <- function(x, decimals = NULL, unit = NULL) {
 
   negatif <- startsWith(ham, "-")
   if (negatif) ham <- substring(ham, 2L)
+  # Sıfıra yuvarlanan değerde eksi işareti kalmaz.
+  negatif <- negatif && as.numeric(ham) != 0
 
   parcalar <- strsplit(ham, ".", fixed = TRUE)[[1]]
   tam <- parcalar[1]
@@ -760,8 +764,9 @@ pk_weighted_mean_fact <- function(values, weights, column, spec = list(),
       o$n_finite <- sum(adet[indis])
       o$n_excluded <- sum(attr(veri, "pk_rows")[indis]) - o$n_finite
       if (!is.null(o$value)) o$status <- if (o$n_finite == 1L) PK_FACT_SINGLE else PK_FACT_OK
-      else if (o$n_finite > 0L) {
-        # Geçerli gözlem vardır, üretilemeyen yalnız toplamdır.
+      else if (o$n_finite > 0L && identical(o$status, PK_FACT_NO_FINITE)) {
+        # Geçerli gözlem vardır, üretilemeyen yalnız toplamdır. Hassasiyet gibi
+        # belirli bir neden varsa o neden korunur.
         o$status <- PK_FACT_NOT_FINITE_RESULT
         o$note <- "Genel toplam sayisal siniri astigi icin hesaplanmadi."
       }

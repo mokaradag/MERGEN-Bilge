@@ -110,14 +110,23 @@ mergen_pk_stream_preview_facts <- function(session, request_id, block_mode) {
   }, error = function(e) NULL)
 }
 
+.pk_son_konum <- function(aranan, metin) max(gregexpr(aranan, metin, fixed = TRUE)[[1]])
+
+#' Metnin sonunda kapanmamış yuvayı keser
+mergen_pk_stream_open_slot_cut <- function(text) {
+  acik <- .pk_son_konum("{{", text)
+  if (acik > 0L && .pk_son_konum("}}", text) < acik) return(substr(text, 1L, acik - 1L))
+  if (endsWith(text, "{")) substr(text, 1L, nchar(text) - 1L) else text
+}
+
 # Yarım kalan son sözcük ve kapanmamış yuva bir sonraki parçaya bırakılır.
 mergen_pk_stream_preview_cut <- function(text) {
-  son <- function(aranan, metin) max(gregexpr(aranan, metin, fixed = TRUE)[[1]])
-  acik <- son("{{", text)
-  if (acik > 0L && son("}}", text) < acik) text <- substr(text, 1L, acik - 1L)
-  kapali <- son("}}", text)
-  kes <- max(son(" ", text), son("\n", text), kapali + 1L)
-  substr(text, 1L, kes)
+  text <- mergen_pk_stream_open_slot_cut(text)
+  kes <- max(.pk_son_konum(" ", text), .pk_son_konum("\n", text), .pk_son_konum("}}", text) + 1L)
+  text <- substr(text, 1L, kes)
+  # Sondaki yüzde ya da para simgesi izleyen yuvanın birimi olabilir, yuvayla birlikte çözülür.
+  dolu <- stringi::stri_trim_right(text)
+  if (stringi::stri_detect_charclass(stringi::stri_sub(dolu, -1L), "[%\\p{Sc}]")) stringi::stri_sub(dolu, 1L, -2L) else text
 }
 
 #' Yuvalı yanıtın canlı önizlemesi

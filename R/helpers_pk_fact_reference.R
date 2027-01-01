@@ -322,7 +322,9 @@ pk_fact_display_value <- function(olgu) {
 
     cozulen <- cozulen + 1L
     sayisal <- !identical(olgu$aggregation, "record_name")
-    catisma <- sayisal && .pk_fact_ref_unit_conflict(txt, vurus$end, olgu)
+    # Harf taşımayan ad (2026, 123) tutar gibi okunabilir, birim denetimi onda da çalışır.
+    catisma <- (sayisal || !stringi::stri_detect_charclass(gosterim, "\\p{L}")) &&
+      .pk_fact_ref_unit_conflict(txt, vurus$end, olgu)
     # Tek başına kod içine alınmış adın kaçışlarını düzyazıda çöz.
     if (!sayisal && vurus$start > 1L &&
         substr(txt, vurus$start - 1L, vurus$start - 1L) == "`" &&

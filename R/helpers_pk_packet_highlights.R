@@ -92,6 +92,7 @@ pk_packet_focus <- function(request, data, meta, roles, measures) {
     identifiers = setdiff(unique(c(roles$id, aday)), secilen),
     dates = sec(roles$date, .PK_HIGHLIGHT_DATES),
     group_by = grup,
+    group_order = request$group_order,
     order = if (length(istenen) && istenen[1] %in% names(data)) request$order
   )
 }
@@ -165,7 +166,7 @@ pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
     esit <- sum(v[sonlu] == v[onde[1]])
     if (esit > 1L && !olcu %in% c(focus$measures, focus$dates, focus$requested)) {
       deger <- pk_fact_record("record", olcu, "record_name", scope = scope, group_keys = adlar[1])
-      deger$display <- .pk_gorunen_ad(.pk_record_label(data[[olcu]][onde[1]]))
+      deger$display <- .pk_gorunen_ad(.pk_hucre_etiketi(data[[olcu]][onde[1]], meta$column_meta[[olcu]]))
       esitlik <- list(end = adlar[1], facts = list(deger, .pk_count_fact("__esitlik__", "tie_count", esit,
         "Bu değeri taşıyan kayıt", group_keys = adlar[1], scope = scope)))
     } else if (esit > 1L) {
@@ -214,7 +215,7 @@ pk_packet_highlights <- function(data, meta, focus, scope = NULL) {
           nzchar(trimws(as.character(data[[s]][satir]))), focus$identifiers), 1L)
       }
       etiketler <- lapply(adlar, function(s) list(
-        label = .pk_packet_column_spec(meta, s)$label, text = .pk_record_label(data[[s]][satir])
+        label = .pk_packet_column_spec(meta, s)$label, text = .pk_hucre_etiketi(data[[s]][satir], meta$column_meta[[s]])
       ))
       etiketler <- Filter(function(e) !is.na(e$text) && nzchar(trimws(e$text)), etiketler)
       kimlikler <- lapply(seq_along(etiketler), function(j) {
@@ -317,6 +318,7 @@ pk_packet_focus_groups <- function(data, meta, focus, scope, top_n, aggregate_bl
   meta$default_measures <- setdiff(unique(c(focus$measures, focus$requested)), meta$pre_aggregated_columns)
   meta$focus_order <- focus$order
   meta$focus_sort <- focus$sort
+  meta$focus_group_order <- focus$group_order
   meta$focus_group <- TRUE
   kirilim <- pk_packet_groups(data, meta, scope, top_n, aggregate_blocked = aggregate_blocked)
 

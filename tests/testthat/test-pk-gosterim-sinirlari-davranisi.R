@@ -103,7 +103,7 @@ test_that("üretilemeyen genel toplam sıfır gözlem gibi bildirilmez", {
   veri <- data.frame(G = c("A", "B"), Tutar = c(1, 2))
   attr(veri, "pk_finite") <- list(Tutar = c(2L, 1L))
   attr(veri, "pk_rows") <- c(2L, 2L)
-  olgu <- list(column = "Tutar", aggregation = "sum", value = NULL, status = e$PK_FACT_EMPTY)
+  olgu <- list(column = "Tutar", aggregation = "sum", value = NULL, status = e$PK_FACT_NO_FINITE)
   sonuc <- e$.pk_toplam_olgulari(list(olgu), veri)[[1]]
   expect_identical(sonuc$status, e$PK_FACT_NOT_FINITE_RESULT)
   expect_equal(sonuc$n_finite, 3)
@@ -133,7 +133,7 @@ test_that("künyedeki tarih sınırı süzme adımının kullandığı sınırd�
 
 test_that("CSV yalnız büyük sayıyı uzun yazar, eksi sonsuz formül sayılmaz", {
   e <- .gosterim_ortami("export_plan", "export_csv")
-  v <- e$.pk_csv_prepare(data.frame(x = c(0.1, 1e15, -Inf, NA, 1234.5)))$x
+  v <- e$.pk_csv_prepare(data.frame(x = c(0.1, 1e15, -Inf, NA, 1234.5), y = 1))$x
   expect_identical(v, c("0.1", "1000000000000000", "'-Inf", NA, "1234.5"))
   # Sonsuz tek başına sütunu metne çevirmez.
   expect_type(e$.pk_csv_prepare(data.frame(x = c(1, Inf)))$x, "double")
@@ -162,4 +162,123 @@ test_that("sondaki boş kayıt çalışma kitabını reddettirmez, eksik dolu ka
   expect_true(e$pk_export_verify_file(yol, plan, sayfalar)$ok)
   sayfalar$Veri <- data.frame(Proje = c("A", "B"))
   expect_false(e$pk_export_verify_file(yol, plan, sayfalar)$ok)
+})
+
+test_that("kayan nokta artığı basılmaz, gerçek kesir ve eksi işareti doğru görünür", {
+  e <- .gosterim_ortami()
+  yaz <- function(x, ...) e$pk_fmt_number(x, ...)
+  expect_identical(yaz(0.1 + 0.2 + 2.7), "3")
+  expect_identical(yaz(1000000.1 * 10), "10.000.001")
+  expect_identical(yaz(0.004), "0,00")
+  expect_identical(yaz(2.004), "2,00")
+  expect_identical(yaz(1.5), "1,50")
+  expect_identical(yaz(123456789012.01), "123.456.789.012,01")
+  # Sıfıra yuvarlanan eksi değer "-0" olmaz.
+  for (v in list(yaz(-0.001), yaz(-0.004, 2L), yaz(-0, 0L), yaz(-0.4, 0L))) expect_false(startsWith(v, "-"))
+  expect_identical(yaz(-0.006, 2L), "-0,01")
+})
+
+test_that("toplamı üretilemeyen ölçüde bilinen neden korunur", {
+  e <- .gosterim_ortami()
+  veri <- data.frame(G = c("A", "B"), Tutar = c(1, 2))
+  attr(veri, "pk_finite") <- list(Tutar = c(2L, 1L))
+  attr(veri, "pk_rows") <- c(2L, 2L)
+  for (durum in c(e$PK_FACT_PRECISION_UNKNOWN, e$PK_FACT_NO_FINITE)) {
+    sonuc <- e$.pk_toplam_olgulari(list(list(column = "Tutar", aggregation = "sum", value = NULL, status = durum, note = "neden")), veri)[[1]]
+    expect_identical(sonuc$status, if (durum == e$PK_FACT_NO_FINITE) e$PK_FACT_NOT_FINITE_RESULT else durum)
+    expect_identical(sonuc$note == "neden", durum != e$PK_FACT_NO_FINITE)
+  }
+})
+
+test_that("büyük sayı künyede ve takip kapsamında bilimsel yazılmaz", {
+  e <- .gosterim_ortami("query_selection_scope")
+  f <- list(column = "Butce", operation = "greater_than", values = 3e9)
+  expect_match(e$.pk_footer_filter_text(f), "3000000000", fixed = TRUE)
+  expect_match(e$.pk_scope_filter(list(f)), '"3000000000"', fixed = TRUE)
+  expect_match(e$.pk_footer_filter_text(list(column = "Butce", operation = "exact_match", value = 1e5)), "100000", fixed = TRUE)
+  # Modelin sayı olarak verdiği değer süzme adımına da düz yazıyla ulaşır.
+  expect_identical(unlist(e$pk_filter_normalize_leaf(list(column = "Butce", operation = "greater_than", value = 3e9))$values), "3000000000")
+  # Birlikte verilen sınırlardan yürürlükteki gösterilir, ayırt edilemeyen iki dev sayı birlikte yazılır.
+  yaz <- function(op, ...) e$.pk_footer_filter_text(list(column = "X", operation = op, values = c(...)))
+  expect_match(yaz("greater_than", "5", "40"), ": 5$|5\"?$")
+  dev <- yaz("less_than", "9007199254740992", "9007199254740993")
+  expect_match(dev, "9007199254740992", fixed = TRUE)
+  expect_match(dev, "9007199254740993", fixed = TRUE)
+})
+
+test_that("iki türlü okunabilen sayı ve tarih tahmin edilmez", {
+  e <- .gosterim_ortami()
+  sayi <- function(v) e$.pk_filter_mask_numeric(c(50, 100, 150000), list(operation = "greater_than", values = v))
+  for (belirsiz in c("100.000", "1.234", "-10.500", "+10.500")) expect_null(sayi(belirsiz))
+  expect_identical(sayi("100000"), c(FALSE, FALSE, TRUE))
+  for (acik in c("0.125", "1.5", "99.9999", "1234.567", "100.00")) expect_type(sayi(acik), "logical")
+  gun <- as.Date(c("2024-03-14", "2024-03-16"))
+  an <- as.POSIXct(c("2024-03-14 10:00", "2024-03-16 10:00"), tz = "UTC")
+  for (yanlis in c("15/03/2024", "15-03-2024")) {
+    yaprak <- list(operation = "greater_than", values = yanlis)
+    expect_null(e$.pk_filter_mask_date(gun, yaprak))
+    expect_null(e$.pk_filter_mask_posix(an, yaprak))
+  }
+  yaprak <- list(operation = "greater_than", values = "2024-03-15")
+  expect_identical(e$.pk_filter_mask_date(gun, yaprak), c(FALSE, TRUE))
+  expect_identical(e$.pk_filter_mask_posix(an, yaprak), c(FALSE, TRUE))
+  # Uygulanamayan koşul sessizce kaybolmaz.
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_filter_group.R"), encoding = "UTF-8", local = e)
+  sonuc <- e$pk_filter_compile(data.frame(Tutar = c(50, 150000)), list(list(column = "Tutar", operation = "greater_than", value = "100.000")))
+  expect_gte(length(sonuc$dropped), 1L)
+})
+
+test_that("genel değerler son ucun maddelerine karışmaz", {
+  skip_if_not_installed("commonmark")
+  e <- .gosterim_ortami()
+  kayit <- function(x) list(names = list(list(display = x)), facts = list())
+  paket <- list(highlights = list(sections = list(en_yuksek = list(kayit("A"), kayit("B")), en_dusuk = list(kayit("Y"), kayit("Z")))))
+  olgu <- list(fact_id = "m1", column = "Gecikme", label = "Gecikme", aggregation = "sum", kind = "measure",
+               status = "ok", value = 5, display = "5", primary = TRUE)
+  html <- commonmark::markdown_html(e$pk_compose_facts_summary(list(olgu), packet = paket))
+  listeler <- strsplit(html, "<ul>", fixed = TRUE)[[1]]
+  expect_length(listeler, 4L)
+  expect_match(listeler[3], "Genel değerler:", fixed = TRUE)
+  expect_match(listeler[4], "Gecikme", fixed = TRUE)
+  # Uç kayıt yoksa gereksiz başlık açılmaz.
+  expect_false(grepl("Genel değerler", e$pk_compose_facts_summary(list(olgu)), fixed = TRUE))
+})
+
+test_that("tablodaki adın köşeli ayracı ve işareti kaynaktaki gibi görünür", {
+  skip_if_not_installed("commonmark")
+  e <- .gosterim_ortami()
+  for (ad in c("Faz [A] (1)", "Kod `x`", "Önemli *not*", "[ad](http://ornek.test)")) {
+    tablo <- e$pk_compose_markdown_table(data.frame(Ad = ad, Tutar = 1))
+    metin <- if (is.list(tablo)) tablo[[1]] else tablo
+    html <- commonmark::markdown_html(metin, extensions = TRUE)
+    expect_false(grepl(">ad</a>|<code>|<em>", html))
+    gorunen <- xml2::xml_text(xml2::xml_find_first(xml2::read_html(html), "//td[1]"))
+    expect_identical(gorunen, ad)
+  }
+})
+
+test_that("kesilen sütun, CSV nedeni ve kod içindeki ad kullanıcıya doğru anlatılır", {
+  e <- .gosterim_ortami()
+  genis <- as.data.frame(as.list(stats::setNames(1:13, paste0("S", 1:13))))
+  yaz <- function(...) paste(unlist(e$pk_compose_markdown_table(genis, max_cols = 8L, ...)), collapse = "\n")
+  expect_match(yaz(), "13 sütunun ilk 8 sütunu gösteriliyor", fixed = TRUE)
+  neden <- "Sonuç Excel dosyası için çok büyük olduğundan CSV olarak hazırlandı."
+  dosya <- list(name = "veri.csv", path = "yok.csv", format = "csv", rows = 3L, cols = 2L)
+  expect_match(e$pk_compose_attachment_card(list(status = "csv_fallback", message = neden, files = list(dosya))), neden, fixed = TRUE)
+  expect_false(grepl("hazırlandı", e$pk_compose_attachment_card(list(status = "ok", message = neden, files = list(dosya))), fixed = TRUE))
+  skip_if_not_installed("commonmark")
+  olgu <- e$pk_record_name_facts(list("Plan [A]"), "tablo")[[1]]
+  metin <- e$pk_numeric_provenance_validate(paste0("Proje `", e$pk_fact_reference_token(olgu$fact_id), "` önde."), list(olgu))$kept
+  expect_identical(trimws(commonmark::markdown_text(metin)), "Proje Plan [A] önde.")
+})
+
+test_that("harf taşımayan ada başka birim yapıştırılamaz", {
+  e <- .gosterim_ortami()
+  coz <- function(ad, ek) {
+    olgu <- e$pk_record_name_facts(list(ad), "tablo")[[1]]
+    e$pk_numeric_provenance_validate(paste0("Kayıt ", e$pk_fact_reference_token(olgu$fact_id), ek, " görünüyor."), list(olgu))
+  }
+  expect_gt(coz("2026", " TL")$trust, 0L)
+  expect_identical(coz("2026", "")$trust, 0L)
+  expect_identical(coz("Plan 2026", " TL")$trust, 0L)
 })

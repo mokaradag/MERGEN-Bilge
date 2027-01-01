@@ -332,3 +332,29 @@ test_that("planlama satırı önizlemeden çıkarılırken ham imleç korunur", 
   expect_false(any(grepl("We need", a$ekran)))
   expect_identical(trimws(tail(a$ekran, 1)), e$strip_planner_text(paste0(parcalar, collapse = "")))
 })
+
+test_that("yuvanın önündeki yüzde ve para simgesi yuvayla birlikte çözülür", {
+  e <- .pk_onizleme_env()
+  olgular <- .pk_onizleme_olgulari(e)
+  j <- .pk_onizleme_jetonu(e, olgular)
+  for (simge in c("%", "\u20ba", "$ ", "\u20ac")) {
+    metin <- paste0("Toplam ", simge, j, " oldu. ")
+    akis <- .pk_onizleme_akisi(e, strsplit(metin, "", fixed = TRUE)[[1]], olgular)
+    expect_false(any(endsWith(trimws(akis$ekran), trimws(simge))))
+    expect_identical(tail(akis$ekran, 1L), e$pk_numeric_provenance_validate(metin, olgular)$kept)
+  }
+})
+
+test_that("yanıt hangi harfte durursa dursun yarım yuva metinde kalmaz", {
+  e <- .pk_onizleme_env()
+  olgular <- .pk_onizleme_olgulari(e)
+  metin <- paste0("Toplam ", .pk_onizleme_jetonu(e, olgular), " ve {not} kaldı.")
+  for (n in seq_len(nchar(metin))) {
+    kesik <- e$mergen_pk_stream_open_slot_cut(substr(metin, 1L, n))
+    gorunen <- e$pk_numeric_provenance_validate(kesik, olgular)$kept
+    expect_false(any(stringi::stri_detect_fixed(gorunen, c("değer yok", "{{", "fact"))), info = kesik)
+    expect_true(startsWith(metin, kesik))
+  }
+  expect_identical(e$mergen_pk_stream_open_slot_cut(metin), metin)
+  expect_identical(e$mergen_pk_stream_open_slot_cut(""), "")
+})

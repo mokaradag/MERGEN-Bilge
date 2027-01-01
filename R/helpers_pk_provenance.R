@@ -129,21 +129,27 @@ pk_degradations_from_filter_status <- function(status) {
   col <- .pk_footer_sanitize(f$column %||% "?", 60L)
   # `[[` (kısmi eşleşme YOK): v2 yaprakları `values`, v1 filtreleri `value` taşır.
   op <- .pk_footer_sanitize(f$operation %||% "exact_match", 40L)
-  deger <- as.character((f[["values"]] %||% f[["value"]]) %||% "")
+  ham <- (f[["values"]] %||% f[["value"]]) %||% ""
+  # Büyük sayı bilimsel yazımla (3e+09) görünmez.
+  deger <- if (is.double(ham) && !is.object(ham)) {
+    vapply(ham, format, character(1), scientific = FALSE, trim = TRUE, digits = 15L)
+  } else as.character(ham)
   if (is.null(f[["values"]])) deger <- deger[1]
-  if (length(deger) > 1L) {
-    sayi <- if (all(!is.na(deger) & nzchar(deger) & !stringi::stri_detect_charclass(sub("-", "", deger, fixed = TRUE), "[^0-9]")) && any(nchar(deger) >= 16L)) {
-      suppressWarnings(bit64::as.integer64(deger))
-    } else suppressWarnings(as.numeric(deger))
+  alt <- op %in% c("greater_than", "greater_or_equal", "from", "min")
+  if (length(deger) > 1L && (alt || op %in% c("less_than", "less_or_equal", "to", "max"))) {
+    sayi <- suppressWarnings(as.numeric(deger))
     if (!all(is.finite(sayi))) {
       # Tarih sınırı motorla aynı ana genişler: yalnız kapsayıcı üst sınır ve katı alt sınır gün sonudur.
-      saat <- if (op %in% c("less_or_equal", "to", "max", "greater_than")) "23:59:59" else "00:00:00"
-      zaman <- try(as.POSIXct(ifelse(nchar(deger) == 10L, paste(deger, saat), deger), tz = "UTC"), silent = TRUE)
-      sayi <- if (inherits(zaman, "try-error")) NA_real_ else as.numeric(zaman)
+      saat <- if (op %in% c("less_or_equal", "to", "max", "greater_than")) "23:59:59.999" else "00:00:00"
+      sayi <- vapply(ifelse(nchar(deger) == 10L, paste(deger, saat), deger), function(m) {
+        suppressWarnings(as.numeric(try(as.POSIXct(m, tz = "UTC"), silent = TRUE)))
+      }, numeric(1), USE.NAMES = FALSE)
     }
     if (all(is.finite(sayi))) {
-      if (op %in% c("greater_than", "greater_or_equal", "from", "min")) deger <- deger[if (inherits(sayi, "integer64")) bit64::order(sayi)[1] else which.min(sayi)]
-      if (op %in% c("less_than", "less_or_equal", "to", "max")) deger <- deger[if (inherits(sayi, "integer64")) bit64::order(sayi, decreasing = TRUE)[1] else which.max(sayi)]
+      uc <- which(sayi == if (alt) min(sayi) else max(sayi))
+      # 2^53 üstünde ayrı metinler aynı sayıya dönüşür. Motorun sütun türü burada
+      # bilinmediği için ayırt edilemeyen sınırların hepsi yazılır.
+      deger <- if (abs(sayi[uc[1L]]) >= 2^53) unique(deger[uc]) else deger[uc[1L]]
     }
   }
   val <- .pk_footer_sanitize(
@@ -278,7 +284,8 @@ pk_build_provenance_footer <- function(provenance) {
   kaynak <- c(if (nzchar(kaynak)) kaynak, .pk_footer_row_line(provenance))
 
   # Soru önceki cevapla tamamlandıysa kullanıcı nasıl anlaşıldığını görür.
-  soru <- .pk_footer_sanitize(provenance$answered_question, 400L, duz = TRUE)
+  soru <- provenance$answered_question
+  soru <- .pk_footer_sanitize(attr(soru, "gorunen", exact = TRUE) %||% soru, 400L, duz = TRUE)
   lines <- c(
     if (length(kaynak)) paste(kaynak, collapse = " · "),
     if (nzchar(soru)) paste0("Cevaplanan soru: ", soru),
@@ -380,7 +387,8 @@ pk_provenance_stash <- function(session, footer, request_id = NULL,
   # kayıt saklanır ve `pk_provenance_decorate()` doğrulamayı yine uygular.
   alt_bilgi <- if (is.null(footer)) "" else as.character(footer)[1]
   if (is.na(alt_bilgi)) alt_bilgi <- ""
-  if (!nzchar(alt_bilgi) && is.null(facts)) return(invisible(FALSE))
+  # Yalnız kapsam taşıyan kayıt da saklanır. Yoksa takip sorusu koşulları bilemez.
+  if (!nzchar(alt_bilgi) && is.null(facts) && is.null(filters)) return(invisible(FALSE))
 
   # BAYAT İSTEK KORUMASI: yuva tektir. B isteği olgularını koyduktan sonra
   # geç biten A isteği yazarsa B'nin sayısal doğrulaması, R'ye ait tablosu,
@@ -412,6 +420,7 @@ pk_provenance_stash <- function(session, footer, request_id = NULL,
       footer = alt_bilgi,
       scope_filter = kapsam,
       scope_dropped = attr(filters, "dropped", exact = TRUE),
+      scope_known = !is.null(filters),
       request_id = kimlik,
       facts = facts,
       fallback_text = fallback_text,
@@ -541,8 +550,8 @@ pk_provenance_decorate <- function(text, session, request_id = NULL, validation_
     footer <- as.character(pending$footer %||% "")[1]
     if (is.na(footer)) footer <- ""
     # ALT BİLGİSİZ AMA OLGULU KAYIT DA DOĞRULANIR: erken dönüş yalnızca
-    # gerçekten yapılacak iş kalmadığında (ne alt bilgi ne olgu) geçerlidir.
-    if (!nzchar(footer) && is.null(pending$facts)) {
+    # gerçekten yapılacak iş kalmadığında (alt bilgi, olgu ve kapsam yok) geçerlidir.
+    if (!nzchar(footer) && is.null(pending$facts) && !isTRUE(pending$scope_known)) {
       dogrulama <- TRUE
       return(notr_metin)
     }

@@ -28,6 +28,7 @@
 # Saniye, kesir ve fark isteğe bağlıdır. Saat yoksa ya da bir bileşen aralık
 # dışındaysa `NA` döner.
 .pk_saat_saniyesi <- function(x) {
+  x <- trimws(x)
   u <- unique(x)
   # Bileşen, ayrıştırılıp yeniden yazıldığında aynı metni vermelidir.
   oku <- function(metin, bicim) {
@@ -55,7 +56,7 @@
 
 # Geçerli saat metni; yoksa `NA`.
 .pk_saat_eki <- function(x) {
-  ifelse(is.na(.pk_saat_saniyesi(x)), NA_character_, trimws(substring(x, 12L)))
+  ifelse(is.na(.pk_saat_saniyesi(x)), NA_character_, substring(trimws(x), 12L))
 }
 
 # Metadata `role = "date"` diyebilir ama `convert_date_columns()` ayrıştırma
@@ -85,6 +86,7 @@
   }
 
   if (is.character(values)) {
+    values <- trimws(values)
     u <- unique(values)
     # Gün katı biçimle, kalan metin geçerli bir saat olarak doğrulanır.
     gun <- substr(u, 1L, 10L)
@@ -97,6 +99,11 @@
       if (!anyNA(tarih)) break
     }
     cikti <- tarih[match(values, u)]
+  } else if (is.numeric(values)) {
+    # Yıl (2024), YYYYAAGG ve Excel sıra numarası gün sayısı değildir.
+    gun <- as.numeric(values)
+    gun[!(is.finite(gun) & gun == floor(gun) & gun >= .PK_GUN_SAYISI[1] & gun <= .PK_GUN_SAYISI[2])] <- NA
+    cikti <- as.Date(gun, origin = "1970-01-01")
   } else cikti <- suppressWarnings(tryCatch(as.Date(values), error = function(e) NULL))
   if (is.null(cikti) || !inherits(cikti, "Date")) return(NULL)
   if (all(is.na(cikti)) && any(!is.na(values))) return(NULL)
@@ -192,10 +199,10 @@
   ch <- if (inherits(v, "POSIXt") && length(v) == 1L) .pk_posix_label(v) else if (inherits(v, "Date")) format(v) else .pk_record_label(v)
   if (is.numeric(v) && !inherits(v, c("Date", "integer64"))) {
     if (identical(spec$role, "date")) {
-      # Yıl (2024), YYYYAAGG ve Excel sıra numarası gün sayısı değildir, ham kalır.
-      i <- which(is.finite(v) & v == floor(v) & v >= .PK_GUN_SAYISI[1] & v <= .PK_GUN_SAYISI[2])
-      gun <- .pk_as_date_safe(v[i])
-      if (!is.null(gun)) ch[i] <- format(gun)
+      # Gün sayısı olmayan kod (2024) ham kalır.
+      gun <- .pk_as_date_safe(v)
+      i <- which(!is.na(gun))
+      ch[i] <- format(gun[i])
     } else if (identical(spec$unit, "%") && identical(spec$percent_scale, "fraction")) {
       i <- which(is.finite(v * 100))
       yuzde <- v[i] * 100

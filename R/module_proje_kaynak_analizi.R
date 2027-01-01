@@ -16,8 +16,8 @@ pk_required_helpers <- list(
     path = file.path("R", c("helpers_pk_rls_identity.R", "helpers_pk_analysis_security_summary.R", "helpers_pk_statistical_summary.R"))  # kimlik/izin ONCE, sonra ozet
   ),
   list(
-    functions = c("pk_filter_focus", "extract_filter_criteria_from_prompt", "apply_smart_filters"),
-    path = file.path("R", c("helpers_pk_filter_focus.R", "helpers_pk_analysis_filters_base.R", "helpers_pk_analysis_filters.R"))  # KARAR VEREN v1 motoru base dosyadadir; sira manifest ile ayni
+    functions = c("pk_ascii_token", "pk_filter_focus", "extract_filter_criteria_from_prompt", "apply_smart_filters"),
+    path = file.path("R", c("helpers_pk_ascii_tokens.R", "helpers_pk_filter_focus.R", "helpers_pk_analysis_filters_base.R", "helpers_pk_analysis_filters.R"))  # KARAR VEREN v1 motoru base dosyadadir; sira manifest ile ayni
   ),
   list(
     # `find_best_query_with_ai` DE ZORUNLUDUR (PR #705 inceleme, P3): `select_smart_query()` onu KORUMASIZ çağırır; izole yüklemede v1 yolu sezgisel skorlamaya bile ulaşamadan `could not find function` ile düşüyordu. Sıra `R/config_source_manifest.R` ile aynıdır.
@@ -131,7 +131,8 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
     pk_info <- list(
       request_id  = pk_request_id,
       question    = pk_yazilan_soru,
-      answered_question = if (!identical(user_prompt, pk_yazilan_soru)) user_prompt,
+      answered_question = if (!identical(user_prompt, pk_yazilan_soru))
+        structure(user_prompt, gorunen = attr(selected_query$pk_effective_question, "gorunen", exact = TRUE)),
       username    = username,
       engine      = if (exists("pk_engine_v2", inherits = TRUE) && isTRUE(pk_engine_v2)) "v2" else "v1",
       # Faz 5: secim bozulmalari alt bilgiye ve telemetriye tasinir (yalnizca

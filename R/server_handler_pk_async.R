@@ -151,7 +151,7 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
       # değerden kurduğu için hiçbir DOM düğümünün taşımadığı bir sarmalayıcı
       # kimliği arıyor ve terminal yanıtın çipleri KAYBOLUYORDU. `id` alanı
       # alınır; eski davranışa (düz kimlik) da uyumlu kalınır.
-      eklenen <- ctx$add_message_fn(uygulama$answer, "ai")
+      eklenen <- pk_select_mark_unanswered(ctx$values, ctx$add_message_fn(uygulama$answer, "ai"))
       mesaj_kimligi <- if (is.list(eklenen)) {
         as.character(eklenen$id %||% "")[1]
       } else {
@@ -355,7 +355,7 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
       # gönderim başındaki YAŞ TABANLI süpürücü toplar (bkz. dispatch girişi).
       if (isTRUE(arayuz_bizim)) {
         try(shiny::isolate({ ctx$cleanup_send_message()
-          ctx$add_message_fn(mergen_pk_worker_outcome_text("deadline"), "ai") }), silent = TRUE)
+          pk_select_mark_unanswered(ctx$values, ctx$add_message_fn(mergen_pk_worker_outcome_text("deadline"), "ai")) }), silent = TRUE)
       } else if (isTRUE(karar_bekci$apply) && !isTRUE(ayni_chat_bekci)) {  # SOHBET DEGISTI, istek kimligi HALA BU ISTEK: `koruma_gecti()` bunu temizler, bekci temizlemiyordu; yeni sohbet eski istegin gonderim kilidinde TAKILI kaliyordu. Mesaj EKLENMEZ.
         try(shiny::isolate(ctx$cleanup_send_message()), silent = TRUE) }
       invisible(NULL)
@@ -459,7 +459,7 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
         if (exists("pk_provenance_take", mode = "function", inherits = TRUE)) {
           try(pk_provenance_take(oturum, request_id = req_id), silent = TRUE)  # kimlik zorunlu
         }
-        ctx$add_message_fn(mergen_pk_worker_outcome_text(durum, worker_result$error), "ai")
+        pk_select_mark_unanswered(ctx$values, ctx$add_message_fn(mergen_pk_worker_outcome_text(durum, worker_result$error), "ai"))
       })
       invisible(NULL)
     },
@@ -502,7 +502,7 @@ mergen_pk_dispatch_async <- function(ctx, request, cancel_token) {
     bayat_kokeni_tuket()
     try(shiny::isolate({
       ctx$cleanup_send_message()
-      ctx$add_message_fn(mergen_pk_worker_outcome_text("error"), "ai")
+      pk_select_mark_unanswered(ctx$values, ctx$add_message_fn(mergen_pk_worker_outcome_text("error"), "ai"))
     }), silent = TRUE)
     invisible(NULL)
   }), silent = TRUE)

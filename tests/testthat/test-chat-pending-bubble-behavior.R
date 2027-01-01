@@ -346,6 +346,16 @@ testthat::test_that("mesaj kaydı DB'ye yazılamasa da kullanıcı balonu yerel 
   testthat::expect_identical(mesaj2$id, "123")
   testthat::expect_identical(mesaj2$db_id, 123L)
 
+  # Uzun yanıt kısaltılarak kaydedilir, uygulanan filtreyi gösteren kaynak bölümü kaybolmaz.
+  kaynak <- "\n\n---\n**Analiz Kaynağı**\nBütçe\nFiltre: Yıl \"2024\""
+  env$save_message_safely <- function(chat_id, msg, ...) { cizim$kayit <- msg$content; 124L }
+  for (ek in c(kaynak, "")) {
+    env$chat_add_message(oturum, values, ayarlar, output = NULL, content = paste0(strrep("ğ", 25000), ek), type = "ai", current_user_id = 7L)
+    testthat::expect_lte(nchar(cizim$kayit), 19900L)
+    testthat::expect_match(cizim$kayit, "[Not: Mesaj çok uzun", fixed = TRUE)
+    testthat::expect_identical(endsWith(cizim$kayit, kaynak), nzchar(ek))
+  }
+
   onceki_mesajlar <- values$messages
   onceki_kayitlar <- values$saved_chats[["5"]]$messages
   cizim$eklendi <- FALSE

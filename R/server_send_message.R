@@ -630,7 +630,7 @@ sendMessageInit <- function(
         if (identical(pk_outcome$action, "answer")) {
           # Çipler SOHBET MESAJI kimliğini hedefler: tarayıcı `message_wrapper_<id>`
           # arar, `req_id` böyle bir düğüme KARŞILIK GELMEZ. Çipler yanıtla BİRLİKTE.
-          pk_message_id <- add_message_fn(pk_outcome$answer, "ai")  # KİMLİK ALANI AŞAĞIDA ÇIKARILIR: `add_message_fn()` bir mesaj NESNESİ döndürür (`list(id=, db_id=, ...)`) ve nesnenin kendisi hiçbir DOM düğümüne karşılık gelmez; çıkarılmadığında çipler HER doğrudan-yanıt PK sonucunda DÜŞÜYORDU (`R/server_handler_pk_async.R` aynı tüketici için zaten `id` çıkarır).
+          pk_message_id <- pk_select_mark_unanswered(values, add_message_fn(pk_outcome$answer, "ai"))  # KİMLİK ALANI AŞAĞIDA ÇIKARILIR: `add_message_fn()` bir mesaj NESNESİ döndürür (`list(id=, db_id=, ...)`) ve nesnenin kendisi hiçbir DOM düğümüne karşılık gelmez; çıkarılmadığında çipler HER doğrudan-yanıt PK sonucunda DÜŞÜYORDU (`R/server_handler_pk_async.R` aynı tüketici için zaten `id` çıkarır).
           if (exists("mergen_pk_emit_chips", mode = "function", inherits = TRUE)) {
             try(mergen_pk_emit_chips(list(session = session, req_id = req_id),
                                      pk_outcome$chips,

@@ -1199,3 +1199,44 @@ test_that("Excel yerel saati ve Türkçe metni korur, yuvarlama bozulmayı gizle
   expect_true(isTRUE(file.size(csv$files[[1]]$path) > 0))
   expect_equal(e$.pk_export_col_width("Ad", c(rep("Kısa", 500), strrep("Ş", 60))), 52)
 })
+
+test_that("CSV tarih-saat, satır sonu ve uzun sayıyı kayıpsız taşır", {
+  e <- .pk_export_env()
+  dizin <- .pk_export_dir()
+  sira <- 0L
+  yuvarlak <- function(df) {
+    sira <<- sira + 1L
+    yol <- file.path(dizin, paste0("tur", sira, ".csv"))
+    e$.pk_export_write_csv_bom(yol, df)
+    list(ok = e$pk_export_csv_verify(yol, df), yol = yol,
+         okunan = utils::read.csv(yol, colClasses = "character", check.names = FALSE, na.strings = "",
+                                 blank.lines.skip = FALSE, fileEncoding = "UTF-8-BOM"))
+  }
+  # Yalnız gece yarısı, saniye altı ve boş an aynı sütunda birbirini bozmaz.
+  bas <- as.numeric(as.POSIXct("2024-01-01", tz = "Europe/Istanbul"))
+  an <- as.POSIXct(bas + c(0, 46862, NA, 46862.123), tz = "Europe/Istanbul")
+  r <- yuvarlak(data.frame(An = an, No = 1:4))
+  expect_true(r$ok$ok, info = r$ok$reason)
+  expect_true(startsWith(r$okunan$An[1], "2024-01-01"))
+  expect_match(r$okunan$An[2], "13:01:02", fixed = TRUE)
+  expect_true(is.na(r$okunan$An[3]))
+  expect_match(r$okunan$An[4], "13:01:02.123", fixed = TRUE)
+  # Windows satır sonu ve sütun adındaki satır sonu dosyayı geçersiz saydırmaz.
+  veri <- data.frame(x = c("bir\r\niki\rüç", "dört"))
+  names(veri) <- "Açıklama\r\nNotu"
+  r <- yuvarlak(veri)
+  expect_true(r$ok$ok, info = r$ok$reason)
+  expect_identical(r$okunan[[1]][1], "bir\niki\nüç")
+  # Parça sınırından sonra yalnız boş değer kalan sütun da doğrulanır.
+  for (x in list(rep(c("x", NA), c(5000, 1)), rep(c(1.5, NA), c(5000, 3)), rep(c(NA, 1.5), c(1, 5000)))) {
+    r <- yuvarlak(data.frame(A = x))
+    expect_true(r$ok$ok, info = r$ok$reason)
+    expect_identical(nrow(r$okunan), length(x))
+  }
+  # Büyük tutar kuruşuyla, küçük sayı ikilik artığı olmadan yazılır.
+  sayi <- c(12345678901234.56, 0.1, 123456789012345.67, 9007199254740991)
+  r <- yuvarlak(data.frame(A = sayi))
+  expect_true(r$ok$ok, info = r$ok$reason)
+  expect_identical(as.numeric(r$okunan$A), sayi)
+  expect_identical(r$okunan$A[2], "0.1")
+})

@@ -237,11 +237,10 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
     footers <- as.character(footers)
     footers <- footers[!is.na(footers) & nzchar(footers)]
     # OLGU VARSA KAYIT ALT BİLGİSİZ DE SAKLANIR (PR #705 inceleme, P2).
-    # `pk_observe_deep()` her fail-soft yolda `""` döndürür; tüm alt bilgiler
-    # boşken erken dönüş olguları da düşürür, bekleyen köken kaydı oluşmaz ve
-    # çözülmemiş yuva jetonları taşıyan DOĞRULANMAMIŞ düzyazı teslim edilirdi.
-    # Tekil yol (`R/helpers_pk_telemetry.R`) ile AYNI kural uygulanır.
-    if (length(footers) == 0L && is.null(facts)) return(invisible(FALSE))
+    # Tüm alt bilgiler boşken erken dönüş olguları da düşürür ve DOĞRULANMAMIŞ
+    # düzyazı teslim edilirdi. Gözlem yazılamasa da yanıtın kapsamı bilinir,
+    # takip sorusu ona dayanır.
+    if (length(footers) == 0L && is.null(facts) && is.null(ortak)) return(invisible(FALSE))
 
     standard_prefix <- "\n\n---\n**Analiz Kaynağı**\n"
     bodies <- vapply(footers, function(footer) {
@@ -261,7 +260,8 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
     )
 
     pk_provenance_stash(
-      session, combined_footer, request_id = pk_request_id, filters = structure(ortak %||% list(), dropped = dusen),
+      session, combined_footer, request_id = pk_request_id,  # başarılı sorgu yoksa kapsam bilinmez
+      filters = structure(ortak %||% structure(list(NULL), nested = TRUE), dropped = dusen),
       facts = facts, fallback_text = fallback_text,
       query_id = query_id, mode = mode
     )

@@ -174,6 +174,8 @@ pk_select_forget_offer <- function(session, chat_key = "__yeni__") {
   kayit <- durum[[chat_key]]
   if (!is.list(kayit)) return(invisible(FALSE))
 
+  # Seçilen seçenekle verilen yanıt yeniden oluşturulabilir. Teklif iletisiyle saklanır.
+  if (length(kayit$offer) && length(kayit$offer_message)) kayit$closed_offer <- kayit[startsWith(names(kayit), "offer")]
   kayit$offer <- NULL
   # GEREKSİNİMLER DE TEKLİFLE BİRLİKTE SİLİNİR.
   #

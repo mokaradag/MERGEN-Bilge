@@ -56,7 +56,7 @@
     if (!is.null(kimlik)) cikti$id <- kimlik
     db_kimlik <- .pk_async_message_scalar_id(mesaj$db_id)
     if (!is.null(db_kimlik)) cikti$db_id <- db_kimlik
-    cikti
+    c(cikti, if (isTRUE(mesaj$pk_yanitsiz)) list(pk_yanitsiz = TRUE))
   })
 }
 

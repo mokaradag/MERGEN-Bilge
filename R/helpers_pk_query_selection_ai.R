@@ -269,7 +269,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
     ayrisik <- pk_select_parse_pass_b(cagri$text, ilan_edilen)
 
     if (isTRUE(ayrisik$ok)) {
-      tam <- pk_select_full_question(ayrisik$standalone_question, context, user_prompt, ayrisik$context_names, ayrisik$dropped_conditions)
+      tam <- pk_select_full_question(ayrisik$standalone_question, context, user_prompt, ayrisik$context_names, ayrisik$dropped_conditions, ayrisik$period_conditions)
       if (isTRUE(is.na(tam)) || (baglam_hatasi && is.null(tam))) {
         if (deneme == 2L) return(list(ok = FALSE, id = NA_character_, status = PK_SELECT_STATUS_MALFORMED,
                                       invalid_reference = TRUE, attempts = deneme))
@@ -292,7 +292,7 @@ pk_select_run_pass_b <- function(user_prompt, candidates, candidate_ids, context
         }
       }
       ayrisik$effective_question <- tam
-      ayrisik$intent <- if (length(tam)) .pk_select_agreement_text(user_prompt, context) else user_prompt
+      ayrisik$intent <- if (length(tam)) .pk_select_agreement_text(user_prompt, context, ayrisik$standalone_question) else user_prompt
       ayrisik$excluded <- pk_retrieval_excluded_ids(candidates, ayrisik$intent)
       ayrisik$had_alternates <- length(ayrisik$alternates) > 0L
       ayrisik$alternates <- Filter(function(x) !x$id %in% ayrisik$excluded, ayrisik$alternates)

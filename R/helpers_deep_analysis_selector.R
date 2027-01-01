@@ -180,9 +180,9 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
 
     parsed <- jsonlite::fromJSON(content, simplifyVector = FALSE)
 
-    tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt, parsed$context_names, parsed$dropped_conditions)
+    tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt, parsed$context_names, parsed$dropped_conditions, parsed$period_conditions)
     if (isTRUE(is.na(tam))) return(structure(list(), netlestir = TRUE))
-    yasak <- if (exists("pk_retrieval_excluded_ids", mode = "function")) pk_retrieval_excluded_ids(library, if (length(tam)) .pk_select_agreement_text(user_prompt, baglam) else user_prompt)
+    yasak <- if (exists("pk_retrieval_excluded_ids", mode = "function")) pk_retrieval_excluded_ids(library, if (length(tam)) .pk_select_agreement_text(user_prompt, baglam, parsed$standalone_question) else user_prompt)
     dislandi <- FALSE
     selected <- list()
     selected_indices <- integer(0)

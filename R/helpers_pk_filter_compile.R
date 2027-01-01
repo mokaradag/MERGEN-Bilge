@@ -131,7 +131,7 @@ pk_filter_normalize_leaf <- function(f) {
 
   ham <- f$value
   if (is.list(ham)) ham <- unlist(ham, use.names = FALSE)
-  degerler <- as.character(ham %||% character(0))
+  degerler <- if (is.double(ham)) vapply(ham[!is.na(ham)], format, "", scientific = FALSE, digits = 15L) else as.character(ham %||% character(0))
   degerler <- trimws(degerler[!is.na(degerler)])
   degerler <- degerler[nzchar(degerler)]
 
@@ -279,7 +279,10 @@ pk_filter_normalize_leaf <- function(f) {
   }
 
   sayilar <- suppressWarnings(as.numeric(leaf$values))
-  if (anyNA(sayilar)) return(NULL)
+  # "100.000" hem yüz bin hem yüz okunabilir; tahmin edilmez, koşul gerekçesiyle düşer.
+  ham <- stringi::stri_trim_left(as.character(leaf$values), "[0-9]")
+  binlik <- is.character(leaf$values) & substring(ham, nchar(ham) - 3L, nchar(ham) - 3L) == "." & nchar(ham) %in% 5:7 & !startsWith(ham, "0")
+  if (anyNA(sayilar) || any(binlik)) return(NULL)
 
   .pk_filter_compare_mask(as.numeric(col_vals), sayilar, leaf$operation)
 }
@@ -299,7 +302,8 @@ pk_filter_normalize_leaf <- function(f) {
 
   tarihler <- guvenli_tarih(leaf$values)
   # Kapalı başarısız: bir değer bile tarihe çevrilemiyorsa yaprak düşürülür.
-  if (!length(tarihler) || anyNA(tarihler)) return(NULL)
+  # "15/03/2024" yılı 15 olan bir tarihe dönüşür, o da çevrilememiş sayılır.
+  if (!length(tarihler) || anyNA(tarihler) || any(tarihler < as.Date("1000-01-01"))) return(NULL)
 
   degerler <- guvenli_tarih(col_vals)
   if (!inherits(degerler, "Date") || length(degerler) != length(col_vals)) return(NULL)
@@ -372,7 +376,7 @@ pk_filter_normalize_leaf <- function(f) {
     ayrist(leaf$values[i], gun_sonu && yalniz_tarih[i])
   }))
 
-  if (is.null(sinirlar) || !length(sinirlar) || anyNA(sinirlar)) return(NULL)
+  if (is.null(sinirlar) || !length(sinirlar) || anyNA(sinirlar) || any(sinirlar < as.POSIXct("1000-01-01", tz = "UTC"))) return(NULL)
 
   degerler <- as.POSIXct(col_vals)
 

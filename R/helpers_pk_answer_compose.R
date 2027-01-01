@@ -315,8 +315,8 @@ pk_compose_close_markdown <- function(text) {
   txt <- gsub("[\r\n\t]+", " ", txt)
   txt <- gsub("|", "\\|", txt, fixed = TRUE)
   # `[etiket](url)` ve `![](url)` veri hücresinden ETKİN bağlantı/görsel
-  # üretemez; köşeli parantezler sökülür.
-  txt <- gsub("[][]", "", txt)
+  # üretemez; köşeli parantezler kırpmadan sonra varlık olarak yazılır ve görünen
+  # ad kaynaktaki adla aynı kalır.
   # KÜME PARANTEZİ SİLİNMEZ, ÇİFTİ BOZULUR. R'ye ait blok köken çözümlemesinden
   # SONRA eklenir; bir hücredeki yuva söz dizimi çözülmez ve kullanıcıya HAM
   # jeton olarak görünürdü. Her parantezi silmek ise meşru veri değerlerini
@@ -325,11 +325,12 @@ pk_compose_close_markdown <- function(text) {
   # Üç ve daha uzun diziler de ayrılır (`{{{fact:x}}}`): her bitişik çift bölünür.
   txt <- gsub("\\{(?=\\{)", "{ ", txt, perl = TRUE)
   txt <- gsub("\\}(?=\\})", "} ", txt, perl = TRUE)
-  txt <- gsub("`", "'", txt, fixed = TRUE)
   txt <- trimws(gsub("[[:space:]]+", " ", txt))
 
   kirpildi <- nchar(txt) > max_chars
   if (kirpildi) txt <- paste0(substr(txt, 1L, max_chars), "…")
+  txt <- stringi::stri_replace_all_fixed(txt, c("[", "]", "`", "*"),
+                                         c("&#91;", "&#93;", "&#96;", "&#42;"), vectorize_all = FALSE)
 
   list(text = txt, truncated = kirpildi)
 }

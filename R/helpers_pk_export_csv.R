@@ -126,6 +126,21 @@ pk_export_csv_neutralize <- function(df) {
   sutunlar
 }
 
+# Tarih-saatin sabit metni. Gece yarısında yalnız gün, kesirli saniyede mikrosaniyeye
+# kadar hane yazılır. R'nin kendi dönüşümü sürüme ve sütunun geri kalanına bağlıdır.
+.pk_csv_zaman_metni <- function(s) {
+  s <- as.POSIXct(s)
+  t <- as.numeric(s)
+  tam <- floor(t + 5e-7)
+  mikro <- pmin(round((t - tam) * 1e6), 999999)
+  bolge <- attr(s, "tzone")[1] %||% ""
+  an <- as.POSIXct(tam, origin = "1970-01-01", tz = bolge)
+  saat <- format(an, "%H:%M:%S")
+  kesirli <- which(mikro > 0)
+  saat[kesirli] <- paste0(saat[kesirli], stringi::stri_trim_right(sprintf(".%06.0f", mikro[kesirli]), "[^0]"))
+  ifelse(is.na(t), NA_character_, paste0(format(an, "%Y-%m-%d"), ifelse(saat == "00:00:00", "", paste0(" ", saat))))
+}
+
 # write.table'ın kendi yaptığı dönüşümler (matrisi tüm çerçeveyle as.matrix'e
 # çevirme, sınıflı sütunu tırnaksız as.character ile yazma) önceden ve parça
 # başına yapılır; yazım ve doğrulama AYNI düz gösterimi görür.
@@ -136,26 +151,47 @@ pk_export_csv_neutralize <- function(df) {
     class(df) <- "data.frame"
     attr(df, "row.names") <- .set_row_names(n)
   }
+  # `read.csv()` bütün satır sonlarını \n okur, yazım da aynı gösterimi kullanır.
+  names(df) <- stringi::stri_replace_all_fixed(names(df), c("\r\n", "\r"), "\n", vectorize_all = FALSE)
+  for (j in seq_along(df)) {
+    s <- df[[j]]
+    if (inherits(s, "POSIXt")) df[[j]] <- .pk_csv_zaman_metni(s)
+    if (is.character(s) || is.factor(s))
+      df[[j]] <- stringi::stri_replace_all_fixed(as.character(s), c("\r\n", "\r"), "\n", vectorize_all = FALSE)
+  }
   df <- pk_export_csv_neutralize(df)
 
   for (j in seq_along(df)) {
     s <- df[[j]]
-    if (is.double(s) && !is.object(s) && any(is.finite(s) & abs(s) >= 1e15)) {
-      # Yalnız büyük değer 17 basamak ister. Küçüklerde ikilik artık görünmesin.
-      df[[j]] <- ifelse(is.na(s), NA_character_, sprintf(ifelse(abs(s) >= 1e15, "%.17g", "%.15g"), s))
+    if (is.double(s) && !is.object(s) && any(is.finite(s) & abs(s) >= 1e13)) {
+      # 15 basamak 1e13 üstünde kuruşu taşıyamaz. Değeri koruyan en kısa yazım
+      # seçilir, küçük değerlerde ikilik artık görünmez.
+      metin <- sprintf("%.15g", s)
+      i <- which(is.finite(s) & abs(s) >= 1e13)
+      for (hane in c("%.16g", "%.17g")) {
+        i <- i[abs(s[i]) >= 1e15 | as.numeric(metin[i]) != s[i]]
+        metin[i] <- sprintf(hane, s[i])
+      }
+      df[[j]] <- ifelse(is.na(s), NA_character_, metin)
       # Sayı yazımında olmayan eksi sonsuz, metin hücresinde formül sanılır.
       eksi <- which(is.infinite(s) & s < 0)
       df[[j]][eksi] <- paste0("'", df[[j]][eksi])
       next
     }
     if (!is.list(s) && !is.object(s)) next
-    v <- as.character(s)
+    v <- stringi::stri_replace_all_fixed(as.character(s), c("\r\n", "\r"), "\n", vectorize_all = FALSE)
     # Sayı olarak okunan değer formül değildir (ör. integer64 -5).
     riskli <- .pk_csv_formula_risk(v) & is.na(suppressWarnings(as.numeric(v)))
     if (is.list(s) || any(riskli | grepl("[^\\x20-\\x7E]|[,\"]", v, perl = TRUE, useBytes = TRUE))) {
       v[riskli] <- paste0("'", v[riskli])
       df[[j]] <- v
     }
+  }
+  # Tek sütunda boş değer boş satır olur ve parça başında okunamaz. Tırnaklı yazılır.
+  if (length(df) == 1L && anyNA(df[[1L]])) {
+    v <- as.character(df[[1L]])
+    v[is.na(v)] <- ""
+    df[[1L]] <- v
   }
   df
 }
@@ -263,11 +299,7 @@ pk_export_csv_neutralize <- function(df) {
 # CSV yuvarlak yolculuğunda NA ile "" ayırt EDİLEMEZ (`na = ""` yazılır). Bu
 # yüzden beklenen çerçeve de aynı sözleşmeye indirgenerek karşılaştırılır.
 .pk_csv_expected_chr <- function(x) {
-  ham <- if (inherits(x, "Date") || inherits(x, "POSIXt")) {
-    format(x)
-  } else {
-    as.character(x)
-  }
+  ham <- as.character(x)
   ham[is.na(ham)] <- ""
   ham
 }

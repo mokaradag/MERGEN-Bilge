@@ -35,8 +35,8 @@ pk_filter_focus_prompt <- function() {
 
 #' Model yanıtındaki odak bildirimini doğrula
 #'
-#' @return `columns` (modelin verdiği sırada, sonuçta VAR olan adlar), `group`
-#'   ve `order` ("desc", "asc" ya da boş).
+#' @return `columns` (modelin verdiği sırada, sonuçta VAR olan adlar), `group`,
+#'   `order` ve kayıt sayısına göre grup sırası `group_order` ("desc", "asc" ya da boş).
 pk_filter_focus <- function(parsed, data) {
   adlar <- function(alan) {
     ham <- as.character(unlist(alan, use.names = FALSE))
@@ -61,6 +61,9 @@ pk_filter_focus <- function(parsed, data) {
   sayim <- length(grup) == 1L && any(tur %in% c("group_by", "count")) &&
     (!length(ham) || sayac_adi || any(pk_ascii_token(unlist(parsed$order_by_count)[1]) %in% "true"))
   if (sayim && sayac_adi) ham <- ham[-1]
+  # Toplam ve listede sayım yalnız grupların sırasını belirler, odak ölçü değişmez.
+  grup_sirasi <- length(grup) && !sayim && any(pk_ascii_token(unlist(parsed$order_by_count)[1]) %in% "true")
+  yon <- utils::head(intersect(pk_ascii_token(unlist(parsed$order, use.names = FALSE)), c("desc", "asc")), 1L)
   # Odaksız grup toplamında yön korunur, sıralanacak ölçü özetten belirlenir.
   odaksiz_toplam <- !length(ham) && length(grup) == 1L && any(tur %in% "sum")
   # Gruptan sonra gelen ilk ad sorulan ölçüdür. Bulunamazsa başka ölçü yerine geçmez.
@@ -71,9 +74,8 @@ pk_filter_focus <- function(parsed, data) {
     invalid_measure = if (length(olcu) && !length(adlar(olcu[1]))) TRUE,
     count_order = if (sayim) TRUE,
     group = grup,
-    order = if (!sayim && !odaksiz_toplam && !length(adlar(ham[1]))) character(0) else utils::head(intersect(
-      pk_ascii_token(unlist(parsed$order, use.names = FALSE)), c("desc", "asc")
-    ), 1L)
+    group_order = if (grup_sirasi && length(yon)) yon,
+    order = if (grup_sirasi || (!sayim && !odaksiz_toplam && !length(adlar(ham[1])))) character(0) else yon
   )
 }
 
@@ -110,17 +112,18 @@ pk_focus_view <- function(data, focus, max_rows = nrow(data), max_cols = ncol(da
   if (tarih_rolu && is.character(x)) return(.pk_zaman_anahtari(x) %||% rep(NA_real_, length(x)))
   if (is.character(x)) {
     x[!nzchar(trimws(x))] <- NA_character_
-    aday <- x[!is.na(x)]
+    u <- unique(x[!is.na(x)])
+    kirpik <- trimws(u)
     # Yalnız rakam ve ayraçla başlayan on karakter tarih OLABİLİR. Kararı ayrıştırma verir.
-    tarihsi <- function(v) nchar(v) >= 10L & !stringi::stri_detect_charclass(substr(v, 1L, 10L), "[^0-9./\\-]")
-    if (!length(aday) || !tarihsi(aday[1])) return(x)
-    u <- unique(aday)
+    tarihsi <- nchar(kirpik) >= 10L & !stringi::stri_detect_charclass(substr(kirpik, 1L, 10L), "[^0-9./\\-]")
+    # Yer tutucu hücre tarih sütununu metne çevirmez. Tarihler azınlıktaysa sütun metindir.
+    if (sum(tarihsi) <= sum(!tarihsi)) return(x)
     zaman <- .pk_zaman_anahtari(u)
-    # Karma gün/ay yazımı tek takvime çevrilmez.
-    bicim <- ifelse(substr(u, 3L, 3L) == ".", ".", substr(u, 5L, 5L))
-    if (!is.null(zaman) && !anyNA(zaman) && length(unique(bicim)) == 1L) return(zaman[match(x, u)])
-    # Bir bölümü tarih olan sütun metin sırasına düşmez. Hiçbiri tarih değilse koddur.
-    if (!is.null(zaman) && all(tarihsi(u))) return(rep(NA_real_, length(x)))
+    if (is.null(zaman)) return(x)  # hiçbiri tarih değilse koddur
+    # Karma gün/ay yazımı tek takvime çevrilmez, çözülemeyen tarih metin sırasına düşmez.
+    bicim <- ifelse(substr(kirpik, 3L, 3L) == ".", ".", substr(kirpik, 5L, 5L))[tarihsi]
+    if (anyNA(zaman[tarihsi]) || length(unique(bicim)) > 1L) return(rep(NA_real_, length(x)))
+    return(zaman[match(x, u)])
   }
   if (is.numeric(x) && !inherits(x, "integer64")) x[!is.finite(x)] <- NA
   x

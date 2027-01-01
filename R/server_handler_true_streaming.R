@@ -217,6 +217,9 @@ handle_true_streaming_mode <- function(ctx) {
       note = "\n\n*(Yanıt çok uzun olduğu için yapılandırılmış üst sınırda kısaltıldı.)*",
       metric_name = "stream_text_truncated"
     )$text
+    # Durdurulan yanıtın sonunda yarım kalan yuva bilinmeyen değer sayılmaz.
+    else if (!isTRUE(request_success) && exists("mergen_pk_stream_open_slot_cut", mode = "function"))
+      final_text <- mergen_pk_stream_open_slot_cut(final_text)
 
     # Yarım kalan yanıt bağlama girmez, önceki tam yanıtın kapsamını da değiştirmez.
     if (!isTRUE(request_success) && exists("pk_select_take_scope", mode = "function"))

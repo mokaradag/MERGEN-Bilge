@@ -220,6 +220,14 @@ test_that("cevabın altında sorunun nasıl anlaşıldığı yazar", {
   expect_false(grepl("Cevaplanan soru", pk_build_provenance_footer(koken), fixed = TRUE))
   koken$answered_question <- .takip_tam_soru
   expect_match(pk_build_provenance_footer(koken), paste0("Cevaplanan soru: ", .takip_tam_soru), fixed = TRUE)
+  # Modele giden koşul yazımı kullanıcıya gösterilmez.
+  baglam <- list(turns = list(list(role = "user", content = "Uzay bütçesi"), list(role = "assistant", content = "Toplam 10.")),
+    answer_body = "Toplam 10.", scope_known = TRUE, source_filter = .pk_scope_filter(list(list(column = "Program", operation = "in", values = "Uzay"))))
+  koken$answered_question <- pk_select_full_question("Uzay kaynakları", baglam, "Peki kaynakları?", list(), list())
+  expect_match(koken$answered_question, '"Uzay"', fixed = TRUE)
+  kunye <- pk_build_provenance_footer(koken)
+  expect_match(kunye, "Cevaplanan soru: Peki kaynakları? Önceki soru: Uzay bütçesi", fixed = TRUE)
+  expect_false(grepl("column", kunye, fixed = TRUE))
 })
 
 test_that("aynı adlı eski düğme güncel teklifi tüketemez", {
@@ -404,7 +412,7 @@ test_that("takipte değişen dönem eski koşulu yeniler ve diğer koşula dokun
   b <- list(turns = list(list(role = "user", content = "2025 Alfa bütçesi"),
                         list(role = "assistant", content = "Alfa")), source_filter = f)
   etkin <- pk_select_full_question("2024 Alfa bütçesi", b, "Peki 2024 için?", list("Alfa"),
-                                   list(list(no = 1L, evidence = "2024")))
+                                   list(list(no = 1L, evidence = "2024")), list(1L))
   expect_match(etkin, "2024")
   expect_match(etkin, "Ekip")
   expect_true(is.na(pk_select_full_question("2026 Alfa bütçesi", b, "Peki bu yıl?", list("Alfa"), list())))
@@ -492,8 +500,26 @@ test_that("onarım yanıtı alınamazsa takip sorusunun amacı korunur", {
     k <- pk_select_chat_key(g, s)
     s$userData$pk_select_state[[k]]$scope <- attr(g, "pk_scope")
     sonuc <- NULL
+    llm <- pk_select_stub_llm(list(.TAKIP_ADAYLAR, celiskili, ikinci))
     utils::capture.output(sonuc <- pk_select_run("Peki bunların bütçesi ne?", pk_select_test_library(), g,
-      llm_fn = pk_select_stub_llm(list(.TAKIP_ADAYLAR, celiskili, ikinci))$fn, cfg = .takip_cfg()))
+      llm_fn = llm$fn, cfg = .takip_cfg()))
+    # Onarım çağrısı gerçekten yapılmıştır.
+    expect_length(llm$log$calls, 3L)
     expect_match(sonuc$intent, .takip_onceki_soru, fixed = TRUE)
+  }
+})
+
+test_that("tam soruda ham yuva ve tek ayraç reddedilir, ayraçlı kayıt adı kabul edilir", {
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_packet_context_facts.R"), encoding = "UTF-8", local = globalenv())
+  sor <- function(tam, adlar = list(), cevap = "Motor pahalı.", kayitlar = NULL) pk_select_full_question(tam, list(
+    turns = list(list(role = "user", content = "Pahalı projeler"), list(role = "assistant", content = cevap)),
+    source_filter = character(), records = kayitlar, scope_known = TRUE), "Bunun bütçesi?", adlar, list())
+  for (bozuk in c("{{fact:x}} projesinin bütçesi", "{Motor projesinin bütçesi", "Motor} projesinin bütçesi"))
+    expect_true(is.na(sor(bozuk)), info = bozuk)
+  expect_false(is.na(sor("Pahalı projelerin bütçesi")))
+  # Ad yanıtta Markdown kaçışıyla durur, modelin yazdığı düz ad onunla eşleşir.
+  for (ad in c("Plan {A}", "Faz [B]", "Kod_7 *son*")) {
+    gosterim <- .pk_etiket_gosterimi(ad)
+    expect_match(sor(paste(ad, "projesinin bütçesi"), list(ad), paste("En pahalı proje", gosterim), gosterim), ad, fixed = TRUE)
   }
 })

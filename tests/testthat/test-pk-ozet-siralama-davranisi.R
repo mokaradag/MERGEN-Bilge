@@ -132,8 +132,11 @@ test_that("tarih sırası geçersiz hücreden ve karma biçimden etkilenmez", {
   expect_identical(sira(x, FALSE), c(1L, 2L, 3L))
   expect_identical(sira(x, TRUE), c(2L, 1L, 3L))
   expect_identical(sira(c("2025-01-01 05:30:00+03:00", "2025-01-01 04:00Z"), FALSE), 1:2)
-  # Tarih rolü taşımayan metin, metin olarak sıralanır.
-  expect_type(e$.pk_sira_anahtari(x), "character")
+  # Rolü belirtilmemiş sütunda değerlerin çoğu aynı biçimde tarihse tarih sırası geçerlidir.
+  expect_identical(e$.pk_sira_indeksi(e$.pk_sira_anahtari(x), TRUE), c(2L, 1L, 3L))
+  # Tarihler azınlıktaysa sütun metindir. Karma gün ve ay yazımı hiçbir sıraya çevrilmez.
+  for (v in list(c("31.01.2025", "bozuk", "eksik"), c("10", "2", "kod"))) expect_type(e$.pk_sira_anahtari(v), "character")
+  expect_true(all(is.na(e$.pk_sira_anahtari(c("31.01.2025", "2025-02-02")))))
 
   veri <- data.frame(Gun = rep(c("2025-01-02", "01.01.2025", "2025/01/03"), c(1, 7, 2)))
   for (yon in c("asc", "desc")) {
@@ -440,4 +443,74 @@ test_that("kod sütunu metin sırasını, saatli gün başı yazımı takvim sı
   sira <- function(x) e$.pk_sira_indeksi(e$.pk_sira_anahtari(x), FALSE)
   expect_identical(sira(kod), c(2L, 3L, 1L))
   expect_identical(sira(c("02.01.2025 08:00", "01.02.2025 07:00", "02.01.2025 07:30")), c(3L, 1L, 2L))
+})
+
+test_that("toplam ve listede gruplar istenirse kayıt sayısına göre sıralanır", {
+  e <- .ozet_env()
+  veri <- data.frame(Ekip = rep(c("A", "B", "C"), c(1, 3, 2)), Tutar = c(100, 1, 1, 1, 5, 5))
+  iste <- function(tur, yon) .ozet_calistir(e, veri, list(aggregation = tur, group_column = "Ekip",
+    focus_columns = "Tutar", order = yon, order_by_count = TRUE), list(Tutar = .olcu()))
+  adlar <- function(s) vapply(s$paket$groups$top, function(g) as.character(g$group)[1], "")
+  for (tur in c("sum", "list")) {
+    expect_match(paste(adlar(iste(tur, "desc")), collapse = " "), "B.*C.*A")
+    expect_match(paste(adlar(iste(tur, "asc")), collapse = " "), "A.*C.*B")
+  }
+  expect_identical(iste("sum", "desc")$ozet$Ekip, c("B", "C", "A"))
+  # Ayrı istek yoksa sıra ölçüden gelir.
+  s <- .ozet_calistir(e, veri, list(aggregation = "sum", group_column = "Ekip", focus_columns = "Tutar", order = "desc"), list(Tutar = .olcu()))
+  expect_identical(s$ozet$Ekip[1], "A")
+})
+
+test_that("sayım özetinde ad sütunu sıralamayı belirsiz kılmaz, toplanamayan ölçü uyarır", {
+  e <- .ozet_env()
+  veri <- data.frame(Ekip = c("A", "B", "B"), Sorumlu = c("x", "y", "z"), Tutar = 1:3)
+  say <- function(sutun) .ozet_calistir(e, veri, list(aggregation = "group_by", group_column = "Ekip", focus_columns = sutun, order = "desc"),
+                                        list(Tutar = .olcu(), Sorumlu = list(role = "dimension")))
+  expect_identical(say("Sorumlu")$karar$focus$order, "desc")
+  expect_length(say("Tutar")$karar$focus$order, 0L)
+  # Kayıtlar korunurken yapılamayan toplam hata değil uyarıdır.
+  s <- .ozet_calistir(e, data.frame(Ekip = c("A", "B"), Oran = c(1, 2)), list(aggregation = "sum", focus_columns = "Oran"),
+                      list(Oran = .olcu(additive = FALSE)))
+  expect_length(s$karar$aggregation_error, 0L)
+  expect_match(s$karar$sum_warning, "uygulanamadı", fixed = TRUE)
+})
+
+test_that("gün sayısı, boşluklu tarih ve yer tutucu hücre doğru okunur", {
+  e <- .ozet_env()
+  expect_identical(format(e$.pk_as_date_safe(c(19723, 2024, 45000.5, NA))), c("2024-01-01", NA, NA, NA))
+  expect_null(e$.pk_as_date_safe(c(2024, 2025)))
+  expect_identical(format(e$.pk_as_date_safe(c(" 2024-01-05 ", "2024-01-06"))), c("2024-01-05", "2024-01-06"))
+  expect_identical(e$.pk_saat_eki(" 2024-01-05 10:30 "), "10:30")
+  expect_identical(e$.pk_sira_indeksi(e$.pk_sira_anahtari(c("05.02.2024", "-", "31.01.2024", "01.03.2024")), FALSE), c(3L, 1L, 4L, 2L))
+  # Öne çıkan kayıtta sayısal gün de tarih olarak görünür.
+  p <- .ozet_calistir(e, data.frame(Ad = c("A", "B"), Gun = c(19723, 19754)), list(focus_columns = c("Gun", "Ad"), order = "desc"),
+                      list(Gun = list(role = "date")))$paket
+  expect_match(e$pk_packet_render(p)$text, "2024-02-01", fixed = TRUE)
+  expect_false(grepl("19754", e$pk_compose_facts_summary(p$facts, packet = p), fixed = TRUE))
+})
+
+test_that("eşitlik sayısının yuvası yanıtta çözülür ve doğrulanır", {
+  e <- .ozet_env()
+  p <- .ozet_calistir(e, data.frame(Ad = c("P1", "P2", "P3"), Saat = c(9, 9, 1)), list(focus_columns = c("Saat", "Ad"), order = "desc"),
+                      list(Saat = .olcu()))$paket
+  olgu <- Filter(function(f) identical(f$aggregation, "tie_count"), p$highlights$ties$facts)[[1]]
+  yuva <- e$pk_fact_reference_token(olgu$fact_id)
+  expect_match(e$pk_packet_render(p)$text, yuva, fixed = TRUE)
+  sonuc <- e$pk_numeric_provenance_validate(paste("En yüksek değeri", yuva, "kayıt paylaşıyor."),
+                                            c(p$facts, p$highlights$facts, p$highlights$ties$facts))
+  expect_match(sonuc$kept, "En yüksek değeri 2 kayıt paylaşıyor", fixed = TRUE)
+  # Grup eşitliği de pakette basılan yuvayla anlatılır ve basılan her yuva çözülür.
+  p <- .ozet_calistir(e, data.frame(Ekip = c("A", "B", "C"), Tutar = c(5, 5, 2)),
+                      list(aggregation = "sum", group_column = "Ekip", focus_columns = "Tutar", order = "desc"), list(Tutar = .olcu()))$paket
+  metin <- e$pk_packet_render(p)$text
+  satir <- grep("İlk sırayı paylaşan grup", strsplit(metin, "\n", fixed = TRUE)[[1]], fixed = TRUE, value = TRUE)
+  expect_length(satir, 1L)
+  olgular <- e$pk_packet_all_facts(p)
+  yuva <- substr(satir, regexpr("{{", satir, fixed = TRUE), regexpr("}}", satir, fixed = TRUE) + 1L)
+  sonuc <- e$pk_numeric_provenance_validate(paste("İlk sırayı", yuva, "ekip paylaşıyor."), olgular)
+  expect_identical(sonuc$kept, "İlk sırayı 2 ekip paylaşıyor.")
+  for (parca in strsplit(metin, "{{fact:", fixed = TRUE)[[1]][-1]) {
+    jeton <- paste0("{{fact:", strsplit(parca, "}}", fixed = TRUE)[[1]][1], "}}")
+    expect_false(grepl("değer yok", e$pk_numeric_provenance_validate(jeton, olgular)$kept, fixed = TRUE), info = jeton)
+  }
 })

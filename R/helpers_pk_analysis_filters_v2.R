@@ -78,6 +78,13 @@ PK_FILTER_V2_AGGREGATIONS <- c("list", "none", "count", "sum", "group_by")
   }, numeric_columns)
 }
 
+# Sütun bir ölçü ya da tarih mi? Bildirimi olmayan sütunda veri türü esastır.
+.pk_sira_olcusu <- function(sutun, data, query) {
+  rol <- query$meta$column_meta[[sutun]]$role
+  if (length(rol)) rol %in% c("measure", "date") else
+    is.numeric(data[[sutun]]) || inherits(data[[sutun]], c("Date", "POSIXt"))
+}
+
 #' Satırları koruyan v2 filtre yürütmesi
 #'
 #' Yetkili satırlar bir kez süzülür. Özet, sunum için ayrıca taşınır.
@@ -132,7 +139,9 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
           "Genel toplam sayısal sınırı aştığı için hesaplanmadı:", paste(tasan, collapse = ", ")))
       }
       # Sıralama sütunu özette yoksa ya da birden çok ölçü adaysa yön başka sütuna aktarılmaz.
-      belirsiz <- if (length(karar$focus$columns)) !karar$focus$columns[1] %in% names(ozet)
+      # Sayım özetinde ad sütunu sırayı belirlemez, yalnız ölçü ve tarih belirsizlik yaratır.
+      belirsiz <- if (length(karar$focus$columns)) !karar$focus$columns[1] %in% names(ozet) &&
+        (agg == "sum" || .pk_sira_olcusu(karar$focus$columns[1], data, query))
         else agg == "sum" && length(setdiff(names(ozet), grup)) > 1L
       if (length(karar$focus$order) && !isTRUE(karar$focus$count_order) && belirsiz) {
         karar$focus$order <- karar$focus$date_sort <- NULL
@@ -144,8 +153,11 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
           karar$focus$columns[1] %in% sutunlar) sutunlar <- unique(c(karar$focus$columns[1], sutunlar))
       if (identical(agg, "sum") || length(karar$focus$order)) karar$focus$columns <- sutunlar
       karar$focus$group <- grup
-      if (length(karar$focus$order) && exists(".pk_sira_anahtari", mode = "function")) {
-        if (agg == "group_by" && !identical(sutunlar[1], grup) && anyDuplicated(ozet[[sutunlar[1]]])) {
+      sayima_gore <- agg == "sum" && length(karar$focus$group_order) && length(attr(ozet, "pk_rows"))
+      if ((sayima_gore || length(karar$focus$order)) && exists(".pk_sira_anahtari", mode = "function")) {
+        if (sayima_gore) {
+          sira <- order(attr(ozet, "pk_rows"), decreasing = identical(karar$focus$group_order, "desc"))
+        } else if (agg == "group_by" && !identical(sutunlar[1], grup) && anyDuplicated(ozet[[sutunlar[1]]])) {
           adet <- ozet[[sutunlar[1]]]
           sira <- order(if (identical(karar$focus$order, "desc")) -adet else adet, .pk_join_key(ozet, grup))
         } else {
@@ -162,7 +174,8 @@ pk_apply_row_filters_v2 <- function(data, filter_instructions, query = NULL) {
     if (is.character(ozet)) {
       karar$disclosures <- c(karar$disclosures, paste("İstenen özetleme uygulanamadı.", ozet))
       # Kayıtlar korunuyorsa sonuç hata değildir. Özet açıklama olarak eklenir.
-      if (!isTRUE(attr(ozet, "kayitlar_korunur"))) karar$aggregation_error <- ozet
+      if (isTRUE(attr(ozet, "kayitlar_korunur"))) karar$sum_warning <- paste("İstenen özetleme uygulanamadı.", ozet)
+      else karar$aggregation_error <- ozet
       if (!identical(agg, "sum")) {
         karar$action <- "refuse"
         karar$refusal_message <- ozet

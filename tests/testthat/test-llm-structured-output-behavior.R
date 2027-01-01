@@ -215,6 +215,8 @@ test_that("düşünme örneği ve boş içerik son JSON yanıtını gölgelemez"
 })
 
 test_that("anahtarsız yinelemede uzun cevaba düşünme payı eklenir", {
+  # Çalışma ortamındaki sınır beklenen değeri değiştirmesin.
+  withr::local_envvar(MERGEN_MAX_OUTPUT_TOKENS = NA)
   e <- .yapisal_ortam()
   govde <- function(n) e$llm_structured_request_body(list(max_tokens = n), TRUE)
   expect_identical(e$llm_structured_body_without_switch(govde(4000L), 4000L)$max_tokens, 8096L)
@@ -223,6 +225,21 @@ test_that("anahtarsız yinelemede uzun cevaba düşünme payı eklenir", {
   # Ek pay işletmenin genel çıktı sınırını aşmaz.
   withr::with_envvar(c(MERGEN_MAX_OUTPUT_TOKENS = "6000"),
     expect_identical(e$llm_structured_body_without_switch(govde(4000L), 4000L)$max_tokens, 6000L))
+})
+
+test_that("düşünme payı ilk istekte de genel çıktı sınırını aşmaz", {
+  e <- .yapisal_ortam()
+  govde <- function(n) e$llm_structured_request_body(list(max_tokens = n), TRUE)
+  for (sinir in c(1024L, 3000L)) withr::with_envvar(c(MERGEN_MAX_OUTPUT_TOKENS = sinir), {
+    expect_identical(govde(500L)$max_tokens, sinir)
+    expect_identical(e$llm_structured_body_without_switch(govde(500L), 500L)$max_tokens, sinir)
+    # Çağıranın açıkça istediği daha büyük bütçe kısılmaz, üstüne pay da eklenmez.
+    expect_identical(govde(4000L)$max_tokens, 4000L)
+    expect_identical(e$llm_structured_body_without_switch(govde(4000L), 4000L)$max_tokens, 4000L)
+  })
+  # Geçersiz sınır yok sayılır.
+  for (sinir in c("", "100", "abc")) withr::with_envvar(c(MERGEN_MAX_OUTPUT_TOKENS = sinir),
+    expect_identical(govde(500L)$max_tokens, 4096L))
 })
 
 test_that("uç noktaya özgü bitiş nedeni tam JSON'u düşürmez", {

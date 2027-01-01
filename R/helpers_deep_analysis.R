@@ -616,7 +616,8 @@ pk_deep_analysis_process <- function(user_prompt, chat_history, session,
   }
   for (i in seq_along(query_results)) {
     gozlem <- query_results[[i]]$pk_observation
-    if (!identical(user_prompt, yazilan_soru)) gozlem$answered_question <- user_prompt
+    if (!identical(user_prompt, yazilan_soru)) gozlem$answered_question <-
+      structure(user_prompt, gorunen = attr(selected_queries[[1]]$pk_effective_question, "gorunen", exact = TRUE))
     if (exists("pk_select_disclosures", mode = "function")) {
       ayni <- which(vapply(selected_queries, function(q) length(q$id) &&
         identical(q$id, gozlem$query_id), logical(1)))

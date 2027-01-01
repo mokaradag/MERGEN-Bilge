@@ -475,7 +475,11 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
   hazir <- identical(meta$summary_kind, "sum") && !anyDuplicated(anahtar)
   sirali <- if (hazir) anahtar else names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
   uyari <- NULL
-  if (isTRUE(meta$focus_group) &&
+  # Listede istenen sayım sırası. Toplam özeti bu sırayla zaten hazır gelir.
+  grup_sirasi <- if (isTRUE(meta$focus_group) && !hazir) meta$focus_group_order
+  if (length(grup_sirasi)) {
+    sirali <- names(sayimlar)[order(as.integer(sayimlar), decreasing = identical(grup_sirasi, "desc"))]
+  } else if (isTRUE(meta$focus_group) &&
       (identical(meta$focus_order, "asc") || identical(meta$focus_order, "desc"))) {
     sira <- if (length(meta$focus_sort) && meta$focus_sort %in% gruplar) {
       x <- data[[meta$focus_sort]][match(sirali, anahtar)]
@@ -487,7 +491,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
     if (isTRUE(attr(sira, "eksik"))) uyari <- "Değeri bilinmeyen gruplar sıralamanın sonunda yer alır ve alt sıraları göstermez."
     if (length(sira)) sirali <- sira else uyari <- "Ölçüye göre sıralama yapılamadı. Gruplar kayıt sayısına göre gösterildi."
   }
-  bag <- if (length(meta$group_count) && length(sirali) && !isTRUE(meta$focus_sort %in% gruplar)) sum(sayimlar == sayimlar[sirali[1]])
+  bag <- if (length(sirali) && (length(grup_sirasi) || (length(meta$group_count) && !isTRUE(meta$focus_sort %in% gruplar)))) sum(sayimlar == sayimlar[sirali[1]])
   gorunur <- .pk_gorunur_gruplar(sirali, sayimlar, top_n, length(bag) > 0L)
 
   # İNDEKS HARİTASI TEK GEÇİŞTE KURULUR: `which(anahtar == ad)` `lapply()` içinde çağrıldığında anahtar vektörü GÖRÜNÜR GRUP SAYISI kadar (varsayılan `MERGEN_PK_GROUP_TOPN` = 15) baştan sona taranıyordu. `split()` aynı haritayı tek geçişte üretir; grup SIRASI `gorunur` tarafından belirlendiği için çıktı DEĞİŞMEZ.

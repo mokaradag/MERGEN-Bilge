@@ -191,7 +191,7 @@ extract_filter_criteria_from_prompt <- function(user_prompt, data_context, avail
     "### OPERATÖRLER ('operation'):\n",
     "- 'exact_match': Kodlar ve ID'ler için (örn: P101, M1).\n",
     "- 'contains': İsimler, açıklamalar ve metin aramaları için (örn: 'İnşaat içeren projeler').\n",
-    "- 'greater_than', 'less_than': Sayısal değerler ve tarihler için (örn: 'Bütçesi 1000'den büyük').\n\n",
+    "- 'greater_than', 'less_than': Sayısal değerler ve tarihler için (örn: 'Bütçesi 1000'den büyük'). Sayıyı binlik ayraçsız ve ondalık noktasıyla (100000, 1.5), tarihi YYYY-AA-GG biçiminde yaz.\n\n",
 
     "### AGGREGATION TİPLERİ ('aggregation'):\n",
     "- 'list': Kayıtları listele (Varsayılan). Dosya biçimi özetlemeyi değiştirmez. Ayrıntılı kayıtlar da istenirse 'list' seç, kırılımı group_column ile belirt.\n",

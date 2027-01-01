@@ -97,8 +97,10 @@
       "9. dropped_conditions: ONCEKI YANITIN KAPSAMI icindeki numarali kosullardan son sorunun DEGISTIRDIGI ",
       "ya da KALDIRDIGI her biri icin {\"no\": kosul numarasi, \"evidence\": son sorudan AYNEN kopyalanan, ",
       "o degisikligi isteyen soz, \"new_value\": kosulun son sorudaki yeni degeri, kosul tumuyle kalkiyorsa null}. Baska donem ya da butun donemler istenirse donem kosullarini yaz. ",
-      "Araligin yalniz bir siniri degisiyorsa yalniz o kosulu yaz. Suren kosulu yazma; proje numarasi ",
-      "donem degildir. Hepsi suruyorsa [].\n"
+      "Karsilastirma, ekleme, haric tutma ve listeden cikarma da kosulu degistirir; eski deger gerekiyorsa tam soruda kalsin. ",
+      "Araligin yalniz bir siniri degisiyorsa yalniz o kosulu yaz. Suren kosulu yazma. Hepsi suruyorsa [].\n",
+      "10. period_conditions: ayni listede DONEM (tarih, yil, ceyrek, ay, hafta) bildiren kosullarin numaralari. ",
+      "Proje numarasi, kod ve ad yila benzese de donem degildir. Donem kosulu yoksa [].\n"
     ),
     "\n"
   )
@@ -149,7 +151,7 @@
 #'
 #' Alan yalnızca takip bağlamı varken geçerlidir. Boş, aşırı uzun ya da istemdeki
 #' örneğin aynısı olan değer yok sayılır; kullanıcının mesajı aynen kullanılır.
-pk_select_full_question <- function(value, context, user_prompt, references = NULL, dropped = NULL) {
+pk_select_full_question <- function(value, context, user_prompt, references = NULL, dropped = NULL, periods = NULL) {
   if (!length(context$turns)) return(NULL)
   if (!length(references) && is.character(value) && identical(value, user_prompt)) return(NULL)
   ret <- NA_character_
@@ -164,13 +166,12 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
   bagimsiz <- .pk_select_same_text(soru, user_prompt)
   if (!length(references) && bagimsiz) return(NULL)
   if (length(references) > 10L || !is.null(names(references))) return(NA_character_)
-  son <- tail(context$turns, 2L)
-  cevap <- son[[length(son)]]
-  if (!identical(cevap$role, "assistant")) return(ret)
-  onceki <- if (length(son) == 2L && identical(son[[1]]$role, "user")) son[[1]]$content else ""
+  onceki <- .pk_select_prior_question(context)
+  govde <- context$answer_body
+  if (is.null(govde) && identical(tail(context$turns, 1L)[[1]]$role, "assistant")) govde <- tail(context$turns, 1L)[[1]]$content
+  if (!length(govde)) return(ret)
   if (!length(references) && !nzchar(onceki)) return(NA_character_)
   if (isTRUE(context$truncated_user)) return(NA_character_)
-  govde <- context$answer_body %||% cevap$content
   metin <- .pk_kacis_coz(govde)
   metin <- stringi::stri_replace_all_fixed(metin,
     c("&#123;", "&#125;", "&#91;", "&#93;", "&#35;", "&#160;", "&lt;", "&gt;", "&amp;"),
@@ -209,41 +210,58 @@ pk_select_full_question <- function(value, context, user_prompt, references = NU
   if (anyNA(filtre)) return(NA_character_)
   konu <- context$topic
   yapraklar <- .pk_scope_leaves(filtre)
-  birakilan <- character()
+  birakilan <- degisen <- character()
+  kalkan <- FALSE
   if (length(yapraklar)) {
     # Hangi koşulun kalktığını model bildirir, dayanağını R kullanıcının sözünde arar.
-    sira <- .pk_scope_dropped(dropped, yapraklar, user_prompt, soru)
+    donemler <- .pk_scope_periods(periods, yapraklar, context$roles)
+    sira <- .pk_scope_dropped(dropped, yapraklar, user_prompt, soru, donemler)
     if (is.null(sira)) return(NA_character_)
     kalkan <- seq_along(yapraklar) %in% sira
-    birakilan <- unique(vapply(yapraklar[kalkan], function(f) f$column, character(1)))
-    suren <- unlist(lapply(yapraklar[!kalkan], function(f) f$values))
-    eskiyen <- setdiff(unlist(lapply(yapraklar[kalkan], function(f) f$values)), suren)
+    degisen <- attr(sira, "degisen")
+    deger <- function(hangi) as.character(unlist(lapply(yapraklar[hangi], `[[`, "values")))
+    yil <- function(hangi) .pk_select_years(paste(deger(hangi), collapse = " "))
     # Yeni bir yıl istenirken tam soruda anılmayan eski yıl koşulu sürdürülmez.
-    donem <- .pk_select_years(paste(suren, collapse = " "))
-    if (length(setdiff(.pk_select_years(user_prompt), donem)) && length(setdiff(donem, .pk_select_years(soru))) &&
-        !length(.pk_select_years(paste(eskiyen, collapse = " ")))) return(NA_character_)
+    # Dönem bildirimi yoksa kimlik olmayan her sütun dönem olabilir.
+    donem <- seq_along(yapraklar) %in% (if (is.list(periods)) donemler else
+      .pk_scope_periods(as.list(seq_along(yapraklar)), yapraklar, context$roles))
+    suren <- yil(!kalkan & donem)
+    if (length(setdiff(.pk_select_years(user_prompt), suren)) && length(setdiff(suren, .pk_select_years(soru))) &&
+        !length(yil(kalkan & donem))) return(NA_character_)
     if (any(kalkan)) {
+      kalan_kosul <- !kalkan | seq_along(yapraklar) %in% degisen
+      eskiyen <- setdiff(deger(!kalan_kosul), deger(kalan_kosul))
       onceki <- .pk_scope_forget_values(onceki, eskiyen)
       konu <- unlist(lapply(konu, .pk_scope_forget_values, eskiyen))
-      filtre <- if (!all(kalkan)) paste("Filtre:", jsonlite::toJSON(yapraklar[!kalkan], auto_unbox = TRUE, null = "null"))
+      filtre <- if (!all(kalkan)) paste("Filtre:", .pk_scope_json(.pk_scope_keep(yapraklar, which(!kalkan))))
+      sutun <- vapply(yapraklar, `[[`, "", "column")
+      birakilan <- setdiff(sutun[!kalan_kosul], sutun[kalan_kosul])
     }
   }
   # Yeni istekte dönem yokken modelin eklediği yıl doğrulanamaz.
-  eski <- .pk_select_years(paste(c(onceki, konu, filtre), collapse = " "))
-  if (!length(.pk_select_years(user_prompt)) && !length(birakilan) && length(eski) &&
+  eski <- .pk_select_years(paste(c(onceki, konu, filtre, context$unanswered), collapse = " "))
+  if (!length(.pk_select_years(user_prompt)) && !any(kalkan) && length(eski) &&
       length(setdiff(.pk_select_years(kalan), eski))) return(NA_character_)
-  konu <- c(konu, onceki[nzchar(onceki)])
+  # Yanıtlanmamış soru konuyu taşır. Yeni dönem istenince eski dönemi taşımaz.
+  ara <- context$unanswered
+  if (length(.pk_select_years(user_prompt)))
+    ara <- vapply(ara, .pk_scope_forget_values, "", .pk_select_years(paste(ara, collapse = " ")), USE.NAMES = FALSE)
+  konu <- .pk_scope_topic(c(konu, onceki, ara))
+  # Künyede yalnız kullanıcının sözü görünür, koşullar orada kendi satırındadır.
+  gorunen <- paste(c(etkin, if (length(konu)) c("Önceki soru:", konu)), collapse = " ")
   if (length(konu)) etkin <- paste(etkin, if (isTRUE(context$scope_known))
     "Önceki soru (yalnızca konu ve ölçü; koşul olarak yalnız Filtre geçerlidir):" else
     "Önceki soru (yalnızca devam eden kapsam):", paste(konu, collapse = " "))
   if (length(birakilan)) etkin <- paste(etkin, "Önceki koşulu kalkan sütunlar:", paste(birakilan, collapse = ", "))
+  if (length(degisen)) etkin <- paste(etkin, "Değişen filtre (yeni değeri son soru belirler, son soru değinmiyorsa aynen geçerlidir):",
+                                      .pk_scope_json(.pk_scope_keep(yapraklar, degisen)))
   if (length(filtre)) etkin <- paste(etkin, filtre)
-  else if (length(konu) && isTRUE(context$scope_known)) etkin <- paste(etkin, "Filtre: yok")
+  else if (length(konu) && !length(degisen) && isTRUE(context$scope_known)) etkin <- paste(etkin, "Filtre: yok")
   if (!nzchar(onceki) && length(setdiff(.pk_select_years(soru), .pk_select_years(etkin))) &&
       length(intersect(.pk_select_years(metin), .pk_select_years(soru)))) return(NA_character_)
   if (nchar(etkin) > .PK_SELECT_EFFECTIVE_CHARS) return(NA_character_)
-  # Zincirin ilk konusu ve son sorusu yeterlidir. Aradaki kısa sorular birikmez.
-  if (length(konu)) attr(etkin, "konu") <- unique(konu[c(1L, length(konu))])
+  if (length(konu)) attr(etkin, "konu") <- konu
+  if (nchar(etkin) > nchar(gorunen)) attr(etkin, "gorunen") <- gorunen
   etkin
 }
 
@@ -383,26 +401,6 @@ pk_select_chat_key <- function(chat_history, session = NULL) {
   # `touched` VERİLİR: `.pk_select_state_write()` bir anahtarı listenin SONUNA yalnızca `touched` ile taşır ve AYNI çağrıda `utils::tail(state, .PK_SELECT_STATE_MAX_CHATS)` ile budar. Kullanıcının İÇİNDE OLDUĞU söyleşinin kaydı `touched` olmadan yazıldığında tazelik yenilenmiyor; sonraki bir büyüme olayı tam da az önce kullanılan söyleşiyi tahliye edip imzalarını, hatırlanan sorgu kimliğini ve bekleyen teklifini DÜŞÜRÜYORDU.
   .pk_select_state_write(session, durum, touched = anahtar)
   anahtar
-}
-
-#' Sözlüksel uyum metni — takip bağlamını İÇERİR
-#'
-#' Seçim bağlam farkındadır ama uyum sinyali yalın soruyu puanlıyordu.
-#' "peki 2024 için?" gibi bir devam sorusunda doğru sorgu bu jenerik ifadede
-#' ilk-N dışına düşüyor, cezayı yiyor ve geçerli bir devam `low_confidence`e
-#' dönüyordu.
-.pk_select_agreement_text <- function(user_prompt, context) {
-  son <- tail(context$turns, 2L)
-  onceki <- if (length(son) == 2L && identical(son[[1]]$role, "user")) son[[1]]$content else ""
-  yeni <- .pk_select_years(user_prompt)
-  eski <- setdiff(.pk_select_years(onceki), yeni)
-  if (length(yeni) && length(eski)) {
-    if (length(yeni) != 1L || length(eski) != 1L) return(user_prompt)
-    # Dönem değişse de sorunun konusu dışlama denetiminde kalır.
-    onceki <- .pk_scope_forget_values(onceki, eski)
-  }
-  parcalar <- c(user_prompt, context$topic, onceki)
-  paste(parcalar[!is.na(parcalar)], collapse = " ")
 }
 
 #' Geçmişin sonundaki MEVCUT isteği ayıkla

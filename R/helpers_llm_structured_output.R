@@ -40,6 +40,12 @@ llm_structured_may_think <- function(model_id, config = api_config) {
   is_thinking_model(kimlik, config)
 }
 
+# Eklenen pay işletmenin genel çıktı sınırını aşmaz. Çağıranın kendi bütçesi kısılmaz.
+.llm_genel_sinirla <- function(pay) {
+  ust <- suppressWarnings(as.integer(Sys.getenv("MERGEN_MAX_OUTPUT_TOKENS", "")))
+  if (isTRUE(ust >= 256L)) min(pay, ust) else pay
+}
+
 #' İstek gövdesini yapılandırılmış çıktıya uyarla
 #'
 #' Düşünmeyen modelin gövdesi DEĞİŞMEZ.
@@ -54,7 +60,7 @@ llm_structured_request_body <- function(body, thinking = FALSE) {
   cevap_payi <- suppressWarnings(as.integer(body$max_tokens)[1])
   if (length(cevap_payi) == 1L && !is.na(cevap_payi)) {
     # Düşünme payı küçük istekleri mevcut 4096 sınırının üzerine çıkarmasın.
-    body$max_tokens <- max(cevap_payi, .LLM_STRUCTURED_THINKING_RESERVE)
+    body$max_tokens <- max(cevap_payi, .llm_genel_sinirla(.LLM_STRUCTURED_THINKING_RESERVE))
   }
   body
 }
@@ -71,11 +77,7 @@ llm_structured_body_without_switch <- function(body, answer_tokens = NULL) {
   body$chat_template_kwargs <- if (length(sablon)) sablon else NULL
   cevap_payi <- suppressWarnings(as.integer(answer_tokens %||% NA)[1])
   if (isTRUE(cevap_payi > .LLM_STRUCTURED_THINKING_RESERVE %/% 2L) && length(body$max_tokens)) {
-    pay <- cevap_payi + .LLM_STRUCTURED_THINKING_RESERVE
-    # İşletmenin genel çıktı sınırı bu ek payla aşılmaz.
-    ust <- suppressWarnings(as.integer(Sys.getenv("MERGEN_MAX_OUTPUT_TOKENS", "")))
-    if (isTRUE(ust >= 256L)) pay <- min(pay, ust)
-    body$max_tokens <- max(body$max_tokens, pay)
+    body$max_tokens <- max(body$max_tokens, .llm_genel_sinirla(cevap_payi + .LLM_STRUCTURED_THINKING_RESERVE))
   }
   body
 }

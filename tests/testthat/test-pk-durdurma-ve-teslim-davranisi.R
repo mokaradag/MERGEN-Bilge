@@ -223,3 +223,14 @@ test_that("yarım kalan akış önceki tam yanıtın kapsamını değiştirmez",
   expect_true(all(vapply(cagrilar, `[[`, logical(1), "tam")))
   expect_length(cagrilar, 1L)
 })
+
+test_that("yuvanın ortasında durdurulan yanıtta değer yok notu görünmez", {
+  e <- .teslim_env()
+  f <- .teslim_olgu(e)
+  j <- .teslim_yuva(f)
+  for (son in c(1L, 2L, 9L, nchar(j) - 1L)) {
+    cikti <- .teslim_akisi(e, paste0("Toplam bütçe ", j, " oldu. En yüksek ", substr(j, 1L, son)), "log", f, durdur = TRUE)
+    expect_match(cikti, "Toplam bütçe 1.250 TL oldu. En yüksek", fixed = TRUE)
+    expect_false(any(stringi::stri_detect_fixed(cikti, c("değer yok", "{"))))
+  }
+})
