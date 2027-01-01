@@ -114,7 +114,7 @@ mergen_pk_residual_budget_sec <- function(request) {
       list(cip)
     }
     for (aday in adaylar) {
-      deger <- suppressWarnings(trimws(as.character(aday)[1]))
+      deger <- suppressWarnings(stringi::stri_trim_both(as.character(aday)[1]))
       if (length(deger) == 1L && !is.na(deger) && nzchar(deger)) return(deger)
     }
     ""
@@ -126,44 +126,42 @@ mergen_pk_residual_budget_sec <- function(request) {
 
 mergen_pk_emit_chips <- function(ctx, chips, message_id = NULL) {
   if (!is.list(chips) || length(chips) == 0L) return(invisible(FALSE))
+  oturum <- tryCatch(ctx$session, error = function(e) NULL)
+  # Düğmeler iletinin DOM kimliğine bağlanır. İstek kimliği bu amaçla kullanılamaz.
+  kimlik <- tryCatch(as.character(message_id %||% "")[1], error = function(e) "")
+
+  # Çipler NETLEŞTİRME seçenekleridir, takip sorusu değildir; tarayıcı `kind`
+  # değerine göre metindeki numaralı listenin yerine geçirir.
+  etiketler <- .mergen_pk_chip_labels(chips)
+  if (!length(etiketler)) return(invisible(FALSE))
+
+  sohbet <- attr(chips, "sohbet", exact = TRUE)
+  if (length(sohbet)) {
+    durum <- .pk_select_state_read(oturum)
+    teklif <- durum[[sohbet]]$offer
+    if (is.na(kimlik) || !nzchar(kimlik) || !length(teklif) ||
+        !identical(unname(vapply(teklif, function(x) x$id, character(1))),
+                   unname(vapply(chips, function(x) x$id, character(1))))) return(invisible(FALSE))
+    durum[[sohbet]]$offer_message <- kimlik
+    if (!isTRUE(.pk_select_state_write(oturum, durum, sohbet))) return(invisible(FALSE))
+  }
+
   gonder <- tryCatch(ctx$emit_chips_fn, error = function(e) NULL)
   if (is.function(gonder)) {
-    # ÇİP GÖNDERİMİ BAŞARISIZSA `TRUE` DÖNÜLMEZ: yutulan bir hata, aşağıdaki
-    # `sendCustomMessage` yedeğini atlatıyordu. Netleştirme yanıtı kullanıcıdan
-    # seçim isterken TIKLANABİLİR hiçbir seçenek gösterilmiyordu.
+    # Özel gönderim hata verirse aynı ileti için bağlantı yolunu dene.
     sonuc <- try(gonder(chips), silent = TRUE)
     if (!inherits(sonuc, "try-error")) return(invisible(TRUE))
   }
-  oturum <- tryCatch(ctx$session, error = function(e) NULL)
   if (is.null(oturum) || !is.function(tryCatch(oturum$sendCustomMessage, error = function(e) NULL))) {
     return(invisible(FALSE))
   }
 
-  # TARAYICI SÖZLEŞMESİ: `updateFollowupSuggestions` işleyicisi `data.id` ve
-  # `data.followups` alanlarını ZORUNLU kılar; ikisinden biri yoksa HEMEN
-  # döner. Eski `message_id`/`suggestions` alanları sessizce düşüyordu.
-  #
-  # HEDEF DE DOĞRU OLMALIDIR: işleyici `message_wrapper_<data.id>` düğümünü
-  # arar. `req_id` gönderim yaşam döngüsü kimliğidir (`req_...`); DOM düğümü
-  # ise `add_message_fn()`'in döndürdüğü SOHBET MESAJI kimliğiyle (`msg_...`
-  # veya kalıcı DB kimliği) oluşturulur. Mesaj kimliği yoksa hiç gönderilmez:
-  # var olmayan bir düğümü hedeflemek chip'leri sessizce kaybetmek olurdu.
-  kimlik <- tryCatch(as.character(message_id %||% "")[1], error = function(e) "")
   if (is.na(kimlik) || !nzchar(kimlik)) return(invisible(FALSE))
-
-  # Çipler NETLEŞTİRME seçenekleridir, takip sorusu değildir; kutu başlığı
-  # `title` ile üzerine yazılır.
-  etiketler <- .mergen_pk_chip_labels(chips)
-  if (!length(etiketler)) return(invisible(FALSE))
-
-  # GÖNDERİM HATASI BAŞARI SAYILMAZ: websocket kapalıysa `sendCustomMessage()`
-  # hata fırlatır; `try()` onu yutup `TRUE` döndürdüğünde çağıran çipleri
-  # TESLİM EDİLMİŞ kaydediyor, kullanıcı ise tıklanabilir hiçbir seçenek
-  # olmadan "seçeneklerden birini belirtin" metnini okuyordu.
+  # Kopan bağlantıda teslim başarısı bildirme.
   gonderim <- try(oturum$sendCustomMessage("updateFollowupSuggestions", list(
     id = kimlik,
     followups = as.list(etiketler),
-    title = "Olası Analizler",
+    kind = "secenek", offer = if (length(sohbet)) kimlik,
     pending = FALSE
   )), silent = TRUE)
   invisible(!inherits(gonderim, "try-error"))
@@ -177,20 +175,20 @@ mergen_pk_worker_outcome_text <- function(status, error = NA_character_) {
   # gerektiğini söyleyen kendi mesajları vardır.
   if (identical(status, "timeout")) {
     return(get0("PK_SQL_TIMEOUT_MESSAGE", inherits = TRUE,
-                ifnotfound = "\U000023F1\U0000FE0F **Sorgu Zaman Aşımı:** Sorgu tamamlanamadı."))
+                ifnotfound = "Veritaban\u0131 bu soruyu ayr\u0131lan s\u00fcrede tamamlayamad\u0131."))
   }
   if (identical(status, "too_large")) {
     return(get0("PK_RESULT_TOO_LARGE_MESSAGE", inherits = TRUE,
-                ifnotfound = "\U0001F50D **Sonuç Kümesi Çok Büyük:** Lütfen sorunuzu daraltın."))
+                ifnotfound = "Sonu\u00e7 \u00e7ok b\u00fcy\u00fck; l\u00fctfen sorunuzu daralt\u0131n."))
   }
   if (identical(status, "export_failed")) {
     return(paste0(
-      "\U000026A0\U0000FE0F **Dosya Hazırlanamadı:** Analiz tamamlandı ancak ",
-      "indirilebilir dosya bu oturumda sunulamadı. Lütfen tekrar deneyin."
+      "Analiz tamamland\u0131 ama indirilebilir dosya haz\u0131rlanamad\u0131. L\u00fctfen ",
+      "yeniden deneyin."
     ))
   }
-  # ALTYAPI ARIZASI: analiz arka plan işçisinde başlatılamadı. Senkron TEKRAR
-  # OYNATMA YAPILMAZ (bu, promise geri çağrısında olay döngüsünü bloklardı ve
+  # ALTYAPI ARIZASI: analiz arka plan iscisinde baslatilamadi. Senkron TEKRAR
+  # OYNATMA YAPILMAZ (bu, promise geri cagrisinda olay dongusunu bloklardi ve
   # kullanıcının Durdur olayı da işlenemezdi), bu yüzden mesaj kullanıcıya
   # gerçekte ne olduğunu ve ne yapması gerektiğini söyler.
   if (identical(status, "bootstrap_failed") || identical(status, "infrastructure")) {

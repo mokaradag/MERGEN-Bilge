@@ -311,7 +311,7 @@ pk_retrieval_top <- function(index, prompt, n) {
 pk_retrieval_excluded_ids <- function(library, prompt) {
   if (!is.list(library) || !length(library)) return(character(0))
 
-  istem <- unique(.pk_retrieval_tokens(prompt))
+  istem <- unique(.pk_retrieval_tokens(attr(prompt, "dislama", exact = TRUE) %||% prompt))
   istem <- istem[nchar(istem) >= 3L]
   if (!length(istem)) return(character(0))
 

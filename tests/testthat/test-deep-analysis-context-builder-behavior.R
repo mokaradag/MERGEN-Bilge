@@ -105,7 +105,7 @@ test_that("v2 bağlamı reconciled kanonik packet metnini kullanır, legacy öze
   expect_false(grepl("Markdown tablo formatını listeleme", out$prompt_context, fixed = TRUE))
   expect_false(grepl("oran belirtirken dikkatli ol", out$prompt_context, fixed = TRUE))
   expect_true(grepl("oran/yüzde HESAPLAMA", out$prompt_context, fixed = TRUE))
-  expect_true(grepl("sayısal hücrelere YALNIZCA paketteki yuva jetonunu", out$prompt_context, fixed = TRUE))
+  expect_true(grepl("sayısal hücrelere YALNIZCA verideki yuva jetonunu", out$prompt_context, fixed = TRUE))
   kanonik <- "\\{\\{[[:space:]]*fact[[:space:]]*:[[:space:]]*[A-Za-z0-9_.]+[[:space:]]*\\}\\}"
   expect_false(grepl(kanonik, out$prompt_context, perl = TRUE))
 

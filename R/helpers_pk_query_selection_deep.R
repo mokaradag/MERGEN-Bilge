@@ -84,7 +84,7 @@ pk_select_queries_v2 <- function(prompt, library, chat_history = NULL,
   dislama_hatasi <- FALSE
   if (exists("pk_retrieval_excluded_ids", mode = "function", inherits = TRUE)) {
     dislanan_ids <- tryCatch(
-      as.character(pk_retrieval_excluded_ids(library, prompt) %||% character(0)),
+      as.character(pk_retrieval_excluded_ids(library, karar$intent %||% prompt) %||% character(0)),
       error = function(e) {
         cat(sprintf("[DEEP_SELECT] not_for dislama hesaplanamadi: %s\n",
                     conditionMessage(e)))
@@ -140,12 +140,16 @@ pk_select_queries_v2 <- function(prompt, library, chat_history = NULL,
     )
     if (!(yetenek$status %in% c("ok", "not_asserted"))) next
 
+    sorgu$pk_original_question <- birincil$pk_original_question %||% prompt
     sorgu$relevance_score <- guven
     sorgu$selection_method <- "ai_two_pass_deep"
     sorgu$selection_reason <- paste0(
       "Derin analiz ek adayı: Geçiş B güveni ve metadata yetenek kapıları geçti."
     )
+    sorgu$pk_effective_question <- birincil$pk_effective_question
     sorgu$pk_selection <- karar
+    sorgu$pk_selection$capability_status <- yetenek$status
+    sorgu$pk_selection$disclosures <- pk_select_need_notes(karar$requirements, karar$missing_info)
     sorgu$pk_engine_v2 <- TRUE
     sonuc[[length(sonuc) + 1L]] <- sorgu
   }
@@ -208,6 +212,8 @@ if (exists(".pk_deep_analysis_process_base", inherits = FALSE)) {
     }
 
     yerel$pk_engine_is_v2 <- function() FALSE
+    # Söyleşi anahtarını yalnız v2 seçicisi çözer. İkinci çözüm ayrı bir kayıt açardı.
+    yerel$pk_select_chat_key <- function(...) character(0)
 
     # DIŞ iptal kapısı, aşağıdaki köprünün KENDİ `stop_check` parametresi
     # tarafından gölgelenmeden önce yakalanır.
@@ -221,7 +227,7 @@ if (exists(".pk_deep_analysis_process_base", inherits = FALSE)) {
     yerel$find_multiple_queries_with_ai <- function(prompt, library, owner_session,
                                                     max_queries = pk_deep_max_queries(),
                                                     timeout_sec = NULL,
-                                                    stop_check = NULL) {
+                                                    stop_check = NULL, chat_history = NULL) {
       kapi <- if (is.function(stop_check)) stop_check else dis_stop_check
 
       # KALAN BÜTÇE v2 seçicisine de UYGULANIR: yapılandırmanın kendi
@@ -278,7 +284,8 @@ if (exists(".pk_deep_analysis_process_base", inherits = FALSE)) {
         durum$committed <- TRUE
       }
       temel_execute(
-        query, user_prompt, session, rls_info, detail_config,
+        query, pk_select_effective_question(durum$multi$primary, user_prompt),
+        session, rls_info, detail_config,
         stop_check = stop_check, chat_history = chat_history
       )
     }
@@ -421,15 +428,21 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
   durdurma <- pk_deep_v2_halt_status(detail_config, stop_check)
   if (!is.null(durdurma)) return(pk_deep_halt_result(durdurma))
 
+  v2_karar <- .pk_deep_filter_v2_decision(filtered_data)
+  if (is.data.frame(v2_karar$summary)) filtered_data <- v2_karar$summary
   packet_context <- list(
-    authorized_rows = nrow(secure_data), filtered_rows = nrow(filtered_data),
+    limitations = c(v2_karar$aggregation_error, v2_karar$sum_warning,
+      if (exists("pk_select_disclosures", mode = "function")) pk_select_disclosures(query)),
+    focus = v2_karar$focus %||% list(), aggregation = v2_karar[["aggregation"]] %||% v2_karar$summary_kind,
+    authorized_rows = nrow(secure_data),
+    filtered_rows = v2_karar$matched_rows %||% nrow(filtered_data),
     filters = applied_filters, filter_status = filter_status,
     # Tekil sorgu yoluyla aynı: sorudaki dönem sayıları ("son 6 ayda") güvenilir
     # istek girdisidir; filtre çıkarıcı onları mutlak tarihe çevirdiği için
     # aksi hâlde modelin "6 ay" yinelemesi kaynaksız sayı sayılırdı.
     request_periods = if (exists("pk_request_period_values", mode = "function",
                                  inherits = TRUE)) {
-      pk_request_period_values(user_prompt)
+      pk_request_period_values(query$pk_selection$intent %||% query$pk_original_question %||% user_prompt)
     } else character(0),
     degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
                               inherits = TRUE)) {
@@ -457,6 +470,7 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
     ))
   }
   paket <- paket_sonucu$value
+  paket$warnings <- c(packet_context$limitations, paket$groups$ranking_warning)
 
   durdurma <- pk_deep_v2_halt_status(detail_config, stop_check)
   if (!is.null(durdurma)) return(pk_deep_halt_result(durdurma))
@@ -511,11 +525,12 @@ pk_deep_build_v2_packet_result <- function(filtered_data, secure_data, query,
       pk_engine_mode = "v2", pk_packet = paket,
       pk_packet_text = ad_alanli$text, pk_packet_chars = nchar(ad_alanli$text),
       pk_facts = ad_alanli$facts,
-      pk_fallback_text = pk_compose_facts_summary(paket$facts), data = filtered_data
+      pk_fallback_text = pk_compose_facts_summary(paket$facts, packet = paket),
+      data = if (is.data.frame(v2_karar$summary)) v2_karar$summary else filtered_data
     ),
     filter_status = filter_status, filters = applied_filters,
     pre_rls_rows = pre_rls_rows, authorized_rows = nrow(secure_data),
-    filtered_rows = nrow(filtered_data), outcome = "Basarili"
+    filtered_rows = packet_context$filtered_rows, outcome = "Basarili"
   )
 }
 

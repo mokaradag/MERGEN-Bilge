@@ -87,7 +87,8 @@ pk_select_forget_query_id <- function(session, chat_key = "__yeni__") {
 
 #' Kullanıcıya sunulan netleştirme seçeneklerini hatırla
 pk_select_remember_offer <- function(session, chips, chat_key = "__yeni__",
-                                     requirements = NULL) {
+                                     requirements = NULL, question = NULL,
+                                     original = question, missing = NULL, intent = original) {
   if (is.null(session)) return(invisible(FALSE))
 
   # SEÇENEKSİZ RED, ÖNCEKİ TEKLİFİ GEÇERSİZ KILAR.
@@ -98,9 +99,11 @@ pk_select_remember_offer <- function(session, chips, chat_key = "__yeni__",
   if (!length(chips)) return(pk_select_forget_offer(session, chat_key))
 
   secenekler <- lapply(chips, function(cip) {
+    ad <- trimws(as.character(cip$name)[1])
+    if (is.na(ad) || !nzchar(ad)) ad <- trimws(as.character(cip$label)[1])
     list(
       id = as.character(cip$id)[1],
-      name = as.character(cip$name %||% cip$id)[1]
+      name = if (is.na(ad) || !nzchar(ad)) as.character(cip$id)[1] else ad
     )
   })
 
@@ -111,16 +114,23 @@ pk_select_remember_offer <- function(session, chips, chat_key = "__yeni__",
   # isteğin yetenek gereksinimlerine karşı YENİDEN doğrulanır (bkz.
   # `pk_select_confirmed_decision`).
   kayit$offer_requirements <- requirements
+  # Seçenek tıklaması yalnızca analiz ADINI taşır; asıl soru teklifle saklanır.
+  kayit$offer_question <- question
+  kayit$offer_intent <- intent
+  kayit$offer_original <- original
+  kayit$offer_missing <- missing
+  kayit$offer_message <- NULL
   durum[[chat_key]] <- kayit
   .pk_select_state_write(session, durum, touched = chat_key)
 }
 
-#' Teklifle birlikte saklanmış yetenek gereksinimlerini oku
-pk_select_offer_requirements <- function(session, chat_key = "__yeni__") {
+#' Teklifle birlikte saklanmış alanı oku (varsayılan: yetenek gereksinimleri)
+pk_select_offer_requirements <- function(session, chat_key = "__yeni__",
+                                         field = "offer_requirements") {
   durum <- .pk_select_state_read(session)
   kayit <- durum[[chat_key]]
   if (!is.list(kayit)) return(NULL)
-  kayit$offer_requirements
+  kayit[[field]]
 }
 
 #' Kullanıcının cevabını sunulan seçeneklerden birine deterministik olarak eşle
@@ -142,11 +152,12 @@ pk_select_resolve_user_choice <- function(session, prompt, chat_key = "__yeni__"
 
   hedef <- katla(istek)
   secenekler <- kayit$offer
+  if (istek %in% as.character(seq_along(secenekler))) return(secenekler[[as.integer(istek)]]$id)
   eslesenler <- character(0)
 
   for (i in seq_along(secenekler)) {
     secenek <- secenekler[[i]]
-    adaylar <- c(katla(secenek$id), katla(secenek$name), as.character(i))
+    adaylar <- c(katla(secenek$id), katla(secenek$name))
     if (hedef %in% adaylar) eslesenler <- c(eslesenler, secenek$id)
   }
 
@@ -163,6 +174,8 @@ pk_select_forget_offer <- function(session, chat_key = "__yeni__") {
   kayit <- durum[[chat_key]]
   if (!is.list(kayit)) return(invisible(FALSE))
 
+  # Seçilen seçenekle verilen yanıt yeniden oluşturulabilir. Teklif iletisiyle saklanır.
+  if (length(kayit$offer) && length(kayit$offer_message)) kayit$closed_offer <- kayit[startsWith(names(kayit), "offer")]
   kayit$offer <- NULL
   # GEREKSİNİMLER DE TEKLİFLE BİRLİKTE SİLİNİR.
   #
@@ -173,6 +186,8 @@ pk_select_forget_offer <- function(session, chat_key = "__yeni__") {
   # gereksinimleri okuyan bir onay yolu adayı BAYAT gereksinimlere göre
   # doğruluyordu.
   kayit$offer_requirements <- NULL
+  kayit$offer_question <- kayit$offer_intent <- NULL
+  kayit$offer_missing <- kayit$offer_original <- kayit$offer_message <- NULL
   durum[[chat_key]] <- kayit
   .pk_select_state_write(session, durum, touched = chat_key)  # ETKİN SÖYLEŞİNİN TAZELİĞİ YENİLENİR (yukarıdaki `pk_select_forget_query_id()` ile aynı gerekçe).
 }

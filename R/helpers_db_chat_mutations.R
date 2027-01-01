@@ -211,10 +211,17 @@ save_message_to_db <- function(chat_id, msg, new_chat = NULL, receipt = FALSE) {
 	message_id <- as.integer(res$MessageID[1])
 
 	if (exists("assert_mb_message_visible_encoding_clean", mode = "function", inherits = TRUE)) {
-	  assert_mb_message_visible_encoding_clean(conn, message_id,
-	                                           expected_content = msg$content,
-	                                           expected_reasoning = reasoning_content,
-	                                           reasoning_column_absent = reasoning_column_absent)
+    tryCatch(assert_mb_message_visible_encoding_clean(conn, message_id,
+      expected_content = msg$content, expected_reasoning = reasoning_content,
+      reasoning_column_absent = reasoning_column_absent), mergen_reasoning_loss = function(e) {
+      # Yalnız doğrulanmış düşünce kaybında, aynı işlemin kendi satırını düzelt.
+      if (!identical(msg$type, "ai") || isTRUE(reasoning_column_absent)) stop(e)
+      n <- DBI::dbExecute(conn, "UPDATE MB_Messages SET ReasoningContent = NULL WHERE MessageID = ?",
+                          params = normalize_db_params(list(message_id)))
+      if (!isTRUE(n == 1L)) stop(e)
+      assert_mb_message_visible_encoding_clean(conn, message_id, expected_content = msg$content)
+      log_warn("Eksik kaydedilen düşünce metni çıkarıldı, yanıt yeniden doğrulandı.")
+    })
 	}
 
 	DBI::dbCommit(conn)

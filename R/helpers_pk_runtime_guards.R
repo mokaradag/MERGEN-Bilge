@@ -53,9 +53,15 @@ if (!exists(".pk_p1_deep_holders", inherits = FALSE)) {
     value <- snap[["mergen.db.pool_enabled"]]
     unset <- get0(".PK_ASYNC_OPTION_UNSET", inherits = TRUE,
                   ifnotfound = "__pk_option_unset__")
+    ham <- snap[["env:MERGEN_DB_POOL_ENABLED"]]
+    if (length(ham) && !identical(ham, unset)) {
+      etkin <- .db_pool_truthy(ham)
+      if (!is.na(etkin)) return(etkin)
+    }
     if (!is.null(value) && !identical(value, unset)) {
       return(isTRUE(suppressWarnings(as.logical(value))[1]))
     }
+    if (identical(value, unset) || identical(ham, unset)) return(FALSE)
   }
   fn <- get0("is_db_pool_enabled", mode = "function", inherits = TRUE,
              ifnotfound = NULL)
@@ -272,6 +278,33 @@ if (!exists(".pk_p1_deep_holders", inherits = FALSE)) {
                 diagnostics = list(duration_ms = 0)))
   }
   value
+}
+
+# Sarmalayıcı işçide repo kaynakları yüklenmeden ÖNCE çalışır. Gövdesinde adı
+# geçen yardımcıları kendi kapanışında taşır; biri eksik kalırsa asenkron
+# kipteki her soru işçide düşer. İşçi paketine ayrı sembol eklenmez
+# (bkz. `pk_async_worker_globals()`).
+.pk_p1_worker_entry <- function() {
+  sahip <- environment(.pk_p1_run_direct_disposable)
+  giris <- get0("pk_async_run_analysis", envir = sahip, mode = "function", inherits = TRUE)
+  if (!.pk_p1_is_wrapped(giris)) return(giris)
+
+  kapanis <- new.env(parent = globalenv())
+  if (exists(".db_pool_truthy", envir = sahip, mode = "function")) {
+    kapanis$.db_pool_truthy <- get(".db_pool_truthy", envir = sahip)
+    environment(kapanis$.db_pool_truthy) <- kapanis
+    kapanis$`%||%` <- get("%||%", envir = sahip)
+  }
+  for (ad in c(".pk_p1_direct_child_marker", ".pk_p1_pool_enabled_for_request",
+               ".pk_p1_original_pk_async_run_analysis", ".pk_p1_run_direct_disposable",
+               ".pk_p1_direct_gate", ".pk_p1_remaining_budget_sec",
+               ".pk_p1_kill_cluster", ".PK_P1_DIRECT_MAX_WAIT_SEC")) {
+    deger <- get(ad, envir = sahip)
+    if (is.function(deger)) environment(deger) <- kapanis
+    assign(ad, deger, envir = kapanis)
+  }
+  environment(giris) <- kapanis
+  giris
 }
 
 if (exists("pk_async_run_analysis", mode = "function", inherits = TRUE) &&

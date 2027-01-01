@@ -6,7 +6,7 @@
  *           gelir (chat_messages.css, chat_input.css, chat_header.css).
  *           Bu dosya yalnız açık temaya özgü ayarları taşır: cam
  *           düzenleyici, saydam söyleşi yüzeyi, geri bildirim durumları,
- *           derin düşünme kontrolleri ve düşünce akışı paneli.
+ *           düşünce akışı paneli.
  * ============================================================ */
 
 /* Araç arka plan katmanı görünür kalsın diye söyleşi yüzeyi saydamdır. */
@@ -47,159 +47,8 @@ html[data-theme="light"] .input-wrapper .chat-input:focus-visible {
   outline: none !important;
 }
 
-html[data-theme="light"] .mcp-indicator.active {
-  background: linear-gradient(135deg, var(--mb-brand-accent, #FF5620), #ff8022) !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 86, 32, 0.6) !important;
-}
-
 html[data-theme="light"] .btn-clear-all:hover i {
   color: #ffffff !important;
-}
-
-html[data-theme="light"] .reasoning-panel.rp-live {
-  background: linear-gradient(180deg, #ffffff 0%, var(--color-bg) 100%) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-  color: var(--color-text, #0f1c33) !important;
-  box-shadow: var(--shadow-card);
-}
-
-html[data-theme="light"] .rp-header {
-  background: linear-gradient(180deg, #eef2fb 0%, #ffffff 100%) !important;
-  border-bottom: 1px solid var(--color-border-soft, rgba(0, 48, 135, 0.10)) !important;
-}
-
-html[data-theme="light"] .rp-title {
-  color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] .rp-subtitle,
-html[data-theme="light"] .rp-model,
-html[data-theme="light"] .rp-host,
-html[data-theme="light"] .rp-timer {
-  color: var(--color-muted, #5b6577) !important;
-}
-
-html[data-theme="light"] .rp-body {
-  background: #ffffff !important;
-}
-
-html[data-theme="light"] .rp-stream {
-  /* .rp-stream bir <pre> öğesidir; theme_light_core.css'teki genel
-   * `html[data-theme="light"] pre { background:#0f1e3d !important }` kuralı onu
-   * koyu boyuyordu. Şeffaflaştırılır ki beyaz .rp-body üzerinde koyu metin
-   * okunaklı kalsın. */
-  background: transparent !important;
-  border: none !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-}
-
-html[data-theme="light"] .rp-toggle {
-  background: rgba(0, 48, 135, 0.05) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  border-color: var(--color-border, #d8dde7) !important;
-}
-
-html[data-theme="light"] .rp-toggle:hover {
-  background: rgba(0, 48, 135, 0.10) !important;
-  color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] .rp-caret {
-  color: var(--color-muted, #5b6577) !important;
-}
-
-html[data-theme="light"] .rp-body::-webkit-scrollbar-thumb {
-  background: rgba(0, 48, 135, 0.18) !important;
-}
-
-/* Kalıcı arşiv "Düşünce Akışı" bloğu (kaydedilen/yeniden yüklenen söyleşilerde
- * <details class="reasoning-block">). Canlı panel (.rp-live) için açık tema
- * ezmesi vardı ama arşiv bloğu için yoktu; bu yüzden açık temada koyu zemin
- * üzerinde koyu metin (.ai-message renk ezmesinin miras alınması) okunaksız
- * kalıyordu. Burada canlı panelle görsel süreklilik korunarak açık yüzey +
- * okunaklı metin verilir. */
-html[data-theme="light"] .ai-message details.reasoning-block {
-  background:
-    radial-gradient(120% 140% at 0% 0%, rgba(0, 48, 135, 0.05), transparent 60%),
-    linear-gradient(155deg, #ffffff 0%, var(--color-bg, #f4f6fb) 100%) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-  box-shadow: var(--shadow-card);
-}
-
-html[data-theme="light"] .ai-message details.reasoning-block[open] {
-  border-color: var(--color-border-soft, rgba(0, 48, 135, 0.10)) !important;
-  box-shadow: var(--shadow-card-hover);
-}
-
-html[data-theme="light"] .ai-message details.reasoning-block > summary {
-  color: var(--color-text-soft, #1f2a44) !important;
-}
-
-html[data-theme="light"] .ai-message details.reasoning-block > summary:hover {
-  background: rgba(0, 48, 135, 0.05) !important;
-  color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] .reasoning-archive-body {
-  background: #ffffff !important;
-  border-top: 1px solid var(--color-border-soft, rgba(0, 48, 135, 0.10)) !important;
-}
-
-html[data-theme="light"] .reasoning-archive-text {
-  /* .reasoning-archive-text de bir <pre>; genel açık-tema `pre` koyu zemin
-   * kuralını ezip beyaz .reasoning-archive-body üzerinde okunaklı kalması için
-   * şeffaflaştırılır (yalnız renk vermek koyu-üstüne-koyu bırakıyordu). */
-  background: transparent !important;
-  border: none !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-}
-
-html[data-theme="light"] .reasoning-summary-text {
-  color: inherit !important;
-}
-
-html[data-theme="light"] .reasoning-meta,
-html[data-theme="light"] .reasoning-summary-caret {
-  color: var(--color-muted, #5b6577) !important;
-}
-
-html[data-theme="light"] .reasoning-archive-body::-webkit-scrollbar-thumb {
-  background: rgba(0, 48, 135, 0.18) !important;
-}
-
-html[data-theme="light"] .deep-thinking-toggle {
-  background: #ffffff !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-  color: var(--color-text-soft, #1f2a44) !important;
-}
-
-html[data-theme="light"] .deep-thinking-toggle:hover {
-  border-color: rgba(16, 185, 129, 0.55) !important;
-  background: rgba(16, 185, 129, 0.10) !important;
-  color: var(--color-text, #0f1c33) !important;
-}
-
-html[data-theme="light"] .deep-thinking-toggle.active {
-  border-color: #16a34a !important;
-  background: rgba(22, 163, 74, 0.14) !important;
-  color: #15803d !important;
-}
-
-html[data-theme="light"] .deep-thinking-toggle.active .toggle-icon {
-  color: #15803d !important;
-}
-
-html[data-theme="light"] .deep-thinking-level-select {
-  background: #ffffff !important;
-  color: var(--color-text, #0f1c33) !important;
-  border: 1px solid var(--color-border, #d8dde7) !important;
-}
-
-html[data-theme="light"] .deep-thinking-level-select:disabled {
-  background: #eef1f7 !important;
-  color: var(--color-muted, #5b6577) !important;
 }
 
 html[data-theme="light"] .message-actions .like-btn.active,

@@ -3,17 +3,8 @@
 # Açıklama: v1 (§10) AI TABANLI ÇOKLU sorgu seçicisi —
 #           `find_multiple_queries_with_ai()`.
 #
-# NEDEN AYRI DOSYA: `R/helpers_deep_analysis.R` bakım ratchet bütçesine
-# (659 satır) dayandı. Bu fonksiyon orkestrasyona ait değildir; kendi kendine
-# yeten bir v1 seçicisidir ve v1 TEKİL seçicisinin (
-# `R/helpers_pk_analysis_ai_selector.R`) tam karşılığıdır — ikisinin yan yana
-# durması sınırı da netleştirir.
-#
-# DAVRANIŞ BİREBİR KORUNUR (§10: "The v1 decision logic must remain
-# unchanged"): istem metni, konum kimliği (`ID: %d`), güven eşiği (30),
-# tekrarlı seçim atlama ve sıralama DEĞİŞMEMİŞTİR. `MERGEN_PK_ENGINE=v2` iken
-# bu yol HİÇ çalışmaz.
-# ==============================================================================
+# v1 konumsal kimlikleri, güven eşiğini ve sıralamayı korur. Takip soruları
+# mevcut seçim çağrısına sınırlı geçmiş ekler. v2 ayrı seçiciyi kullanır.
 
 # ------------------------------------------------------------------------------
 # ÇOKLU SORGU SEÇİMİ (Derin Düşünme Modu)
@@ -28,7 +19,7 @@
 find_multiple_queries_with_ai <- function(user_prompt, library, session,
                                           max_queries = pk_deep_max_queries(),
                                           timeout_sec = 12,
-                                          stop_check = NULL) {
+                                          stop_check = NULL, chat_history = NULL) {
   cat("[DEEP_ANALYSIS] AI tabanlı çoklu sorgu seçimi başlatılıyor...\n")
 
   # Durdur bu seçiciye de ULAŞMALIDIR: `pk_deep_analysis_process()` DB
@@ -102,10 +93,14 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
     "SADECE JSON döndür."
   )
 
-  messages <- list(
-    list(role = "system", content = system_instruction),
-    list(role = "user", content = user_prompt)
-  )
+  baglam <- list()
+  messages <- list(list(role = "system", content = system_instruction), list(role = "user", content = user_prompt))
+  if (length(chat_history) && exists("pk_select_follow_up_context", mode = "function")) {
+    baglam <- pk_select_follow_up_context(chat_history, NULL, character(), pk_select_config(), user_prompt)
+    messages <- .pk_select_assemble(paste(system_instruction, .pk_select_full_question_rule(baglam),
+      if (length(baglam$turns)) "Bu alanlari ayni JSON nesnesinde 'matches' yanina yaz. HICBIRINI atlama."),
+      baglam, user_prompt, NULL)
+  }
 
   tryCatch({
     model_name <- getOption("mergen.filter_model", api_config$local_models[1])
@@ -151,8 +146,9 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
       call_local_llm(messages, list(
         model_selection = model_name,
         temperature = 0.0,
-        max_output_tokens = 500,
-        enable_mcp_tools = FALSE,
+        # Eşleşmeler ve takip alanları aynı JSON'a sığmalıdır.
+        max_output_tokens = max(500L, 200L + 100L * as.integer(max_queries)) + if (length(baglam$turns)) .PK_SELECT_FOLLOW_UP_TOKENS else 0L,
+        enable_mcp_tools = FALSE, structured_output = TRUE,
         shiny_session = session,
         api_key_override = api_key_val,
         request_timeout_sec = etkin_timeout
@@ -184,11 +180,10 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
 
     parsed <- jsonlite::fromJSON(content, simplifyVector = FALSE)
 
-    if (is.null(parsed$matches) || length(parsed$matches) == 0) {
-      cat("[DEEP_ANALYSIS] AI eşleşme bulamadı.\n")
-      return(NULL)
-    }
-
+    tam <- if (length(baglam$turns)) pk_select_full_question(parsed$standalone_question, baglam, user_prompt, parsed$context_names, parsed$dropped_conditions, parsed$period_conditions)
+    if (isTRUE(is.na(tam))) return(structure(list(), netlestir = TRUE))
+    yasak <- if (exists("pk_retrieval_excluded_ids", mode = "function")) pk_retrieval_excluded_ids(library, if (length(tam)) .pk_select_agreement_text(user_prompt, baglam, parsed$standalone_question) else user_prompt)
+    dislandi <- FALSE
     selected <- list()
     selected_indices <- integer(0)
     for (m in parsed$matches) {
@@ -222,6 +217,12 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
         if (length(confidence) != 1L || is.na(confidence)) next
         if (confidence >= 30) {
           q <- library[[idx]]
+          if (length(yasak) && q$id %in% yasak) {
+            dislandi <- TRUE
+            next
+          }
+          q$pk_original_question <- user_prompt
+          q$pk_effective_question <- tam
           q$relevance_score <- confidence
           q$selection_method <- "ai_deep"
           # `reason` da SKALER metne indirgenir; liste kalırsa aşağı akıştaki
@@ -234,7 +235,7 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
       }
     }
 
-    if (length(selected) == 0) return(NULL)
+    if (!length(selected)) return(if (dislandi || length(tam)) structure(list(), netlestir = TRUE))
 
     scores <- vapply(selected, function(s) s$relevance_score, numeric(1))
     selected <- selected[order(scores, decreasing = TRUE)]
@@ -251,8 +252,7 @@ find_multiple_queries_with_ai <- function(user_prompt, library, session,
     return(selected)
 
   }, error = function(e) {
-    cat(sprintf("[DEEP_ANALYSIS] Çoklu sorgu seçim hatası: %s\n",
-                .deep_guvenli_log(conditionMessage(e))))
+    cat("[DEEP_ANALYSIS] Çoklu sorgu seçimi tamamlanamadı.\n")
     return(NULL)
   })
 }

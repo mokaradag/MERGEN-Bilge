@@ -50,9 +50,9 @@ pk_filter_status_is_degraded <- function(status) {
 # Bozulma kodlarının Türkçe, kullanıcıya görünen karşılıkları.
 # Filtre durumu sonucun kapsamını söylemez: v2, bozuk filtrede analiz yapmaz.
 .pk_degradation_messages <- list(
-  filter_timeout = "Filtre çıkarımı zaman aşımına uğradı; sorunuzdaki kısıt UYGULANAMADI.",
-  filter_error = "Filtre çıkarımı sırasında hata oluştu; sorunuzdaki kısıt UYGULANAMADI.",
-  filter_malformed = "Filtre çıkarımı geçersiz bir yanıt üretti; sorunuzdaki kısıt UYGULANAMADI."
+  filter_timeout = "Sorunuzdaki kısıtı belirleme adımı zaman aşımına uğradı; kısıt uygulanamadı.",
+  filter_error = "Sorunuzdaki kısıt belirlenirken bir hata oluştu; kısıt uygulanamadı.",
+  filter_malformed = "Sorunuzdaki kısıt net biçimde belirlenemedi; kısıt uygulanamadı."
 )
 
 #' Filtre durumundan kullanıcıya görünen bozulma kaydı üret
@@ -100,14 +100,14 @@ pk_degradations_from_filter_status <- function(status) {
 # dâhil) tek satıra indirger, markdown yapısını bozabilecek karakterleri
 # etkisizleştirir ve uzunluğu sınırlar. Ham HTML kaçışı ayrıca merkezî
 # markdown güvenlik sınırında yapılır; burada amaç yapısal bozulmayı önlemektir.
-.pk_footer_sanitize <- function(x, max_chars = 120L) {
+.pk_footer_sanitize <- function(x, max_chars = 120L, duz = FALSE) {
   if (is.null(x) || length(x) == 0L) return("")
 
-  txt <- as.character(x)[1]
+  txt <- enc2utf8(as.character(x)[1])
   if (is.na(txt)) return("")
 
   txt <- gsub("[\r\n\t]+", " ", txt)
-  txt <- gsub("[`|]", " ", txt)
+  if (!duz) txt <- gsub("[`|]", " ", txt)
   txt <- gsub("[[:space:]]+", " ", txt)
   txt <- trimws(txt)
 
@@ -115,56 +115,87 @@ pk_degradations_from_filter_status <- function(status) {
     txt <- paste0(substr(txt, 1L, max_chars), "…")
   }
 
-  txt
+  if (duz) txt <- stringi::stri_replace_all_fixed(txt, c("&", "<", ">"),
+    c("&amp;", "&lt;", "&gt;"), vectorize_all = FALSE)
+  if (!duz) return(txt)
+  # Ters bölü önce kaçırılır.
+  ozel <- c("\\", "`", "*", "_", "{", "}", "[", "]", "(", ")", "<", ">", "!", "|")
+  stringi::stri_replace_all_fixed(txt, ozel, paste0("\\", ozel), vectorize_all = FALSE)
 }
 
-.pk_operation_label <- function(op) {
+# Tek filtrenin okunur hâli. Bilinmeyen işlem ANLAMI UYDURULMADAN, işlem adıyla
+# yazılır; "eşleşme" demek dışlayan bir filtreyi tersine çevirirdi.
+.pk_footer_filter_text <- function(f) {
+  col <- .pk_footer_sanitize(f$column %||% "?", 60L)
+  # `[[` (kısmi eşleşme YOK): v2 yaprakları `values`, v1 filtreleri `value` taşır.
+  op <- .pk_footer_sanitize(f$operation %||% "exact_match", 40L)
+  ham <- (f[["values"]] %||% f[["value"]]) %||% ""
+  # Büyük sayı bilimsel yazımla (3e+09) görünmez.
+  deger <- if (is.double(ham) && !is.object(ham)) {
+    vapply(ham, format, character(1), scientific = FALSE, trim = TRUE, digits = 15L)
+  } else as.character(ham)
+  if (is.null(f[["values"]])) deger <- deger[1]
+  alt <- op %in% c("greater_than", "greater_or_equal", "from", "min")
+  if (length(deger) > 1L && (alt || op %in% c("less_than", "less_or_equal", "to", "max"))) {
+    sayi <- suppressWarnings(as.numeric(deger))
+    if (!all(is.finite(sayi))) {
+      # Tarih sınırı motorla aynı ana genişler: yalnız kapsayıcı üst sınır ve katı alt sınır gün sonudur.
+      saat <- if (op %in% c("less_or_equal", "to", "max", "greater_than")) "23:59:59.999" else "00:00:00"
+      sayi <- vapply(ifelse(nchar(deger) == 10L, paste(deger, saat), deger), function(m) {
+        suppressWarnings(as.numeric(try(as.POSIXct(m, tz = "UTC"), silent = TRUE)))
+      }, numeric(1), USE.NAMES = FALSE)
+    }
+    if (all(is.finite(sayi))) {
+      uc <- which(sayi == if (alt) min(sayi) else max(sayi))
+      # 2^53 üstünde ayrı metinler aynı sayıya dönüşür. Motorun sütun türü burada
+      # bilinmediği için ayırt edilemeyen sınırların hepsi yazılır.
+      deger <- if (abs(sayi[uc[1L]]) >= 2^53) unique(deger[uc]) else deger[uc[1L]]
+    }
+  }
+  val <- .pk_footer_sanitize(
+    paste(deger, collapse =
+      if (op %in% c("contains", "not_contains", "starts_with")) "\" veya \"" else ", "), 80L
+  )
   switch(
-    as.character(op %||% "exact_match")[1],
-    exact_match  = "tam eşleşme",
-    contains     = "içerir",
-    greater_than = "büyüktür",
-    less_than    = "küçüktür",
-    "eşleşme"
+    op,
+    exact_match = , equals = , `in` = sprintf("%s: %s", col, val),
+    not_equals = , exclude = , not_in = sprintf("%s: %s hariç", col, val),
+    contains = sprintf("%s \"%s\" içerir", col, val),
+    not_contains = sprintf("%s \"%s\" içermez", col, val),
+    starts_with = sprintf("%s \"%s\" ile başlar", col, val),
+    greater_than = sprintf("%s > %s", col, val),
+    less_than = sprintf("%s < %s", col, val),
+    greater_or_equal = , from = , min = sprintf("%s \u2265 %s", col, val),
+    less_or_equal = , to = , max = sprintf("%s \u2264 %s", col, val),
+    sprintf("%s: %s (%s)", col, val, op)
   )
 }
 
-# Uygulanan filtrelerin tek satırlık okunur özeti.
+# Uygulanan filtrelerin okunur özeti; söylenecek bir şey yoksa `NULL`.
 .pk_footer_filter_line <- function(provenance) {
   status <- pk_filter_status_normalize(provenance$filter_status)
   filters <- provenance$filters %||% list()
 
   if (identical(status, "disabled")) {
-    return("Bu sorgu için AI filtreleme kapalıdır (yalnızca yetki filtresi uygulandı).")
+    return("Yalnızca yetki filtresi uygulandı; bu analizde soruya göre daraltma kapalıdır.")
   }
-
-  if (identical(status, "not_reached")) {
-    return("Uygulanmadı (analiz filtre aşamasına ulaşmadı).")
-  }
-
-  if (identical(status, "stopped")) {
-    return("İptal edildi (filtreleme tamamlanmadı).")
-  }
-
+  if (identical(status, "stopped")) return("İptal edildi; analiz tamamlanmadı.")
+  # "Filtre yok" denmez: adım hiç çalışmadı (kayıt satırı zaten sıfırı gösterir).
+  if (identical(status, "not_reached")) return(NULL)
+  # Uygulanamayan kısıtın nedeni bozulma notunda yazılır; burada yinelenmez.
   if (pk_filter_status_is_degraded(status)) {
-    return("Uygulanamadı (aşağıdaki uyarıya bakınız).")
+    if (length(provenance$degradations %||% list())) return(NULL)
+    return(.pk_degradation_messages[[paste0("filter_", status)]])
   }
+  if (length(filters) == 0L) return("Filtre uygulanmadı.")
 
-  if (length(filters) == 0L) {
-    return("Uygulanmadı (soru genel olarak yorumlandı).")
-  }
-
-  parts <- vapply(filters, function(f) {
-    col <- .pk_footer_sanitize(f$column %||% "?", 60L)
-    # `[[` (kısmi eşleşme YOK): v2 yaprakları `values`, v1 filtreleri `value` taşır; `$` kurtarması TESADÜFİDİR ve "value" ile başlayan ikinci bir alan eklendiğinde BOŞ değere düşerdi.
-    val <- .pk_footer_sanitize(paste(as.character((f[["values"]] %||% f[["value"]]) %||% ""), collapse = ", "), 80L)
-    sprintf("%s = \"%s\" (%s)", col, val, .pk_operation_label(f$operation))
-  }, character(1))
-
-  paste(parts, collapse = " · ")
+  paste0(
+    "Filtre: ",
+    paste(vapply(filters, .pk_footer_filter_text, character(1)), collapse = " · ")
+  )
 }
 
-# Satır sayısı satırı. Başlangıç noktası DAİMA yetkili popülasyondur.
+# Kayıt sayısı. Başlangıç noktası DAİMA yetkili popülasyondur.
 .pk_footer_row_line <- function(provenance) {
   authorized <- provenance$authorized_rows
   filtered <- provenance$filtered_rows
@@ -179,11 +210,11 @@ pk_degradations_from_filter_status <- function(status) {
   yetkili_sayi <- suppressWarnings(as.numeric(authorized)[1])
   filtre_sayi <- suppressWarnings(as.numeric(filtered)[1])
   if (is.null(filtered) || isTRUE(filtre_sayi == yetkili_sayi)) {
-    return(sprintf("%s (yetkiniz dâhilinde)", .pk_format_count(authorized)))
+    return(sprintf("yetkiniz dâhilinde %s kayıt", .pk_format_count(authorized)))
   }
 
   sprintf(
-    "%s (yetkiniz dâhilinde) \u2192 %s (filtre sonrası)",
+    "yetkiniz dâhilindeki %s kayıttan %s kayıt",
     .pk_format_count(authorized),
     .pk_format_count(filtered)
   )
@@ -198,7 +229,7 @@ pk_degradations_from_filter_status <- function(status) {
   if (identical(attachment$status, "refused") || identical(attachment$status, "failed")) {
     msg <- .pk_footer_sanitize(attachment$message %||% "", 300L)
     if (!nzchar(msg)) return(NULL)
-    return(sprintf("- **Ek:** Üretilmedi — %s", msg))
+    return(sprintf("Ek dosya üretilmedi: %s", msg))
   }
 
   dosyalar <- attachment$files %||% list()
@@ -224,7 +255,7 @@ pk_degradations_from_filter_status <- function(status) {
     sprintf("[%s](%s) (%s)", ad_kacisli, url_kodlu, olcu)
   }, character(1))
 
-  sprintf("- **Ek:** %s", paste(parcalar, collapse = " · "))
+  sprintf("Ek dosya: %s", paste(parcalar, collapse = " · "))
 }
 
 #' Kullanıcıya görünen köken (provenance) alt bilgisini üret
@@ -235,50 +266,43 @@ pk_degradations_from_filter_status <- function(status) {
 pk_build_provenance_footer <- function(provenance) {
   if (!is.list(provenance) || length(provenance) == 0L) return("")
 
+  # HİÇBİR VERİ OKUNMADIYSA KAYNAK DA YOKTUR: netleştirme sorusu ya da erken ret,
+  # çalıştırılmamış bir sorguyu cevabın kaynağı gibi göstermez. Yetkili sıfır
+  # kayıt (`BosSonuc`) ise okunmuş bir sonuçtur ve kaynağı yazılır.
+  if (identical(provenance$filter_status, "not_reached") &&
+      !identical(provenance$outcome, "BosSonuc") &&
+      !length(provenance$degradations) && !is.list(provenance$attachment)) {
+    return("")
+  }
+
   # Güvenlik ağı: RLS öncesi sayım kazara eklenmiş olsa bile alt bilgiye
   # asla yazılmaz. Bu alan yalnızca kısıtlı telemetride yaşar.
-  lines <- character(0)
+  # SORGU KİMLİĞİ kullanıcıya bir şey anlatmaz; yalnızca ad yoksa yazılır.
+  # Kimlik telemetride ve Excel bilgi sayfasında durur.
+  kaynak <- .pk_footer_sanitize(provenance$query_name %||% "", 120L)
+  if (!nzchar(kaynak)) kaynak <- .pk_footer_sanitize(provenance$query_id %||% "", 40L)
+  kaynak <- c(if (nzchar(kaynak)) kaynak, .pk_footer_row_line(provenance))
 
-  query_id <- .pk_footer_sanitize(provenance$query_id %||% "", 40L)
-  query_name <- .pk_footer_sanitize(provenance$query_name %||% "", 120L)
-  source_txt <- if (nzchar(query_id) && nzchar(query_name)) {
-    sprintf("%s · %s", query_id, query_name)
-  } else if (nzchar(query_name)) {
-    query_name
-  } else if (nzchar(query_id)) {
-    query_id
-  } else {
-    ""
-  }
-
-  if (nzchar(source_txt)) {
-    lines <- c(lines, sprintf("- **Sorgu:** %s", source_txt))
-  }
-
-  lines <- c(lines, sprintf("- **Filtre:** %s", .pk_footer_filter_line(provenance)))
+  # Soru önceki cevapla tamamlandıysa kullanıcı nasıl anlaşıldığını görür.
+  soru <- provenance$answered_question
+  soru <- .pk_footer_sanitize(attr(soru, "gorunen", exact = TRUE) %||% soru, 400L, duz = TRUE)
+  lines <- c(
+    if (length(kaynak)) paste(kaynak, collapse = " · "),
+    if (nzchar(soru)) paste0("Cevaplanan soru: ", soru),
+    .pk_footer_filter_line(provenance)
+  )
   if (identical(provenance$engine, "v1") && identical(provenance$outcome, "Basarili") &&
       pk_filter_status_is_degraded(provenance$filter_status) &&
       isTRUE(provenance$authorized_rows == provenance$filtered_rows) &&
       isTRUE(provenance$filtered_rows > 0) && !length(provenance$filters)) {
-    lines <- c(lines, "- **Kapsam:** Analiz yetkiniz dâhilindeki tüm satırlar üzerinden yapıldı.")
+    lines <- c(lines, "Analiz yetkiniz dâhilindeki tüm satırlar üzerinden yapıldı.")
   }
 
-  row_line <- .pk_footer_row_line(provenance)
-  if (!is.null(row_line)) {
-    lines <- c(lines, sprintf("- **Satır:** %s", row_line))
-  }
+  lines <- c(lines, .pk_footer_attachment_line(provenance$attachment))
 
-  attachment_line <- .pk_footer_attachment_line(provenance$attachment)
-  if (!is.null(attachment_line)) {
-    lines <- c(lines, attachment_line)
-  }
-
-  degradations <- provenance$degradations %||% list()
-  for (d in degradations) {
-    msg <- .pk_footer_sanitize(d$message %||% "", 400L)
-    if (nzchar(msg)) {
-      lines <- c(lines, sprintf("- **\U000026A0\U0000FE0F Uyarı:** %s", msg))
-    }
+  for (d in provenance$degradations %||% list()) {
+    msg <- .pk_footer_sanitize(d$message %||% "", 400L, duz = TRUE)
+    if (nzchar(msg)) lines <- c(lines, paste0("Not: ", msg))
   }
 
   if (length(lines) == 0L) return("")
@@ -323,6 +347,8 @@ pk_provenance_clear <- function(session, request_id = NULL) {
   if (is.null(store)) return(invisible(FALSE))
 
   tryCatch({
+    eski <- store[[.pk_provenance_slot]]
+    if (is.list(eski$artifact)) try(mergen_pk_cleanup_worker_artifact(eski$artifact), silent = TRUE)
     store[[.pk_provenance_slot]] <- NULL
     store[[.pk_provenance_request_slot]] <- if (is.null(request_id)) {
       NULL
@@ -349,7 +375,7 @@ pk_provenance_current_request_id <- function(session) {
 #' aynıdır.
 pk_provenance_stash <- function(session, footer, request_id = NULL,
                                 facts = NULL, fallback_text = NULL,
-                                query_id = NULL, mode = NULL) {
+                                query_id = NULL, mode = NULL, filters = NULL) {
   store <- .pk_provenance_store(session)
   if (is.null(store)) return(invisible(FALSE))
 
@@ -361,7 +387,8 @@ pk_provenance_stash <- function(session, footer, request_id = NULL,
   # kayıt saklanır ve `pk_provenance_decorate()` doğrulamayı yine uygular.
   alt_bilgi <- if (is.null(footer)) "" else as.character(footer)[1]
   if (is.na(alt_bilgi)) alt_bilgi <- ""
-  if (!nzchar(alt_bilgi) && is.null(facts)) return(invisible(FALSE))
+  # Yalnız kapsam taşıyan kayıt da saklanır. Yoksa takip sorusu koşulları bilemez.
+  if (!nzchar(alt_bilgi) && is.null(facts) && is.null(filters)) return(invisible(FALSE))
 
   # BAYAT İSTEK KORUMASI: yuva tektir. B isteği olgularını koyduktan sonra
   # geç biten A isteği yazarsa B'nin sayısal doğrulaması, R'ye ait tablosu,
@@ -386,9 +413,14 @@ pk_provenance_stash <- function(session, footer, request_id = NULL,
     return(invisible(FALSE))
   }
 
+  kapsam <- if (length(filters)) try(.pk_scope_filter(filters), silent = TRUE)
+  if (inherits(kapsam, "try-error")) kapsam <- NA_character_
   tryCatch({
     store[[.pk_provenance_slot]] <- list(
       footer = alt_bilgi,
+      scope_filter = kapsam,
+      scope_dropped = attr(filters, "dropped", exact = TRUE),
+      scope_known = !is.null(filters),
       request_id = kimlik,
       facts = facts,
       fallback_text = fallback_text,
@@ -432,6 +464,7 @@ pk_provenance_take <- function(session, request_id = NULL, full = FALSE) {
   tryCatch(store[[.pk_provenance_slot]] <- NULL, error = function(e) NULL)
 
   if (isTRUE(full)) return(pending)
+  if (is.list(pending$artifact)) try(mergen_pk_cleanup_worker_artifact(pending$artifact), silent = TRUE)
   pending$footer
 }
 
@@ -517,8 +550,8 @@ pk_provenance_decorate <- function(text, session, request_id = NULL, validation_
     footer <- as.character(pending$footer %||% "")[1]
     if (is.na(footer)) footer <- ""
     # ALT BİLGİSİZ AMA OLGULU KAYIT DA DOĞRULANIR: erken dönüş yalnızca
-    # gerçekten yapılacak iş kalmadığında (ne alt bilgi ne olgu) geçerlidir.
-    if (!nzchar(footer) && is.null(pending$facts)) {
+    # gerçekten yapılacak iş kalmadığında (alt bilgi, olgu ve kapsam yok) geçerlidir.
+    if (!nzchar(footer) && is.null(pending$facts) && !isTRUE(pending$scope_known)) {
       dogrulama <- TRUE
       return(notr_metin)
     }
@@ -591,7 +624,12 @@ pk_provenance_decorate <- function(text, session, request_id = NULL, validation_
     # Olgusuz kayıt (v1) doğrulanacak sayısal iddia taşımaz; olgu var ama
     # doğrulayıcı yoksa doğrulama yapılmamıştır.
     if (is.na(dogrulama)) dogrulama <- is.null(pending$facts)
-    paste0(base_txt, footer)
+    sonuc_metin <- paste0(base_txt, footer)
+    # Yalnız aynı isteğin teslim edilen yanıtına bağla. Künye metni kanıt değildir.
+    pending$request_id <- kimlik
+    if (exists("pk_select_take_scope", mode = "function"))
+      try(pk_select_take_scope(session, pending, sonuc_metin), silent = TRUE)
+    sonuc_metin
   }, error = function(e) {
     dogrulama <<- FALSE
     if (!is.null(guvenli_yedek)) return(guvenli_yedek)

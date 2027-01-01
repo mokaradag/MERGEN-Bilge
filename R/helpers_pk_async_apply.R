@@ -20,8 +20,8 @@ mergen_pk_apply_analysis_result <- function(analiz_result, messages_to_process) 
     return(list(
       action = "answer",
       answer = paste0(
-        "\U000026A0\U0000FE0F **Analiz Tamamlanamadı:** Analiz beklenmeyen bir ",
-        "sonuç üretti ve güvenli biçimde sürdürülemedi. Lütfen tekrar deneyin."
+        "Analiz beklenmeyen bir sonuç üretti; yanlış bir yanıt vermemek için ",
+        "durdum. Lütfen yeniden deneyin."
       ),
       messages_to_process = messages_to_process, chips = list()
     ))
@@ -67,8 +67,8 @@ mergen_pk_apply_analysis_result <- function(analiz_result, messages_to_process) 
     return(list(
       action = "answer",
       answer = paste0(
-        "\U000026A0\U0000FE0F **Analiz Tamamlanamadı:** Analiz beklenmeyen bir ",
-        "sonuç üretti ve güvenli biçimde sürdürülemedi. Lütfen tekrar deneyin."
+        "Analiz beklenmeyen bir sonuç üretti; yanlış bir yanıt vermemek için ",
+        "durdum. Lütfen yeniden deneyin."
       ),
       messages_to_process = messages_to_process, chips = list()
     ))

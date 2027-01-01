@@ -19,7 +19,6 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 .syap_render_env <- new.env(parent = globalenv())
 .syap_render_env$api_config <- list(
   local_models = c("Model A" = "model-a", "Model B" = "model-b"),
-  local_model_icons = list("model-a" = "A", "model-b" = ""),
   local_model_capabilities = list(
     "model-a" = list(thinking = TRUE),
     "model-b" = list(thinking = FALSE)
@@ -30,6 +29,11 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 .syap_render_env$claude_code_config <- list(timeout_seconds = 120)
 .syap_render_env$`%||%` <- function(a, b) if (is.null(a)) b else a
 
+source(
+  file.path(resolve_repo_root_for_tests(), "R", "helpers_model_gorunumu.R"),
+  encoding = "UTF-8",
+  local = .syap_render_env
+)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_settings_bolum_ui.R"),
   encoding = "UTF-8",
@@ -54,7 +58,8 @@ source(
 # bire bir korunması gerekir.
 .syap_expected_ids <- c(
   "settings_header", "save_settings", "reset_settings",
-  "model_selection", "model_info_panel", "model_info_desc", "enable_followups",
+  "model_selection", "model_selection_listesi", "model_info_panel", "model_info_desc",
+  "enable_followups",
   "update_api_key_btn",
   "enable_rdata_tools", "enable_mcp_tools", "enable_summarization_tools",
   "enable_coding_tools", "enable_process_tools", "enable_app_expert_tools",
@@ -63,9 +68,9 @@ source(
   "enable_image_tools", "tool_buttons",
   "claude_code_timeout", "cc_test_connection", "cc_test_result_ui",
   "cc_cli_status_info",
-  "enable_timestamps", "enable_typing_indicator", "enable_animations",
+  "enable_persona_avatar", "enable_timestamps", "enable_typing_indicator", "enable_animations",
   "enable_widescreen", "enable_streaming",
-  "font_size", "show_api_key_onboarding",
+  "font_size", "thinking_view", "show_api_key_onboarding",
   # Bilinçli güncelleme: Başlangıç Deneyimi (startup lane) kartı eklendi.
   "startup_lane_card", "startup_experience_lane",
   "enable_tts_audio", "enable_background_music", "music_volume",
@@ -132,7 +137,8 @@ test_that("Yapılandırma UI tüm bölüm/grup başlıklarını ve özel yapıla
   # Sol bölüm listesi ve yalnız Genel bölümünün açık başlaması.
   expect_true(grepl('aria-label="Ayar bölümleri"', html, fixed = TRUE))
   expect_identical(lengths(regmatches(html, gregexpr("<section ", html))), 6L)
-  expect_identical(lengths(regmatches(html, gregexpr(" hidden>", html))), 5L)
+  # Bilinçli güncelleme: beş kapalı bölüme, kapalı açılan model listesi eklendi.
+  expect_identical(lengths(regmatches(html, gregexpr(" hidden>", html))), 6L)
   # Araç satırı kapsayıcısı korunur; eski kart/ızgara sınıfları geri gelmez.
   expect_true(grepl("tool-selector-buttons", html, fixed = TRUE))
   expect_false(grepl("settings-equal-height-row", html, fixed = TRUE))

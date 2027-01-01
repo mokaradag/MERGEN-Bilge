@@ -37,7 +37,8 @@
                   "helpers_pk_fact_reference.R", "helpers_pk_fact_reference_scan.R",
                   "helpers_pk_precision.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R", "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R",
                   "helpers_pk_packet_render.R", "helpers_pk_export_plan.R",
-                  "helpers_pk_export_csv.R", "helpers_pk_export_xlsx.R",
+                  "helpers_pk_export_csv.R", "helpers_pk_export_workbook.R",
+                  "helpers_pk_export_xlsx.R",
                   "helpers_pk_export_serve.R",
                   "helpers_pk_answer_compose.R", "helpers_pk_answer_facts_summary.R")) {
     source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
@@ -133,8 +134,9 @@ test_that("Parca tavani asilirsa dosya SESSIZCE KIRPILMAZ; ACIKCA reddedilir", {
 
   expect_identical(plan$status, "refuse")
   expect_length(plan$parts, 0L)
-  expect_true(grepl("daraltın", plan$message, fixed = TRUE))
-  expect_true(grepl("SESSİZCE KIRPILMADI", plan$message, fixed = TRUE))
+  expect_match(plan$message, "Sonuç 10.000 kayıt içeriyor", fixed = TRUE)
+  expect_match(plan$message, "(3.000 kayıt)", fixed = TRUE)
+  expect_match(plan$message, "tarih aralığı ya da proje", fixed = TRUE)
 })
 
 test_that("Sayfa adi Excel kurallarina indirgenir; Turkce karakter KORUNUR", {
@@ -146,7 +148,7 @@ test_that("Sayfa adi Excel kurallarina indirgenir; Turkce karakter KORUNUR", {
 
 # --- Yuzde sozlesmesi (YAZICIYA OZGU) -----------------------------------------
 
-test_that("writexl tabani: yuzde-puan SAYISAL saklanir, baslik '(%)' tasir", {
+test_that("düz yazım: yüzde-puan SAYISAL saklanir, baslik '(%)' tasir", {
   env <- .pk_export_env()
   hazir <- env$pk_export_prepare_percent(.pk_export_data(4L),
                                          .pk_export_query()$meta, formatted = FALSE)
@@ -156,7 +158,7 @@ test_that("writexl tabani: yuzde-puan SAYISAL saklanir, baslik '(%)' tasir", {
   expect_true("TamamlanmaYuzde" %in% hazir$percent_columns)
 })
 
-test_that("openxlsx yolu: kesir saklanir ve baslikta '(%)' bulunmaz", {
+test_that("biçimli yazım: kesir saklanır ve baslikta '(%)' bulunmaz", {
   env <- .pk_export_env()
   hazir <- env$pk_export_prepare_percent(.pk_export_data(4L),
                                          .pk_export_query()$meta, formatted = TRUE)
@@ -246,7 +248,7 @@ test_that("5.000 satirlik sonuc dogru bir XLSX uretir ve geri okunur", {
   expect_true(file.exists(yol))
 
   sayfalar <- readxl::excel_sheets(yol)
-  expect_true(all(c("Veri", "Ozet", "Bilgi") %in% sayfalar))
+  expect_true(all(c("Veri", "Özet", "Bilgi") %in% sayfalar))
 
   okunan <- as.data.frame(readxl::read_excel(yol, sheet = "Veri"))
   expect_equal(nrow(okunan), 5000L)
@@ -257,7 +259,7 @@ test_that("5.000 satirlik sonuc dogru bir XLSX uretir ve geri okunur", {
   # Yerel tipler: sayisal sayisal kalir, as.character()'a cevrilmez.
   expect_true(is.numeric(okunan[["Tutar (TL)"]]))
   expect_equal(okunan[["Tutar (TL)"]][1], -125.50)
-  bicimli <- env$.pk_export_openxlsx_available()
+  bicimli <- env$.pk_export_formatted_available()
   yuzde_basligi <- if (bicimli) "Tamamlanma" else "Tamamlanma (%)"
   expect_true(is.numeric(okunan[[yuzde_basligi]]))
   expect_equal(okunan[[yuzde_basligi]][1], if (bicimli) 0.613 else 61.3)
@@ -288,7 +290,7 @@ test_that("Bilgi sayfasi RLS ONCESI satir sayisini ICERMEZ", {
 
   expect_true(grepl("120", metin, fixed = TRUE))
   expect_false(grepl("41930", metin, fixed = TRUE))
-  expect_true(any(bilgi$Alan == "Yetkiniz Dahilindeki Satir"))
+  expect_true(any(bilgi$Alan == "Yetkiniz dâhilindeki kayıt"))
   expect_false(any(grepl("RLS oncesi", bilgi$Alan, fixed = TRUE)))
 })
 
@@ -345,7 +347,7 @@ test_that("Parca tavani asilirsa dosya URETILMEZ ve ret mesaji doner", {
 
     expect_identical(artefakt$status, "refused")
     expect_length(artefakt$files, 0L)
-    expect_true(grepl("daraltın", artefakt$message, fixed = TRUE))
+    expect_match(artefakt$message, "dosya sınırını", fixed = TRUE)
   })
 })
 
@@ -597,8 +599,8 @@ test_that("dt bos sonuc var olmayan onizlemeye atif yapmaz", {
     karar, bos, artifact = NULL, meta = .pk_export_query()$meta
   )
 
-  expect_true(grepl("gösterilebilir bir önizleme üretilmedi", blok, fixed = TRUE))
-  expect_false(grepl("yukarıdaki önizleme", blok, fixed = TRUE))
+  # Boş sonuçta tablo ve teknik görünüm notu yazılmaz.
+  expect_identical(blok, "")
 })
 
 test_that("Baloncuk TABLO DUVARI degildir: buyuk sonuc onizleme + ek olur", {
@@ -615,7 +617,7 @@ test_that("Baloncuk TABLO DUVARI degildir: buyuk sonuc onizleme + ek olur", {
     satir_sayisi <- length(strsplit(blok, "\n", fixed = TRUE)[[1]])
     expect_true(satir_sayisi < 30L)
     expect_true(grepl("Önizleme", blok, fixed = TRUE))
-    expect_true(grepl("400 satırın ilk 10 satırı", blok, fixed = TRUE))
+    expect_true(grepl("400 kaydın ilk 10 kaydı", blok, fixed = TRUE))
   })
 })
 
@@ -643,7 +645,7 @@ test_that("Ek karti dosya adi, satir x sutun ve oturum kapsamli baglanti gosteri
   ))
 
   expect_true(grepl("sentetik.xlsx", kart, fixed = TRUE))
-  expect_true(grepl("312 satır × 14 sütun", kart, fixed = TRUE))
+  expect_true(grepl("312 kayıt, 14 sütun", kart, fixed = TRUE))
   expect_true(grepl("session/pk_export_sentetik", kart, fixed = TRUE))
 })
 
@@ -654,7 +656,7 @@ test_that("Reddedilen disa aktarim kullaniciya ACIKCA soylenir", {
     message = "Sonuç kümesi çok büyük; lütfen sorunuzu daraltın."
   ))
 
-  expect_true(grepl("Dışa aktarım yapılmadı", kart, fixed = TRUE))
+  expect_true(grepl("Dosya hazırlanmadı", kart, fixed = TRUE))
   expect_true(grepl("daraltın", kart, fixed = TRUE))
 })
 
@@ -668,6 +670,8 @@ test_that("Olgu ozeti block kipi icin deterministik metin uretir", {
   expect_true(grepl("Hesaplanan değerler", ozet, fixed = TRUE))
   expect_true(grepl("6,0 saat", ozet, fixed = TRUE))
   expect_false(grepl("KULLANILAMAZ", ozet, fixed = TRUE))
+  expect_false(grepl("Özet sayfası", env$pk_compose_facts_summary(olgular, limit = 1L), fixed = TRUE))
+  expect_match(env$pk_compose_facts_summary(olgular, limit = 1L, attachment_available = TRUE), "Özet sayfası")
 })
 
 test_that("Latin1 sutunda saklanmis Turkce metnin y/s/g harfleri disa aktarimda onarilir", {
@@ -940,10 +944,299 @@ test_that("XLSX hazırlama hatası CSV yedeğine düşer ve ham hata fırlatmaz"
     if (isTRUE(formatted)) stop("hazırlama hatası")
     eski(data, meta, formatted = formatted)
   }
-  env$.pk_export_openxlsx_available <- function() TRUE
+  env$.pk_export_formatted_available <- function() TRUE
   sonuc <- env$pk_export_build(data.frame(adet = 1:4), list(facts = list()), list(),
                                base_name = "sentetik", dir = .pk_export_dir())
   expect_true(sonuc$status %in% c("ok", "csv_fallback"))
   expect_true(length(sonuc$files) > 0L)
   expect_true(all(vapply(sonuc$files, function(f) identical(f$format, "csv"), logical(1))))
+})
+
+# --- Geri okuma doğrulaması: sıradan veri CSV yedeğine düşmez -----------------
+
+test_that("veritaban\u0131ndan gelen s\u0131radan de\u011ferler Excel dosyas\u0131n\u0131 d\u00fc\u015f\u00fcrmez", {
+  skip_if_not_installed("writexl")
+  skip_if_not_installed("readxl")
+  set.seed(7)
+  n <- 1500L
+  veriler <- list(
+    "hesaplanm\u0131\u015f oran" = data.frame(Oran = stats::runif(n) * 100, Pay = 1 / seq_len(n)),
+    "kenarda bo\u015fluk" = data.frame(Ad = c("Ay\u015fe ", " \u00c7a\u011fr\u0131", "\tI\u011fd\u0131r")),
+    "yaln\u0131z bo\u015fluk" = data.frame(Kod = c("   ", "A1", "")),
+    "ge\u00e7 dolan s\u00fctun" = data.frame(
+      Not = c(rep(NA_character_, n), "ilk not"), Tutar = c(rep(NA_real_, n), 5),
+      Bitis = c(rep(as.Date(NA), n), as.Date("2026-01-02"))
+    ),
+    "sondaki bo\u015f kay\u0131t" = data.frame(Not = c("a", NA, NA)),
+    "mikrosaniyeli zaman" = data.frame(
+      Zaman = as.POSIXct("2026-01-02 03:04:05", tz = "UTC") + c(0.0005004, 0.1234567)
+    ),
+    "eski tarih" = data.frame(Tarih = as.Date(c("1753-01-01", "2026-01-02"))),
+    "sat\u0131r ba\u015f\u0131 kodu" = data.frame(Metin = c("a_x000D_b", "c"))
+  )
+
+  for (bicimli in unique(c(.pk_export_env()$.pk_export_formatted_available(), FALSE))) {
+    env <- .pk_export_env()
+    if (!bicimli) env$.pk_export_formatted_available <- function() FALSE
+    for (ad in names(veriler)) {
+      sonuc <- env$pk_export_build(veriler[[ad]], base_name = "sentetik", dir = .pk_export_dir())
+      if (!bicimli && ad %in% c("yaln\u0131z bo\u015fluk", "sondaki bo\u015f kay\u0131t") &&
+          identical(sonuc$status, "csv_fallback")) {
+        # Biçimsiz yazıcı son boş satırı atarsa CSV nüfusu eksiksiz taşımalı.
+        expect_identical(sonuc$format, "csv")
+        satirlar <- readLines(sonuc$files[[1]]$path, warn = FALSE, encoding = "UTF-8")
+        expect_length(satirlar, nrow(veriler[[ad]]) + 1L)
+        okunan <- utils::read.csv(text = satirlar, colClasses = "character", blank.lines.skip = FALSE,
+                                  na.strings = character())[[1]]
+        beklenen <- veriler[[ad]][[1]]
+        beklenen[is.na(beklenen)] <- ""
+        expect_identical(okunan, beklenen)
+        next
+      }
+      expect_identical(sonuc$status, "ok", info = sprintf("%s (bi\u00e7imli: %s)", ad, bicimli))
+      expect_match(sonuc$format, "^xlsx")
+      if (is.character(veriler[[ad]][[1]])) {
+        okunan <- readxl::read_excel(sonuc$files[[1]]$path, trim_ws = FALSE,
+          range = readxl::cell_limits(c(2L, 1L), c(nrow(veriler[[ad]]) + 1L, 1L)),
+          col_names = FALSE, col_types = "text", .name_repair = "minimal")[[1]]
+        beklenen <- veriler[[ad]][[1]]
+        beklenen[!is.na(beklenen) & beklenen == ""] <- NA_character_
+        expect_identical(okunan, beklenen)
+      }
+    }
+  }
+})
+
+test_that("sayı karşılaştırması yuvarlama payını kabul eder, gerçek değişikliği yakalar", {
+  env <- .pk_export_env()
+  ayni <- env$.pk_export_numbers_match
+  set.seed(11)
+  x <- stats::runif(20000L) * 10^sample(-6:12, 20000L, replace = TRUE)
+
+  expect_true(ayni(x, as.numeric(sprintf("%.16g", x)), 16L))
+  expect_true(ayni(x, as.numeric(sprintf("%.15g", x)), 15L))
+  expect_true(ayni(numeric(0), numeric(0), 16L))
+  expect_false(ayni(Inf, 123, 16L))
+  expect_false(ayni(Inf, -Inf, 16L))
+  expect_false(ayni(9.87e12, 9.87e12 + 0.04, 15L))
+  expect_false(ayni(1e15, 1e15 + 1, 16L))
+  expect_false(ayni(1e12, 1e12 + 1, 15L))
+  expect_false(ayni(1234567.891, 1234567.892, 16L))
+  expect_false(ayni(c(1, 2), c(1, NA), 16L))
+  expect_false(ayni(c(1, 2), 1, 16L))
+})
+
+test_that("çalışma kitabı biçimli yazılır: başlık bandı, donmuş satır, süzgeç ve biçimler", {
+  skip_if_not_installed("writexl", "2.0.0")
+  skip_if_not_installed("readxl")
+  env <- .pk_export_env()
+  veri <- cbind(.pk_export_data(5L), Tarih = as.Date("2026-03-01"), Puan = c(1.25, 2, 3, 4, 5))
+  sonuc <- env$pk_export_build(veri, base_name = "sentetik", dir = .pk_export_dir(),
+                               query = .pk_export_query())
+  expect_identical(sonuc$format, "xlsx_formatted")
+
+  klasor <- tempfile("kitap_")
+  on.exit(unlink(klasor, recursive = TRUE), add = TRUE)
+  utils::unzip(sonuc$files[[1]]$path, exdir = klasor)
+  oku <- function(...) paste(readLines(file.path(klasor, "xl", ...), warn = FALSE, encoding = "UTF-8"),
+                             collapse = "")
+  sayfa <- oku("worksheets", "sheet1.xml")
+  bicim <- oku("styles.xml")
+
+  expect_false(grepl("#,##0.00##", bicim, fixed = TRUE))
+  expect_match(sayfa, "state=\"frozen\"", fixed = TRUE)
+  expect_match(sayfa, "<autoFilter", fixed = TRUE)
+  expect_match(sayfa, "showGridLines=\"0\"", fixed = TRUE)
+  for (beklenen in c("FF003087", "Segoe UI", "dd.mm.yyyy", "0.0%")) {
+    expect_match(bicim, beklenen, fixed = TRUE, info = beklenen)
+  }
+})
+
+test_that("Özet ve Bilgi sayfaları yalnızca bilinen değerleri, Türkçe adlarla yazar", {
+  env <- .pk_export_env()
+  olgu <- function(etiket, hesap, deger) {
+    list(label = etiket, column = etiket, aggregation = hesap, value = deger, unit = "TL", n_finite = 4L)
+  }
+  ozet <- env$pk_export_summary_sheet(list(facts = list(
+    olgu("Bütçe", "sum", 100), olgu("Gecikme", "mean", numeric(0))
+  )))
+  expect_identical(names(ozet), c("Ölçü", "Hesap", "Değer", "Birim", "Kayıt sayısı"))
+  expect_identical(ozet[["Hesap"]], "Toplam")
+  expect_identical(nrow(ozet), 1L)
+  expect_identical(nrow(env$pk_export_summary_sheet(NULL)), 0L)
+
+  bilgi <- env$pk_export_info_sheet(
+    list(query_name = "Açık Riskler", authorized_rows = 7L), list()
+  )
+  expect_identical(bilgi[["Değer"]][bilgi$Alan == "Yetkiniz dâhilindeki kayıt"], "7")
+  expect_false("Kullanıcı" %in% bilgi$Alan)
+  expect_false(any(bilgi[["Değer"]] %in% c("", "-")))
+})
+
+test_that("kullanıcı dosyayı analiz adıyla görür, diskteki ad ASCII kalır", {
+  skip_if_not_installed("readxl")
+  skip_if_not_installed("writexl")
+  env <- .pk_export_env()
+  sonuc <- env$pk_export_build(.pk_export_data(3L), context = list(query_name = "Açık Risk Listesi"),
+                               base_name = "Açık Risk Listesi", dir = .pk_export_dir())
+  dosya <- sonuc$files[[1]]
+  expect_identical(dosya$title, "Açık Risk Listesi.xlsx")
+  expect_identical(iconv(dosya$name, "UTF-8", "ASCII"), dosya$name)
+  expect_match(env$pk_compose_attachment_card(sonuc), "**Açık Risk Listesi.xlsx** Excel dosyası", fixed = TRUE)
+  expect_match(env$.pk_export_disposition("a.xlsx", "Açık \"Risk\".xlsx"),
+               "filename=\"a.xlsx\"; filename*=UTF-8''A%C3%A7%C4%B1k%20%22Risk%22.xlsx", fixed = TRUE)
+  sonuc$files[[1]]$title <- "Plan [A].xlsx"
+  expect_match(env$pk_compose_attachment_card(sonuc), "Plan &#91;A&#93;.xlsx", fixed = TRUE)
+  expect_null(env$.pk_export_title(NULL, "xlsx"))
+})
+
+test_that("tablo notu sıralamayı sayı ve tarih için doğru sözcüklerle söyler", {
+  env <- .pk_export_env()
+  veri <- data.frame(Ad = c("a", "b"), Puan = c(2, 1), Bitis = as.Date(c("2026-02-01", "2026-01-01")))
+  not <- function(sutun, yon) {
+    env$pk_compose_markdown_table(veri, view = list(sorted_by = sutun, order = yon))
+  }
+  expect_match(not("Puan", "desc"), "Puan değerine göre büyükten küçüğe sıralı", fixed = TRUE)
+  expect_match(not("Bitis", "asc"), "Bitis değerine göre eskiden yeniye sıralı", fixed = TRUE)
+  expect_false(grepl("sıralı", env$pk_compose_markdown_table(veri), fixed = TRUE))
+})
+
+test_that("geri okuma beklenen dikdörtgen dışındaki satırı ve sütunu reddeder", {
+  skip_if_not_installed("readxl")
+  skip_if_not_installed("writexl")
+  env <- .pk_export_env()
+  veri <- data.frame(Ad = "A")
+  plan <- list(parts = list(list(sheet = "Veri")))
+  beklenen <- stats::setNames(list(veri, veri, veri),
+    c("Veri", env$PK_EXPORT_SUMMARY_SHEET, env$PK_EXPORT_INFO_SHEET))
+  yol <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(yol), add = TRUE)
+  for (tablo in list(veri, rbind(veri, veri), cbind(veri, Fazla = 1))) {
+    sayfalar <- beklenen
+    sayfalar$Veri <- tablo
+    writexl::write_xlsx(sayfalar, yol)
+    sonuc <- env$pk_export_verify_file(yol, plan, beklenen)
+    expect_identical(sonuc$ok, identical(tablo, veri))
+    if (!sonuc$ok) expect_match(sonuc$reason, "beklenmeyen")
+  }
+})
+
+test_that("denetim bilgisi süzgeçleri, yetkiyi ve hesaplanamayan toplamın nedenini korur", {
+  env <- .pk_export_env()
+  deger <- paste0("  A|B", intToUtf8(96L), "\t\n", strrep("X", 120L), " ")
+  bilgi <- env$pk_export_info_sheet(list(
+    filters = list(list(column = "Proje", operation = "exclude", values = deger)),
+    timestamp = as.POSIXct("2026-06-03 12:45:23", tz = "UTC"),
+    rls_scope = "Yetkili", resolved_values = c("Ada", "Kale")
+  ), list(status = "ok", parts = list(list(sheet = "Kaynaklar"))))
+  expect_true("03.06.2026 12:45:23" %in% bilgi[[2L]])
+  expect_true(all(c(paste0("Proje exclude: ", deger), "Yetkili", "Ada, Kale",
+                    "Kaynaklar") %in% bilgi[[2L]]))
+  ozet <- env$pk_export_summary_sheet(list(facts = list(
+    list(column = "Saat", aggregation = "mean", value = 0.01234, decimals = 5L),
+    list(column = "Oran", aggregation = "sum", status = "unsafe", note = "Toplanamaz")
+  )))
+  expect_identical(attr(ozet, "pk_ondalik"), 5L)
+  expect_identical(ozet$Durum[2], "unsafe")
+  expect_identical(ozet[["Gerekçe"]][2], "Toplanamaz")
+  expect_true(is.na(ozet[[3L]][2]))
+  expect_match(env$.pk_export_disposition("a.xlsx", "A'(*)B.xlsx"),
+               "A%27%28%2A%29B.xlsx", fixed = TRUE)
+})
+
+test_that("metin ve faktör eksikleriyle duyarlılığı belirsiz ölçü dosyada korunur", {
+  skip_if_not_installed("writexl")
+  skip_if_not_installed("readxl")
+  e <- .pk_export_env()
+  d <- data.frame(Ad = c("Çınar", NA, " "), Grup = factor(c(NA, "Üretim", "Satış")), Fark = c(0.000001, 1, NA))
+  f <- list(facts = list(list(column = "Fark", aggregation = "mean", value = 0.000001),
+                         list(column = "Adet", aggregation = "count", value = 2, decimals = 0L)))
+  expect_null(attr(e$pk_export_summary_sheet(f), "pk_ondalik"))
+  a <- e$pk_export_build(d, f, dir = .pk_export_dir())
+  expect_match(a$format, "^xlsx")
+  y <- readxl::read_excel(a$files[[1]]$path, sheet = "Veri", trim_ws = FALSE)
+  expect_true(is.na(y$Ad[2]) && is.na(y$Grup[1]))
+  expect_equal(y$Fark[1], 0.000001)
+})
+
+test_that("denetim hücresi sığmadığında veri CSV olarak sunulur", {
+  e <- .pk_export_env()
+  k <- list(filters = list(list(column = "Ad", operation = "contains", values = strrep("A", 33000L))))
+  a <- e$pk_export_build(data.frame(Ad = "Örnek"), context = k, dir = .pk_export_dir())
+  expect_identical(a$format, "csv")
+  expect_match(a$message, "Denetim bilgisi")
+  expect_match(a$message, "Özet ve denetim")
+  parcalar <- vapply(a$files, function(x) if (is.null(x$part)) "" else x$part, character(1))
+  expect_true(all(c(e$PK_EXPORT_SUMMARY_SHEET, e$PK_EXPORT_INFO_SHEET) %in% parcalar))
+  expect_true(all(vapply(a$files, function(x) isTRUE(file.size(x$path) > 0), logical(1))))
+  bilgi <- a$files[[match(e$PK_EXPORT_INFO_SHEET, parcalar)]]$path
+  expect_true(any(grepl(strrep("A", 33000L), readLines(bilgi, warn = FALSE), fixed = TRUE)))
+})
+
+test_that("geçersiz özet sınırı öne çıkan kaydı düşürmez", {
+  e <- .pk_export_env()
+  satir <- list(names = list(list(display = "Atlas")), facts = list(list(label = "Bütçe", display = "120")))
+  paket <- list(highlights = list(sections = list(tam = list(satir))))
+  for (sinir in list(NULL, NA_integer_, "hatalı")) {
+    expect_match(e$pk_compose_facts_summary(list(), limit = sinir, packet = paket), "Atlas · Bütçe 120")
+  }
+})
+
+test_that("Excel yerel saati ve Türkçe metni korur, yuvarlama bozulmayı gizlemez", {
+  e <- .pk_export_env()
+  x <- data.frame(Tarih = as.POSIXct("2026-01-01 08:00:00", tz = "Europe/Istanbul"),
+                  Tutar = 2952.2943287156522, Ad = strrep("ş", 17000))
+  a <- e$pk_export_build(x, dir = .pk_export_dir())
+  expect_match(a$format, "^xlsx")
+  y <- readxl::read_excel(a$files[[1]]$path, sheet = "Veri")
+  expect_identical(format(y$Tarih, tz = "UTC", format = "%H:%M"), "08:00")
+  expect_equal(y$Tutar, x$Tutar, tolerance = 1e-12)
+  expect_identical(y$Ad, x$Ad)
+  expect_false(e$.pk_export_numbers_match(x$Tutar, x$Tutar + 0.001, 16L))
+  d <- data.frame(Tutar = 1002526893280446.5)
+  csv <- e$pk_export_build(d, format = "csv", dir = .pk_export_dir())
+  expect_identical(csv$format, "csv")
+  expect_true(isTRUE(file.size(csv$files[[1]]$path) > 0))
+  expect_equal(e$.pk_export_col_width("Ad", c(rep("Kısa", 500), strrep("Ş", 60))), 52)
+})
+
+test_that("CSV tarih-saat, satır sonu ve uzun sayıyı kayıpsız taşır", {
+  e <- .pk_export_env()
+  dizin <- .pk_export_dir()
+  sira <- 0L
+  yuvarlak <- function(df) {
+    sira <<- sira + 1L
+    yol <- file.path(dizin, paste0("tur", sira, ".csv"))
+    e$.pk_export_write_csv_bom(yol, df)
+    list(ok = e$pk_export_csv_verify(yol, df), yol = yol,
+         okunan = utils::read.csv(yol, colClasses = "character", check.names = FALSE, na.strings = "",
+                                 blank.lines.skip = FALSE, fileEncoding = "UTF-8-BOM"))
+  }
+  # Yalnız gece yarısı, saniye altı ve boş an aynı sütunda birbirini bozmaz.
+  bas <- as.numeric(as.POSIXct("2024-01-01", tz = "Europe/Istanbul"))
+  an <- as.POSIXct(bas + c(0, 46862, NA, 46862.123), tz = "Europe/Istanbul")
+  r <- yuvarlak(data.frame(An = an, No = 1:4))
+  expect_true(r$ok$ok, info = r$ok$reason)
+  expect_true(startsWith(r$okunan$An[1], "2024-01-01"))
+  expect_match(r$okunan$An[2], "13:01:02", fixed = TRUE)
+  expect_true(is.na(r$okunan$An[3]))
+  expect_match(r$okunan$An[4], "13:01:02.123", fixed = TRUE)
+  # Windows satır sonu ve sütun adındaki satır sonu dosyayı geçersiz saydırmaz.
+  veri <- data.frame(x = c("bir\r\niki\rüç", "dört"))
+  names(veri) <- "Açıklama\r\nNotu"
+  r <- yuvarlak(veri)
+  expect_true(r$ok$ok, info = r$ok$reason)
+  expect_identical(r$okunan[[1]][1], "bir\niki\nüç")
+  # Parça sınırından sonra yalnız boş değer kalan sütun da doğrulanır.
+  for (x in list(rep(c("x", NA), c(5000, 1)), rep(c(1.5, NA), c(5000, 3)), rep(c(NA, 1.5), c(1, 5000)))) {
+    r <- yuvarlak(data.frame(A = x))
+    expect_true(r$ok$ok, info = r$ok$reason)
+    expect_identical(nrow(r$okunan), length(x))
+  }
+  # Büyük tutar kuruşuyla, küçük sayı ikilik artığı olmadan yazılır.
+  sayi <- c(12345678901234.56, 0.1, 123456789012345.67, 9007199254740991)
+  r <- yuvarlak(data.frame(A = sayi))
+  expect_true(r$ok$ok, info = r$ok$reason)
+  expect_identical(as.numeric(r$okunan$A), sayi)
+  expect_identical(r$okunan$A[2], "0.1")
 })

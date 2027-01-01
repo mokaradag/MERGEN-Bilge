@@ -74,21 +74,18 @@
 .pk_select_degraded_message <- function(status) {
   if (identical(status, PK_SELECT_STATUS_AUTH_ERROR)) {
     return(paste0(
-      "Sorgu seçimi yapılamadı: yapay zekâ servisi için geçerli bir API ",
-      "anahtarı bulunamadı ya da reddedildi. Ayarlar > API Anahtarı bölümünü ",
-      "kontrol edin. Aşağıdaki analizlerden birini belirtirseniz devam edebilirim."
+      "Yapay zekâ servisi için geçerli bir API anahtarı bulunamadı ya da ",
+      "anahtar reddedildi. Ayarlar > API Anahtarı bölümünü kontrol edin."
     ))
   }
   if (identical(status, PK_SELECT_STATUS_MALFORMED)) {
     return(paste0(
-      "Sorgu seçimi güvenilir bir sonuç üretemedi (model sözleşmeye uymayan bir ",
-      "cevap döndürdü). Aşağıdaki analizlerden birini belirtebilir ya da ",
-      "sorunuzu daha açık yazabilirsiniz."
+      "Bu soruyu hangi analizin cevaplayacağını güvenle belirleyemedim."
     ))
   }
   paste0(
-    "Sorgu seçimi şu anda yapılamadı (yapay zekâ servisine ulaşılamıyor). ",
-    "Aşağıdaki analizlerden hangisini istediğinizi belirtirseniz devam edebilirim."
+    "Yapay zekâ servisine şu anda ulaşılamıyor; bu yüzden soruya uygun ",
+    "analizi seçemedim."
   )
 }
 
@@ -120,7 +117,8 @@ pk_select_degraded_candidates <- function(index, prompt, library_index,
   # Eskiden `restrict_ids` KOŞULSUZ ekleniyordu; pozitif skorlu üçten az aday
   # varsa SIFIR skorlu kimlikler çipe dönüşüyor ve kullanıcıya soruyla ilgisi
   # kanıtlanmamış seçenekler sunuluyordu (`pk_select_chips()` üst sınırı 3).
-  if (!is.null(restrict_ids) && length(restrict_ids)) {
+  # Boş küme "aday yok" demektir, kısıtlamasızlık yalnız `NULL` ile bildirilir.
+  if (!is.null(restrict_ids)) {
     kimlikler <- kimlikler[kimlikler %in% as.character(restrict_ids)]
   }
 
@@ -140,7 +138,7 @@ pk_select_degraded_candidates <- function(index, prompt, library_index,
   # adımının reddettiği sorgu çalıştırılabiliyordu. Kısıtlama varsa önceki
   # kimlik ancak o kümenin ÜYESİYSE eklenir.
   if (!is.na(onceki) && !is.null(library_index[[onceki]])) {
-    kisitli <- !is.null(restrict_ids) && length(restrict_ids)
+    kisitli <- !is.null(restrict_ids)
     if (!kisitli || onceki %in% as.character(restrict_ids)) {
       kimlikler <- unique(c(onceki, kimlikler))
     }
@@ -162,14 +160,14 @@ pk_select_degraded_decision <- function(status, index, prompt, library_index,
     prior_query_id = prior_query_id, restrict_ids = restrict_ids
   )
 
+  kimlikler <- setdiff(kimlikler, pk_retrieval_excluded_ids(library_index, prompt))
   if (!length(kimlikler)) {
     return(.pk_select_decision(
       status,
       # DURUMA ÖZGÜ GİDERİM SİLİNMEZ: aday bulunamadığında da kök neden değişmez. `auth_error` / `timeout` durumunda "sorunuzu farklı kelimelerle yazın" demek YANLIŞ yönlendirmedir; eksik/reddedilmiş API anahtarı ya da zaman aşımı yeniden ifadeyle onarılmaz. Duruma özgü metin KORUNUR, aday yokluğu cümlesi EKLENİR.
       message_tr = paste0(
         .pk_select_degraded_message(status),
-        " Ayrıca sorunuza yakın bir analiz de bulunamadı; sorunuzu farklı ",
-        "kelimelerle yeniden ifade etmeyi deneyebilirsiniz."
+        " Soruya yakın bir analiz de bulunamadı."
       ),
       disclosures = "Seçim sözlüksel getirime düşürüldü; eşleşen aday yok."
     ))

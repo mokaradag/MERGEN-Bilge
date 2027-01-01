@@ -130,6 +130,7 @@ testthat::test_that("görsel sonucu söyleşi sıfırlandıktan sonra gelirse me
   kok <- resolve_repo_root_for_tests()
   source(file.path(kok, "R", "helpers_async_result_guard.R"), encoding = "UTF-8", local = env)
   source(file.path(kok, "R", "server_handler_image_generation.R"), encoding = "UTF-8", local = env)
+  env$mergen_thinking_shell_ui <- function(...) shiny::div(id = "typing-animation-wrapper")
   env$mergen_resolve_image_api_key <- function(...) "anahtar"
   env$removeUI <- env$insertUI <- env$showToast <- env$log_debug <- function(...) NULL
   env$render_generated_image_html <- function(...) "<img>"
@@ -167,6 +168,7 @@ testthat::test_that("görsel sonucu söyleşi sıfırlandıktan sonra gelirse me
   source(file.path(kok, "R", "helpers_async_result_guard.R"), encoding = "UTF-8", local = env)
   source(file.path(kok, "R", "server_handler_image_generation.R"), encoding = "UTF-8", local = env)
   if (isTRUE(sahip_hatasi)) env$mergen_chat_owner_guard <- function(...) function() stop("sahiplik denetimi hatası (test)")
+  env$mergen_thinking_shell_ui <- function(...) shiny::div(id = "typing-animation-wrapper")
   env$mergen_resolve_image_api_key <- function(...) "anahtar"
   env$removeUI <- env$insertUI <- env$showToast <- env$log_debug <- function(...) NULL
   env$render_generated_image_html <- function(...) "<img>"

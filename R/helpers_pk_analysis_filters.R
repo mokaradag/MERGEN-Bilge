@@ -136,6 +136,8 @@ if (!exists(".pk_filter_observation_order", inherits = FALSE) ||
   list(
     column = ad,
     value = as.character(deger),
+    values = leaf$values,
+    logic = leaf$logic,
     operation = as.character(leaf$operation %||% "exact_match")[1]
   )
 }
@@ -184,18 +186,19 @@ if (!exists(".pk_filter_observation_order", inherits = FALSE) ||
   invisible(observation)
 }
 
-pk_filter_observation_take <- function(info) {
+pk_filter_observation_take <- function(info, consume = TRUE) {
   info <- if (is.list(info)) info else list()
   key <- .pk_filter_observation_key(
     info$request_id,
     info$query_id,
     info$query_name,
-    info$question
+    info$answered_question %||% info$question
   )
 
   if (!exists(key, envir = .pk_filter_observation_state, inherits = FALSE)) return(NULL)
 
   observation <- get(key, envir = .pk_filter_observation_state, inherits = FALSE)
+  if (!isTRUE(consume)) return(observation)
   rm(list = key, envir = .pk_filter_observation_state)
   .pk_filter_observation_order$keys <-
     .pk_filter_observation_order$keys[.pk_filter_observation_order$keys != key]
@@ -209,7 +212,7 @@ pk_filter_observation_take <- function(info) {
 #' telemetri `aggregation_dropped` uyarısını HİÇ üretmiyordu.
 .pk_filter_dropped_aggregation <- function(agg_str, bos_girdi = FALSE) {
   tur <- as.character(agg_str %||% "")[1]
-  if (is.na(tur) || !nzchar(tur) || identical(tur, "count")) return(NULL)
+  if (is.na(tur) || !nzchar(tur) || tur %in% c("count", "list", "none")) return(NULL)
 
   list(
     aggregation = tur,
@@ -250,11 +253,11 @@ apply_smart_filters <- function(data, filter_instructions, user_prompt) {
   # gövdesi aşağıda değişmeden korunur; bayrak v1 iken bu dal hiç çalışmaz.
   if (exists("pk_engine_is_v2", mode = "function", inherits = TRUE) &&
       isTRUE(pk_engine_is_v2(motor_meta)) &&
-      exists("pk_apply_smart_filters_v2", mode = "function", inherits = TRUE)) {
+      exists("pk_apply_row_filters_v2", mode = "function", inherits = TRUE)) {
 
     # Yürütücüye TAM sorgu nesnesi verilir; `pk_meta_primary_entity()` birincil
     # varlığı `query$meta` üzerinden okur ve metadata bloğunu kendi çözer.
-    sonuc_v2 <- pk_apply_smart_filters_v2(data, filter_instructions, context$query_meta)
+    sonuc_v2 <- pk_apply_row_filters_v2(data, filter_instructions, context$query_meta)
     karar <- attr(sonuc_v2, PK_FILTER_V2_ATTR, exact = TRUE)
 
     try(
@@ -262,7 +265,8 @@ apply_smart_filters <- function(data, filter_instructions, user_prompt) {
         matched_rows = as.integer(karar$matched_rows %||% nrow(sonuc_v2)),
         # Yapraklar v1 filtre şekline çevrilir; köken alt bilgisi ve düşürülen
         # filtre uyarısı `value` alanını okur (bkz. .pk_filter_leaf_to_v1).
-        applied_filters = lapply(karar$applied %||% list(), .pk_filter_leaf_to_v1),
+        applied_filters = structure(lapply(karar$applied %||% list(), .pk_filter_leaf_to_v1),
+                                    nested = attr(karar$applied, "nested")),
         dropped_filters = lapply(karar$dropped %||% list(), function(d) {
           .pk_filter_dropped(.pk_filter_leaf_to_v1(d$leaf), d$reason)
         })

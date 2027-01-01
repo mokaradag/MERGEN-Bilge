@@ -60,7 +60,7 @@
   if (depth > 8L) {
     return(list(mask = NULL, applied = list(), dropped = list(list(
       leaf = list(column = "__group__", values = character(0)),
-      reason = "filtre grubu izin verilen derinligi asti"
+      reason = "koşullar gereğinden çok iç içe yazılmış"
     ))))
   }
 
@@ -68,8 +68,7 @@
   if (is.na(islec)) {
     return(list(mask = NULL, applied = list(), dropped = list(list(
       leaf = list(column = "__group__", values = character(0)),
-      reason = sprintf("desteklenmeyen mantik birlestirici: %s",
-                       as.character(node$operator %||% node$logic %||% "?")[1])
+      reason = "koşulları bağlayan işlem desteklenmiyor"
     ))))
   }
 
@@ -85,7 +84,7 @@
   if (!length(cocuklar)) {
     return(list(mask = NULL, applied = list(), dropped = list(list(
       leaf = list(column = "__group__", values = character(0)),
-      reason = sprintf("filtre grubu bos; hicbir kosul tasimiyor (islec: %s)", islec)
+      reason = "koşul grubu boş"
     ))))
   }
 
@@ -139,7 +138,7 @@
   if (isTRUE(basarisiz)) {
     return(list(mask = NULL, applied = list(), dropped = c(dusen, list(list(
       leaf = list(column = "__group__", values = character(0)),
-      reason = "grup icindeki bir kosul degerlendirilemedi; grup TAMAMEN reddedildi"
+      reason = "gruptaki koşullardan biri uygulanamadı"
     )))))
   }
 
@@ -177,7 +176,7 @@
 
   dusen <- lapply(valid[or_yalniz], function(x) list(
     leaf = x,
-    reason = "sutunlar arasi 'or' beyani duz filtrede uygulanamaz; mantik grubu gerekir"
+    reason = "farklı alanlar arasındaki VEYA bağlacı bu biçimde uygulanamıyor"
   ))
   kalan <- valid[!or_yalniz]
   list(valid = kalan, dropped = dusen,

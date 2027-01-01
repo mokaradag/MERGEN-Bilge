@@ -40,7 +40,6 @@
     var levelSelect = document.getElementById(selectId);
     if (levelSelect) {
       levelSelect.disabled = !active;
-      levelSelect.style.opacity = active ? "1" : "0.4";
     }
   }
 

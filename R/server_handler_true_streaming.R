@@ -94,6 +94,9 @@ handle_true_streaming_mode <- function(ctx) {
   ))
   stream_env$defer_visible_text <- stream_env$pk_block_mode || (exists("pk_provenance_defers_streaming", mode = "function", inherits = TRUE) && isTRUE(pk_provenance_defers_streaming(session, request_id = req_id)))  # §5.11: yuvalı kaydın ham delta'sı `{{fact:...}}` taşır; HER kipte tamponlanır (kapalı başarısızlık kararı yine yalnızca `block`).
 
+  # Kaydı elde olan yuvalı yanıt tamponda bekletilmez, değerleri dolarak akar.
+  stream_env$pk_preview_facts <- mergen_pk_stream_preview_facts(session, req_id, stream_env$pk_block_mode)
+
   find_message_index <- function() {
     which(vapply(values$messages, function(m) identical(m$id, stream_env$msg_id), logical(1)))
   }
@@ -187,6 +190,14 @@ handle_true_streaming_mode <- function(ctx) {
 
     stream_env$finalized <- TRUE
     on.exit(cleanup_streaming_state(), add = TRUE)
+    # Akışta tutulan ve geri kazanılan kuyruk (canlı metnin devamı) nötrlenerek gönderilir.
+    parca <- mergen_pk_stream_reasoning_step(stream_env, TRUE)
+    if (nzchar(parca)) {
+      session$sendCustomMessage("streamingReasoningDelta", list(id = stream_env$msg_id, delta = parca,
+        started = !isTRUE(stream_env$reasoning_stream_started), requestId = stream_env$req_id))
+      stream_env$reasoning_stream_started <- TRUE
+    }
+
 
     ensure_stream_ui_started()
 
@@ -200,11 +211,19 @@ handle_true_streaming_mode <- function(ctx) {
 
     final_text <- enc2utf8(normalize_llm_scalar_content(final_text))
 
-    final_text <- mergen_stream_apply_text_cap(
+    # Olgulu yanıtta sınır ham yuva kimliğine değil, çözülen gösterime uygulanır.
+    if (is.null(tryCatch(pk_provenance_peek(session, stream_env$req_id)$facts, error = function(e) NULL))) final_text <- mergen_stream_apply_text_cap(
       final_text, mergen_stream_text_char_limit("text"),
       note = "\n\n*(Yanıt çok uzun olduğu için yapılandırılmış üst sınırda kısaltıldı.)*",
       metric_name = "stream_text_truncated"
     )$text
+    # Durdurulan yanıtın sonunda yarım kalan yuva bilinmeyen değer sayılmaz.
+    else if (!isTRUE(request_success) && exists("mergen_pk_stream_open_slot_cut", mode = "function"))
+      final_text <- mergen_pk_stream_open_slot_cut(final_text)
+
+    # Yarım kalan yanıt bağlama girmez, önceki tam yanıtın kapsamını da değiştirmez.
+    if (!isTRUE(request_success) && exists("pk_select_take_scope", mode = "function"))
+      try(pk_select_take_scope(session, list(request_id = stream_env$req_id)), silent = TRUE)
 
     # PK köken bilgisi metin sınırından sonra, sunucuda eklenir.
     pk_akis <- tryCatch(
@@ -240,10 +259,11 @@ handle_true_streaming_mode <- function(ctx) {
     }
 
     # Akıl yürütme arşivi ayrı DB alanında kalır.
-    reasoning_trace <- mergen_stream_apply_text_cap(
+    reasoning_cap <- mergen_stream_apply_text_cap(
       mergen_pk_neutral_text(stream_env$accumulated_reasoning %||% ""), mergen_stream_text_char_limit("reasoning"),
       metric_name = "stream_reasoning_truncated"
-    )$text
+    )
+    reasoning_trace <- reasoning_cap$text
     reasoning_trace_value <- if (nzchar(reasoning_trace)) reasoning_trace else NULL
 
     values$messages[[idx]]$content <- final_text
@@ -261,6 +281,7 @@ handle_true_streaming_mode <- function(ctx) {
     session$sendCustomMessage("finalizeStreamingMessage", list(
       id = stream_env$msg_id,
       html = final_html,
+      reasoningTrace = if (isTRUE(reasoning_cap$truncated)) reasoning_trace,
       hasCode = final_hascode,
       enableActions = TRUE,
       requestId = stream_env$req_id
@@ -542,13 +563,13 @@ handle_true_streaming_mode <- function(ctx) {
         # kadar tamponlandığı için kullanıcı, uzun bir üretim boyunca ne
         # animasyon ne de metin görüyordu: ilerleme göstergesi TAMAMEN
         # kayboluyordu. Kabuk, ilk GÖRÜNÜR metinle birlikte açılır.
-        if (!isTRUE(stream_env$ui_started) && !isTRUE(stream_env$defer_visible_text)) {
+        if (!isTRUE(stream_env$ui_started) && (!isTRUE(stream_env$defer_visible_text) || !is.null(gorunur))) {
           ensure_stream_ui_started()
         }
 
         idx <- find_message_index()
         if (length(idx) > 0) {
-          values$messages[[idx]]$content <- stream_env$accumulated_text
+          if (!is.null(gorunur)) values$messages[[idx]]$content <- gorunur$text
         }
 
         # `block` kipinde DOĞRULANMAMIŞ metin gönderilmez: ham delta'lar gidince
@@ -556,7 +577,7 @@ handle_true_streaming_mode <- function(ctx) {
         # tamponlanır; `finalize_stream_message` doğrulanmış HTML'i tek seferde
         # gönderir. Tampon aktifken istemciye "üretiliyor" durumu kalır.
         if (is.null(gorunur)) {
-        } else if (isTRUE(use_delta_transport)) {
+        } else if (isTRUE(use_delta_transport) && !is.null(gorunur$delta)) {
           session$sendCustomMessage("streamingDelta", list(
             id = stream_env$msg_id,
             delta = gorunur$delta,
@@ -613,14 +634,6 @@ handle_true_streaming_mode <- function(ctx) {
     if (!identical(recovery_plan$action, "none")) {
       stream_env$accumulated_reasoning <- recovery_plan$accumulated
     }
-    # Akışta tutulan ve geri kazanılan kuyruk (canlı metnin devamı) nötrlenerek gönderilir.
-    parca <- mergen_pk_stream_reasoning_step(stream_env, TRUE)
-    if (nzchar(parca)) {
-      session$sendCustomMessage("streamingReasoningDelta", list(id = stream_env$msg_id, delta = parca,
-        started = !isTRUE(stream_env$reasoning_stream_started), requestId = stream_env$req_id))
-      stream_env$reasoning_stream_started <- TRUE
-    }
-
     base_final_text <- enc2utf8(normalize_llm_scalar_content(result$content))
     base_final_text <- strip_planner_text(base_final_text)
     base_final_text <- append_clickable_sources(base_final_text, result$sources)

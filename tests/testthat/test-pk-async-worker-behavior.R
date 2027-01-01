@@ -339,6 +339,66 @@ test_that("işçi globals paketi bootstrap ÖNCESİ yardımcıları taşır", {
   }
 })
 
+# Çalışma zamanı koruması `pk_async_run_analysis()`i sarmalar. Sarmalayıcının
+# yardımcıları pakette olmadığında temiz işçi HER soruyu "object not found" ile
+# düşürüyor, kullanıcı yalnızca altyapı hatası görüyordu.
+test_that("temiz işçi, koruma sarmalayıcısını yalnızca paketteki sembollerle çalıştırır", {
+  skip_if_not_installed("parallelly")
+  skip_if_not_installed("codetools")
+  env <- .pk_worker_env()
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_pk_runtime_guards.R"),
+         encoding = "UTF-8", local = env)
+  paket <- env$pk_async_worker_globals(force = TRUE)
+
+  # Sarmalayıcıdan ulaşılan her koruma sembolü onun kapanışında olmalı, pakete
+  # ayrı ayrı eklenmemelidir.
+  kapanis <- environment(paket$pk_async_run_analysis)
+  expect_identical(parent.env(kapanis), globalenv())
+  expect_false(any(startsWith(names(paket), ".pk_p1_")))
+  kuyruk <- "pk_async_run_analysis"
+  gorulen <- character(0)
+  while (length(kuyruk)) {
+    ad <- kuyruk[1]
+    kuyruk <- kuyruk[-1]
+    gorulen <- c(gorulen, ad)
+    deger <- get0(ad, envir = kapanis, inherits = FALSE, ifnotfound = paket[[ad]])
+    if (!is.function(deger)) next
+    bagimli <- codetools::findGlobals(deger)
+    bagimli <- bagimli[startsWith(bagimli, ".pk_p1_") | startsWith(bagimli, ".PK_P1_")]
+    kuyruk <- union(kuyruk, setdiff(bagimli, gorulen))
+  }
+  expect_true(".pk_p1_run_direct_disposable" %in% gorulen)
+  expect_identical(
+    setdiff(gorulen, c("pk_async_run_analysis", ls(kapanis, all.names = TRUE))),
+    character(0)
+  )
+
+  # Üretimde paketteki işlevlerin ortamı `globalenv()`'dir; sınama ortamı da
+  # öyle taşınır, sarmalayıcının kendi kapanışına dokunulmaz.
+  paket <- lapply(paket, function(deger) {
+    if (is.function(deger) && identical(environment(deger), env)) environment(deger) <- globalenv()
+    deger
+  })
+  kume <- parallelly::makeClusterPSOCK(1L)
+  on.exit(parallel::stopCluster(kume), add = TRUE)
+  isciye_gonder <- function(istek) {
+    gorev <- function(paket, istek) {
+      for (ad in names(paket)) assign(ad, paket[[ad]], envir = globalenv())
+      pk_async_run_analysis(istek)
+    }
+    environment(gorev) <- globalenv()
+    parallel::clusterCall(kume, gorev, paket, istek)[[1]]
+  }
+
+  # Havuz kapalı: tek kullanımlık DB işçisi yolu, süresi dolmuş istekte durur.
+  gecikmis <- list(deadline_sec = 5, started_at_epoch = as.numeric(Sys.time()) - 600)
+  expect_identical(isciye_gonder(gecikmis)$status, "deadline")
+
+  # Havuz açık: sarmalayıcı özgün işlevi çağırır, o da aynı son tarihi görür.
+  havuzlu <- c(gecikmis, list(db_pool_options = list(mergen.db.pool_enabled = TRUE)))
+  expect_identical(isciye_gonder(havuzlu)$status, "deadline")
+})
+
 # ------------------------------------------------------------------------------
 # İŞÇİ TARAFI DB HAVUZU ADMİSYONU
 # ------------------------------------------------------------------------------

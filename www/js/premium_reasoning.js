@@ -1,10 +1,17 @@
 /* =============================================================
  * premium_reasoning.js
- * Düşünen (thinking=TRUE) modeller için canlı "Düşünce Akışı"
- * paneli. Sunucudan gelen reasoning_delta parçalarını gerçek
- * zamanlı olarak aktarır; yanıt akışı başladığında panel
- * asistan balonunun içine taşınır, yanıt tamamlandığında
- * daraltılabilir <details> arşivine devredilir.
+ * Yanıt beklenirken görünen durum satırı ve modelin düşünce akışı.
+ *
+ * - Metin gelmeden önce: yanıt başlığının altında tek satırlık durum.
+ * - Düşünce metni gelince: aynı yerde "Düşünüyor" bloğu.
+ * - Yanıt başlayınca: aynı blok kapanıp yanıtın üstünde kalır.
+ *
+ * Görünüm (sade satır, ince kart, canlı tek satır) Ayarlar'dan gelir ve gövde
+ * sınıfıyla CSS'te uygulanır; işaretleme üçünde de aynıdır.
+ *
+ * Blok, geçmişten yüklenen yanıtlarda sunucunun çizdiği arşivle aynı
+ * işaretlemeyi kullanır (bkz. build_reasoning_details_block); böylece akış
+ * bittiğinde ve söyleşi yeniden açıldığında aynı görünüm elde edilir.
  * ============================================================= */
 
 (function () {
@@ -14,94 +21,62 @@
     return;
   }
 
-  // --- Dahili durum makinesi ---
-  // idle | preparing | live | streaming | completed | interrupted | error
-  var state = "idle";
-  var msgId = null;
-  var requestId = null;
-  var model = "";
-  var reasoningBuffer = "";
-  var startedAt = null;
-  var firstReasoningAt = null;
-  var timerId = null;
-  var shellTimeoutId = null;
+  var LIVE_TITLE = "Düşünüyor";
+  var DONE_TITLE = "Düşünce Akışı";
 
-  // Düşünmeyen modeller için panel aynı kabukla gösterilir ama içerik
-  // sunucudan gelmez; aşağıdaki "sahte faz" motoru kullanılır.
-  var simulatedMode = false;
-  var simulatedPhaseTimer = null;
-  var simulatedPhaseIndex = 0;
-
-  // Kullanıcı panel içinde veya dış sohbet akışında yukarı kaydırırsa
-  // otomatik alta kaydırma devre dışı bırakılır.
-  var userScrolledReasoningUp = false;
-  var panelScrollHandlerAttached = false;
-
-  // Pasif başlangıç metinleri yalnızca ilk gerçek reasoning parçası gelene
-  // kadar kısa süre gösterilir; "sahte rotasyon" yerine tek satırlık durum.
-  var BOOT_SUBTITLE = "Çözüm hazırlanıyor";
-  var LIVE_SUBTITLE = "Canlı düşünce akışı";
-  var STREAM_SUBTITLE = "Yanıt oluşturuluyor";
-  var DONE_SUBTITLE = "Tamamlandı";
-  var INTERRUPT_SUBTITLE = "Durduruldu";
-  var ERROR_SUBTITLE = "Hata oluştu";
-
-  // Sahte faz metinleri: düşünmeyen modeller için "Düşünüyorum" yerine
-  // aynı panelde sıralı olarak görünür. Her faz ~1.8 sn sonra eklenir.
-  var SIMULATED_PHASES = [
+  // Düşünce metni göndermeyen isteklerde durum satırı bu sırayla ilerler.
+  var PHASES = [
     "Soru çözümleniyor",
     "Bağlam toplanıyor",
     "Yanıt planlanıyor",
-    "Cevap yazılıyor"
+    "Yanıt hazırlanıyor"
   ];
-  var SIMULATED_PHASE_INTERVAL_MS = 1800;
-  var SIMULATED_SUBTITLE = "Hazırlanıyor";
+  var PHASE_INTERVAL_MS = 1800;
+  var SHELL_RETRY_MS = 40;
+  var SHELL_RETRY_LIMIT = 50;
+  // Tek satırlık görünümde metin kapalı başlar; satırda son düşünce akar.
+  var SINGLE_LINE_CLASS = "dusunme-tek-satir";
+  var LIVE_LINE_CHARS = 240;
 
-  function escapeHtml(s) {
-    if (s === null || s === undefined) return "";
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return {
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        "\"": "&quot;",
-        "'": "&#39;"
-      }[c];
-    });
+  // idle | preparing | live | streaming
+  var state = "idle";
+  var finalized = false;
+  var msgId = null;
+  var requestId = null;
+  // Biten isteğin geç kalan parçası yeni bir blok açmasın.
+  var closedRequestId = null;
+  var reasoningBuffer = "";
+  var startedAt = null;
+  var timerId = null;
+  var shellTimeoutId = null;
+  var simulatedMode = false;
+  var phaseTimerId = null;
+  var phaseIndex = 0;
+
+  var statusRow = null;
+  var block = null;
+  var userScrolledReasoningUp = false;
+  // null: kullanıcı dokunmadı; true/false: kendi seçtiği açıklık.
+  var userOpenChoice = null;
+
+  /** @param {string} tag
+   * @param {string} className
+   * @param {string} [text]
+   * @returns {HTMLElement} */
+  function make(tag, className, text) {
+    var el = document.createElement(tag);
+    el.className = className;
+    if (text) el.textContent = text;
+    return el;
   }
 
-  function fmt2(n) {
-    n = Math.max(0, Math.floor(n));
-    return n < 10 ? "0" + n : "" + n;
+  function isAttached(el) {
+    return !!el && el.isConnected === true;
   }
 
-  function fmtTime(ms) {
-    var total = Math.floor(ms / 1000);
-    var m = Math.floor(total / 60);
-    var s = total % 60;
-    return fmt2(m) + ":" + fmt2(s);
-  }
-
-  function getHost() {
-    return document.getElementById("typing-animation-wrapper");
-  }
-
-  function getActivePanel() {
-    // Öncelik: asistan balonuna taşınmış panel; yoksa ön-kabuktaki panel.
-    if (msgId) {
-      var bubblePanel = document.querySelector(
-        '#message_wrapper_' + cssEscape(msgId) + ' .reasoning-panel.rp-live:not(.rp-fading)'
-      );
-      if (bubblePanel) return bubblePanel;
-    }
-    var host = getHost();
-    if (host) return host.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
-    return null;
-  }
-
-  function cssEscape(s) {
-    if (window.CSS && window.CSS.escape) return window.CSS.escape(s);
-    return String(s).replace(/[^a-zA-Z0-9_-]/g, "\\$&");
+  /** @param {Element|null} el Varsa belgeden ayrılacak düğüm. */
+  function detach(el) {
+    if (el && el.parentNode) el.parentNode.removeChild(el);
   }
 
   function sanitizeRequestId(value) {
@@ -111,513 +86,361 @@
 
   function payloadMatchesActiveRequest(payload) {
     var payloadRequestId = sanitizeRequestId(payload && payload.requestId);
-    if (!payloadRequestId || !requestId) return true;
+    if (state === "idle" && closedRequestId) return false;
+    if (!payloadRequestId) return !requestId;
+    if (!requestId) return payloadRequestId !== closedRequestId;
     return payloadRequestId === requestId;
   }
 
-  function buildPanelHtml(opts) {
-    var modelLabel = escapeHtml(opts.model || "");
-    var subtitle = escapeHtml(opts.subtitle || BOOT_SUBTITLE);
-    var modelRow = modelLabel
-      ? '<span class="rp-model">' + modelLabel + "</span>"
-      : "";
-    return (
-      '<div class="reasoning-panel rp-live" data-state="live">' +
-        '<div class="rp-header">' +
-          '<div class="rp-title-wrap">' +
-            '<span class="rp-pulse"></span>' +
-            '<span class="rp-title">Düşünce Akışı</span>' +
-            '<span class="rp-subtitle" data-role="subtitle">' + subtitle + "</span>" +
-          "</div>" +
-          '<div class="rp-actions">' +
-            modelRow +
-            '<span class="rp-timer" data-role="timer">00:00</span>' +
-            '<button class="rp-toggle" data-role="toggle" type="button" ' +
-              'aria-expanded="true" title="Paneli daralt / aç">' +
-              '<span class="rp-caret" aria-hidden="true"></span>' +
-            "</button>" +
-          "</div>" +
-        "</div>" +
-        '<div class="rp-body" data-role="body">' +
-          '<pre class="rp-stream" data-role="stream"></pre>' +
-        "</div>" +
-      "</div>"
-    );
+  function hasReasoning() {
+    return reasoningBuffer.trim().length > 0;
   }
 
-  function attachPanelBehaviors(panel) {
-    if (!panel) return;
-    var toggle = panel.querySelector('[data-role="toggle"]');
-    if (toggle && !toggle.__prcBound) {
-      toggle.__prcBound = true;
-      toggle.addEventListener("click", function (ev) {
-        ev.preventDefault();
-        var collapsed = panel.classList.toggle("rp-collapsed");
-        toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-      });
-    }
-    var body = panel.querySelector('[data-role="body"]');
-    if (body && !body.__prcScrollBound) {
-      body.__prcScrollBound = true;
-      body.addEventListener("scroll", function () {
-        var near =
-          body.scrollHeight - body.scrollTop - body.clientHeight < 16;
-        userScrolledReasoningUp = !near;
-      });
-    }
-  }
+  // --- Süre ---------------------------------------------------------------
 
-  function setSubtitle(text) {
-    var panel = getActivePanel();
-    if (!panel) return;
-    var el = panel.querySelector('[data-role="subtitle"]');
-    if (el) el.textContent = text;
-  }
-
-  function setPanelState(value) {
-    var panel = getActivePanel();
-    if (!panel) return;
-    panel.setAttribute("data-state", value);
-  }
-
-  function renderBufferIntoPanel(panel) {
-    if (!panel) return;
-    var stream = panel.querySelector('[data-role="stream"]');
-    if (!stream) return;
-    stream.textContent = reasoningBuffer;
-    autoScrollPanel(panel);
-  }
-
-  function autoScrollPanel(panel) {
-    if (!panel) return;
-    var body = panel.querySelector('[data-role="body"]');
-    if (!body) return;
-    if (userScrolledReasoningUp) return;
-    body.scrollTop = body.scrollHeight;
-  }
-
-  function autoScrollOuter() {
-    // Dış sohbet; kullanıcı yukarı kaymamışsa yumuşakça alta ilerlet.
-    if (typeof window.smartScrollToBottom === "function") {
-      if (window.isNearBottom !== false) {
-        window.smartScrollToBottom(false);
-      }
-    }
+  function formatElapsed(ms) {
+    var total = Math.max(0, Math.floor(ms / 1000));
+    if (total < 1) return "";
+    if (total < 60) return total + " sn";
+    return Math.floor(total / 60) + " dk " + (total % 60) + " sn";
   }
 
   function tickTimer() {
-    var anchor = firstReasoningAt || startedAt;
-    if (!anchor) return;
-    var panel = getActivePanel();
-    if (!panel) return;
-    var el = panel.querySelector('[data-role="timer"]');
-    if (el) el.textContent = fmtTime(Date.now() - anchor);
+    var holder = isAttached(block) ? block : statusRow;
+    var el = holder && holder.querySelector(".reasoning-time");
+    if (el && startedAt) el.textContent = formatElapsed(Date.now() - startedAt);
   }
 
   function startTimer() {
     stopTimer();
-    tickTimer();
-    timerId = setInterval(tickTimer, 500);
+    timerId = setInterval(tickTimer, 1000);
   }
 
   function stopTimer() {
-    if (timerId) {
-      clearInterval(timerId);
-      timerId = null;
-    }
+    if (timerId) clearInterval(timerId);
+    timerId = null;
   }
 
-  function ensurePrePanel() {
-    // Ön-kabuk (assistant balonu henüz yok) için #typing-animation-wrapper
-    // içine paneli enjekte eder.
+  function buildTime() {
+    // Her saniye değişen süre ekran okuyucuya duyurulmaz.
+    var el = make("span", "reasoning-time");
+    el.setAttribute("aria-hidden", "true");
+    return el;
+  }
+
+  // --- Durum satırı ---------------------------------------------------------
+
+  function getHost() {
+    return document.getElementById("typing-animation-wrapper");
+  }
+
+  function buildStatusRow(text) {
+    var row = make("div", "reasoning-status");
+    row.setAttribute("role", "status");
+    row.appendChild(make("span", "reasoning-status-text", text));
+    row.appendChild(buildTime());
+    return row;
+  }
+
+  /** @param {number} attempt Bekleme kabuğu için yapılan deneme sayısı. */
+  function ensureStatusRow(attempt) {
+    shellTimeoutId = null;
+    if (state !== "preparing" || isAttached(statusRow)) return;
     var host = getHost();
     if (!host) {
-      // Kısa bir süre daha dener.
-      if (shellTimeoutId) clearTimeout(shellTimeoutId);
-      shellTimeoutId = setTimeout(ensurePrePanel, 40);
-      return null;
-    }
-    host.classList.add("rp-host");
-
-    var existing = host.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
-    if (existing) return existing;
-
-    host.innerHTML = buildPanelHtml({
-      model: model,
-      subtitle: BOOT_SUBTITLE
-    });
-    var panel = host.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
-    attachPanelBehaviors(panel);
-    renderBufferIntoPanel(panel);
-    return panel;
-  }
-
-  // Sunucudan gelebilecek karmaşık yapıların (ör. liste/obje) "[object Object]"
-  // olarak görünmesini engelleyen savunmacı bir coerce fonksiyonu. Düşünce Akışı
-  // başlığında yalnızca düz metin model etiketi gösterilir.
-  function sanitizeModelLabel(value) {
-    if (value === null || value === undefined) return "";
-    if (typeof value === "string") {
-      var trimmed = value.trim();
-      if (!trimmed || trimmed === "[object Object]") return "";
-      return trimmed;
-    }
-    if (Array.isArray(value)) {
-      return sanitizeModelLabel(value[0]);
-    }
-    if (typeof value === "object") {
-      // Yaygın adlandırmaları kontrol et.
-      if (typeof value.name === "string") return sanitizeModelLabel(value.name);
-      if (typeof value.label === "string") return sanitizeModelLabel(value.label);
-      if (typeof value.value === "string") return sanitizeModelLabel(value.value);
-      if (typeof value.id === "string") return sanitizeModelLabel(value.id);
-      return "";
-    }
-    try {
-      var coerced = String(value);
-      if (coerced === "[object Object]") return "";
-      return coerced;
-    } catch (e) {
-      return "";
-    }
-  }
-
-  function start(config) {
-    cleanup(true);
-    state = "preparing";
-    msgId = null;
-    requestId = sanitizeRequestId(config && config.requestId);
-    reasoningBuffer = "";
-    firstReasoningAt = null;
-    userScrolledReasoningUp = false;
-    model = sanitizeModelLabel(config && config.model);
-    simulatedMode = !!(config && config.simulated);
-    simulatedPhaseIndex = 0;
-    startedAt = Date.now();
-
-    // Paneli hemen göster: gerçek içerik gelene kadar tek satırlık sakin
-    // bir "Çözüm hazırlanıyor" alt başlığı taşır.
-    var panel = ensurePrePanel();
-    startTimer();
-
-    if (simulatedMode) {
-      // Sahte faz motorunu başlat; ilk fazı anında yaz, kalanları zamanlayıcıyla.
-      if (panel) {
-        setSubtitle(SIMULATED_SUBTITLE);
-      }
-      runSimulatedPhaseStep();
-      simulatedPhaseTimer = setInterval(runSimulatedPhaseStep, SIMULATED_PHASE_INTERVAL_MS);
-    }
-  }
-
-  function runSimulatedPhaseStep() {
-    if (!simulatedMode) return;
-    if (simulatedPhaseIndex >= SIMULATED_PHASES.length) {
-      // Tüm fazlar yazıldıysa zamanlayıcıyı durdur; panel akış başlayana
-      // veya sıfırlanana kadar son hali ile kalır.
-      stopSimulatedPhases();
+      if (attempt >= SHELL_RETRY_LIMIT) return;
+      shellTimeoutId = setTimeout(function () { ensureStatusRow(attempt + 1); }, SHELL_RETRY_MS);
       return;
     }
-
-    // Panel DOM'dan kaldırıldıysa (örn. yanıt akışı başladı ve sunucu
-    // #typing-animation-wrapper'ı kaldırdı) sessizce dur: aksi halde
-    // ensurePrePanel() sürekli yeniden denemeye sokulur.
-    var panel = getActivePanel();
-    if (!panel) {
-      stopSimulatedPhases();
+    // Kabuk kendi durum satırıyla geldiyse (görsel üretimi) ikinci satır eklenmez.
+    if (host.querySelector(".reasoning-status")) {
+      stopTimer();
+      stopPhases();
       return;
     }
-
-    var phrase = SIMULATED_PHASES[simulatedPhaseIndex];
-    simulatedPhaseIndex += 1;
-
-    var line = (reasoningBuffer.length > 0 ? "\n" : "") + "\u2192 " + phrase + "\u2026";
-    reasoningBuffer += line;
-
-    var stream = panel.querySelector('[data-role="stream"]');
-    if (stream) {
-      stream.appendChild(document.createTextNode(line));
-    }
-    autoScrollPanel(panel);
+    statusRow = buildStatusRow(simulatedMode ? PHASES[phaseIndex] : LIVE_TITLE);
+    (host.querySelector(".ai-message") || host).appendChild(statusRow);
     autoScrollOuter();
   }
 
-  function stopSimulatedPhases() {
-    if (simulatedPhaseTimer) {
-      clearInterval(simulatedPhaseTimer);
-      simulatedPhaseTimer = null;
+  function advancePhase() {
+    if (phaseIndex >= PHASES.length - 1) {
+      stopPhases();
+      return;
     }
+    phaseIndex += 1;
+    var text = statusRow && statusRow.querySelector(".reasoning-status-text");
+    if (text) text.textContent = PHASES[phaseIndex];
+  }
+
+  function stopPhases() {
+    if (phaseTimerId) clearInterval(phaseTimerId);
+    phaseTimerId = null;
+  }
+
+  // --- Düşünce bloğu --------------------------------------------------------
+
+  function buildBlock() {
+    var el = make("details", "reasoning-block");
+    el.setAttribute("data-live", "true");
+    var singleLine = document.body.classList.contains(SINGLE_LINE_CLASS);
+    el.open = userOpenChoice === null ? !singleLine : userOpenChoice;
+
+    var summary = make("summary", "reasoning-summary");
+    summary.setAttribute("aria-label", LIVE_TITLE);
+    summary.appendChild(make("span", "reasoning-summary-text", LIVE_TITLE));
+    // Önizleme okunabilir kalır, düğmenin adı akış boyunca sabittir.
+    var liveLine = make("span", "reasoning-live-line");
+    liveLine.appendChild(make("span", "reasoning-live-text"));
+    summary.appendChild(liveLine);
+    summary.appendChild(buildTime());
+    var caret = make("span", "reasoning-summary-caret");
+    caret.setAttribute("aria-hidden", "true");
+    summary.appendChild(caret);
+    // Tıklama, açıklık değişmeden önce gelir.
+    summary.onfocus = function () { el.odakli = true; };
+    summary.onblur = function (event) {
+      if (event.relatedTarget || !event.target) el.odakli = false;
+      else Promise.resolve().then(function () {
+        if (isAttached(el) && !el.contains(document.activeElement)) el.odakli = false;
+      });
+    };
+    summary.addEventListener("click", function () {
+      if (block === el) userOpenChoice = !el.open;
+    });
+
+    var body = make("div", "reasoning-archive-body");
+    body.appendChild(make("div", "reasoning-archive-text"));
+    body.addEventListener("scroll", function () {
+      if (block !== el) return;
+      el.konum = body.scrollTop;
+      userScrolledReasoningUp = body.scrollHeight - body.scrollTop - body.clientHeight >= 16;
+    });
+
+    el.appendChild(summary);
+    el.appendChild(body);
+    return el;
+  }
+
+  // Canlı işaretler kalkar; blok arşiv görünümüne geçer.
+  function settleBlock(el) {
+    el.removeAttribute("data-live");
+    detach(el.querySelector(".reasoning-live-line"));
+    detach(el.querySelector(".reasoning-time"));
+    el.querySelector(".reasoning-summary").removeAttribute("aria-label");
+    el.querySelector(".reasoning-summary-text").textContent = DONE_TITLE;
+    el.open = userOpenChoice === true || (userOpenChoice === null && userScrolledReasoningUp);
+  }
+
+  function placeInHost() {
+    var host = getHost();
+    if (!host) return false;
+    block = buildBlock();
+    (host.querySelector(".ai-message") || host).appendChild(block);
+    detach(statusRow);
+    statusRow = null;
+    return true;
+  }
+
+  function placeInBubble() {
+    var wrapper = document.getElementById("message_wrapper_" + msgId);
+    var content = wrapper && wrapper.querySelector(".message-content");
+    if (!content) return false;
+    var odak = block && (block.contains(document.activeElement) ||
+      (block.odakli && document.activeElement === document.body));
+    detach(block);
+    // Akışsız yanıtta arşivi sunucu zaten çizmiştir; ikinci blok eklenmez.
+    var existing = wrapper.querySelector(".reasoning-block");
+    if (existing) {
+      restoreArchive(existing, odak);
+      cleanup();
+      return false;
+    }
+    block = block || buildBlock();
+    content.parentNode.insertBefore(block, content);
+    settleBlock(block);
+    if (odak) block.querySelector(".reasoning-summary").focus({ preventScroll: true });
+    return true;
+  }
+
+  /** @param {HTMLElement} existing
+   * @param {boolean} odak */
+  function restoreArchive(existing, odak) {
+    if (userOpenChoice !== null || userScrolledReasoningUp) existing.open = userOpenChoice !== false;
+    var body = existing.querySelector(".reasoning-archive-body");
+    if (body && block && userScrolledReasoningUp) body.scrollTop = block.konum;
+    var summary = existing.querySelector(".reasoning-summary");
+    if (odak && summary) summary.focus({ preventScroll: true });
+  }
+
+  /** @param {number} attempt Yerleştirme denemesi. */
+  function placeBlock(attempt) {
+    if (!hasReasoning()) return;
+    cancelPlacement();
+    if (!(msgId ? placeInBubble() : placeInHost())) {
+      if (state !== "idle" && attempt < SHELL_RETRY_LIMIT) {
+        shellTimeoutId = setTimeout(function () { placeBlock(attempt + 1); }, SHELL_RETRY_MS);
+      } else if (state === "closing") cleanup();
+      return;
+    }
+    block.querySelector(".reasoning-archive-text").textContent = reasoningBuffer.trimStart();
+    updateLiveLine();
+    autoScrollPanel(block);
+    if (state === "closing") cleanup();
+  }
+
+  function updateLiveLine() {
+    if (!msgId && userOpenChoice === null && !userScrolledReasoningUp) {
+      block.open = !document.body.classList.contains(SINGLE_LINE_CLASS);
+    }
+    var el = block.querySelector(".reasoning-live-text");
+    if (el) el.textContent = reasoningBuffer.slice(-LIVE_LINE_CHARS).trim();
+  }
+
+  function autoScrollPanel(panel) {
+    var body = panel.querySelector(".reasoning-archive-body");
+    if (body) body.scrollTop = userScrolledReasoningUp ? panel.konum : body.scrollHeight;
+  }
+
+  function autoScrollOuter() {
+    // Kullanıcı yukarı kaymamışsa dış sohbeti alta ilerlet.
+    if (typeof window.smartScrollToBottom === "function" && window.isNearBottom !== false) {
+      window.smartScrollToBottom(false);
+    }
+  }
+
+  // --- Yaşam döngüsü --------------------------------------------------------
+
+  function cancelPlacement() {
+    if (shellTimeoutId) clearTimeout(shellTimeoutId);
+    shellTimeoutId = null;
+  }
+
+  /** Aynı metni yeniden yazmak kullanıcının seçimini siler.
+   * @param {string} text Kalıcı düşünce metni. */
+  function writeArchive(text) {
+    var target = block.querySelector(".reasoning-archive-text");
+    var shown = target.textContent;
+    if (shown.trim() !== text.trim()) {
+      target.textContent = text.trim();
+      return;
+    }
+    // Yalnız sondaki boşluk silinir. Düğümler yerinde kaldığı için seçim korunur.
+    for (var extra = shown.length - shown.trimEnd().length; extra > 0;) {
+      var last = target.lastChild;
+      var part = Math.min(extra, last.length);
+      last.deleteData(last.length - part, part);
+      if (!last.length) target.removeChild(last);
+      extra -= part;
+    }
+  }
+
+  function cleanup() {
+    stopTimer();
+    stopPhases();
+    cancelPlacement();
+    detach(statusRow);
+    // Yanıtsız kalan blok kabukla birlikte kalkar; yanıttaki blok yerinde kalır.
+    if (msgId && isAttached(block) && !block.querySelector(".reasoning-live-line")) {
+      writeArchive(block.querySelector(".reasoning-archive-text").textContent);
+    } else if (isAttached(block)) {
+      if (block.contains(document.activeElement)) {
+        var input = document.getElementById("user_input");
+        if (input) input.focus();
+      }
+      detach(block);
+    }
+    statusRow = null;
+    block = null;
+    if (requestId) closedRequestId = requestId;
+    requestId = null;
+    msgId = null;
+    reasoningBuffer = "";
+    startedAt = null;
+    finalized = false;
+    simulatedMode = false;
+    phaseIndex = 0;
+    userScrolledReasoningUp = false;
+    userOpenChoice = null;
+    state = "idle";
+  }
+
+  function start(config) {
+    var yeni = sanitizeRequestId(config && config.requestId);
+    if (yeni && (yeni === requestId || yeni === closedRequestId)) return;
+    // Eski balon son denemeden sonra çizilmiş olabilir. Yeni isteğe karıştırma.
+    if (state === "closing") placeBlock(SHELL_RETRY_LIMIT);
+    cleanup();
+    state = "preparing";
+    requestId = yeni;
+    if (config && config.panel === false) return;
+    simulatedMode = !!(config && config.simulated);
+    startedAt = Date.now();
+    startTimer();
+    if (simulatedMode) phaseTimerId = setInterval(advancePhase, PHASE_INTERVAL_MS);
+    ensureStatusRow(0);
   }
 
   function onReasoningDelta(payload) {
     if (!payload || !payloadMatchesActiveRequest(payload)) return;
+    if (state === "closing" || finalized) return;
     var text = (payload.delta != null) ? String(payload.delta) : "";
-    if (!text) return;
+    if (!(reasoningBuffer ? text : text.trim())) return;
 
-    if (!firstReasoningAt) firstReasoningAt = Date.now();
+    // Gerçek düşünce metni geldi: hazır aşamalar bırakılır.
+    simulatedMode = false;
+    stopPhases();
+    if (!requestId) requestId = sanitizeRequestId(payload.requestId);
+    if (state === "preparing") cancelPlacement();
+    if (state !== "streaming") state = "live";
 
     reasoningBuffer += text;
-
-    if (state === "preparing") {
-      state = "live";
-      setSubtitle(LIVE_SUBTITLE);
-    }
-
-    var panel = getActivePanel() || ensurePrePanel();
-    if (panel) {
-      var stream = panel.querySelector('[data-role="stream"]');
-      if (stream) {
-        // Küçük performans iyileştirmesi: sadece yeni metni ekle.
-        stream.appendChild(document.createTextNode(text));
-      }
-      autoScrollPanel(panel);
-    }
-
+    appendReasoning(text);
     autoScrollOuter();
   }
 
-  function migrateToBubble(targetId) {
-    if (!targetId) return null;
-    msgId = targetId;
-    var wrapper = document.getElementById("message_wrapper_" + targetId);
-    if (!wrapper) return null;
-
-    var aiRoot = wrapper.querySelector(".ai-message") || wrapper.querySelector(".message-bubble");
-    if (!aiRoot) return null;
-
-    // Balonun içinde zaten panel varsa onu kullan; yoksa yeni panel yarat.
-    var existing = aiRoot.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
-    var panel;
-    if (existing) {
-      panel = existing;
+  /** @param {string} text Düşünce metninin yeni parçası. */
+  function appendReasoning(text) {
+    if (isAttached(block)) {
+      block.querySelector(".reasoning-archive-text").appendChild(document.createTextNode(text));
+      updateLiveLine();
+      autoScrollPanel(block);
     } else {
-      var temp = document.createElement("div");
-      temp.innerHTML = buildPanelHtml({
-        model: model,
-        subtitle: STREAM_SUBTITLE
-      });
-      panel = temp.firstChild;
-      // Yanıt içeriğinden ÖNCE yerleştir.
-      var contentDiv = aiRoot.querySelector(".message-content") || null;
-      if (contentDiv) {
-        aiRoot.insertBefore(panel, contentDiv);
-      } else {
-        aiRoot.appendChild(panel);
-      }
+      if (!shellTimeoutId) placeBlock(0);
     }
-
-    attachPanelBehaviors(panel);
-    renderBufferIntoPanel(panel);
-
-    // Ön-kabuktaki kopyayı temizle.
-    var host = getHost();
-    if (host) {
-      var shellPanel = host.querySelector(".reasoning-panel.rp-live:not(.rp-fading)");
-      if (shellPanel && shellPanel !== panel) {
-        shellPanel.remove();
-      }
-      // Kabuk boşaldığında host stilini geri al.
-      host.classList.remove("rp-host");
-    }
-
-    return panel;
   }
 
   function onStreamStart(payload) {
-    if (!payloadMatchesActiveRequest(payload)) return;
-
-    var id = payload && payload.id ? payload.id : null;
-    // Düşünen model değilse bu handler zaten anlamsız; panel yoksa sessizce çık.
-    if (state === "idle") return;
-
-    // Sahte fazlı (düşünmeyen) modellerde yanıt akışı başladığı an panel
-    // görevini tamamlamıştır: balona taşımadan tamamen sönümlenerek kaldırılır.
-    if (simulatedMode) {
-      stopSimulatedPhases();
-      stopTimer();
-      var shellPanel = getActivePanel();
-      if (shellPanel) {
-        fadeOutAndRemove(shellPanel);
-      }
-      simulatedMode = false;
-      simulatedPhaseIndex = 0;
-      reasoningBuffer = "";
-      requestId = null;
-      state = "idle";
-      msgId = id || null;
-      return;
-    }
-
-    // Yanıt akışı başladı: paneli balonun içine taşı ve durumu güncelle.
-    var panel = migrateToBubble(id);
-    if (!panel) {
-      // Balon henüz gelmediyse çok kısa bir süre bekleyip yeniden dene.
-      setTimeout(function () { migrateToBubble(id); }, 30);
-    }
+    if (!payload || !payload.id || !payloadMatchesActiveRequest(payload)) return;
+    if (msgId) return;
+    cancelPlacement();
+    stopTimer();
+    stopPhases();
+    detach(statusRow);
+    statusRow = null;
+    if (!requestId) requestId = sanitizeRequestId(payload.requestId);
+    msgId = payload.id;
     state = "streaming";
-    setPanelState("streaming");
-    setSubtitle(STREAM_SUBTITLE);
+    // Yanıt başlarken blok kapanır; kullanıcının açtığı blok açık kalır.
+    placeBlock(0);
+  }
+
+  function finalize(payload) {
+    if (!payload || !msgId || payload.id !== msgId || !payloadMatchesActiveRequest(payload)) return;
+    // İlk sonlandırma kalıcıdır. Yinelenen olay arşivi değiştiremez.
+    if (finalized) return;
+    finalized = true;
+    if (typeof payload.reasoningTrace === "string") reasoningBuffer = payload.reasoningTrace;
+    if (!isAttached(block) || block.querySelector(".reasoning-live-line")) placeBlock(0);
+    else writeArchive(reasoningBuffer);
   }
 
   function onResetChatState() {
-    // Normal tamamlanma, durdurma ve hata yollarının tamamında çağrılır.
-    stopTimer();
-    stopSimulatedPhases();
-
-    var panel = getActivePanel();
-
-    // Sahte fazlı (düşünmeyen) modellerde panel kalıcı değildir: arşivlenecek
-    // gerçek bir düşünce metni olmadığı için tamamen sönümlenerek kaldırılır.
-    if (simulatedMode) {
-      if (panel) {
-        fadeOutAndRemove(panel);
-      }
-      simulatedMode = false;
-      simulatedPhaseIndex = 0;
-      state = "idle";
-      if (shellTimeoutId) { clearTimeout(shellTimeoutId); shellTimeoutId = null; }
-      var hSim = getHost();
-      if (hSim) hSim.classList.remove("rp-host");
-      reasoningBuffer = "";
-      requestId = null;
-      firstReasoningAt = null;
-      startedAt = null;
-      userScrolledReasoningUp = false;
-      panelScrollHandlerAttached = false;
+    if (msgId && hasReasoning() && shellTimeoutId) {
+      state = "closing";
       return;
     }
-
-    if (!panel) {
-      // Hiç panel yoksa sessizce temizle.
-      cleanup(false);
-      state = "idle";
-      return;
-    }
-
-    // Gerçek düşünce metni hiç gelmediyse arşivlenecek içerik yoktur: boş
-    // "Tamamlandı" paneli yanıtın üstünde bırakılmaz (test kayışı modeliyle aynı).
-    if (!String(reasoningBuffer || "").trim()) {
-      fadeOutAndRemove(panel);
-      cleanup(false);
-      state = "idle";
-      return;
-    }
-
-    if (state === "streaming" || state === "live" || state === "preparing") {
-      if (state === "streaming") {
-        markCompleted(panel);
-      } else {
-        markInterrupted(panel);
-      }
-    }
-
-    // Canlı paneli kaldırma: kullanıcı tamamlanmış düşünce akışına sonradan
-    // bakabilmeli. Panel, "completed"/"interrupted" durumunda kalır,
-    // daraltılabilir başlığıyla asistan balonunun içinde görünür kalır.
-    // Kalıcı DB arşivi ayrı bir sütunda (MB_Messages.ReasoningContent) saklanır
-    // ve geçmişten yüklenen mesajlar için arka planda <details> olarak üretilir.
-    state = "idle";
-    // Gelecek mesajlar için yalnızca zamanlayıcı/ön-kabuk temizliği yap;
-    // mevcut panel DOM'u olduğu gibi bırakılır.
-    if (shellTimeoutId) {
-      clearTimeout(shellTimeoutId);
-      shellTimeoutId = null;
-    }
-    var h = getHost();
-    if (h) h.classList.remove("rp-host");
-    reasoningBuffer = "";
-    requestId = null;
-    firstReasoningAt = null;
-    startedAt = null;
-    userScrolledReasoningUp = false;
-    panelScrollHandlerAttached = false;
-  }
-
-  function markCompleted(panel) {
-    panel.setAttribute("data-state", "completed");
-    setSubtitle(DONE_SUBTITLE);
-    panel.classList.add("rp-completed");
-  }
-
-  function markInterrupted(panel) {
-    panel.setAttribute("data-state", "interrupted");
-    setSubtitle(INTERRUPT_SUBTITLE);
-    panel.classList.add("rp-interrupted");
-  }
-
-  function markError(panel, msg) {
-    panel.setAttribute("data-state", "error");
-    setSubtitle(msg || ERROR_SUBTITLE);
-    panel.classList.add("rp-error");
-  }
-
-  function fadeOutAndRemove(panel) {
-    if (!panel || panel.classList.contains("rp-fading")) return;
-    var baloncuk = panel.closest ? panel.closest(".ai-message, .message-bubble") : null;
-    function odagiTasi() {
-      if (!panel.contains(document.activeElement)) return;
-      const hedefler = Array.from(baloncuk?.querySelectorAll(".message-actions button, .copy-btn") || []);
-      hedefler.push(document.getElementById("user_input"));
-      for (const hedef of hedefler) {
-        if (!hedef || hedef.disabled || !hedef.getClientRects().length) continue;
-        hedef.focus();
-        if (document.activeElement === hedef) break;
-      }
-    }
-    odagiTasi();
-    panel.classList.add("rp-fading");
-    setTimeout(function () {
-      odagiTasi();
-      if (panel && panel.parentNode) {
-        panel.parentNode.removeChild(panel);
-      }
-      var h = getHost();
-      if (h && !h.querySelector(".reasoning-panel.rp-live:not(.rp-fading)")) h.classList.remove("rp-host");
-    }, 320);
-  }
-
-  function onError(payload) {
-    if (!payloadMatchesActiveRequest(payload)) return;
-    stopTimer();
-    stopSimulatedPhases();
-    var panel = getActivePanel();
-    if (!panel) {
-      cleanup(false);
-      state = "idle";
-      return;
-    }
-    // Sahte fazlı panelde hata mesajı için ayrı bir durum tutmuyoruz;
-    // panel sönümlenerek kaldırılır.
-    if (simulatedMode) {
-      fadeOutAndRemove(panel);
-      cleanup(false);
-      state = "idle";
-      return;
-    }
-    markError(panel, (payload && payload.message) || ERROR_SUBTITLE);
-    state = "error";
-  }
-
-  function cleanup(keepBuffer) {
-    stopTimer();
-    stopSimulatedPhases();
-    if (shellTimeoutId) {
-      clearTimeout(shellTimeoutId);
-      shellTimeoutId = null;
-    }
-    if (!keepBuffer) {
-      reasoningBuffer = "";
-      requestId = null;
-      firstReasoningAt = null;
-      startedAt = null;
-      userScrolledReasoningUp = false;
-      panelScrollHandlerAttached = false;
-      simulatedMode = false;
-      simulatedPhaseIndex = 0;
-    }
-    // Ön-kabuk stilini her temizlemede geri al.
-    var h = getHost();
-    if (h) h.classList.remove("rp-host");
+    cleanup();
   }
 
   function isActive() {
@@ -632,9 +455,9 @@
     __initialized: true,
     start: start,
     onStreamStart: onStreamStart,
+    finalize: finalize,
     onResetChatState: onResetChatState,
     onReasoningDelta: onReasoningDelta,
-    onError: onError,
     isActive: isActive,
     getState: getState
   };
@@ -653,25 +476,10 @@
     Shiny.addCustomMessageHandler("streamingReasoningDelta", function (payload) {
       try { onReasoningDelta(payload || {}); } catch (e) { console && console.warn && console.warn("[PRC] reasoningDelta", e); }
     });
-    Shiny.addCustomMessageHandler("premiumReasoningError", function (payload) {
-      try { onError(payload || {}); } catch (e) { console && console.warn && console.warn("[PRC] error", e); }
-    });
   }
   registerHandlers();
 
   if (typeof $ !== "undefined") {
-    $(document).on("shiny:disconnected", function () {
-      cleanup(false);
-      state = "idle";
-    });
-
-    // Kullanıcı elle yukarı kaydırdıysa dış alan auto-scroll'ı da duraksat.
-    // window.isNearBottom zaten utils.js içinde güncelleniyor; ek çaba yok.
-
-    // Geçmişten açılan mesajlarda <details class="reasoning-block">
-    // tıklanabilir olsun diye ekstra davranış: erişilebilirlik odak halkası.
-    $(document).on("click", "details.reasoning-block > summary", function () {
-      // <details> native davranışını tetiklemeye bırak; ek iş gerekmez.
-    });
+    $(document).on("shiny:disconnected", cleanup);
   }
 })();

@@ -60,8 +60,9 @@
   # atama atlanır ve sourced üretim yardımcısı "could not find function %||%"
   # ile düşer. Üretim semantiği: yalnız `NULL` yedeğe düşer.
   assign("%||%", function(a, b) if (is.null(a)) b else a, envir = ortam)
-  source(file.path(kok, "R", "helpers_pk_export_serve.R"),
-         encoding = "UTF-8", local = ortam)
+  for (dosya in c("helpers_pk_export_workbook.R", "helpers_pk_export_serve.R")) {
+    source(file.path(kok, "R", dosya), encoding = "UTF-8", local = ortam)
+  }
   ortam
 }
 

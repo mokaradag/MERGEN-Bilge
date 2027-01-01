@@ -62,28 +62,23 @@ pk_select_scores_table <- function(library, decision) {
 pk_select_refusal_message <- function(decision) {
   ana <- decision$message_tr
   if (is.null(ana) || !length(ana) || is.na(ana[1]) || !nzchar(trimws(ana[1]))) {
-    ana <- paste0(
-      "Sorunuza hangi analizin cevap vereceği güvenle belirlenemedi; yanlış bir ",
-      "analiz çalıştırmamak için işlem durduruldu."
-    )
+    ana <- "Bu soruyu hangi analizin cevaplayacağını güvenle belirleyemedim."
   }
-
-  parcalar <- c(paste0("\U0001F914 **Analiz Seçimi Netleştirilmeli:** ", ana))
   cipler <- decision$chips %||% list()
-  if (length(cipler)) {
-    parcalar <- c(parcalar, "", "**Olası analizler:**")
-    for (i in seq_along(cipler)) {
-      cip <- cipler[[i]]
-      ad <- as.character(cip$name %||% cip$id)[1]
-      parcalar <- c(parcalar, sprintf("%d. %s", i, ad))
-    }
-    parcalar <- c(
-      parcalar, "",
-      "Numarasını ya da adını yazmanız yeterli; seçiminizi doğrudan uygularım."
-    )
-  }
+  ana <- as.character(ana)[1]
+  eksik <- decision$missing_info %||% NA_character_
+  if (!is.na(eksik) && nzchar(trimws(eksik)) && !grepl(eksik, ana, fixed = TRUE))
+    ana <- paste(ana, eksik, sep = "\n")
+  if (!length(cipler)) return(ana)
 
-  paste(parcalar, collapse = "\n")
+  # Liste METİNDE DE durur: tıklanabilir seçenekler söyleşi yeniden açıldığında
+  # yoktur. Canlı mesajda ikisi birden görünmez (bkz. `secenek-listesi`).
+  adlar <- vapply(cipler, function(cip) as.character(cip$name %||% cip$id)[1], character(1))
+  paste(c(
+    ana, "",
+    "Şunlardan biriyle devam edebilirim; seçin ya da numarasını yazın:", "",
+    sprintf("%d. %s", seq_along(adlar), adlar)
+  ), collapse = "\n")
 }
 
 #' Satır tabanlı günlüğe girecek metni temizle — REDAKSİYON DÂHİL
@@ -124,13 +119,11 @@ pk_select_log_selection <- function(selected_query) {
 
   ilgililik <- selected_query$relevance_score %||% 0
   yontem <- selected_query$selection_method %||% "unknown"
-  gerekce <- .pk_select_log_safe(selected_query$selection_reason %||% "")
 
   cat(sprintf(
     "[PK_ANALIZ] Secilen Sorgu: '%s' | İlgililik: %.1f%% | Yontem: %s\n",
     .pk_select_log_safe(selected_query$name, 200L), ilgililik, yontem
   ))
-  if (nchar(gerekce) > 0) cat(sprintf("[PK_ANALIZ] Secim Nedeni: %s\n", gerekce))
   invisible(TRUE)
 }
 
@@ -139,10 +132,10 @@ pk_select_log_selection <- function(selected_query) {
   karar <- .pk_select_decision(
     PK_SELECT_STATUS_INTERNAL_ERROR,
     message_tr = paste0(
-      "Sorgu seçimi iç bir hata nedeniyle tamamlanamadı; yanlış bir analiz ",
-      "çalıştırmamak için işlem durduruldu. Operatöre bildirin."
+      "Analiz seçilirken beklenmeyen bir sorun oluştu; yanlış bir sonuç ",
+      "vermemek için durdum. Sorun sürerse sistem yöneticinize bildirin."
     ),
-    disclosures = .pk_select_log_safe(message)
+    disclosures = pk_select_operator_note(.pk_select_log_safe(message))
   )
 
   list(
@@ -185,7 +178,8 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
   # reddedildiğini söylemiyordu; doğrulayıcı bunu zaten biliyor. Yetenek
   # kimlikleri operatör tanımlı ANLAMSAL belirteçlerdir (iş verisi, satır
   # değeri ya da kullanıcı metni DEĞİLDİR), bu yüzden güvenle yazılabilirler.
-  ek <- ""
+  tanilar <- karar$disclosures[names(karar$disclosures) %in% .PK_SELECT_OPERATOR_TAG]
+  ek <- if (length(tanilar)) paste0(" | tanı=", .pk_select_log_safe(paste(tanilar, collapse = " "))) else ""
   bilinmeyen <- as.character(karar$capability_unknown %||% character(0))
   if (length(bilinmeyen)) {
     ek <- paste0(ek, sprintf(" | unknown=%s",
@@ -208,7 +202,6 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
     karar$capability_status %||% "-",
     ek
   ))
-
   if (!identical(karar$status, PK_SELECT_STATUS_AUTO)) {
     # İPTAL OTURUM DURUMUNU BOZMAZ.
     #
@@ -224,16 +217,15 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
       # BAYAT TEKLİF HER REDDETMEDE TEMİZLENİR: `pk_select_remember_offer()` çip listesi boşken HİÇBİR ŞEY yapmaz; `no_candidates` / `config_error` / `library_error` gibi çipsiz retlerden sonra ÖNCEKİ turun teklifi oturumda kalıyor, kullanıcının `1` cevabı ALAKASIZ bir sorguyu onaylayıp çalıştırıyordu.
       pk_select_forget_offer(etkin_oturum, sohbet)
       pk_select_remember_offer(etkin_oturum, karar$chips, sohbet,
-                               requirements = karar$requirements)
+                               requirements = karar$requirements,
+                               question = karar$effective_question %||% prompt,
+                               original = prompt, missing = karar$missing_info, intent = karar$intent %||% prompt)
+      if (length(karar$chips)) attr(karar$chips, "sohbet") <- sohbet
     }
     return(list(
       all_scores = tablo,
-      # İPTAL BİR NETLEŞTİRME İSTEĞİ DEĞİLDİR.
-      #
-      # `pk_select_refusal_message()` her mesajın başına "Analiz Seçimi
-      # Netleştirilmeli" başlığını koyar. Kullanıcı Durdur'a bastığında ekranda
-      # seçimini netleştirmesi gerektiğini okuyordu; oysa istek onun isteğiyle
-      # durdurulmuştu ve netleştirilecek bir şey yoktu.
+      # İPTAL BİR NETLEŞTİRME İSTEĞİ DEĞİLDİR: Durdur'a basan kullanıcıya seçim
+      # yapması gerektiği söylenmez.
       refusal_message = if (identical(karar$status, PK_SELECT_STATUS_CANCELLED)) {
         # VARSAYILAN METİN ZORUNLUDUR (PR #705 inceleme, P3): durum bir yardımcı
         # üzerinden (`.pk_select_pass_failure_decision()` /
@@ -274,7 +266,8 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
   }
   secilen$all_scores <- tablo
   secilen$pk_selection <- karar
-  secilen$pk_pending_chat_key <- sohbet
+  secilen$pk_original_question <- karar$original_question %||% prompt
+  secilen$pk_pending_chat_key <- sohbet; secilen$pk_effective_question <- karar$effective_question
   secilen
 }
 
@@ -286,6 +279,7 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
   }
 
   indeks <- pk_select_library_index(library)
+  pk_select_reopen_offer(session, chat_key, chat_history, prompt)
   onay <- pk_select_confirmed_decision(session, prompt, indeks, chat_key)
   if (!is.null(onay)) {
     onay$candidate_ids <- onay$query_id
@@ -294,6 +288,7 @@ pk_select_query_v2 <- function(prompt, library, chat_history = NULL,
     return(onay)
   }
 
+  if (length(chat_history)) attr(chat_history, "pk_scope") <- .pk_select_state_read(session)[[chat_key]]$scope
   pk_select_run(
     user_prompt = prompt,
     library = library,
@@ -318,7 +313,15 @@ pk_select_commit_selection <- function(selected_query, session) {
                                         error = function(e) NULL)
 
   pk_select_forget_offer(etkin_oturum, sohbet)
-  pk_select_remember_query_id(etkin_oturum, selected_query$id, sohbet)
+  if (!pk_select_remember_query_id(etkin_oturum, selected_query$id, sohbet)) return(invisible(FALSE))
+  durum <- .pk_select_state_read(etkin_oturum)
+  durum[[sohbet]]$pending_scope <- list(
+    request = if (exists("pk_provenance_current_request_id", mode = "function"))
+      pk_provenance_current_request_id(etkin_oturum),
+    question = selected_query$pk_original_question, roles = .pk_scope_roles(selected_query$meta$column_meta),
+    topic = attr(selected_query$pk_effective_question, "konu", exact = TRUE)
+  )
+  .pk_select_state_write(etkin_oturum, durum, touched = sohbet)
 }
 
 #' Seçim kararından yanıta/telemetriye taşınacak bozulma açıklamaları
@@ -327,8 +330,7 @@ pk_select_disclosures <- function(selected_query) {
   karar <- selected_query$pk_selection
   if (!is.list(karar)) return(character(0))
 
-  aciklamalar <- as.character(karar$disclosures %||% character(0))
-  aciklamalar[!is.na(aciklamalar) & nzchar(trimws(aciklamalar))]
+  pk_select_user_notes(karar$disclosures)
 }
 
 # Recall tohumu ve Derin Düşünme köprüsü manifestte bu dosyadan ÖNCE yüklenir;

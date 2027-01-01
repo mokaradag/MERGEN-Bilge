@@ -186,3 +186,15 @@ test_that("kalan başlatma bütçesi GEÇEN SÜRE kadar KÜÇÜLÜR", {
     0
   )
 })
+
+test_that("temiz işçi havuz kararında ortam anlık görüntüsüne öncelik verir", {
+  e <- .pk_guard_env()
+  source(file.path(resolve_repo_root_for_tests(), "R", "helpers_db_pool.R"), local = e, encoding = "UTF-8")
+  giris <- unserialize(serialize(e$.pk_p1_worker_entry(), NULL))
+  ortam <- environment(giris)
+  parent.env(ortam) <- baseenv()
+  for (x in c(TRUE, FALSE)) {
+    ayar <- list(mergen.db.pool_enabled = !x, "env:MERGEN_DB_POOL_ENABLED" = if (x) "evet" else "off")
+    expect_identical(ortam$.pk_p1_pool_enabled_for_request(list(db_pool_options = ayar)), x)
+  }
+})

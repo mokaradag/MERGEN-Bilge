@@ -258,7 +258,7 @@ test_that("zaman aşımı KULLANICININ GÖRDÜĞÜ yanıta çıkar", {
   )
 
   expect_true(grepl("zaman aşımına", kullanici_yaniti, fixed = TRUE))
-  expect_true(grepl("UYGULANAMADI", kullanici_yaniti, fixed = TRUE))
+  expect_true(grepl("kısıt uygulanamadı", kullanici_yaniti, fixed = TRUE))
 })
 
 test_that("modül boş sonuç dalında bozulma nedenini kullanıcıya bildirir", {

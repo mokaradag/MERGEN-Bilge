@@ -2,33 +2,8 @@
 # Dosya Yolu: R/helpers_pk_analysis_packet.R
 # Açıklama: Proje ve Kaynak Analizi v2 ANALİZ PAKETİ (master plan §5.7).
 #
-#           `generate_statistical_summary()`in yerini alır ve şu kusurları
-#           kapatır:
-#             D17 — Eski özet her kategorik sütun için `top5` hesaplayıp
-#                   yalnızca `top5[1]`i kullanıyordu ve SADECE İLK BEŞ
-#                   kategorik sütunu özetliyordu (`head(cat_cols, 5)`),
-#                   üstelik sessizce. Paket TÜM boyut sütunlarını, ilk-K değeri
-#                   adet VE pay ile birlikte, "Diğer (N)" toplamasıyla verir;
-#                   bütçe nedeniyle bir şey düşerse bunu SÖYLER.
-#             D18 — Eski örnek satır kümesi `head(data, 500)` idi; yani SQL'in
-#                   döndürdüğü sıraya göre KONUMSAL YANLI bir örnekti. Paket
-#                   ilk-N + son-N + uç değer + SABİT TOHUMLU TABAKALI örnek
-#                   kullanır.
-#             D19 — Sayılar `capture.output(print(...))` ile bilimsel gösterime
-#                   düşüyordu. Paketteki her sayı `pk_fmt_number()` ile
-#                   biçimlenir.
-#
-#           KAYNAK SINIRLARI (inceleme bulgusu): bu dosya PAYLAŞILAN Shiny
-#           sürecinde, yetkili sonucun TAMAMI üzerinde çalışır. Bu yüzden hiçbir
-#           adım "önce her şeyi materyalize et, sonra ilk-N'i al" yapmaz:
-#           gruplar önce SAYILIR (satır indeksleri yalnızca görünür gruplar
-#           için kurulur), yüksek kardinaliteli boyutlar tam frekans tablosuna
-#           sokulmaz ve tabakalı örnek sınırlı bir aday havuzundan çekilir.
-#
-#           BİRLEŞİK ANAHTARLAR ENJEKTİFTİR: değerler uzunluk ön ekiyle
-#           kodlanır. Düz ayraçla birleştirme `("A | B", "C")` ile
-#           `("A", "B | C")` satırlarını AYNI gruba koyardı.
-#
+#           Kategoriler ve tarih kovaları kaynak satırlarını sayar.
+#           Örneklem sınırlı, tabakalı ve sabit tohumludur.
 #           İstatistikler TÜM satırlar üzerinden hesaplanır; örneklem değildir.
 #           Modele giden pakette RLS ÖNCESİ satır sayısı BULUNMAZ; yalnızca
 #           yetkili popülasyon ve filtre sonrası popülasyon vardır.
@@ -85,37 +60,8 @@
 }
 
 
-# Metadata `role = "date"` diyebilir ama `convert_date_columns()` ayrıştırma
-# oranı düşük olduğunda sütunu BİLEREK karakter bırakır. Ayrıştırılamayan bir
-# sütuna `as.Date()` uygulamak tüm v2 isteğini düşürürdü.
-.pk_as_date_safe <- function(values) {
-  if (inherits(values, "Date")) return(values)
-  if (inherits(values, "POSIXt")) {
-    # ZAMAN DİLİMİ KORUNUR.
-    #
-    # `as.Date.POSIXct()` varsayılan olarak UTC uygular; `tzone` alanını YOK
-    # SAYAR. `Europe/Istanbul` ile saklanan `2024-03-01 00:30` bu yüzden
-    # `2024-02-29` oluyor ve yerel gece yarısına yakın kayıtlar YANLIŞ güne/aya
-    # düşüyordu (paket zaman penceresi ve aylık dağılım hatalı yayımlanırdı).
-    tz <- attr(values, "tzone")
-    tz <- if (is.character(tz) && length(tz) >= 1L && !is.na(tz[1]) && nzchar(tz[1])) {
-      tz[1]
-    } else {
-      # `Sys.timezone()` platform saat dilimi çözülemediğinde `NA_character_`
-      # döner; depo `%||%` yalnızca `is.null()` denetler, dolayısıyla NA
-      # geçip `as.Date(..., tz = NA)` "invalid 'tz' value" hatası verirdi.
-      yerel <- tryCatch(Sys.timezone(), error = function(e) NA_character_)
-      if (is.character(yerel) && length(yerel) == 1L &&
-          !is.na(yerel) && nzchar(yerel)) yerel else "UTC"
-    }
-    return(as.Date(values, tz = tz))
-  }
-
-  cikti <- suppressWarnings(tryCatch(as.Date(values), error = function(e) NULL))
-  if (is.null(cikti) || !inherits(cikti, "Date")) return(NULL)
-  if (all(is.na(cikti)) && any(!is.na(values))) return(NULL)
-  cikti
-}
+# Sorulmayan sınırlılık cevaba taşınmasın diye ilgili satırların sonuna eklenir.
+.PK_PACKET_ONLY_IF_ASKED <- "Soru bunu gerektirmiyorsa cevapta anılmaz."
 
 # Kimlik benzeri sayısal sütun sezgisi (yalnızca metadata YOKKEN kullanılır).
 # Üretim sorguları bugün Tier-0 olduğu için proje/WBS kodları, yıllar ve durum
@@ -172,10 +118,12 @@
 }
 
 # Kapsama: sütun bazlı boş oranı + beyan edilen grain'de mükerrer satır sayısı.
-pk_packet_coverage <- function(data, meta) {
-  toplam <- nrow(data)
-  bos_oranlari <- lapply(names(data), function(sutun) {
-    bos <- sum(is.na(.pk_blank_to_na(data[[sutun]])))
+pk_packet_coverage <- function(data, meta, grain_only = FALSE) {
+  agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows")
+  toplam <- if (length(agirlik)) sum(agirlik) else nrow(data)
+  bos_oranlari <- if (!grain_only) lapply(names(data), function(sutun) {
+    gecerli <- attr(data, "pk_finite")[[sutun]]
+    bos <- if (length(gecerli)) toplam - sum(gecerli) else sum((agirlik %||% 1L) * is.na(.pk_blank_to_na(data[[sutun]])))
     list(column = sutun, missing = bos,
          share = if (toplam > 0) bos / toplam else NA_real_)
   })
@@ -205,10 +153,11 @@ pk_packet_coverage <- function(data, meta) {
 # Kategorik özet: TÜM boyut sütunları, ilk-K değer adet VE pay ile (D17).
 pk_packet_categorical <- function(data, meta, columns, top_k = 10L) {
   top_k <- max(1L, suppressWarnings(as.integer(top_k)))
-  toplam <- nrow(data)
+  agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows") %||% rep.int(1L, nrow(data))
+  toplam <- sum(agirlik)
 
   lapply(columns, function(sutun) {
-    degerler <- .pk_blank_to_na(as.character(data[[sutun]]))
+    degerler <- .pk_blank_to_na(.pk_hucre_etiketi(data[[sutun]], meta$column_meta[[sutun]]))
     gecerli <- degerler[!is.na(degerler)]
     farkli <- unique(gecerli)
 
@@ -216,7 +165,7 @@ pk_packet_categorical <- function(data, meta, columns, top_k = 10L) {
       column = sutun,
       label = .pk_packet_column_spec(meta, sutun)$label,
       distinct = length(farkli),
-      missing = sum(is.na(degerler)),
+      missing = sum(agirlik[is.na(degerler)]),
       total = toplam
     )
 
@@ -225,10 +174,11 @@ pk_packet_categorical <- function(data, meta, columns, top_k = 10L) {
     # farklı değer sayısıyla raporlanır.
     if (length(farkli) > .PK_DIM_MAX_DISTINCT) {
       return(c(temel, list(top = list(), other_values = length(farkli),
-                           other_rows = length(gecerli), high_cardinality = TRUE)))
+                           other_rows = sum(agirlik[!is.na(degerler)]), high_cardinality = TRUE)))
     }
 
-    tablo <- sort(table(gecerli), decreasing = TRUE)
+    tablo <- if (length(meta$group_count) || length(attr(data, "pk_rows"))) tapply(agirlik[!is.na(degerler)], gecerli, sum) else table(gecerli)
+    tablo <- sort(tablo, decreasing = TRUE)
     ilk <- utils::head(tablo, top_k)
     kalan_adet <- max(0L, length(tablo) - length(ilk))
     kalan_satir <- if (kalan_adet > 0L) sum(tablo) - sum(ilk) else 0L
@@ -260,13 +210,16 @@ pk_packet_dates <- function(data, meta, columns, max_buckets = 24L) {
     gecerli <- tarihler[!is.na(tarihler)]
     if (!length(gecerli)) return(bos)
 
-    tablo <- table(format(gecerli, "%Y-%m"))
+    ay <- format(gecerli, "%Y-%m")
+    agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows")
+    tablo <- if (length(agirlik)) tapply(agirlik[!is.na(tarihler)], ay, sum) else table(ay)
+    adet <- sum(tablo)
     tablo <- tablo[order(names(tablo))]
     kirpildi <- length(tablo) > max_buckets
     if (kirpildi) tablo <- utils::tail(tablo, max_buckets)
 
     list(
-      column = sutun, label = etiket, n = length(gecerli),
+      column = sutun, label = etiket, n = adet,
       from = as.character(min(gecerli)), to = as.character(max(gecerli)),
       truncated = kirpildi,
       buckets = lapply(seq_along(tablo), function(i) {
@@ -473,7 +426,7 @@ pk_packet_examples <- function(data, meta, measure_column = NULL,
   pk_measure_facts(
     data[[olcu]][index], olcu, spec, scope = scope, group_keys = etiket,
     aggregate_mode = agg, additive = spec$additive,
-    aggregate_blocked = aggregate_blocked
+    aggregate_blocked = aggregate_blocked, sum_only = identical(attr(data, "pk_kind"), "sum")
   )
 }
 
@@ -505,7 +458,7 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
     s %in% names(data) && !(s %in% exclude_measures) && is.numeric(data[[s]])
   }, olculer)
 
-  if (!length(olculer)) {
+  if (!length(olculer) && !isTRUE(meta$focus_group)) {
     return(list(group_by = gruplar, measures = character(0), top = list(),
                 other_groups = 0L, other_rows = 0L,
                 unavailable = "Gecerli sayisal olcu sutunu yok; grup kirilimi URETILMEDI."))
@@ -515,25 +468,50 @@ pk_packet_groups <- function(data, meta, scope = NULL, top_n = 15L,
   # dağıtırdı ve yüksek kardinaliteli bir anahtarda milyonlarca liste elemanı
   # üretebilirdi.
   anahtar <- .pk_join_key(data, gruplar)
-  sayimlar <- table(anahtar)
-  sirali <- names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
-  gorunur <- utils::head(sirali, max(1L, suppressWarnings(as.integer(top_n))))
+  agirlik <- if (length(meta$group_count)) data[[meta$group_count]] else attr(data, "pk_rows")
+  sayimlar <- if (!length(agirlik)) table(anahtar) else if (!length(meta$group_count) || anyDuplicated(anahtar)) tapply(agirlik, anahtar, sum)
+              else stats::setNames(agirlik, anahtar)
+  # Grup toplamı satırları tabloda gösterilen sırayla gelir. Eşitler o sırayı korur.
+  hazir <- identical(meta$summary_kind, "sum") && !anyDuplicated(anahtar)
+  sirali <- if (hazir) anahtar else names(sayimlar)[order(as.integer(sayimlar), decreasing = TRUE)]
+  uyari <- NULL
+  # Listede istenen sayım sırası. Toplam özeti bu sırayla zaten hazır gelir.
+  grup_sirasi <- if (isTRUE(meta$focus_group) && !hazir) meta$focus_group_order
+  if (length(grup_sirasi)) {
+    sirali <- names(sayimlar)[order(as.integer(sayimlar), decreasing = identical(grup_sirasi, "desc"))]
+  } else if (isTRUE(meta$focus_group) &&
+      (identical(meta$focus_order, "asc") || identical(meta$focus_order, "desc"))) {
+    sira <- if (length(meta$focus_sort) && meta$focus_sort %in% gruplar) {
+      x <- data[[meta$focus_sort]][match(sirali, anahtar)]
+      k <- .pk_sira_anahtari(x, identical(meta$column_meta[[meta$focus_sort]]$role, "date"))
+      if (!all(is.na(k))) sirali[.pk_sira_indeksi(k, identical(meta$focus_order, "desc"))]
+    } else if (length(meta$group_count)) names(sayimlar)[order(as.integer(sayimlar), decreasing = identical(meta$focus_order, "desc"))]
+    else if (length(meta$focus_sort) && meta$focus_sort %in% olculer)
+      .pk_odak_grup_sirasi(data, meta, meta$focus_sort, anahtar, sirali, aggregate_blocked)
+    if (isTRUE(attr(sira, "eksik"))) uyari <- "Değeri bilinmeyen gruplar sıralamanın sonunda yer alır ve alt sıraları göstermez."
+    if (length(sira)) sirali <- sira else uyari <- "Ölçüye göre sıralama yapılamadı. Gruplar kayıt sayısına göre gösterildi."
+  }
+  bag <- if (length(sirali) && (length(grup_sirasi) || (length(meta$group_count) && !isTRUE(meta$focus_sort %in% gruplar)))) sum(sayimlar == sayimlar[sirali[1]])
+  gorunur <- .pk_gorunur_gruplar(sirali, sayimlar, top_n, length(bag) > 0L)
 
   # İNDEKS HARİTASI TEK GEÇİŞTE KURULUR: `which(anahtar == ad)` `lapply()` içinde çağrıldığında anahtar vektörü GÖRÜNÜR GRUP SAYISI kadar (varsayılan `MERGEN_PK_GROUP_TOPN` = 15) baştan sona taranıyordu. `split()` aynı haritayı tek geçişte üretir; grup SIRASI `gorunur` tarafından belirlendiği için çıktı DEĞİŞMEZ.
   indeks_haritasi <- local({ k <- which(anahtar %in% gorunur); split(k, anahtar[k]) })  # İNDEKS HARİTASI YALNIZCA GÖRÜNÜR GRUPLAR İÇİN KURULUR: tam `split()` FARKLI grup sayısı kadar liste ögesi ayırırdı (yüksek kardinaliteli `default_group_by` sütununda yüz binlerce öge). Tek geçiş ve çıktı sırası DEĞİŞMEZ.
   satirlar <- lapply(gorunur, function(ad) {
     idx <- indeks_haritasi[[ad]]
-    etiket <- .pk_group_label(data, gruplar, idx[1])
+    etiket <- .pk_group_label(data, gruplar, idx[1], meta)
     olgular <- lapply(olculer, function(olcu) .pk_group_measure_facts(
       data, idx, olcu, .pk_packet_column_spec(meta, olcu), scope, etiket, aggregate_blocked
     ))
-    list(group = etiket, rows = length(idx), facts = unlist(olgular, recursive = FALSE))
+    olgular <- unlist(olgular, recursive = FALSE)
+    if (identical(meta$summary_kind, "sum")) olgular <- .pk_toplam_olgulari(olgular, data, idx)
+    list(group = etiket, rows = as.integer(sayimlar[ad]), facts = olgular, names = .pk_kayit_adlari(data[idx[1], gruplar, drop = FALSE], meta))
   })
   digerler <- setdiff(sirali, gorunur)
   list(
     group_by = gruplar,
     measures = olculer,
     top = satirlar,
+    ranking_warning = uyari, tie_count = bag %||% attr(sirali, "esit"),
     other_groups = length(digerler),
     other_rows = if (length(digerler)) sum(as.integer(sayimlar[digerler])) else 0L
   )
@@ -570,9 +548,24 @@ pk_packet_build <- function(data, query, context = list()) {
   filtreli <- context$filtered_rows %||% nrow(data)
   kapsam <- pk_scope_signature(yetkili, filtreli)
 
+  if (!is.null(context$aggregation)) {
+    meta$grain <- meta$grain_columns <- meta$default_group_by <- NULL
+    meta$summary_kind <- context$aggregation
+  }
+  if (identical(context$aggregation, "group_by") && ncol(data) == 2L) {
+    meta$group_count <- names(data)[2]
+    ana <- if (identical(context$focus$columns[1], names(data)[1])) names(data) else rev(names(data))
+    context$focus <- list(group = names(data)[1], columns = ana, order = context$focus$order)
+    if (!inherits(data[[1]], c("Date", "POSIXt")) && !identical(meta$column_meta[[names(data)[1]]]$role, "date"))
+      meta$column_meta[[names(data)[1]]]$role <- "dimension"
+    meta$column_meta[[meta$group_count]] <- list(role = "measure", label = "Kayıt sayısı")
+  }
+  sayim <- identical(context$aggregation, "count") && nrow(data) == 1L
+  if (sayim) context$focus <- NULL
   roller <- .pk_packet_roles(data, meta)
-  onceden_toplu <- as.character(context$pre_aggregated_columns %||% character(0))
-  olcu_sutunlari <- setdiff(roller$measure, onceden_toplu)
+  if (sayim) roller$measure <- roller$dimension <- character(0)
+  meta$pre_aggregated_columns <- onceden_toplu <- as.character(context$pre_aggregated_columns %||% character(0))
+  olcu_sutunlari <- setdiff(roller$measure, c(onceden_toplu, if (isTRUE(context$aggregation %in% c("sum", "group_by"))) context$focus$group, meta$group_count))
 
   top_k <- .pk_packet_cfg_int("MERGEN_PK_TOPK_CATEGORIES", meta, 10L)
   grup_n <- .pk_packet_cfg_int("MERGEN_PK_GROUP_TOPN", meta, 15L)
@@ -620,9 +613,9 @@ pk_packet_build <- function(data, query, context = list()) {
       next
     }
     olgular <- c(olgular, pk_measure_facts(
-      data[[sutun]], sutun, spec, scope = kapsam, time_window = zaman_penceresi,
+      attr(data, "pk_totals")[[sutun]] %||% data[[sutun]], sutun, spec, scope = kapsam, time_window = zaman_penceresi,
       aggregate_mode = spec$aggregate %||% "none", additive = spec$additive,
-      aggregate_blocked = tanecik_ihlali
+      aggregate_blocked = tanecik_ihlali, sum_only = identical(context$aggregation, "sum")
     ))
 
     if (identical(spec$aggregate, "latest")) {
@@ -690,23 +683,23 @@ pk_packet_build <- function(data, query, context = list()) {
               !length(cikarim_sutunlari)) 3L else 0L
 
   if (length(sutun_meta) && length(cikarim_sutunlari)) {
-    sinirliliklar <- c(sinirliliklar, sprintf(paste(
-      "Metadata YAPISAL CIKARIMDIR (Tier-0): %s sutunu icin kure edilmis",
-      "anlamsal beyan yok; rol/birim semadan tahmin edildi."
-    ), paste(cikarim_sutunlari, collapse = ", ")))
+    sinirliliklar <- c(sinirliliklar, sprintf(
+      "Türü ve birimi tablo yapısından tahmin edilen sütunlar: %s. %s",
+      paste(cikarim_sutunlari, collapse = ", "), .PK_PACKET_ONLY_IF_ASKED
+    ))
   }
 
-  if (!length(sutun_meta)) {
+  # Özetlenmiş sonuçta sütun tanımı uyarısı anlam taşımaz; biçim KAPSAM'da yazar.
+  ozetlenmis <- !is.null(context$aggregation)
+  if (!ozetlenmis && !length(sutun_meta)) {
     sinirliliklar <- c(sinirliliklar, paste(
-      "Bu sorgu icin anlamsal metadata (Tier-0) yok:",
-      "additive dogrulanmadigi icin TOPLAM ve ORTALAMA uretilmedi;",
-      "grain bilinmedigi icin mukerrer satir elemesi yapilmadi."
+      "Bu analizin sütun tanımları kayıtlı değil: toplam ve ortalama hesaplanmadı,",
+      "yinelenen kayıt denetimi yapılmadı.", .PK_PACKET_ONLY_IF_ASKED
     ))
-  } else if (length(kapsanmayan)) {
+  } else if (!ozetlenmis && length(kapsanmayan)) {
     sinirliliklar <- c(sinirliliklar, sprintf(
-      paste("Metadata KISMIDIR (Tier-0 muamelesi): %s sutunu icin anlamsal",
-            "beyan yok ve bu sutunlar yedek anlambilimle ozetlendi."),
-      paste(kapsanmayan, collapse = ", ")
+      "Tanımı kayıtlı olmayan sütunlar: %s. Bunların toplamı hesaplanmadı. %s",
+      paste(kapsanmayan, collapse = ", "), .PK_PACKET_ONLY_IF_ASKED
     ))
   }
 
@@ -727,6 +720,13 @@ pk_packet_build <- function(data, query, context = list()) {
   filtre_uygulandi <- length(context$filters %||% list()) > 0L ||
     isTRUE(!is.null(yetkili) && !is.null(filtreli) && isTRUE(as.integer(yetkili) > as.integer(filtreli)))
 
+  odak <- if (!length(unlist(context$focus, use.names = FALSE))) NULL else {
+    pk_packet_focus(context$focus, data, meta, roller, olcu_sutunlari)
+  }
+
+  if (identical(context$aggregation, "sum")) olgular <- .pk_toplam_olgulari(olgular, data)
+  if (identical(context$aggregation, "group_by")) olgular <- list()
+  if (sayim) olgular <- list(.pk_count_fact("__sayim__", "row_count", data[[2]], data[[1]], scope = kapsam))
   list(
     scope = list(
       query_id = query$id %||% NA_character_,
@@ -734,6 +734,7 @@ pk_packet_build <- function(data, query, context = list()) {
       grain = meta$grain,
       grain_columns = as.character(meta$grain_columns %||% character(0)),
       tier = tier,
+      aggregation = context$aggregation,
       authorized_rows = yetkili,
       filtered_rows = filtreli,
       scope_signature = kapsam,
@@ -751,11 +752,16 @@ pk_packet_build <- function(data, query, context = list()) {
     facts = olgular,
     categorical = pk_packet_categorical(data, meta, roller$dimension, top_k),
     dates = pk_packet_dates(data, meta, roller$date),
-    groups = pk_packet_groups(data, meta, kapsam, grup_n,
-                              exclude_measures = onceden_toplu,
-                              aggregate_blocked = tanecik_ihlali),
+    groups = if (!length(odak$group_by)) {
+      pk_packet_groups(data, meta, kapsam, grup_n, exclude_measures = onceden_toplu,
+                       aggregate_blocked = tanecik_ihlali)
+    } else {
+      pk_packet_focus_groups(data, meta, odak, kapsam, grup_n, tanecik_ihlali)
+    },
+    focus = odak,
+    highlights = if (is.null(odak) || length(meta$group_count)) NULL else pk_packet_highlights(data, meta, odak, kapsam),
     examples = pk_packet_examples(data, meta, birincil_olcu, tabaka, ornek_n, tohum),
-    limitations = sinirliliklar,
+    limitations = c(sinirliliklar, context$limitations),
     roles = roller
   )
 }

@@ -434,15 +434,14 @@ assert_mb_message_visible_encoding_clean <- function(conn, message_id,
   # (ya da ODBC yazımının eklediği bozulmayı) yeni bir MB_Messages satırı olarak
   # kalıcılaştırıyor ve guard'ı o sütun için tamamen devre dışı bırakıyordu.
   # Görünür metin bağlamadan ÖNCE normalize_db_visible_value() ile onarılır.
-  if (db_visible_text_has_mojibake(row$MessageContent) ||
-      db_visible_text_has_mojibake(row$ReasoningContent)) {
-    stop(
-      sprintf(
-        "MB_Messages encoding guard failed after insert. MessageID=%s. Transaction will be rolled back.",
-        as.character(message_id)
-      ),
-      call. = FALSE
-    )
+  bozuk <- c(content = db_visible_text_has_mojibake(row$MessageContent),
+             reasoning = db_visible_text_has_mojibake(row$ReasoningContent))
+  if (any(bozuk)) {
+    # Yalnız düşünce bozuksa çağıran onu atar, yanıt korunur.
+    stop(errorCondition(sprintf(
+      "MB_Messages encoding guard failed after insert. MessageID=%s. Transaction will be rolled back.",
+      as.character(message_id)
+    ), class = if (!bozuk[["content"]]) "mergen_reasoning_loss"))
   }
 
   # BEKLENEN DEĞERLE EŞİTLİK denetimi. `expected_*` argümanları kabul edilip hiç
@@ -509,18 +508,11 @@ assert_mb_message_visible_encoding_clean <- function(conn, message_id,
       next
     }
 
-    stop(
-      sprintf(
-        paste0(
-          "MB_Messages encoding guard failed after insert: stored %s lost ",
-          "characters compared to the written value. MessageID=%s. ",
-          "Transaction will be rolled back."
-        ),
-        alan$ad,
-        as.character(message_id)
-      ),
-      call. = FALSE
-    )
+    stop(errorCondition(
+      sprintf("MB_Messages encoding guard failed after insert: stored %s lost characters compared to the written value. MessageID=%s. Transaction will be rolled back.",
+              alan$ad, as.character(message_id)),
+      class = if (alan$ad == "ReasoningContent") "mergen_reasoning_loss" else "mergen_message_loss"
+    ))
   }
 
   invisible(TRUE)

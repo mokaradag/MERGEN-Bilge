@@ -15,7 +15,7 @@ if (requireNamespace("shiny", quietly = TRUE)) {
 
 .msg_env <- new.env(parent = globalenv())
 # Bağımlılık sırası: markdown güvenliği -> dil/kod yardımcıları -> mesaj işleme.
-for (f in c("helpers_markdown_safety.R", "helpers_language.R", "helpers_messaging.R")) {
+for (f in c("helpers_markdown_safety.R", "helpers_language.R", "helpers_pk_answer_compose.R", "helpers_messaging.R")) {
   source(file.path(resolve_repo_root_for_tests(), "R", f), encoding = "UTF-8", local = .msg_env)
 }
 
@@ -225,5 +225,63 @@ test_that("eski ayırıcılar satır içi kodu ve kapanış çitini bozmaz", {
   for (satir in list(c("~~~python", 'x = 27 # 27" ekran', "print(x)", "~~~", 'Son "x"'),
                      c("~~~vb", "' Başla", "A.Clear", "' Bitti", "~~~"))) {
     expect_identical(satirlar(paste(satir, collapse = "\\n")), paste(satir, collapse = "\n"))
+  }
+})
+
+# -----------------------------------------------------------------------------
+# Analiz künyesi
+# -----------------------------------------------------------------------------
+
+test_that("analiz künyesi gövdeden ayrı, kaçışlı bir blokta gösterilir", {
+  skip_if_not_installed("commonmark")
+
+  metin <- paste0(
+    "Toplam **12** kayıt var.",
+    "\n\n---\n**Analiz Kaynağı**\nGeciken <b>İşler</b> · 12 kayıt\nFiltre uygulanmadı.\n"
+  )
+  html <- .sessiz(.msg_env$process_message_content(metin, "ai"))$html
+
+  expect_true(grepl("<div class=\"analiz-kaynagi\">", html, fixed = TRUE))
+  expect_true(startsWith(html, "<p>Toplam <strong>12</strong> kayıt var.</p>"))
+  expect_false(grepl("<hr", html, fixed = TRUE))
+  # Veri kaynaklı ad ham HTML üretemez.
+  expect_true(grepl("&lt;b&gt;İşler&lt;/b&gt;", html, fixed = TRUE))
+
+  expect_false(grepl("<b>İşler</b>", html, fixed = TRUE))
+
+  # Kullanıcı mesajı ve künyesiz cevap olduğu gibi kalır.
+  for (tur in c("user", "ai")) {
+    ornek <- if (identical(tur, "user")) metin else "Bölüm\n\n---\n\nDevam"
+    html <- .sessiz(.msg_env$process_message_content(ornek, tur))$html
+    expect_false(grepl("analiz-kaynagi", html, fixed = TRUE), info = tur)
+    expect_match(html, if (tur == "user") "Analiz Kaynağı" else "Devam", fixed = TRUE)
+  }
+})
+
+test_that("cevap künye başlığını alıntılarsa yalnızca son blok künye sayılır", {
+  sinir <- "\n\n---\n**Analiz Kaynağı"
+  parca <- .msg_env$mb_analiz_kunyesi_ayir(
+    paste0("Alıntı:", sinir, "** eski\nDevam metni", sinir, "**\nYeni · 3 kayıt\n")
+  )
+  expect_identical(parca$govde, paste0("Alıntı:", sinir, "** eski\nDevam metni"))
+  expect_identical(parca$kunye, "**Analiz Kaynağı**\nYeni · 3 kayıt\n")
+  expect_null(.msg_env$mb_analiz_kunyesi_ayir("Künye yok"))
+  expect_null(.msg_env$mb_analiz_kunyesi_ayir(""))
+})
+
+test_that("kod örneğindeki analiz başlığı künye oluşturmaz", {
+  for (cit in c("~~~", strrep(intToUtf8(96L), 3L))) {
+    ornek <- paste0(cit, "text\nÖrnek\n\n---\n**Analiz Kaynağı**\nSahte\n", cit)
+    expect_null(.msg_env$mb_analiz_kunyesi_ayir(ornek))
+  }
+})
+
+test_that("kayıt sonrası satır sonu kırpılan iki analiz künyesi de ayrı gösterilir", {
+  for (baslik in c("Analiz Kaynağı", "Analiz Kaynağı (Derin Analiz)")) {
+    metin <- paste0("Yanıt\n\n---\n**", baslik, "**\nAlfa · 2 kayıt\nFiltre uygulanmadı.\n")
+    for (x in c(metin, trimws(metin))) {
+      html <- .sessiz(.msg_env$process_message_content(x, "ai"))$html
+      expect_match(html, 'class="analiz-kaynagi"', fixed = TRUE)
+    }
   }
 })

@@ -296,8 +296,8 @@ PK_ASYNC_CANCELLED_MESSAGE <- paste0(
 )
 
 PK_ASYNC_DEADLINE_MESSAGE <- paste0(
-  "\U000023F1\U0000FE0F **Analiz Zaman Aşımı:** Analiz ayrılan süre içinde ",
-  "tamamlanamadı. Lütfen sorunuzu daraltıp tekrar deneyin."
+  "Analiz ayrılan sürede tamamlanamadı. Proje, kişi ya da tarih ekleyerek ",
+  "soruyu daraltıp yeniden deneyebilirsiniz."
 )
 
 #' Durum kodundan kullanıcıya görünen Türkçe mesaj

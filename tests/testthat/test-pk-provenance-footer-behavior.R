@@ -83,16 +83,19 @@ if (requireNamespace("withr", quietly = TRUE)) {
   base
 }
 
-test_that("alt bilgi sorgu kimliğini, adını, filtreyi ve satır sayılarını adlandırır", {
+test_that("alt bilgi analizin adını, filtreyi ve kayıt sayılarını sade cümleyle yazar", {
   footer <- pk_build_provenance_footer(.pk_prov_base())
 
   expect_true(nzchar(footer))
   expect_true(grepl("Analiz Kaynağı", footer, fixed = TRUE))
-  expect_true(grepl("q042", footer, fixed = TRUE))
   expect_true(grepl("Aktivite Rol Atamaları", footer, fixed = TRUE))
-  expect_true(grepl("ProjeAdi", footer, fixed = TRUE))
-  expect_true(grepl("Radar", footer, fixed = TRUE))
-  expect_true(grepl("içerir", footer, fixed = TRUE))
+  expect_true(grepl("Filtre: ProjeAdi \"Radar\" içerir", footer, fixed = TRUE))
+  # Sorgu kimliği kullanıcıya bir şey anlatmaz; yalnızca ad yoksa yazılır.
+  expect_false(grepl("q042", footer, fixed = TRUE))
+  expect_true(grepl("q042", pk_build_provenance_footer(.pk_prov_base(query_name = "")),
+                    fixed = TRUE))
+  # Madde işaretli döküm yerine düz satırlar.
+  expect_false(grepl("- **", footer, fixed = TRUE))
 
   # Türkçe binlik ayracı; bilimsel gösterim yok (D19).
   expect_true(grepl("12.405", footer, fixed = TRUE))
@@ -116,7 +119,7 @@ test_that("kapsamı sınırlı kullanıcı için RLS öncesi sayım alt bilgide 
   expect_false(grepl("41930", footer_kirli, fixed = TRUE))
 
   # Sayım daima yetkili popülasyondan BAŞLAR.
-  expect_true(grepl("12.405 (yetkiniz dâhilinde)", footer, fixed = TRUE))
+  expect_true(grepl("yetkiniz dâhilindeki 12.405 kayıttan 312 kayıt", footer, fixed = TRUE))
 })
 
 test_that("kapsamı tüm veri olan ADMIN kendi yetkili popülasyonunun tamamını görür", {
@@ -127,24 +130,23 @@ test_that("kapsamı tüm veri olan ADMIN kendi yetkili popülasyonunun tamamın�
     .pk_prov_base(authorized_rows = 41930L, filtered_rows = 312L)
   )
 
-  expect_true(grepl("41.930 (yetkiniz dâhilinde)", footer, fixed = TRUE))
-  expect_true(grepl("312 (filtre sonrası)", footer, fixed = TRUE))
+  expect_true(grepl("yetkiniz dâhilindeki 41.930 kayıttan 312 kayıt", footer, fixed = TRUE))
 })
 
-test_that("filtre uygulanmadığında satır satırı tek sayı gösterir", {
+test_that("filtre uygulanmadığında kaynak satırı tek sayı gösterir", {
   footer <- pk_build_provenance_footer(
     .pk_prov_base(filter_status = "ok_no_filter", filters = list(),
                   authorized_rows = 500L, filtered_rows = 500L)
   )
 
-  expect_true(grepl("Uygulanmadı", footer, fixed = TRUE))
-  expect_true(grepl("500 (yetkiniz dâhilinde)", footer, fixed = TRUE))
-  expect_false(grepl("filtre sonrası", footer, fixed = TRUE))
+  expect_true(grepl("Filtre uygulanmadı", footer, fixed = TRUE))
+  expect_true(grepl("yetkiniz dâhilinde 500 kayıt", footer, fixed = TRUE))
+  expect_false(grepl("kayıttan", footer, fixed = TRUE))
 })
 
 test_that("AI filtrelemesi kapalı sorgu bunu açıkça belirtir", {
   footer <- pk_build_provenance_footer(.pk_prov_base(filter_status = "disabled", filters = list()))
-  expect_true(grepl("AI filtreleme kapalıdır", footer, fixed = TRUE))
+  expect_true(grepl("Yalnızca yetki filtresi uygulandı", footer, fixed = TRUE))
 })
 
 test_that("filtre aşamasına hiç gelinmediğinde bu durum 'filtre yok' gibi sunulmaz", {
@@ -157,9 +159,41 @@ test_that("filtre aşamasına hiç gelinmediğinde bu durum 'filtre yok' gibi su
 
   footer <- pk_build_provenance_footer(
     .pk_prov_base(filter_status = "not_reached", filters = list(),
-                  authorized_rows = 0L, filtered_rows = 0L)
+                  authorized_rows = 0L, filtered_rows = 0L, outcome = "BosSonuc")
   )
-  expect_true(grepl("filtre aşamasına ulaşmadı", footer, fixed = TRUE))
+  expect_true(grepl("yetkiniz dâhilinde 0 kayıt", footer, fixed = TRUE))
+  expect_false(grepl("Filtre uygulanmadı", footer, fixed = TRUE))
+})
+
+test_that("hiç veri okunmadıysa çalıştırılmamış sorgu kaynak gibi gösterilmez", {
+  # Netleştirme sorusunda yalnızca en yakın aday bilinir; o aday çalışmamıştır.
+  for (sonuc in c("Reddedildi", "Hata")) {
+    footer <- pk_build_provenance_footer(.pk_prov_base(
+      filter_status = "not_reached", filters = list(),
+      authorized_rows = 0L, filtered_rows = 0L, outcome = sonuc
+    ))
+    expect_identical(footer, "")
+  }
+
+  # Bildirilecek bir bozulma varsa alt bilgi yine yazılır.
+  footer <- pk_build_provenance_footer(.pk_prov_base(
+    filter_status = "not_reached", filters = list(), outcome = "Reddedildi",
+    degradations = list(list(code = "selection_degraded", message = "Bir bozulma."))
+  ))
+  expect_true(grepl("Not: Bir bozulma.", footer, fixed = TRUE))
+})
+
+test_that("her filtre işlemi anlamı değişmeden okunur yazılır", {
+  satir <- function(islem) {
+    .pk_footer_filter_text(list(column = "Durum", values = "Açık", operation = islem))
+  }
+  expect_identical(satir("exact_match"), "Durum: Açık")
+  expect_identical(satir("not_in"), "Durum: Açık hariç")
+  expect_identical(satir("not_contains"), "Durum \"Açık\" içermez")
+  expect_identical(satir("greater_than"), "Durum > Açık")
+  expect_identical(satir("max"), paste0("Durum \u2264", " Açık"))
+  # Tanınmayan işlem eşitlik gibi sunulmaz; adıyla yazılır.
+  expect_identical(satir("yeni_islem"), "Durum: Açık (yeni_islem)")
 })
 
 test_that("bozulmalar alt bilgide görünür", {
@@ -169,9 +203,9 @@ test_that("bozulmalar alt bilgide görünür", {
     degradations = pk_degradations_from_filter_status("timeout")
   ))
 
-  expect_true(grepl("Uyarı", footer, fixed = TRUE))
+  expect_true(grepl("Not: ", footer, fixed = TRUE))
   expect_true(grepl("zaman aşımına", footer, fixed = TRUE))
-  expect_true(grepl("UYGULANAMADI", footer, fixed = TRUE))
+  expect_true(grepl("kısıt uygulanamadı", footer, fixed = TRUE))
 })
 
 test_that("reddedilen analiz için alt bilgi tüm kayıtların analiz edildiğini söylemez", {
@@ -181,7 +215,7 @@ test_that("reddedilen analiz için alt bilgi tüm kayıtların analiz edildiğin
       authorized_rows = 2L, filtered_rows = 0L,
       degradations = pk_degradations_from_filter_status(status)
     ))
-    expect_match(footer, "UYGULANAMADI", fixed = TRUE)
+    expect_match(footer, "kısıt uygulanamadı", fixed = TRUE)
     expect_no_match(footer, "analiz yetkiniz dâhilindeki tüm kayıtlar üzerinden yapıldı",
                     fixed = TRUE)
   }
@@ -303,4 +337,15 @@ test_that("v1 başarıyla sonuç ürettiyse uygulanamayan filtrenin veri kapsam�
     provenance$outcome <- "Reddedildi"
     expect_no_match(pk_build_provenance_footer(provenance), "tüm satırlar üzerinden", fixed = TRUE)
   }
+})
+
+test_that("modelin künye ve uyarı metinleri bağlantı ya da görsel oluşturamaz", {
+  skip_if_not_installed("commonmark")
+  metin <- "![resim](https://example.invalid/a) [bağ](https://example.invalid/b) <b>yazı</b>"
+  kaynak <- list(query_name = "Sentetik", answered_question = metin,
+                 degradations = list(list(message = metin)), filter_status = "ok")
+  html <- commonmark::markdown_html(pk_build_provenance_footer(kaynak))
+  expect_match(html, "Cevaplanan soru", fixed = TRUE)
+  expect_match(html, "resim", fixed = TRUE)
+  expect_false(grepl("<a |<img |<b>", html))
 })

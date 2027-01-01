@@ -106,11 +106,16 @@ call_local_llm <- function(chat_history, current_settings) {
     body$temperature <- temp_value
   }
 
-  # Model bazlı ek istek alanlarını non-streaming yola da uygula.
-  # Örn. gemma benzeri uçlarda chat_template_kwargs$enable_thinking = TRUE
-  # gönderilmezse reasoning içeriği ayrı alana düşmeyebilir.
+  # Yalnızca JSON bekleyen çağrılar düşünmeyi kapatır ve bütçesini korur
+  # (bkz. R/helpers_llm_structured_output.R).
+  yapisal <- isTRUE(current_settings$structured_output)
+  dusunebilir <- yapisal && llm_structured_may_think(selected_model)
+  if (dusunebilir) body <- llm_structured_request_body(body, thinking = TRUE)
+
+  # İşletmen sınırları ayrılan düşünme payından önce gelir.
   if (exists("apply_model_request_overrides", mode = "function", inherits = TRUE)) {
     body <- apply_model_request_overrides(body, selected_model)
+    if (dusunebilir && is.list(body$chat_template_kwargs)) body$chat_template_kwargs$enable_thinking <- FALSE
   }
 
   # Yerel uçlarda boş Authorization başlığını GÖNDERME
@@ -130,10 +135,9 @@ call_local_llm <- function(chat_history, current_settings) {
 	}
 
   log_info(sprintf(
-    "[LLM REQUEST FINAL] path=local_llm stream=%s payload_model=%s endpoint=%s",
+    "[LLM REQUEST FINAL] path=local_llm stream=%s payload_model=%s",
     as.character(body$stream %||% NA),
-    as.character(body$model %||% ""),
-    api_url
+    as.character(body$model %||% "")
   ))
 
   # Faz 6 (§5.10): PK analizinde bloklayan LLM çağrısı GERÇEKTEN iptal
@@ -150,32 +154,48 @@ call_local_llm <- function(chat_history, current_settings) {
     NULL
   }
 
-  response <- mergen_perf_time(
-    "llm.http_post",
-    tryCatch({
-      if (is.null(iptal_cfg)) {
+  istek_gonder <- function(govde) {
+    mergen_perf_time(
+      "llm.http_post",
+      tryCatch(
         httr::POST(
           url = api_url,
-          body = body,
-          encode = "json",
-          do.call(httr::add_headers, hds),
-          httr::timeout(request_timeout_sec)
-        )
-      } else {
-        httr::POST(
-          url = api_url,
-          body = body,
+          body = govde,
           encode = "json",
           do.call(httr::add_headers, hds),
           httr::timeout(request_timeout_sec),
-          iptal_cfg
-        )
+          # Etkin iptal kapısı yoksa boş yapılandırma hiçbir ayar eklemez.
+          iptal_cfg %||% httr::config()
+        ),
+        error = function(e) {
+          stop(sprintf("API_CONNECTION_ERROR: %s", conditionMessage(e)))
+        }
+      ),
+      fields = list(model = selected_model, stream = FALSE, timeout_sec = request_timeout_sec)
+    )
+  }
+
+  son_an <- proc.time()[["elapsed"]] + request_timeout_sec
+  response <- istek_gonder(body)
+
+  # Düşünme anahtarını tanımayan uç nokta isteği reddeder; anahtarsız TEK yineleme.
+  anahtarsiz <- NULL
+  if (yapisal && httr::status_code(response) %in% c(400L, 422L)) {
+    tani <- tryCatch(httr::content(response, "text", encoding = "UTF-8"), error = function(e) NULL)
+    if (identical(body$chat_template_kwargs$enable_thinking, FALSE) &&
+        llm_structured_switch_rejected(tani)) {
+      iptal <- (is.function(genel_kapi) && isTRUE(tryCatch(genel_kapi(), error = function(e) TRUE))) ||
+        (exists("pk_stage_halted", mode = "function") && isTRUE(pk_stage_halted()))
+      request_timeout_sec <- son_an - proc.time()[["elapsed"]]
+      if (!iptal && request_timeout_sec >= 0.001) {
+        anahtarsiz <- llm_structured_body_without_switch(body, max_tokens_val)
+        # İşletmenin belirlediği belirteç sınırı yinelemede de geçerlidir.
+        if (exists("apply_model_request_overrides", mode = "function", inherits = TRUE))
+          anahtarsiz$max_tokens <- apply_model_request_overrides(anahtarsiz, selected_model)$max_tokens
+        response <- istek_gonder(anahtarsiz)
       }
-    }, error = function(e) {
-      stop(sprintf("API_CONNECTION_ERROR: %s", conditionMessage(e)))
-    }),
-    fields = list(model = selected_model, stream = FALSE, timeout_sec = request_timeout_sec)
-  )
+    }
+  }
 
   if (httr::status_code(response) >= 400) {
     error_content <- try(httr::content(response, "text", encoding = "UTF-8"), silent = TRUE)
@@ -191,30 +211,22 @@ call_local_llm <- function(chat_history, current_settings) {
   )
 
   # İçerik ve kaynakları çıkar
-  ayristirilmis_yanit <- extract_llm_content_and_sources(
-    response_content,
-    model_id = selected_model
-  )
-
-  ai_content <- ayristirilmis_yanit$content
-  sources_list <- ayristirilmis_yanit$sources
-
-  # İçerik çıkarımından hemen sonra debug log
-  mergen_debug_cat("[LOCAL_LLM] parsed content length=",
-      if (is.null(ai_content)) NA_integer_ else length(ai_content),
-      " class=", paste(class(ai_content), collapse = ","),
-      " nzchar1=",
-      if (is.character(ai_content) && length(ai_content) > 0) nzchar(ai_content[1]) else NA,
-      ' preview="', substr(as.character(ai_content)[1], 1, 120), '"\n',
-      sep = "")
-
-  ai_content <- append_clickable_sources(ai_content, sources_list)
+  if (yapisal) {
+    ai_content <- llm_structured_answer_text(response_content,
+      allow_reasoning_fallback = should_allow_reasoning_fallback(selected_model))
+    log_info(llm_structured_log_line(
+      response_content, ai_content, switch_dropped = !is.null(anahtarsiz)
+    ))
+  } else {
+    yanit <- extract_llm_content_and_sources(response_content, model_id = selected_model)
+    ai_content <- append_clickable_sources(yanit$content, yanit$sources)
+  }
 
   if (!(is.character(ai_content) && length(ai_content) > 0 && nzchar(ai_content[1]))) {
     stop("EMPTY_RESPONSE: AI yanıtı boş veya geçersiz (content yok).")
   }
 
-  ai_content <- strip_planner_text(ai_content)
+  if (!yapisal) ai_content <- strip_planner_text(ai_content)
 
   # --- Sağlamlaştırma: her zaman scalar string döndür ---
   if (!is.character(ai_content) || length(ai_content) == 0 || is.na(ai_content[1])) {

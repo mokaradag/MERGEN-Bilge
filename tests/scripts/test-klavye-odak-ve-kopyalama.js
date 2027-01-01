@@ -291,7 +291,7 @@ function sttZamanlayiciTesti() {
 // 3. Kopyalama yardımcısı: reasoning temizleme, iç içe liste girintisi, güvenli bağlantı ve görsel.
 function kopyalamaButunluguTesti() {
   const kaynak = fs.readFileSync('www/js/utils.js', 'utf8');
-  assert.match(kaynak, /\.reasoning-block,\s*\.reasoning-panel-wrapper,\s*\.rp-live/, 'kopyalama düşünce bloklarını temizlemeli');
+  assert.match(kaynak, /\.cc-tool-warning, \.reasoning-block'/, 'kopyalama düşünce bloklarını temizlemeli');
   assert.match(kaynak, /querySelectorAll\('img'\)/, 'kopyalama görsel alt/src bilgisini korumalı');
   assert.match(kaynak, /ol,\s*ul|tag === 'ol'/, 'kopyalama sıralı ve sırasız listeleri işlemeli');
 }

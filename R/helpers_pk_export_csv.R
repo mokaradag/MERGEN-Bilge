@@ -57,7 +57,7 @@ pk_export_run_dir <- function(base_dir = NULL) {
   if (!dir.exists(kok)) dir.create(kok, recursive = TRUE, showWarnings = FALSE)
 
   yol <- tempfile(pattern = "run_", tmpdir = kok)
-  dir.create(yol, recursive = TRUE, showWarnings = FALSE)
+  if (!dir.create(yol, mode = "0700", showWarnings = FALSE)) return(NULL)
 
   # PAYLAŞILAN KÖKE GERİ DÜŞÜLMEZ (güvenlik sınırı).
   #
@@ -126,6 +126,21 @@ pk_export_csv_neutralize <- function(df) {
   sutunlar
 }
 
+# Tarih-saatin sabit metni. Gece yarısında yalnız gün, kesirli saniyede mikrosaniyeye
+# kadar hane yazılır. R'nin kendi dönüşümü sürüme ve sütunun geri kalanına bağlıdır.
+.pk_csv_zaman_metni <- function(s) {
+  s <- as.POSIXct(s)
+  t <- as.numeric(s)
+  tam <- floor(t + 5e-7)
+  mikro <- pmin(round((t - tam) * 1e6), 999999)
+  bolge <- attr(s, "tzone")[1] %||% ""
+  an <- as.POSIXct(tam, origin = "1970-01-01", tz = bolge)
+  saat <- format(an, "%H:%M:%S")
+  kesirli <- which(mikro > 0)
+  saat[kesirli] <- paste0(saat[kesirli], stringi::stri_trim_right(sprintf(".%06.0f", mikro[kesirli]), "[^0]"))
+  ifelse(is.na(t), NA_character_, paste0(format(an, "%Y-%m-%d"), ifelse(saat == "00:00:00", "", paste0(" ", saat))))
+}
+
 # write.table'ın kendi yaptığı dönüşümler (matrisi tüm çerçeveyle as.matrix'e
 # çevirme, sınıflı sütunu tırnaksız as.character ile yazma) önceden ve parça
 # başına yapılır; yazım ve doğrulama AYNI düz gösterimi görür.
@@ -136,18 +151,47 @@ pk_export_csv_neutralize <- function(df) {
     class(df) <- "data.frame"
     attr(df, "row.names") <- .set_row_names(n)
   }
+  # `read.csv()` bütün satır sonlarını \n okur, yazım da aynı gösterimi kullanır.
+  names(df) <- stringi::stri_replace_all_fixed(names(df), c("\r\n", "\r"), "\n", vectorize_all = FALSE)
+  for (j in seq_along(df)) {
+    s <- df[[j]]
+    if (inherits(s, "POSIXt")) df[[j]] <- .pk_csv_zaman_metni(s)
+    if (is.character(s) || is.factor(s))
+      df[[j]] <- stringi::stri_replace_all_fixed(as.character(s), c("\r\n", "\r"), "\n", vectorize_all = FALSE)
+  }
   df <- pk_export_csv_neutralize(df)
 
   for (j in seq_along(df)) {
     s <- df[[j]]
+    if (is.double(s) && !is.object(s) && any(is.finite(s) & abs(s) >= 1e13)) {
+      # 15 basamak 1e13 üstünde kuruşu taşıyamaz. Değeri koruyan en kısa yazım
+      # seçilir, küçük değerlerde ikilik artık görünmez.
+      metin <- sprintf("%.15g", s)
+      i <- which(is.finite(s) & abs(s) >= 1e13)
+      for (hane in c("%.16g", "%.17g")) {
+        i <- i[abs(s[i]) >= 1e15 | as.numeric(metin[i]) != s[i]]
+        metin[i] <- sprintf(hane, s[i])
+      }
+      df[[j]] <- ifelse(is.na(s), NA_character_, metin)
+      # Sayı yazımında olmayan eksi sonsuz, metin hücresinde formül sanılır.
+      eksi <- which(is.infinite(s) & s < 0)
+      df[[j]][eksi] <- paste0("'", df[[j]][eksi])
+      next
+    }
     if (!is.list(s) && !is.object(s)) next
-    v <- as.character(s)
+    v <- stringi::stri_replace_all_fixed(as.character(s), c("\r\n", "\r"), "\n", vectorize_all = FALSE)
     # Sayı olarak okunan değer formül değildir (ör. integer64 -5).
     riskli <- .pk_csv_formula_risk(v) & is.na(suppressWarnings(as.numeric(v)))
     if (is.list(s) || any(riskli | grepl("[^\\x20-\\x7E]|[,\"]", v, perl = TRUE, useBytes = TRUE))) {
       v[riskli] <- paste0("'", v[riskli])
       df[[j]] <- v
     }
+  }
+  # Tek sütunda boş değer boş satır olur ve parça başında okunamaz. Tırnaklı yazılır.
+  if (length(df) == 1L && anyNA(df[[1L]])) {
+    v <- as.character(df[[1L]])
+    v[is.na(v)] <- ""
+    df[[1L]] <- v
   }
   df
 }
@@ -223,14 +267,39 @@ pk_export_csv_neutralize <- function(df) {
   invisible(path)
 }
 
+# Dosyaya `digits` anlamlı basamakla yazılan sayı geri okunduğunda aynı mı?
+#
+# Basamaklı METNE çevirip karşılaştırmak sağlam dosyayı reddettiriyordu: son bit
+# farkı metnin yuvarlama sınırına denk gelince iki metin ayrışır, hesaplanmış oran
+# sütunlarında bu olağandır. Kesirli sayıda yalnızca o basamağın yuvarlama payı
+# kabul edilir; dosyanın birebir taşıyabildiği tam sayı BİREBİR aynı olmalıdır.
+.pk_export_numbers_match <- function(expected, actual, digits) {
+  if (length(expected) != length(actual) || !identical(is.na(expected), is.na(actual))) return(FALSE)
+  sonlu <- is.finite(expected)
+  if (!identical(sonlu, is.finite(actual)) || !all(expected[!sonlu] == actual[!sonlu], na.rm = TRUE)) return(FALSE)
+  b <- expected[sonlu]
+  g <- actual[sonlu]
+  # Yalnız farklı hücreler için yazıcının yuvarlamasını yeniden hesapla.
+  fark <- b != g
+  if (!any(fark)) return(TRUE)
+  if (any(b[fark] == trunc(b[fark]))) return(FALSE)
+  yuvarlak <- as.numeric(sprintf(paste0("%.", digits, "g"), b[fark]))
+  gercek <- g[fark]
+  if (digits == 15L) {
+    # CSV yazıcısı sabit gösterimde ek basamak koruyabilir.
+    kalan <- yuvarlak != gercek
+    if (!any(kalan)) return(TRUE)
+    alternatif <- chartr(",", ".", as.character(b[fark][kalan]))
+    return(all(as.numeric(alternatif) == gercek[kalan]))
+  }
+  all(yuvarlak == gercek | (b[fark] != trunc(b[fark]) &
+    abs(yuvarlak - gercek) <= .Machine$double.eps * abs(yuvarlak)))
+}
+
 # CSV yuvarlak yolculuğunda NA ile "" ayırt EDİLEMEZ (`na = ""` yazılır). Bu
 # yüzden beklenen çerçeve de aynı sözleşmeye indirgenerek karşılaştırılır.
 .pk_csv_expected_chr <- function(x) {
-  ham <- if (inherits(x, "Date") || inherits(x, "POSIXt")) {
-    format(x)
-  } else {
-    as.character(x)
-  }
+  ham <- as.character(x)
   ham[is.na(ham)] <- ""
   ham
 }
@@ -299,22 +368,9 @@ pk_export_csv_verify <- function(path, expected) {
             any(sonsuz_bek & (sign(bek_sayi) != sign(ger_sayi)))) {
           return(sprintf("'%s' sutununda sonsuz deger deseni degismis.", sutun_adlari[i]))
         }
-        # KANONİK GÖSTERİM KARŞILAŞTIRILIR, BÜYÜKLÜĞE ÖLÇEKLİ TOLERANS DEĞİL.
-        #
-        # Eski eşik `max(1e-9, |beklenen| * 1e-12)` idi: `1e12` civarında BİR
-        # birimlik, `1e15` civarında BİN birimlik değişim "doğrulandı" sayılır;
-        # oysa bu geri okuma tam da sadakati KANITLAMAK için yapılıyor ve
-        # maddi olarak değişmiş bir kimlik/adet/tutar sessizce onaylanırdı.
-        # `utils::write.csv()` ondalık metin yazar (15 anlamlı basamak);
-        # aynı gösterime indirgenen iki değer CSV'de AYIRT EDİLEMEZ, farklı
-        # gösterime düşen her fark ise GERÇEK bir sapmadır.
-        kanonik <- function(x) {
-          x[x == 0] <- 0  # `-0` ile `0` CSV'de aynı yazılır.
-          sprintf("%.15g", x)
-        }
+        # `utils::write.csv()` sayıyı 15 anlamlı basamakla yazar.
         sonlu <- !bos & !sonsuz_bek
-        if (any(sonlu) &&
-            !identical(kanonik(bek_sayi[sonlu]), kanonik(ger_sayi[sonlu]))) {
+        if (!.pk_export_numbers_match(bek_sayi[sonlu], ger_sayi[sonlu], 15L)) {
           return(sprintf("'%s' sutununda sayisal deger degismis.", sutun_adlari[i]))
         }
         next
@@ -550,7 +606,8 @@ pk_export_csv_bundle <- function(dir, base_name, plan, body,
 
     uretilenler <- c(uretilenler, sonuc$path)
     dosyalar[[length(dosyalar) + 1L]] <- list(
-      path = sonuc$path, name = ad, rows = parca$rows, cols = ncol(alt), format = "csv"
+      path = sonuc$path, name = ad, rows = parca$rows, cols = ncol(alt), format = "csv",
+      part = if (length(plan$parts) > 1L) sprintf("bölüm %d", as.integer(parca$index))
     )
   }
 
@@ -573,7 +630,8 @@ pk_export_csv_bundle <- function(dir, base_name, plan, body,
 
     uretilenler <- c(uretilenler, sonuc$path)
     dosyalar[[length(dosyalar) + 1L]] <- list(
-      path = sonuc$path, name = ad, rows = nrow(df), cols = ncol(df), format = "csv"
+      path = sonuc$path, name = ad, rows = nrow(df), cols = ncol(df), format = "csv",
+      part = if (identical(etiket, "Ozet")) PK_EXPORT_SUMMARY_SHEET else PK_EXPORT_INFO_SHEET
     )
   }
 

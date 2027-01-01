@@ -181,3 +181,51 @@ test_that("kilit dizini yokken SQL ve model çağrısından önce taslak reddedi
   expect_true(atla)
   expect_true(.smi_rec$ertelendi)
 })
+
+test_that("analiz aracı kapalıysa teklif yanıtı başka bir araca gönderilmez", {
+  .smi_env$SSO_ENABLED <- FALSE
+  .smi_env$resolve_effective_user_id <- function(...) 7L
+  .smi_env$mergen_build_send_message_prompt_snapshot <- function(...) list(user_message_text = "2", uploaded_count = 0L)
+  .smi_env$reactiveValuesToList <- function(...) list()
+  .smi_env$mergen_send_message_acquire_slot <- function(...) stop("Gönderim başlatılmamalı")
+  for (arac in c("none", "image")) {
+    .smi_env$mergen_determine_tool_family <- function(...) list(tool_family = arac)
+    gonder <- .smi_make_send(.smi_session(), .smi_values())
+    expect_null(gonder(list(text = "2", teklif = "ileti")))
+    expect_match(.smi_rec$toasts[[1]]$message, "Proje ve Kaynak Analizi")
+  }
+})
+
+test_that("kabul edilen teklif, araç atlama işaretini sonraki soruya bırakmaz", {
+  skip_if_not_installed("shinyjs")
+  e <- .smi_env
+  e$SSO_ENABLED <- FALSE
+  e$resolve_effective_user_id <- function(...) 7L
+  e$mergen_build_send_message_prompt_snapshot <- function(...) list(user_message_text = "2", uploaded_count = 0L)
+  e$reactiveValuesToList <- function(...) list()
+  e$mergen_determine_tool_family <- function(skip_mcp_once, ...) {
+    expect_false(skip_mcp_once)
+    list(tool_family = "sql_analysis", current_settings = list())
+  }
+  e$mergen_send_message_acquire_slot <- function(...) list(acquired = TRUE, token = NULL)
+  e$mergen_should_defer_chat_creation <- function(...) FALSE
+  e$mergen_prepare_send_message_chat <- function(...) list(ok = TRUE)
+  e$mergen_clear_welcome_for_send_message <- e$mergen_show_send_message_thinking_wrapper <- function(...) NULL
+  e$mergen_build_send_message_request_callbacks <- function(...) list(cleanup = function(...) NULL, abort = function(...) NULL)
+  e$mergen_prepare_send_message_model_runtime <- function(...) list(current_settings = list(), model_selected = "m")
+  e$is_langflow_tool_family <- function(...) FALSE
+  e$mergen_build_thinking_panel_plan <- function(...) list()
+  oturum <- .smi_session()
+  # Kabul bildirimi, işaretin temizlendiği andan hemen sonraki sınırdır.
+  oturum$userData$mergen_istem_kabul_bildir <- function(...) stop("kabul edildi")
+  atla <- TRUE
+  secim <- function(deger) if (missing(deger)) atla else atla <<- deger
+  fabrika <- .smi_make_send(oturum, .smi_values(), secim)
+  environment(fabrika)$add_message_fn <- function(...) list(id = "istem")
+  environment(fabrika)$active_request_id <- function(...) NULL
+  testthat::with_mocked_bindings(
+    try(fabrika(list(text = "2", teklif = "ileti")), silent = TRUE),
+    runjs = function(...) NULL, .package = "shinyjs"
+  )
+  expect_false(atla)
+})

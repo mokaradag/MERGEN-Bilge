@@ -33,33 +33,22 @@ mergen_pk_serve_worker_artifact <- function(result, session) {
 
   # SINIFLANDIRMA KAPIDAN ÖNCE: yardımcı yoksa ve sunulacak DOSYA da yoksa
   # başarısızlık YOKTUR; eski sıra TAMAMLANMIŞ analizi `export_failed` atıyordu.
-  if (!exists("pk_export_serve", mode = "function", inherits = TRUE)) {
-    return(list(ok = isTRUE(dosyasiz), result = result))
-  }
+  if (dosyasiz) return(list(ok = TRUE, result = result))
+  # Sunucu kayıt hatasında dosyaları hemen silebilir. Boyutlu kartı önce sakla.
+  eski_kart <- try(pk_compose_attachment_card(eski), silent = TRUE)
   yeni <- try(pk_export_serve(session, eski), silent = TRUE)
-  # URL'SİZ KAYIT DA BAŞARISIZLIKTIR (PR #703 incelemesi).
-  #
-  # `pk_export_serve()` `session$registerDataObj()` hatasını KENDİ İÇİNDE
-  # yakalar ve `url = NULL` taşıyan NORMAL bir artefakt döndürür; bu `try()`
-  # ona HİÇ düşmez. Sonuç: indirme bağlantısı kurulamadığı hâlde `ok = TRUE`
-  # raporlanıyor, tipli `export_failed` yolu ve artefakt temizliği atlanıyordu.
-  if (!inherits(yeni, "try-error") && !dosyasiz &&
-      !isTRUE(.pk_artifact_urls_ok(yeni))) {
-    return(list(ok = FALSE, result = result))
-  }
-  if (inherits(yeni, "try-error")) {
-    # SESSİZCE URL'siz eke geri dönmek, kullanıcıya ÇALIŞMAYAN bir indirme
-    # kartı göstermek olurdu; üstelik başarı yolu artifact'i temizlemediği
-    # için dosya da öksüz kalırdı. Bu yüzden TİPLİ başarısızlık döner.
-    # DOSYASIZ EKTE SUNUM HATASI ANLAM TAŞIMAZ: sunulacak dosya yokken atılan bir hata TAMAMLANMIŞ analizi `export_failed` ile değiştiriyordu (URL denetimi bu durumu ZATEN atlıyor).
-    if (isTRUE(dosyasiz)) return(list(ok = TRUE, result = result))
-    return(list(ok = FALSE, result = result))
+  tamam <- !inherits(yeni, "try-error") && .pk_artifact_urls_ok(yeni) &&
+    length(yeni$files) == length(eski$files)
+  if (!tamam) {
+    yeni <- list(status = "failed", files = list(), message = "İndirme bağlantısı oluşturulamadı.")
+    if (is.character(result$pk_fallback_text))
+      result$pk_fallback_text <- sub("hesaplanan değer daha var; tamamı ek dosyanın Özet sayfasındadır.)_", "hesaplanan değer daha var; bu yanıtta gösterilmedi.)_",
+                                     result$pk_fallback_text, fixed = TRUE)
   }
   result$pk_attachment <- yeni
 
   if (exists("pk_compose_attachment_card", mode = "function", inherits = TRUE) &&
       is.character(result$pk_answer_block) && length(result$pk_answer_block) == 1L) {
-    eski_kart <- try(pk_compose_attachment_card(eski), silent = TRUE)
     yeni_kart <- try(pk_compose_attachment_card(yeni), silent = TRUE)
     if (inherits(eski_kart, "try-error")) eski_kart <- NULL
     if (inherits(yeni_kart, "try-error")) yeni_kart <- NULL
@@ -69,7 +58,11 @@ mergen_pk_serve_worker_artifact <- function(result, session) {
       result$pk_answer_block <- sub(eski_kart, yeni_kart, result$pk_answer_block, fixed = TRUE)
     }
   }
-  list(ok = TRUE, result = result)
+  if (!tamam && is.character(result$pk_answer_block)) {
+    result$pk_answer_block <- sub("uzun hücre kısaltıldı, tam metin ek dosyada._", "uzun hücre kısaltıldı, tam metin gösterilemedi._",
+                                  result$pk_answer_block, fixed = TRUE)
+  }
+  list(ok = tamam, result = result)
 }
 
 # Sunulan artefaktın HER dosyası kullanılabilir bir URL aldı mı?
@@ -84,7 +77,11 @@ mergen_pk_serve_worker_artifact <- function(result, session) {
   }, logical(1)))
 }
 
-mergen_pk_cleanup_worker_artifact <- function(result) {
+mergen_pk_cleanup_worker_artifact <- function(result, run_dir = NULL) {
+  if (length(run_dir) && startsWith(basename(run_dir), "run_")) {
+    try(unlink(run_dir, recursive = TRUE, force = TRUE, expand = FALSE), silent = TRUE)
+    return(invisible(TRUE))
+  }
   if (!is.list(result) || !is.list(result$pk_attachment)) return(invisible(FALSE))
   dosyalar <- result$pk_attachment$files %||% list()
   if (!is.list(dosyalar) || !length(dosyalar)) return(invisible(FALSE))
@@ -94,11 +91,11 @@ mergen_pk_cleanup_worker_artifact <- function(result) {
     as.character(x$path %||% "")[1]
   }, character(1))
   yollar <- yollar[!is.na(yollar) & nzchar(yollar)]
-  for (yol in yollar) try(unlink(yol, force = TRUE), silent = TRUE)
+  for (yol in yollar) try(unlink(yol, force = TRUE, expand = FALSE), silent = TRUE)
   for (dizin in unique(dirname(yollar))) {
     norm <- gsub("\\\\", "/", dizin)
     if (grepl("(^|/)run_[^/]*$", norm) && dir.exists(dizin) && !length(list.files(dizin))) {
-      try(unlink(dizin, recursive = TRUE, force = TRUE), silent = TRUE)
+      try(unlink(dizin, recursive = TRUE, force = TRUE, expand = FALSE), silent = TRUE)
     }
   }
   invisible(length(yollar) > 0L)

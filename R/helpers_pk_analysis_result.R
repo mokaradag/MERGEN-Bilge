@@ -86,7 +86,7 @@
   if (is.list(policy) && !is.null(policy$applied) &&
       exists(".pk_filter_leaf_to_v1", mode = "function", inherits = TRUE)) {
     donusen <- tryCatch(lapply(policy$applied, .pk_filter_leaf_to_v1), error = function(e) NULL)
-    if (is.list(donusen)) return(donusen)
+    if (is.list(donusen)) return(structure(donusen, nested = attr(policy$applied, "nested")))
   }
   filter_criteria$filters %||% list()
 }
@@ -136,6 +136,9 @@
          pk_halt_status = as.character(status %||% halt_durumu() %||% "cancelled")[1])
   }
   meta <- .pk_result_meta(query)
+  teslim <- query$pk_original_question %||% user_prompt
+  if (length(policy$aggregation_error))
+    return(list(type = "error_message", content = paste("İstenen özetleme uygulanamadı.", policy$aggregation_error)))
   etkin_filtreler <- .pk_result_effective_filters(policy, filter_criteria)
 
   # `filtered_rows` FİLTRE SONRASI POPÜLASYONDUR, ÇIKTI SATIRI DEĞİL (PR #719
@@ -161,27 +164,27 @@
   # geçen süre bütçesi onu gerçekten kesebilir.
   if (!is.null(halt_durumu())) return(iptal_sonucu())
 
-  donemler <- pk_request_period_values(user_prompt)
-  paket_sonucu <- if (exists("pk_async_bounded_fs", mode = "function", inherits = TRUE)) {
-    pk_async_bounded_fs(
-      function() {
-        pk_packet_build(filtered_data, query, list(
-          authorized_rows = nrow(secure_data),
-          filtered_rows = pk_filtreli_satir,
-          filters = etkin_filtreler,
-          request_periods = donemler,
-          filter_status = filter_criteria$status,
-          degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
-                                    inherits = TRUE)) {
-            pk_degradations_from_filter_status(filter_criteria$status)
-          } else {
-            list()
-          },
-          pre_aggregated_columns = query$pre_aggregated_columns
-        ))
+  if (is.data.frame(policy$summary)) filtered_data <- policy$summary
+  paketi_kur <- function() {
+    pk_packet_build(filtered_data, query, list(
+      limitations = policy$sum_warning,
+      focus = policy$focus %||% list(), aggregation = policy[["aggregation"]] %||% policy$summary_kind,
+      authorized_rows = nrow(secure_data),
+      filtered_rows = pk_filtreli_satir,
+      filters = etkin_filtreler,
+      request_periods = pk_request_period_values(query$pk_selection$intent %||% teslim),
+      filter_status = filter_criteria$status,
+      degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
+                                inherits = TRUE)) {
+        pk_degradations_from_filter_status(filter_criteria$status)
+      } else {
+        list()
       },
-      getOption("mergen.pk.async.deadline_at", NULL)
-    )
+      pre_aggregated_columns = query$pre_aggregated_columns
+    ))
+  }
+  paket_sonucu <- if (exists("pk_async_bounded_fs", mode = "function", inherits = TRUE)) {
+    pk_async_bounded_fs(paketi_kur, getOption("mergen.pk.async.deadline_at", NULL))
   } else {
     NULL
   }
@@ -209,20 +212,7 @@
     }
     paket <- paket_sonucu$value
   } else {
-    paket <- pk_packet_build(filtered_data, query, list(
-      authorized_rows = nrow(secure_data),
-      filtered_rows = pk_filtreli_satir,
-      filters = etkin_filtreler,
-      request_periods = donemler,
-      filter_status = filter_criteria$status,
-      degradations = if (exists("pk_degradations_from_filter_status", mode = "function",
-                                inherits = TRUE)) {
-        pk_degradations_from_filter_status(filter_criteria$status)
-      } else {
-        list()
-      },
-      pre_aggregated_columns = query$pre_aggregated_columns
-    ))
+    paket <- paketi_kur()
   }
 
   ifsa <- if (is.list(policy) &&
@@ -237,18 +227,17 @@
 
   sistem_istemi <- pk_build_analysis_system_prompt_v2(analysis_mode, query)
   kuyruk_talimati <- paste0(
-    "\n\n--- PAKET SONU ---\n\n",
-    "Talimat: YALNIZCA yukaridaki paketteki olgulari kullanarak cevap ver. ",
+    "\n\n--- VERI SONU ---\n\n",
+    "Talimat: YALNIZCA yukaridaki verideki olgulari kullanarak cevap ver. ",
     # Tam bir ornek jeton BASILMAZ; kopyalanan uydurma kimlik `unknown_fact`
-    # uretiyordu. Soz dizimi tarif edilir, jetonun kendisi pakettedir.
-    "Sayilari KENDIN YAZMA; sayinin gecmesi gereken yere o olgunun pakette ",
+    # uretiyordu. Soz dizimi tarif edilir, jetonun kendisi verinin icindedir.
+    "Sayilari KENDIN YAZMA; sayinin gecmesi gereken yere o olgunun veride ",
     "basili yuva jetonunu (`{{fact:` ile baslayan) AYNEN kopyala, degeri R ",
-    "yerlestirir. Hesaplama yapma, tablo uretme; tablo ",
-    "ve ek R tarafindan eklenecektir. Yanitin bicimini soruya uydur; zorunlu ",
-    "baslik sablonu yoktur."
+    "yerlestirir. Hesaplama yapma, tablo uretme. Soruyu ILK CUMLEDE cevapla; ",
+    "one cikan kayitlari adlariyla an, genel istatistik dokumu yazma."
   )
   bas_talimati <- paste0("KULLANICI SORUSU:\n", user_prompt,
-                         "\n\n--- R TARAFINDAN HESAPLANAN ANALIZ PAKETI ---\n")
+                         "\n\n--- R TARAFINDAN HESAPLANAN ANALIZ VERISI ---\n")
 
   # Bütçe muhasebesi PAKETİN DEĞİL isteğin tamamınındır.
   sabit_yuk <- nchar(sistem_istemi, type = "chars") +
@@ -267,31 +256,37 @@
                            query_meta = meta)
 
   tum_olgular <- pk_packet_all_facts(paket)
-  # EK SUNULMUYORSA ÖZET METNİ EK VAAT ETMEZ. `karar` bu noktadan SONRA
-  # hesaplandığı için mod burada yeniden çözülür; `inline_table` kipinde
-  # `pk_compose_block()` hiçbir artefakt üretmez.
-  ek_var <- !identical(
-    pk_compose_decide(nrow(filtered_data), ncol(filtered_data), user_prompt, meta)$mode,
-    "inline_table"
-  )
-  yedek_metin <- pk_compose_facts_summary(paket$facts, attachment_available = ek_var)
+  paket$warnings <- c(policy$sum_warning, paket$groups$ranking_warning,
+    if (exists("pk_select_disclosures", mode = "function")) pk_select_disclosures(query))
 
-  # Düşürme merdiveni ZORUNLU bölümler yüzünden bütçeyi aşabilir. Bu durumda
-  # paketi olduğu gibi göndermek, uç noktanın bağlam sınırını aşıp analizin
-  # TAMAMINI düşürebilirdi; deterministik özete inilir.
   if (isTRUE(yazi$over_budget)) {
     # ISTEME GIDEN OZET YUVA TASIR. Kullaniciya gosterilen deterministik yedek
     # yalnizca etiket + bicimlenmis deger basar; ayni metni pakete koymak modele
     # hicbir MESRU yuva birakmiyor, gorunen degeri kopyalamaya itiyordu.
     ozet <- paste(c(
       "### BUTCE ASIMI",
-      paste("- Analiz paketi yapilandirilmis bicimde istem butcesine SIGMADI;",
+      paste("- Analiz verisi yapilandirilmis bicimde istem butcesine SIGMADI;",
             "asagida yalnizca R tarafindan hesaplanan olgularin YUVALARI yer",
             "aliyor. Sayilari yine yazma; ilgili yuvayi kopyala."),
       "",
       pk_compose_facts_prompt_summary(paket$facts)
     ), collapse = "\n")
 
+    if ((identical(paket$scope$aggregation, "group_by") || isTRUE(paket$focus$explicit_group)) && length(paket$groups$top)) {
+      # Filtre ve eşleşen kayıt yuvası kırılımla birlikte kalır. Sınır tüm metne uygulanır.
+      # Genel toplamlar yalnız gruplardan yer kalırsa eklenir.
+      ust <- paste(.pk_render_filters(paket), "Yalnızca bütçeye sığan ilk gruplar gösteriliyor.", sep = "\n\n")
+      genel <- if (identical(paket$scope$aggregation, "sum")) pk_compose_facts_prompt_summary(paket$facts)
+      kisa <- paket
+      for (n in rev(seq_along(paket$groups$top))) {
+        kisa$groups$top <- head(paket$groups$top, n)
+        # Dar özetin görünmeyen grupları tam paketin kalanlar yuvasıyla aynı değildir.
+        if (n < length(paket$groups$top)) kisa$groups$other_groups <- 0L
+        ozet <- paste(ust, .pk_render_groups(kisa), sep = "\n")
+        if (nchar(ozet) <= yazi$budget) break
+      }
+      if (length(genel) && nchar(ozet) + nchar(genel) + 2L <= yazi$budget) ozet <- paste(ozet, genel, sep = "\n\n")
+    }
     if (nchar(ozet, type = "chars") <= yazi$budget) {
       yazi$text <- ozet
       yazi$chars <- nchar(ozet, type = "chars")
@@ -301,15 +296,14 @@
       return(list(
         type = "error_message",
         content = paste0(
-          "\U000026A0\U0000FE0F **Sonuç çok geniş:** Bu sorgunun analiz paketi güvenli ",
-          "istem bütçesine sığmıyor. Lütfen sorunuzu daraltın (ör. tarih aralığı, ",
-          "proje veya ölçü kısıtı ekleyin)."
+          "Bu sorunun sonucu tek yanıtta özetlenemeyecek kadar geniş. Proje, ",
+          "tarih aralığı ya da tek bir ölçü belirterek soruyu daraltır mısınız?"
         )
       ))
     }
   }
 
-  karar <- pk_compose_decide(nrow(filtered_data), ncol(filtered_data), user_prompt, meta)
+  karar <- pk_compose_decide(nrow(filtered_data), ncol(filtered_data), teslim, meta)
 
   # SON TARİH de bu kapılarda gözlenir. `durduruldu()` yalnızca kullanıcı
   # Stop'unu okur; paket kurulduktan sonra süresi dolan bir istek aksi hâlde
@@ -324,17 +318,19 @@
       pk_export_build(
         filtered_data, paket,
         context = list(
+          worker_dir = if (inherits(session, "pk_async_worker_session")) session$worker_dir,
           query_id = query$id, query_name = query$name,
           # Denetim kimliği, RLS/telemetride kullanılan KİMLİĞİ DOĞRULANMIŞ
           # kullanıcı adıdır; `user_config$name` bir görünen ad olabilir,
           # boş olabilir veya kullanıcı tarafından değiştirilebilir.
           username = as.character(username %||%
             tryCatch(session$userData$user_config$name, error = function(e) NULL) %||% "?")[1],
-          filters = etkin_filtreler,
-          # Dışa aktarımın `Bilgi` sayfasındaki alan da "Filtre Sonrasi Satir"
-          # etiketlidir; AYNI popülasyon sayısıdır (yukarı bak).
-          authorized_rows = nrow(secure_data), filtered_rows = pk_filtreli_satir,
-          rls_scope = "Kullanici yetkisi uygulandi"
+          filters = etkin_filtreler, rls_scope = "Kullanıcı yetkisi uygulandı",
+          resolved_values = unlist(lapply(policy$entity_decisions, function(x) if (identical(x$decision, "auto")) x$values)),
+          note = policy$sum_warning,
+          # Dışa aktarımın `Bilgi` sayfasındaki "Filtre sonrası kayıt" alanı AYNI
+          # popülasyon sayısıdır (yukarı bak).
+          authorized_rows = nrow(secure_data), filtered_rows = pk_filtreli_satir
         ),
         base_name = query$id %||% "pk_analiz", query = query, format = karar$format,
         # Yazım + geri okuma DOĞRULAMASI uzun sürer; iptal jetonu oraya da
@@ -342,12 +338,14 @@
         stop_check = stop_check
       ),
       error = function(e) {
-        cat(sprintf("[PK_ANALIZ] Disa aktarim hatasi: %s\n", conditionMessage(e)))
+        cat("[PK_ANALIZ] Disa aktarim hatasi\n")
         list(status = "failed", files = list(),
              message = "Dışa aktarım sırasında beklenmeyen bir hata oluştu.")
       }
     )
-    artefakt <- tryCatch(pk_export_serve(session, artefakt), error = function(e) artefakt)
+    # İşçi dosyayı korur. Bağlantıyı sahiplik denetiminden sonra gerçek oturum kurar.
+    if (!inherits(session, "pk_async_worker_session"))
+      artefakt <- tryCatch(pk_export_serve(session, artefakt), error = function(e) artefakt)
   }
 
   # SON TARİH de bu kapılarda gözlenir. `durduruldu()` yalnızca kullanıcı
@@ -369,7 +367,9 @@
     return(iptal_sonucu(durum))
   }
 
-  blok <- paste0(pk_compose_block(karar, filtered_data, artefakt, meta, meta),
+  blok <- paste0(pk_compose_block(karar, filtered_data, artefakt, meta, meta,
+                                  focus = policy$focus),
+                 if (length(paket$groups$ranking_warning)) paste0("\n\n", paket$groups$ranking_warning),
                  pk_compose_reference_links(query))
 
   list(
@@ -386,26 +386,13 @@
     # Grup kırılımındaki ve bağlam bölümlerindeki olgular da doğrulama
     # indeksine girer; aksi hâlde DOĞRU alıntılanmış bir grup toplamı
     # `unknown_fact` sayılırdı.
-    pk_facts = tum_olgular,
+    pk_facts = c(tum_olgular, pk_record_name_facts(
+      pk_compose_visible_names(karar, filtered_data, meta, policy$focus), "tablo", paket$scope$scope_signature)),
     pk_answer_block = blok,
     pk_attachment = artefakt,
-    # YEDEK METİN GERÇEKTEN SUNULAN EKE GÖRE ÜRETİLİR.
-    #
-    # `ek_var` yalnızca KOMPOZİSYON kipinden tahmin ediliyordu; `pk_export_build()`
-    # daha SONRA çalışır ve `refused` / `failed` / `empty` dönebilir (parça
-    # tavanını aşan geniş sonuç). O durumlarda yedek metin hâlâ "kalan değerler
-    # ek dosyanın Ozet sayfasında" diyordu; köken doğrulaması model düzyazısını
-    # reddettiğinde kullanıcı VAR OLMAYAN bir eke yönlendiriliyordu.
-    # SUNULAN EK ÖLÇÜTÜ `pk_compose_block()` İLE AYNIDIR: `csv_fallback` de
-    # kullanıcıya indirilebilir dosya sunar (bkz. `pk_attachment_is_served()`).
-    pk_fallback_text = local({
-      ek_sunuldu <- pk_attachment_is_served(artefakt)
-      if (identical(ek_var, ek_sunuldu)) {
-        yedek_metin
-      } else {
-        pk_compose_facts_summary(paket$facts, attachment_available = ek_sunuldu)
-      }
-    }),
+    pk_fallback_text = pk_compose_facts_summary(paket$facts,
+      attachment_available = pk_attachment_is_served(artefakt) &&
+        identical(artefakt$files[[1]]$format, "xlsx"), packet = paket),
     pk_packet_chars = yazi$chars
   )
 }

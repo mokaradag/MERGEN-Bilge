@@ -26,6 +26,8 @@ local({
          encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "helpers_ortak_oturum_arac.R"),
          encoding = "UTF-8", local = globalenv())
+  source(file.path(repo_root, "R", "helpers_model_gorunumu.R"),
+         encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "module_ortak_oturum_room_ui.R"),
          encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "module_ortak_oturum_arac.R"),
@@ -46,7 +48,7 @@ test_that("model seçici menüsü yukarı açılır (sw-dropup-content)", {
   html <- .oo_secici_html(oo_model_secici_html(
     modeller = c("model-a", "model-b"),
     adlar = c("Model A", "Model B"),
-    aciklamalar = list("model-a" = "A modeli"),
+    gorunumler = lapply(c("model-a", "model-b"), mb_model_gorunumu, config = list()),
     secili = "model-a",
     dropdown_id = "oda-oda_model_dropdown",
     secim_input_id = "oda-oda_model_secimi"

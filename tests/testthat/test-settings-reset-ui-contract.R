@@ -39,6 +39,7 @@ test_that("settings reset syncs visible inputs to defaults", {
   expected_inputs <- c(
     "model_selection",
     "font_size",
+    "thinking_view",
     "ai_expert_talk_length",
     "ai_expert_talk_frequency",
     "ai_expert_talk_style",
@@ -49,6 +50,7 @@ test_that("settings reset syncs visible inputs to defaults", {
     "claude_code_timeout",
     "music_volume",
     "enable_timestamps",
+    "enable_persona_avatar",
     "enable_typing_indicator",
     "enable_animations",
     "enable_widescreen",

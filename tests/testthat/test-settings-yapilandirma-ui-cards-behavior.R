@@ -22,7 +22,6 @@ suppressMessages(library(shiny))
 .syap_cards_env <- new.env(parent = globalenv())
 .syap_cards_env$api_config <- list(
   local_models = c("Model A" = "model-a", "Model B" = "model-b"),
-  local_model_icons = list("model-a" = "A", "model-b" = ""),
   local_model_capabilities = list(
     "model-a" = list(thinking = TRUE),
     "model-b" = list(thinking = FALSE)
@@ -33,6 +32,11 @@ suppressMessages(library(shiny))
 .syap_cards_env$claude_code_config <- list(timeout_seconds = 120)
 .syap_cards_env$`%||%` <- function(a, b) if (is.null(a)) b else a
 
+source(
+  file.path(resolve_repo_root_for_tests(), "R", "helpers_model_gorunumu.R"),
+  encoding = "UTF-8",
+  local = .syap_cards_env
+)
 source(
   file.path(resolve_repo_root_for_tests(), "R", "module_settings_bolum_ui.R"),
   encoding = "UTF-8",
@@ -145,8 +149,8 @@ test_that(".syap_claude_code_card zaman aşımı + bağlantı testi + CLI durumu
 test_that(".syap_interface_shortcuts_row arayüz checkbox'ları + kısayol kartını üretir", {
   r <- .syap_card_html(".syap_interface_shortcuts_row")
   .syap_expect_ids(r$html, c(
-    "enable_timestamps", "enable_typing_indicator", "enable_animations",
-    "enable_widescreen", "enable_streaming", "font_size"
+    "enable_persona_avatar", "enable_timestamps", "enable_typing_indicator", "enable_animations",
+    "enable_widescreen", "enable_streaming", "font_size", "thinking_view"
   ))
   # Akan kod (araç arka plan) ayarı kaldırıldı; geri gelmemeli. API anahtarı
   # seçimi kendi bölümünde üretilir.
@@ -238,4 +242,16 @@ test_that("durum iletileri tema sınıflarıyla ve satır içi renk olmadan üre
   testthat::expect_true(grepl('role="alert"', hata, fixed = TRUE))
   testthat::expect_false(grepl("mb-ayar-durum-ayrinti", hata, fixed = TRUE))
   testthat::expect_false(grepl("style=", paste(tamam, hata), fixed = TRUE))
+})
+
+test_that("Ayarlar seçim kutuları ve model düğmesi içeriği kadar yer kaplar", {
+  css <- paste(readLines(
+    file.path(resolve_repo_root_for_tests(), "www", "css", "settings_page.css"),
+    warn = FALSE, encoding = "UTF-8"
+  ), collapse = "\n")
+  css <- gsub("[[:space:]]+", " ", css)
+  for (parca in c(".mb-ayar-satir-kontrol:has(.mb-kaydirici) { width: 240px;",
+                  ".mb-ayar-satir-kontrol:has(.mb-model-secim) { min-width: 200px;")) {
+    testthat::expect_true(grepl(parca, css, fixed = TRUE), info = parca)
+  }
 })

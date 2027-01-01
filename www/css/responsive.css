@@ -3,7 +3,8 @@
 /* Tablet ve daha küçük ekranlar için ayarlar */
 @media (width <= 768px) {
   /* İçerik kaydırması layout.css'te AdminLTE ile aynı 767px eşiğindedir. */
-  .message-bubble {
+  .message-bubble,
+  #typing-animation-wrapper {
     max-width: 95% !important;
   }
   

@@ -980,12 +980,11 @@
 
     win.PremiumReasoning.start({
       requestId: "ux-smoke-reasoning",
-      model: "UX Smoke Thinking",
       simulated: false
     });
 
     var panelVisible = await waitFor(function () {
-      return !!typing.querySelector(".reasoning-panel.rp-live");
+      return !!typing.querySelector(".reasoning-status");
     }, "thinking panel görünür", 2500, { failOnTimeout: false });
 
     assert(panelVisible, "thinking panel görünür");
@@ -996,8 +995,7 @@
     });
 
     var deltaVisible = await waitFor(function () {
-      var panel = typing.querySelector(".reasoning-panel") ||
-                  doc.querySelector("#typing-animation-wrapper .reasoning-panel");
+      var panel = typing.querySelector(".reasoning-block");
       return panel && panel.textContent.indexOf("Plan hazırlanıyor") >= 0;
     }, "reasoning delta panel içine akar", 2500, { failOnTimeout: false });
 
@@ -1015,7 +1013,7 @@
     });
 
     var movedToBubble = await waitFor(function () {
-      return !!doc.querySelector("#message_wrapper_ux_smoke_ai .reasoning-panel");
+      return !!doc.querySelector("#message_wrapper_ux_smoke_ai .reasoning-block");
     }, "thinking panel AI balonuna taşınır", 2500, { failOnTimeout: false });
 
     assert(movedToBubble, "thinking panel AI balonuna taşınır");

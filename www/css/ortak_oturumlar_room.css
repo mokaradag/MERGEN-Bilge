@@ -22,6 +22,10 @@
   transition: background-color 0.12s ease;
 }
 
+.oo-composer-aksiyonlar { position: relative; }
+.oo-secici-model .sw-dropdown { position: static; }
+.oo-secici-model [id^="sw-content-"] { left: 0; max-width: 100%; }
+
 .oo-secici:hover {
   background: var(--color-hover);
 }
@@ -759,4 +763,15 @@ html[data-theme="light"] .oo-arac-rozet {
 
 html[data-theme="light"] .oo-secici [id^="sw-content-"] {
   background-color: var(--color-surface) !important;
+}
+
+@media (max-height: 480px) {
+  .oo-secici-model .sw-dropup-content[id^="sw-content-"] {
+    position: fixed !important;
+    inset: auto 12px 52px auto !important;
+    max-width: calc(100vw - 24px);
+  }
+  .oo-secici-model [id^="sw-content-"] .sw-dropdown-in {
+    max-height: calc(100vh - 124px);
+  }
 }

@@ -46,9 +46,6 @@ testthat::test_that("build_reasoning_details_block arşiv bloğu üretir ve içe
 
   # HTML kaçışı: & -> &amp;, < -> &lt;.
   testthat::expect_true(grepl("a &amp; b &lt; c", out, fixed = TRUE))
-
-  # Karakter sayısı meta bilgisi (ASCII "karakter").
-  testthat::expect_true(grepl("karakter", out, fixed = TRUE))
 })
 
 testthat::test_that("build_followup_container boş/geçersiz öneride NULL döner", {

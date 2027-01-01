@@ -68,43 +68,43 @@ chatOutputsInit <- function(output, settings_data) {
     
     if (coding_active) {
       div(
-        class = "mcp-indicator coding-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-code"),
         span("Kod Uzmanı")
       )
     } else if (process_active) {
       div(
-        class = "mcp-indicator process-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-briefcase"),
         span("Süreç Yönetimi")
       )
     } else if (app_expert_active) {
       div(
-        class = "mcp-indicator app-expert-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-window-maximize"),
         span("Uygulama Uzmanı")
       )
     } else if (image_active) {
       div(
-        class = "mcp-indicator image-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-image"),
         span("Görsel Uzmanı")
       )
     } else if (summarization_active) {
       div(
-        class = "mcp-indicator summarization-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-file-alt"),
         span("Dosya Özetleme")
       )
     } else if (excel_active) {
       div(
-        class = "mcp-indicator excel-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-file-excel"),
         span("Excel Analizi")
       )
     } else if (rdata_active) {
       div(
-        class = "mcp-indicator rdata-active",
+        class = "mcp-indicator",
         tags$i(class = "fas fa-chart-bar"),
         span("Proje ve Kaynak Analizi")
       )
@@ -116,7 +116,6 @@ chatOutputsInit <- function(output, settings_data) {
   output$chat_model_selector_ui <- renderUI({
     current_val <- settings_data$model_selection
     models <- api_config$local_models
-    descriptions <- api_config$local_model_descriptions %||% list()
     
     if (is.null(names(models))) names(models) <- models
     
@@ -124,7 +123,6 @@ chatOutputsInit <- function(output, settings_data) {
       m_name <- names(models)[i]
       m_id   <- models[[i]]
       is_active <- identical(as.character(m_id), as.character(current_val))
-      desc <- descriptions[[m_id]] %||% m_name
       
       tags$li(
         tags$a(
@@ -132,16 +130,7 @@ chatOutputsInit <- function(output, settings_data) {
           href = "#",
           `aria-current` = if (is_active) "true" else NULL,
           onclick = sprintf("Shiny.setInputValue('quick_action_model_change', '%s', {priority: 'event'}); return false;", m_id),
-          div(
-            class = "model-item-content",
-            # Ad ve kısa açıklama alt alta; açıklama addan farklıysa gösterilir.
-            span(
-              class = "model-item-text",
-              span(class = "model-name", m_name),
-              if (nzchar(desc) && !identical(desc, m_name)) span(class = "model-desc", desc)
-            ),
-            if(is_active) icon("check", class = "selected-icon") else NULL
-          )
+          mb_model_oge_icerigi(m_name, mb_model_gorunumu(m_id, api_config), onay = is_active)
         )
       )
     })
@@ -155,7 +144,8 @@ chatOutputsInit <- function(output, settings_data) {
         status = "default",  
         right = TRUE,        
         up = TRUE,           
-        width = "250px",     
+        # Birkaç cümlelik açıklamalar az satırda okunur; dar ekranda taşmaz.
+        width = "calc(min(540px, 100vw - 32px))",
         
         div(class = "dropdown-menu-header", "Model"),
         tags$ul(class = "dropdown-menu-custom-list", menu_items)

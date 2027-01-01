@@ -38,7 +38,9 @@ pk_select_source_chain_for_tests()
                               requirements = NULL) {
   digerleri <- setdiff(candidate_ids, selected)
   alternatifler <- paste(
-    vapply(digerleri, function(k) sprintf("{\"id\":\"%s\",\"confidence\":30}", k), character(1)),
+    # Düşük güven vakasında dahi seçilen aday diğerlerinden daha güçlü olmalı.
+    vapply(digerleri, function(k) sprintf("{\"id\":\"%s\",\"confidence\":%d}",
+                                         k, max(0L, min(30L, confidence - 1L))), character(1)),
     collapse = ","
   )
 
@@ -168,7 +170,7 @@ test_that("recall@N: beklenen sorgu Geçiş A YÜKÜNDE görünür kalır", {
     timeout_sec = 20L, recall_n = 5L, min_confidence = 50L, min_margin = 15L,
     disagree_penalty = 15L, desc_chars = 220L, sample_chars = 120L,
     sample_n = 2L, history_turns = 2L, name_chars = 120L, keyword_chars = 160L,
-    history_chars = 240L, pass_b_chars = 24000L, pass_a_chars = 60000L
+    history_chars = 240L, answer_chars = 3000L, pass_b_chars = 24000L, pass_a_chars = 60000L
   ))
 
   payload <- pk_select_pass_a_payload(lib, cfg)
@@ -270,7 +272,7 @@ test_that("recall@N: beklenen sorgu Geçiş A ÇIKTISINDA (ilk N aday) yer alır
     timeout_sec = 20L, recall_n = 2L, min_confidence = 50L, min_margin = 15L,
     disagree_penalty = 15L, desc_chars = 220L, sample_chars = 120L,
     sample_n = 2L, history_turns = 2L, name_chars = 120L, keyword_chars = 160L,
-    history_chars = 240L, pass_b_chars = 24000L, pass_a_chars = 60000L
+    history_chars = 240L, answer_chars = 3000L, pass_b_chars = 24000L, pass_a_chars = 60000L
   ))
   payload <- pk_select_pass_a_payload(lib, cfg)
 
@@ -381,7 +383,7 @@ test_that("uçtan uca: altın küme vakaları kaydedilmiş LLM çıktısıyla ç
     timeout_sec = 20L, recall_n = 5L, min_confidence = 50L, min_margin = 15L,
     disagree_penalty = 15L, desc_chars = 220L, sample_chars = 120L,
     sample_n = 2L, history_turns = 2L, name_chars = 120L, keyword_chars = 160L,
-    history_chars = 240L, pass_b_chars = 24000L, pass_a_chars = 60000L
+    history_chars = 240L, answer_chars = 3000L, pass_b_chars = 24000L, pass_a_chars = 60000L
   ))
 
   # Kütüphanedeki TÜM kararlı kimlikler; `recall_n = 5` ve dört sorgu olduğu
@@ -466,7 +468,7 @@ test_that("eksiltili vaka, önceki kimlik OLMADAN aday kümesine giremez", {
     timeout_sec = 20L, recall_n = 2L, min_confidence = 50L, min_margin = 15L,
     disagree_penalty = 15L, desc_chars = 220L, sample_chars = 120L,
     sample_n = 2L, history_turns = 2L, name_chars = 120L, keyword_chars = 160L,
-    history_chars = 240L, pass_b_chars = 24000L, pass_a_chars = 60000L
+    history_chars = 240L, answer_chars = 3000L, pass_b_chars = 24000L, pass_a_chars = 60000L
   ))
 
   # Geçiş A, eksiltili soruda beklenen sorguyu bulamaz (gerçekçi senaryo).
@@ -506,4 +508,9 @@ test_that("eksiltili vaka, önceki kimlik OLMADAN aday kümesine giremez", {
   expect_identical(karar_var$status, PK_SELECT_STATUS_AUTO)
   # Tohum, Geçiş A'nın taze adaylarını DÜŞÜRMEZ: küme bir eleman büyüyebilir.
   expect_true(all(.a_adaylari %in% karar_var$candidate_ids))
+})
+
+test_that("sıfır güvenli örnekte alternatif puanı da sözleşme sınırında kalır", {
+  yanit <- jsonlite::fromJSON(.pk_golden_pass_b("q001", c("q001", "q002"), 0L))
+  expect_equal(yanit$alternates$confidence, 0)
 })

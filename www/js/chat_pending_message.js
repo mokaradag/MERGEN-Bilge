@@ -108,7 +108,6 @@ $(document).ready(function() {
     sarmal.id = 'message_wrapper_' + id;
     sarmal.className = 'mergen-bekleyen-istem';
     sarmal.setAttribute('aria-busy', 'true');
-    sarmal.style.opacity = '0.85';
     const balon = document.createElement('div');
     balon.className = 'message-bubble';
     balon.style.animation = 'none'; // .message-bubble solması ilk kareleri boş gösteriyordu

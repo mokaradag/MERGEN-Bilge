@@ -159,12 +159,21 @@ pk_deep_packet_comparability <- function(provenance) {
 pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
                                         request_id, started_at,
                                         conn_provider = NULL) {
+  force(user_prompt)
   pk_request_id <- request_id
   pk_started_at <- started_at
 
+  ortak <- dusen <- NULL
+  # Takip kapsamı yalnızca yanıta giren sorguların GERÇEKTEN uygulanan koşullarıdır. v1 tanısı yoksa kapsam belirsizdir.
+  kapsami_isle <- function(info) {
+    if (!identical(info$outcome, "Basarili")) return()
+    gozlem <- tryCatch(pk_filter_observation_take(info, consume = FALSE), error = function(e) NULL)
+    kosullar <- if (is.list(gozlem)) .pk_observation_scope(gozlem) else if (!length(info$filters) || identical(info$engine, "v2")) info$filters %||% list() else structure(list(NULL), nested = TRUE)
+    dusen <<- union(dusen, attr(kosullar, "dropped"))
+    attr(kosullar, "dropped") <- NULL
+    ortak <<- if (is.null(ortak) || identical(ortak, kosullar)) kosullar else structure(list(NULL), nested = TRUE)
+  }
   pk_observe_deep <- function(observation) {
-    if (!exists("pk_analysis_observe", mode = "function", inherits = TRUE)) return("")
-
     # ETKİN MOTOR TELEMETRİYE GERÇEK DEĞERİYLE YAZILIR.
     #
     # `engine = "v1"` sabitlenmişti; Derin Düşünme v2 seçim/filtre yolundan
@@ -185,10 +194,9 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
       deep_thinking = TRUE,
       duration_ms = as.numeric(difftime(Sys.time(), pk_started_at, units = "secs")) * 1000
     )
-    if (is.list(observation) && length(observation) > 0L) {
-      info[names(observation)] <- observation
-    }
-
+    if (is.list(observation) && length(observation) > 0L) info[names(observation)] <- observation
+    kapsami_isle(info)
+    if (!exists("pk_analysis_observe", mode = "function", inherits = TRUE)) return("")
     tryCatch({
       # SAĞLAYICI VARSA YAKALANMIŞ `conn` YEDEK OLARAK KULLANILMAZ.
       #
@@ -229,18 +237,10 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
     footers <- as.character(footers)
     footers <- footers[!is.na(footers) & nzchar(footers)]
     # OLGU VARSA KAYIT ALT BİLGİSİZ DE SAKLANIR (PR #705 inceleme, P2).
-    # `pk_observe_deep()` her fail-soft yolda `""` döndürür; tüm alt bilgiler
-    # boşken erken dönüş olguları da düşürür, bekleyen köken kaydı oluşmaz ve
-    # çözülmemiş yuva jetonları taşıyan DOĞRULANMAMIŞ düzyazı teslim edilirdi.
-    # Tekil yol (`R/helpers_pk_telemetry.R`) ile AYNI kural uygulanır.
-    if (length(footers) == 0L && is.null(facts)) return(invisible(FALSE))
-    if (length(footers) == 0L) {
-      return(pk_provenance_stash(
-        session, "", request_id = pk_request_id,
-        facts = facts, fallback_text = fallback_text,
-        query_id = query_id, mode = mode
-      ))
-    }
+    # Tüm alt bilgiler boşken erken dönüş olguları da düşürür ve DOĞRULANMAMIŞ
+    # düzyazı teslim edilirdi. Gözlem yazılamasa da yanıtın kapsamı bilinir,
+    # takip sorusu ona dayanır.
+    if (length(footers) == 0L && is.null(facts) && is.null(ortak)) return(invisible(FALSE))
 
     standard_prefix <- "\n\n---\n**Analiz Kaynağı**\n"
     bodies <- vapply(footers, function(footer) {
@@ -252,7 +252,7 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
       sub("\n$", "", body)
     }, character(1))
 
-    combined_footer <- paste0(
+    combined_footer <- if (!length(bodies)) "" else paste0(
       "\n\n---\n",
       "**Analiz Kaynağı (Derin Analiz)**\n",
       paste(bodies, collapse = "\n\n"),
@@ -260,7 +260,8 @@ pk_deep_observation_helpers <- function(session, conn, username, user_prompt,
     )
 
     pk_provenance_stash(
-      session, combined_footer, request_id = pk_request_id,
+      session, combined_footer, request_id = pk_request_id,  # başarılı sorgu yoksa kapsam bilinmez
+      filters = structure(ortak %||% structure(list(NULL), nested = TRUE), dropped = dusen),
       facts = facts, fallback_text = fallback_text,
       query_id = query_id, mode = mode
     )

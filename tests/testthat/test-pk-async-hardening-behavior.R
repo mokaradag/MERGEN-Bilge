@@ -718,6 +718,8 @@ local({
   # uretim manifesti de bu sirayla yukler.
   source(file.path(repo_root, "R", "helpers_pk_async_artifact.R"),
          encoding = "UTF-8", local = globalenv())
+  source(file.path(repo_root, "R", "helpers_pk_export_workbook.R"),
+         encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "helpers_pk_export_serve.R"),
          encoding = "UTF-8", local = globalenv())
   source(file.path(repo_root, "R", "helpers_deep_analysis_phase6.R"),

@@ -651,7 +651,7 @@ test_that("v2 secim zinciri MODUL-ONLY yuklemede GERCEK bir secim uretir", {
       timeout_sec = 20L, recall_n = 5L, min_confidence = 50L, min_margin = 15L,
       disagree_penalty = 15L, desc_chars = 220L, sample_chars = 120L,
       sample_n = 2L, history_turns = 2L, name_chars = 120L, keyword_chars = 160L,
-      history_chars = 240L, pass_b_chars = 60000L, pass_a_chars = 200000L
+      history_chars = 240L, answer_chars = 3000L, pass_b_chars = 60000L, pass_a_chars = 200000L
     )),
     llm_fn = llm
   )

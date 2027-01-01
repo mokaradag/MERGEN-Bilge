@@ -614,22 +614,19 @@ oo_davet_kullanici_html <- function(satir,
 # dropdown) aynı dil. Model çözümü (api_config) çağıran sunucuda yapılır; burası
 # yalnızca çözülmüş listeyi HTML'e dönüştürür. Seçim onclick ile secim_input_id'ye
 # yazılır (namespaceli). Tüm görünen metin escape edilir.
-oo_model_secici_html <- function(modeller, adlar, aciklamalar, secili,
+oo_model_secici_html <- function(modeller, adlar, gorunumler, secili,
                                  dropdown_id, secim_input_id) {
   if (length(modeller) == 0L) {
     return(tags$span(class = "oo-composer-model-yok", "Varsayılan model"))
   }
-  aciklamalar <- if (is.list(aciklamalar)) aciklamalar else list()
 
   ogeler <- lapply(seq_along(modeller), function(i) {
     m_id <- modeller[i]
     m_ad <- if (!is.null(adlar)) adlar[i] else m_id
     aktif <- identical(as.character(m_id), as.character(secili))
-    aciklama <- as.character(aciklamalar[[m_id]] %||% m_ad)[1]
     tags$li(tags$a(
       class = paste0("dropdown-item model-option", if (aktif) " active" else ""),
       href = "#",
-      title = aciklama,
       # Model id ve girdi adı, inline onclick JS'ine ham gömülmez; tek tırnak veya
       # ters bölü içeren katalog değerleri handler'ı bozabilir veya script
       # enjekte edebilir. Ana söyleşi "Model Değiştir" yolundaki gibi JS string
@@ -639,11 +636,7 @@ oo_model_secici_html <- function(modeller, adlar, aciklamalar, secili,
         jsonlite::toJSON(as.character(secim_input_id), auto_unbox = TRUE),
         jsonlite::toJSON(as.character(m_id), auto_unbox = TRUE)
       ),
-      div(
-        class = "model-item-content",
-        span(class = "model-name", HTML(htmltools::htmlEscape(m_ad))),
-        if (aktif) icon("check", class = "selected-icon") else NULL
-      )
+      mb_model_oge_icerigi(m_ad, gorunumler[[i]], onay = aktif)
     ))
   })
 
@@ -665,7 +658,7 @@ oo_model_secici_html <- function(modeller, adlar, aciklamalar, secili,
       # Kompozer görünüm alanının en altındadır; menü YUKARI açılır ki tüm
       # seçenekler ekran içinde kalsın (bileşenin desteklediği dropup yolu).
       up = TRUE,
-      width = "260px",
+      width = "540px",
       div(class = "dropdown-menu-header", icon("layer-group"), tags$span("Model Kataloğu")),
       tags$ul(class = "dropdown-menu-custom-list", ogeler)
     ),

@@ -79,9 +79,8 @@ pk_numeric_provenance_mode <- function(query_meta = NULL) {
 #'
 #' @return `list(kept=, strict=, resolved=, references=, findings=,
 #'   protocol=, trust=)`
-pk_numeric_provenance_validate <- function(text, facts) {
-  index <- pk_facts_index(facts)
-  guvenilir <- pk_fact_trusted_input_keys(facts)
+pk_numeric_provenance_validate <- function(text, facts, index = pk_facts_index(facts),
+                                           guvenilir = pk_fact_trusted_input_keys(facts)) {
   ham <- .pk_prov_scalar(text)
 
   sayilar <- pk_fact_literal_scan(ham, guvenilir)
@@ -121,7 +120,7 @@ pk_numeric_provenance_validate <- function(text, facts) {
 
 # `block` kipinde geriye kullanılabilir içerik kalmadığında gösterilen metin.
 .pk_prov_block_fallback <- function(fallback_text) {
-  yedek <- .pk_prov_scalar(fallback_text)
+  yedek <- .pk_answer_cap(.pk_prov_scalar(fallback_text))
   paste0(
     "\U000026A0\U0000FE0F **Yanıt doğrulanamadı:** Üretilen ",
     "açıklamadaki ifadeler hesaplanan olgulara bağlanamadı; ",
@@ -147,8 +146,8 @@ pk_numeric_provenance_validate <- function(text, facts) {
   # YUVA JETONU KULLANICIYA ULAŞMAZ: çözümleyici düştüğünde bile jetonların
   # yerine nötr metin konur; aksi hâlde `log` kipinde sayının durması gereken
   # HER noktada iç söz dizimi (`{{fact:...}}`) görünüyordu.
-  notr <- tryCatch(pk_fact_reference_neutralize(ham, strict = TRUE),
-                   error = function(e) "")
+  notr <- .pk_answer_cap(tryCatch(pk_fact_reference_neutralize(ham, strict = TRUE),
+                                  error = function(e) ""))
 
   if (kip %in% c("off", "log")) {
     return(c(list(text = notr, blocked = FALSE), temel))
@@ -173,7 +172,12 @@ pk_numeric_provenance_apply <- function(text, facts, mode = NULL, fallback_text 
   # KAPALI BAŞARISIZLIK: bozuk bir olgu/metadata uç durumu çözümleyiciyi
   # düşürürse `log` kipi YİNE kullanıcıya bir yanıt verir (işletimsel güvenlik
   # ağı), `block` kipi ise deterministik yedeğe iner.
-  sonuc <- tryCatch(pk_numeric_provenance_validate(ham, facts), error = function(e) {
+  sonuc <- tryCatch({
+    cozum <- pk_numeric_provenance_validate(ham, facts)
+    cozum$strict <- .pk_answer_cap(cozum$strict, facts)
+    cozum$kept <- .pk_answer_cap(cozum$kept, facts)
+    cozum
+  }, error = function(e) {
     cat(sprintf("[PK_ANALIZ] Olgu referansi cozumlemesi hata verdi: %s\n",
                 conditionMessage(e)))
     NULL
@@ -205,7 +209,8 @@ pk_numeric_provenance_apply <- function(text, facts, mode = NULL, fallback_text 
     kati <- .pk_prov_scalar(sonuc$strict)
     # Yalnızca başlık/madde işareti/ayraç kalan yanıt kullanılabilir içerik
     # değildir; deterministik özete düşülür.
-    icerik <- strsplit(kati, "\n", fixed = TRUE)[[1]]
+    # Kısaltma notu yanıtın içeriği sayılmaz.
+    icerik <- strsplit(sub(.PK_ANSWER_CAP_NOTE, "", kati, fixed = TRUE), "\n", fixed = TRUE)[[1]]
     icerik <- icerik[!grepl(paste0("^[[:space:]]*(#{1,6}[[:space:]].*|\\*\\*[^*]+\\*\\*:?|",
                                    "[0-9]+[.)]|[-*+>_=]*)[[:space:]]*$"), icerik, perl = TRUE)]
     if (!nzchar(trimws(paste(icerik, collapse = "")))) {
@@ -228,6 +233,7 @@ pk_numeric_provenance_apply <- function(text, facts, mode = NULL, fallback_text 
 }
 
 .PK_PROV_REPORT_MAX_IDS <- 8L
+.PK_ANSWER_CAP_NOTE <- "\n\n*(Yanıt çok uzun olduğu için yapılandırılmış üst sınırda kısaltıldı.)*"
 
 #' Ölçülen bulguları sunucu tarafında raporla (sırsız)
 #'
@@ -279,4 +285,42 @@ pk_numeric_provenance_report <- function(result, query_id = NULL) {
   ))
 
   invisible(result)
+}
+
+# Sınır, doğrulamanın sonucunu değiştirmez. Kesim bir değerin içine düşerse
+# değer bütünüyle bırakılır: olgu gösterimi biliniyorsa onun başından, diğer
+# metinde son tam sözcükten kesilir.
+.pk_answer_cap <- function(text, facts = NULL) {
+  if (!exists("mergen_stream_text_char_limit", mode = "function")) return(text)
+  sinir <- mergen_stream_text_char_limit("text")
+  if (!isTRUE(sinir > 0 && nchar(text) > sinir)) return(text)
+  if (endsWith(text, .PK_ANSWER_CAP_NOTE) && nchar(text) <= sinir + nchar(.PK_ANSWER_CAP_NOTE)) return(text)
+  text <- enc2utf8(text)
+  sozcuk <- stringi::stri_locate_all_charclass(text, "\\P{White_Space}", merge = TRUE)[[1]]
+  sayili <- stringi::stri_detect_charclass(stringi::stri_sub(text, sozcuk[, 1], sozcuk[, 2]), "\\p{Nd}")
+  kes <- sinir
+  i <- which(sozcuk[, 1] <= sinir & sozcuk[, 2] > sinir)
+  if (length(i) && (sozcuk[i, 1] > 1L || sayili[i])) kes <- sozcuk[i, 1] - 1L
+  # Sınırdan önceki son üç sözcükten sayılı olan, birimi kesilmiş olabilir.
+  aday <- utils::tail(which(sozcuk[, 2] <= kes & sozcuk[, 2] >= kes - 120L), if (length(i)) 3L else 4L)
+  bagli <- function(j) stringi::stri_detect_charclass(stringi::stri_sub(text, sozcuk[j, 2], sozcuk[j, 2]), "[\\p{L}\\p{N}\\p{Sc}%]")
+  while (length(aday)) {
+    j <- aday[length(aday)]
+    if (!bagli(j)) break
+    if (sayili[j]) kes <- sozcuk[j, 1] - 1L
+    aday <- aday[-length(aday)]
+  }
+  gosterim <- unique(vapply(facts %||% list(), pk_fact_display_value, character(1), USE.NAMES = FALSE))
+  gosterim <- gosterim[!is.na(gosterim) & nzchar(gosterim)]
+  # Kesim geri çekilince başka bir değerin içine düşebilir. Hiçbiri bölünmeyene dek sürer.
+  while (length(gosterim) && kes > 0L) {
+    en <- max(nchar(gosterim))
+    bas <- max(1L, kes - en + 1L)
+    yer <- stringi::stri_locate_all_fixed(stringi::stri_sub(text, bas, kes + en), gosterim, overlap = TRUE)
+    yer <- do.call(rbind, yer) + bas - 1L
+    ic <- which(yer[, 1] <= kes & yer[, 2] > kes)
+    if (!length(ic)) break
+    kes <- min(yer[ic, 1]) - 1L
+  }
+  paste0(substr(text, 1L, kes), .PK_ANSWER_CAP_NOTE)
 }

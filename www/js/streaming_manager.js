@@ -151,6 +151,9 @@ $(document).ready(function() {
 
     // Akış mesajını sonlandırma ve temizleme
     function handleFinalizeStreamingMessage(data) {
+        if (window.PremiumReasoning && typeof window.PremiumReasoning.finalize === 'function') {
+            window.PremiumReasoning.finalize(data);
+        }
         const messageDiv = document.getElementById(data.id);
         if (!messageDiv) return;
 

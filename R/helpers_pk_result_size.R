@@ -453,9 +453,8 @@ pk_chunk_accumulate_decision <- function(bytes_so_far, chunk_bytes, max_result_m
 # Kullanıcıya görünen Türkçe reddetme mesajı. §5.10: net bir reddetme, keyfî bir
 # önek üzerinden hesaplanmış kendinden emin bir yanıttan İYİDİR.
 PK_RESULT_TOO_LARGE_MESSAGE <- paste0(
-  "\U0001F50D **Sonuç Kümesi Çok Büyük:** Sonuç kümesi güvenli bellek sınırını ",
-  "aşıyor, lütfen sorunuzu daraltın. Kısmi bir önek üzerinden istatistik ",
-  "üretmek yanıltıcı olacağı için analiz sürdürülmedi."
+  "Sonuç güvenle işlenemeyecek kadar büyük. Daha az sütun seçerek veya ",
+  "proje, kişi ya da tarih filtresi ekleyerek soruyu daraltır mısınız?"
 )
 
 PK_ROW_CAP_STRATEGIES <- c(
@@ -629,7 +628,7 @@ pk_row_cap_refuse_message <- function() {
 
 # Güvenli bir tavan stratejisi bulunamadığında kullanıcıya dönen mesaj.
 PK_ROW_CAP_REFUSE_MESSAGE <- paste0(
-  "\U0001F50D **Sonuç Kümesi Çok Büyük:** Sonuç kümesi çok büyük, lütfen ",
-  "sorunuzu daraltın. Yetkilendirme öncesinde keyfî bir kesit almak yanlış ",
-  "istatistik üreteceği için analiz sürdürülmedi."
+  "Bu analiz işleyebileceğimden fazla kayıt getiriyor. Kayıtların bir kısmıyla ",
+  "hesap yapmak yanıltıcı olurdu; proje, kişi ya da tarih ekleyerek soruyu ",
+  "daraltır mısınız?"
 )

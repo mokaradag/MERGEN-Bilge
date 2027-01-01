@@ -153,15 +153,21 @@ test_that("streaming_manager ignores stale payloads and finalizes once per reque
 test_that("premium reasoning client ignores stale request callbacks", {
   reasoning_js <- .e2e_client_request_read_ascii("www", "js", "premium_reasoning.js")
 
+  baslat <- sub("(?s).*function start\\(config\\)", "", paste(reasoning_js, collapse = "\n"), perl = TRUE)
+  baslat <- sub("(?s)function onReasoningDelta.*", "", baslat, perl = TRUE)
+  temizle <- regexpr("var yeni = sanitizeRequestId(config && config.requestId)", baslat, fixed = TRUE)
+  expect_gt(as.integer(temizle), 0L)
+  expect_gt(as.integer(regexpr("requestId = yeni;", baslat, fixed = TRUE)), as.integer(temizle))
   .e2e_client_request_expect_tokens(
     reasoning_js,
     c(
       "var requestId = null;",
       "sanitizeRequestId",
       "payloadMatchesActiveRequest",
-      "requestId = sanitizeRequestId(config && config.requestId)",
+      "var yeni = sanitizeRequestId(config && config.requestId)",
+      "requestId = yeni;",
       "if (!payload || !payloadMatchesActiveRequest(payload)) return;",
-      "if (!payloadMatchesActiveRequest(payload)) return;",
+      "if (!payload || !payload.id || !payloadMatchesActiveRequest(payload)) return;",
       "requestId = null;"
     ),
     "premium_reasoning.js request-id stale callback sozlesmesi eksik:"

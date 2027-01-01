@@ -286,8 +286,6 @@ ui_asset_ownership_zones <- list(
     css_groups = character(0),
     js_groups = character(0),
     css = c(
-      "css/summarization_tools.css",
-      "css/process_tools.css",
       "css/analysis_tools.css",
       "css/tools_model_lock.css",
       "css/mcp_indicator.css"
@@ -348,6 +346,7 @@ ui_asset_ownership_zones <- list(
       "js/settings_bolumler.js",
       "js/settings_tools.js",
       "js/settings_model_info.js",
+      "js/settings_model_listesi.js",
       "js/api_key_choice_modal.js"
     ),
     guard_tests = c("tests/testthat/test-api-key-choice-modal-contract.R")

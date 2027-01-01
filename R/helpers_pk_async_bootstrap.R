@@ -480,7 +480,7 @@ pk_async_worker_session <- function(request) {
   istek <- as.character(request$request_id %||% "")[1]
   if (nzchar(istek)) ud[["pk_provenance_request_id"]] <- istek
 
-  list(userData = ud, token = istek)
+  structure(list(userData = ud, token = istek, worker_dir = request$worker_dir), class = "pk_async_worker_session")
 }
 
 # İş bittiğinde ana sürece geri taşınacak oturum yazımları.

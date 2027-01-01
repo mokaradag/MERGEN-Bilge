@@ -112,7 +112,15 @@ chatUIObserversInit <- function(input, session, values, start_new_chat,
   observeEvent(input$followup_question_clicked, {
     req(is.list(input$followup_question_clicked))
     req(nzchar(input$followup_question_clicked$text %||% ""))
-    send_message(input$followup_question_clicked)
+    tik <- input$followup_question_clicked
+    if (!is.null(tik$teklif)) {
+      if (!pk_teklif_gecerli(session, values$messages, tik$teklif, tik$text, tik$sira)) {
+        showToast(session, "Bu düğme artık geçerli değil. Bekleyen seçim için sıra numarasını yazabilirsiniz.", "warning")
+        return()
+      }
+      if (!is.null(tik$sira)) tik$text <- tik$sira
+    }
+    send_message(tik)
   }, ignoreInit = TRUE)
   
   invisible(NULL)

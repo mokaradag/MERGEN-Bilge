@@ -58,24 +58,13 @@ settingsYapilandirmaUIImpl <- function(id) {
 }
 
 .syap_model_card <- function(ns) {
-  model_ids <- unname(api_config$local_models)
-  model_labels <- names(api_config$local_models)
-  model_choices <- stats::setNames(
-    object = model_ids,
-    nm = vapply(seq_along(model_ids), function(i) {
-      model_icon <- api_config$local_model_icons[[model_ids[i]]] %||% ""
-      trimws(paste(model_icon, model_labels[i]))
-    }, character(1))
-  )
-
   model_meta <- list()
   for (mid in api_config$local_models) {
     caps <- api_config$local_model_capabilities[[mid]]
     model_meta[[mid]] <- list(
       description  = api_config$local_model_descriptions[[mid]] %||% "",
       context_size = api_config$local_model_context_sizes[[mid]] %||% "",
-      thinking     = isTRUE(caps$thinking),
-      icon         = api_config$local_model_icons[[mid]] %||% ""
+      thinking     = isTRUE(caps$thinking)
     )
   }
 
@@ -96,14 +85,7 @@ settingsYapilandirmaUIImpl <- function(id) {
       ),
       div(
         class = "setting-item",
-        selectInput(
-          inputId   = ns("model_selection"),
-          label     = tags$span(class = "sr-only", "Varsayılan model"),
-          choices   = model_choices,
-          selected  = model_ids[1],
-          width     = "100%",
-          selectize = FALSE
-        )
+        mb_model_secim_ui(ns("model_selection"), api_config$local_models, api_config)
       )
     ),
     mb_ayar_satir(
@@ -220,6 +202,11 @@ settingsYapilandirmaUIImpl <- function(id) {
     mb_ayar_grup(
       "Görünüm",
       mb_ayar_satir(
+        "Persona görseli",
+        "Yanıtların başında personanın fotoğrafını gösterir; kapalıyken MERGEN Bilge işareti durur.",
+        mb_ayar_anahtar(ns("enable_persona_avatar"), "Persona görseli", TRUE)
+      ),
+      mb_ayar_satir(
         "Zaman damgaları",
         "Her mesajın altında gönderim saatini gösterir.",
         mb_ayar_anahtar(ns("enable_timestamps"), "Zaman damgaları", TRUE)
@@ -228,6 +215,18 @@ settingsYapilandirmaUIImpl <- function(id) {
         "Yazma göstergesi",
         "Yanıt hazırlanırken yazma göstergesini gösterir.",
         mb_ayar_anahtar(ns("enable_typing_indicator"), "Yazma göstergesi", TRUE)
+      ),
+      mb_ayar_satir(
+        "Düşünme görünümü",
+        "Durumun ve düşünce akışının nasıl gösterileceğini belirler.",
+        selectInput(
+          inputId = ns("thinking_view"),
+          label = tags$span(class = "sr-only", "Düşünme görünümü"),
+          choices = list("Sade satır" = "satir", "İnce kart" = "kart", "Canlı tek satır" = "tek_satir"),
+          selected = "satir",
+          width = "100%",
+          selectize = FALSE
+        )
       ),
       mb_ayar_satir(
         "Animasyonlar",

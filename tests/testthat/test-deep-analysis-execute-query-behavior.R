@@ -43,12 +43,12 @@
   # v2 regresyonları gerçek paket/fact sahiplerini yükler. Legacy özet
   # implementation'ı yeniden taklit edilmez; üretim ile aynı helper'lar çağrılır.
   if (isTRUE(v2_packets)) {
-    for (yardimci in c("helpers_pk_text_turkish.R", "helpers_pk_prompt_budget.R",
-                       "helpers_pk_precision.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R", "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R",
+    for (yardimci in c("helpers_pk_ascii_tokens.R", "helpers_pk_filter_focus.R", "helpers_pk_text_turkish.R", "helpers_pk_prompt_budget.R",
+                       "helpers_pk_precision.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R", "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_packet_highlights.R",
                        "helpers_pk_packet_render.R", "helpers_pk_answer_compose.R", "helpers_pk_answer_facts_summary.R",
                        "helpers_pk_fact_reference.R",
                        "helpers_pk_fact_reference_scan.R",
-                       "helpers_pk_numeric_provenance.R")) {
+                       "helpers_pk_numeric_provenance.R", "helpers_pk_provenance.R")) {
       source(file.path(kok, "R", yardimci), encoding = "UTF-8", local = env)
     }
   }
@@ -497,4 +497,32 @@ test_that("sınırlı çalıştırma sınıflandırıcısı bütçeyi GERÇEK ha
   )
   expect_null(env$pk_deep_bounded_deadline_reason(list(ok = FALSE),
                                                   deadline_at = Sys.time() + 600))
+})
+test_that("v2 derin analiz paketi özeti, kapsamı, odağı ve uyarıları birlikte taşır", {
+  env <- .deepQueryEnv(v2_packets = TRUE)
+  env$pk_select_disclosures <- function(query) query$pk_selection$disclosures
+  env$pk_deep_execute_sql <- function(conn, sql_text, ...) list(status = "ok", data = data.frame(x = 1), rows = 1L, error = NA_character_)
+  ozet <- data.frame(Ekip = c("A", "B", "C"), Tutar = c(500, 300, 200))
+  attr(ozet, "pk_rows") <- c(250L, 150L, 100L)
+  kaynak <- data.frame(Ekip = rep(c("A", "B", "C"), c(250, 150, 100)), Tutar = 2)
+  karar <- list(summary = ozet, summary_kind = "sum", matched_rows = 500L, sum_warning = "Toplam uyarısı.",
+                focus = list(columns = "Tutar", requested = "Tutar", group = "Ekip", order = "desc"))
+  env$.pk_deep_filter_v2_decision <- function(...) karar
+  sorgu <- list(id = "q", name = "Ekip maliyeti", meta = list(column_meta = list(
+    Ekip = list(role = "dimension"), Tutar = list(role = "measure", additive = TRUE))),
+    pk_selection = list(disclosures = "Bu analizde yer almayabilir: gecikme nedeni."))
+  gozlem <- NULL
+  res <- env$pk_deep_build_v2_packet_result(kaynak, kaynak, sorgu, NULL, list(), .detailCfg,
+    finish_result = function(sonuc, ...) { gozlem <<- list(...); sonuc }, pre_rls_rows = 500L, user_prompt = "ekip maliyeti")
+  expect_true(res$success)
+  expect_identical(gozlem$filtered_rows, 500L)
+  expect_identical(res$row_count, 3L)
+  expect_match(res$pk_packet_text, "TOPLAMLARI", fixed = TRUE)
+  expect_match(res$pk_packet_text, "500", fixed = TRUE)
+  for (uyari in c("Toplam uyarısı.", "gecikme nedeni")) {
+    expect_match(paste(res$pk_packet$warnings, collapse = " "), uyari, fixed = TRUE)
+    expect_match(res$pk_packet_text, uyari, fixed = TRUE)
+    expect_match(res$pk_fallback_text, uyari, fixed = TRUE)
+  }
+  expect_match(res$pk_fallback_text, "A.*500.*B.*300.*C.*200")
 })

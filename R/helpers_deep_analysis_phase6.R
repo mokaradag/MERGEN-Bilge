@@ -200,7 +200,7 @@ pk_deep_filter_degraded_decision <- function(filter_status) {
 #'     zaman aşımından küçükse çağrı hiç GÖNDERİLMEZ; gönderildiğinde de ETKİN
 #'     zaman aşımı KALAN BÜTÇEDİR (plan yalnızca evet/hayır kapısı değildir).
 pk_deep_select_multi_queries <- function(user_prompt, query_library, session,
-                                         detail_config, stop_check = NULL) {
+                                         detail_config, stop_check = NULL, chat_history = NULL) {
   tavan <- max(pk_deep_max_queries(), pk_deep_max_queries_upper_bound())
 
   plan <- pk_sql_timeout_plan(
@@ -215,7 +215,7 @@ pk_deep_select_multi_queries <- function(user_prompt, query_library, session,
     user_prompt, query_library, session,
     max_queries = tavan,
     timeout_sec = plan$timeout_sec,
-    stop_check = stop_check
+    stop_check = stop_check, chat_history = chat_history
   )
 }
 

@@ -44,3 +44,114 @@
   background: var(--color-selection-soft);
   color: var(--color-selection-ink);
 }
+
+/* ===== Varsayılan model listesi (www/js/settings_model_listesi.js) ===== */
+.mb-model-secim {
+  position: relative;
+}
+
+/* Yerel select yalnızca değerin sahibidir; görünen denetim düğmedir. */
+.mb-model-secim > .shiny-input-container {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mb-model-secim-dugme {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mb-model-secim-dugme[aria-expanded="true"] {
+  border-color: var(--color-selection-line);
+}
+
+.mb-model-secim-dugme:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.mb-model-secim-dugme:disabled {
+  border-style: dashed;
+  color: var(--color-text-dim);
+  cursor: not-allowed;
+}
+
+.mb-model-secim-simge {
+  flex: 0 0 16px;
+  color: var(--color-text-soft);
+  font-size: 13px;
+  text-align: center;
+}
+
+.mb-model-secim-ad {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-model-secim-ok {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px 3px;
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  transform: rotate(45deg);
+}
+
+.mb-model-secim-liste {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: min(540px, 100cqi - 80px);
+  max-height: min(60vh, 560px);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-elevated);
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.mb-model-secim-oge {
+  padding: 10px;
+  border-radius: 8px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.mb-model-secim-oge:hover,
+.mb-model-secim-oge:focus {
+  background: var(--color-surface-3);
+  outline: none;
+}
+
+.mb-model-secim-oge:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.mb-model-secim-oge[aria-selected="false"] .selected-icon {
+  visibility: hidden;
+}

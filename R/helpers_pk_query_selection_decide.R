@@ -26,9 +26,10 @@ pk_select_chips <- function(ids, library_index, scores = NULL) {
 
   lapply(ids, function(kimlik) {
     kayit <- library_index[[kimlik]]
+    ad <- stringi::stri_trim_both(as.character(kayit$name)[1])
     list(
       id = kimlik,
-      name = if (is.list(kayit)) as.character(kayit$name %||% kimlik)[1] else kimlik,
+      name = if (is.na(ad) || !nzchar(ad)) kimlik else ad,
       confidence = if (is.null(scores) || is.null(scores[[kimlik]])) NA_integer_ else scores[[kimlik]]
     )
   })
@@ -63,7 +64,7 @@ pk_select_ranked_chips <- function(pass_b, candidates_ids, library_index) {
   # sonlarına eklenir; skorsuz gösterilirler.
   kimlikler <- unique(c(kimlikler, as.character(candidates_ids)))
 
-  pk_select_chips(kimlikler, library_index, scores = skorlar)
+  pk_select_chips(intersect(kimlikler, candidates_ids), library_index, scores = skorlar)
 }
 
 #' Karar nesnesi
@@ -125,10 +126,10 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     return(.pk_select_decision(
       PK_SELECT_STATUS_CONFIG_ERROR,
       message_tr = paste0(
-        "Sorgu seçimi yapılandırması geçersiz olduğu için otomatik seçim ",
-        "devre dışı bırakıldı. Operatöre bildirin: ",
-        paste(cfg$errors, collapse = " ")
+        "Analiz ayarlarında bir sorun olduğu için bu soruyu yanıtlayamadım. ",
+        "Lütfen sistem yöneticinize bildirin."
       ),
+      disclosures = pk_select_operator_note(cfg$errors %||% character(0)),
       lexical = lexical
     ))
   }
@@ -137,23 +138,40 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     return(.pk_select_decision(
       PK_SELECT_STATUS_NO_CANDIDATES,
       message_tr = paste0(
-        "Sorunuza karşılık gelen bir analiz sorgusu bulunamadı. Lütfen sorunuzu ",
-        "farklı kelimelerle yeniden ifade edin."
+        "Bu soruya karşılık gelen bir analiz bulunamadı. Soruyu başka ",
+        "sözcüklerle ya da daha ayrıntılı yazarsanız yeniden bakarım."
       ),
       lexical = lexical
     ))
   }
 
+  # Onarım hakkı bitmiştir. Katı kipte bilinmeyen iddia yine reddedilir.
+  bilinmeyen <- character(0)
+  istenen <- if (is.list(pass_b)) pass_b$requirements
+  if (is.list(pass_b) && isTRUE(pass_b$ok) && !pk_select_strict_capability()) {
+    bilinen <- .pk_select_known_claims(pass_b, library_index, capability_ids)
+    pass_b$requirements <- bilinen$requirements
+    bilinmeyen <- bilinen$unknown
+  }
+
+  secilebilir <- setdiff(candidates_ids, pass_b$excluded)
+  if (isTRUE(lexical$excluded_by_not_for)) secilebilir <- setdiff(secilebilir, pass_b$id)
+  if (pk_select_strict_capability()) {
+    eksik <- pass_b$missing_info
+    if (length(eksik) && !is.na(eksik) && nzchar(trimws(eksik))) secilebilir <- character()
+  }
+  if (length(pass_b$requirements)) secilebilir <- Filter(function(id)
+    is.null(pk_select_confirmed_gate(library_index[[id]], id, pass_b$requirements)$decision), secilebilir)
   if (!is.list(pass_b) || !isTRUE(pass_b$ok)) {
     hata <- if (is.list(pass_b)) pass_b$error else NA_character_
     return(.pk_select_decision(
       PK_SELECT_STATUS_MALFORMED,
       message_tr = paste0(
-        "Sorgu seçimi güvenilir bir sonuç üretemedi. Lütfen sorunuzu biraz daha ",
-        "açık yazarak tekrar deneyin."
+        "Bu soruyu hangi analizin cevaplayacağını güvenle belirleyemedim. Biraz ",
+        "daha ayrıntı eklerseniz yeniden deneyebilirim."
       ),
-      chips = pk_select_chips(candidates_ids, library_index),
-      disclosures = if (is.na(hata %||% NA_character_)) character(0) else as.character(hata),
+      chips = pk_select_chips(secilebilir, library_index), requirements = pass_b$requirements,
+      disclosures = if (is.na(hata %||% NA_character_)) character(0) else pk_select_operator_note(hata),
       lexical = lexical
     ))
   }
@@ -168,58 +186,16 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     return(.pk_select_decision(
       PK_SELECT_STATUS_CONFIG_ERROR,
       message_tr = paste0(
-        "Seçilen sorgunun seçim politikası geçersiz olduğu için analiz ",
-        "çalıştırılmadı. Operatöre bildirin: ", paste(cfg$errors, collapse = " ")
+        "Seçilen analizin ayarlarında bir sorun olduğu için onu çalıştırmadım. ",
+        "Lütfen sistem yöneticinize bildirin."
       ),
+      disclosures = pk_select_operator_note(cfg$errors %||% character(0)),
       lexical = lexical
     ))
   }
 
-  # ETKİN İZİNLİ LİSTE: aşağıdaki temizlik kararı kayıt defterinin GERÇEKTEN
-  # yüklü olup olmadığına bakar; `NULL` parametre doğrulayıcının içinde çözülür.
-  izinli <- capability_ids
-  if (is.null(izinli)) izinli <- pk_select_capability_ids(NULL)
-
   dogrulama <- pk_select_validate_requirements(secilen, pass_b$requirements, capability_ids)
-
-  # UYDURULMUŞ KİMLİK SORGU HAKKINDA KANIT DEĞİLDİR: kayıt defterinde hiç
-  # bulunmayan bir kimlik (üretimde `dimension.project`) model sözleşme
-  # ihlalidir, sorgunun yeterliliği hakkında bir şey söylemez. Onarım denemesi
-  # `pk_select_run_pass_b()` içinde zaten harcanmıştır; doğrulanamayan kimlikler
-  # düşürülür ve KALAN iddialar normal kapıdan geçer.
-  dusurulen_yetenekler <- character(0)
-  if (identical(dogrulama$status, "unknown_capability") &&
-      exists("pk_select_drop_unknown_requirements", mode = "function", inherits = TRUE)) {
-    temizlenmis <- pk_select_drop_unknown_requirements(
-      pass_b$requirements, dogrulama$unknown
-    )
-    # KAYIT DEFTERİ YÜKLÜ DEĞİLSE TEMİZLİK HİÇ UYGULANMAZ: izinli liste boşken
-    # TÜM kimlikler bilinmeyen görünür ve düşürme, iddiayı (varlık kalsa bile)
-    # kanıtsız bir `auto`ya çevirirdi. Kayıt defteri YÜKLÜYKEN geriye en az bir
-    # doğrulanabilir iddia kalması yeterlidir. Kısmi dağıtımda kapalı
-    # başarısızlık KORUNUR.
-    if (length(izinli) > 0L && !is.null(temizlenmis) &&
-        !pk_select_requirements_empty(temizlenmis)) {
-      yeniden <- pk_select_validate_requirements(secilen, temizlenmis, capability_ids)
-      if (!identical(yeniden$status, "unknown_capability")) {
-        dusurulen_yetenekler <- as.character(dogrulama$unknown %||% character(0))
-        # SAKLANAN NESNE DE TEMİZLENİR: Derin Düşünme ve rakip filtresi bu
-        # nesneyi yeniden doğrular; uydurulmuş kimlik kalırsa geçerli
-        # alternatiflerin TAMAMI `unknown_capability` ile elenirdi.
-        pass_b$requirements <- temizlenmis
-        yeniden$unknown <- dogrulama$unknown
-        yeniden$errors <- c(
-          sprintf(paste0("Doğrulanamayan (kayıt defterinde bulunmayan) yetenek ",
-                         "kimlikleri yok sayıldı: %s"),
-                  paste(dusurulen_yetenekler, collapse = ", ")),
-          yeniden$errors %||% character(0)
-        )
-        dogrulama <- yeniden
-      }
-    }
-  }
-
-  cipler <- pk_select_ranked_chips(pass_b, candidates_ids, library_index)
+  cipler <- pk_select_ranked_chips(pass_b, secilebilir, library_index)
 
   ortak <- list(
     query_id = pass_b$id,
@@ -227,42 +203,36 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     reason = pass_b$reason,
     requirements = pass_b$requirements,
     capability_status = dogrulama$status,
-    capability_unknown = dogrulama$unknown %||% character(0),
+    capability_unknown = union(bilinmeyen, dogrulama$unknown),
     capability_canonicalized = dogrulama$canonicalized %||% character(0),
     alternate_scores = .pk_select_alternate_scores(pass_b),
     lexical = lexical
   )
 
   # Doğrulanamayan iddia, kapı GEÇİLSE bile yanıtın kaynak bölümünde bildirilir.
-  kapasite_uyarisi <- character(0)
-  if (length(dusurulen_yetenekler)) {
-    kapasite_uyarisi <- c(kapasite_uyarisi, sprintf(
-      paste0("Sorgu seçimi tanımlı olmayan yetenek kimliği bildirdi ve bu iddia ",
-             "yok sayıldı: %s."),
-      paste(dusurulen_yetenekler, collapse = ", ")
-    ))
-  }
-  if (identical(dogrulama$status, "capability_missing")) {
-    kapasite_uyarisi <- c(kapasite_uyarisi, sprintf(
-      paste0("Seçilen analiz şu anlamsal iddiayı metadata'sında beyan etmiyor: ",
-             "%s. İddia doğrulanamadı; sonucu bu bilgiyle değerlendirin."),
-      paste(as.character(dogrulama$missing %||% character(0)), collapse = ", ")
-    ))
-  }
+  # Tanımsız ve beyan edilmemiş kimlikler birlikte bulunabilir, ikisi de bildirilir.
+  beyansiz <- if (identical(dogrulama$status, "capability_missing")) as.character(dogrulama$missing %||% character(0))
+  ayrinti <- c(
+    if (length(bilinmeyen)) sprintf(
+      "Tanımlı olmayan yetenek kimliği yok sayıldı: %s.", paste(bilinmeyen, collapse = ", ")),
+    if (identical(dogrulama$status, "capability_missing")) sprintf(
+      "Seçilen analiz şu anlamsal iddiayı metadata'sında beyan etmiyor: %s.", paste(beyansiz, collapse = ", "))
+  )
+  kapasite_uyarisi <- if (length(ayrinti))
+    pk_select_unverified_note(ayrinti, c(bilinmeyen, beyansiz), istenen) else character(0)
 
   # DIŞLANAN SORGU ÇİPLERDEN ANLAMSAL KAPIDAN ÖNCE ÇIKARILIR (PR #719 incelemesi, P2): filtreleme eskiden yalnızca aşağıdaki `not_for` dalındaydı, ama `.pk_select_semantic_gate()` ONDAN ÖNCE çalışır ve her erken dönüşünde `cipler` listesini OLDUĞU GİBİ yayımlar. `missing_info` dönüşünde saklanan gereksinimler onayı geçebildiği için kullanıcı, metadata'nın UYGUN DEĞİL işaretlediği sorguyu çipe basarak çalıştırabiliyordu; `pk_select_confirmed_decision()` `not_for` denetimini YENİDEN yapmaz.
-  if (isTRUE(lexical$excluded_by_not_for)) cipler <- Filter(function(cip) !identical(as.character(cip$id %||% "")[1], as.character(pass_b$id %||% "")[1]), cipler %||% list())
-
-  erken <- .pk_select_semantic_gate(pass_b, dogrulama, cipler, ortak, kapasite_uyarisi)
+  eksikler <- pk_select_need_policy(pass_b, cfg$min_confidence)
+  kapasite_uyarisi <- c(kapasite_uyarisi, eksikler$notes)
+  erken <- .pk_select_semantic_gate(pass_b, dogrulama, cipler, ortak, kapasite_uyarisi, eksikler$blocks)
   if (!is.null(erken)) return(erken)
 
   # `not_for` DIŞLAMASI BÜTÜN diğer kurallardan ÖNCE gelir: kapı eskiden ikinci-aday kuralından SONRA duruyordu; Geçiş B tek aday bildirdiğinde `no_runner_up` erken dönüyor ve REDDEDİLEN sorgu çip olarak GERİ TEKLİF ediliyordu. Onay yolu yalnızca saklanan gereksinimleri doğrular, `not_for`u YENİDEN değerlendirmez; kullanıcı o çipe basarak metadata'nın uygunsuz işaretlediği sorguyu çalıştırabiliyordu. `aciklamalar` bu noktada henüz tanımlı değildir; ret metni zaten kendi gerekçesini taşır.
   if (isTRUE(lexical$excluded_by_not_for)) {
     return(do.call(.pk_select_decision, c(
       list(PK_SELECT_STATUS_CAPABILITY_MISSING, message_tr = paste0(
-        "Seçilen analizin tanımı bu tür bir soru için UYGUN OLMADIĞINI açıkça ",
-        "belirtiyor; yanlış bir sonuç üretmemek adına analiz çalıştırılmadı. ",
-        "Lütfen aşağıdaki seçeneklerden birini belirtin ya da sorunuzu netleştirin."
+        "Bulduğum en yakın analiz bu tür sorular için uygun değil; yanlış bir ",
+        "sonuç vermemek için onu çalıştırmadım."
       ), chips = cipler, disclosures = kapasite_uyarisi),
       ortak
     )))
@@ -276,14 +246,13 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
   # skorla "rakip" sayılıp geçerli bir seçimi `close_margin` ile durduruyordu.
   rakipler <- .pk_select_capable_alternates(pass_b, library_index, capability_ids)
 
-  if (!length(pass_b$alternates %||% list())) {
+  if (!length(pass_b$alternates %||% list()) && !isTRUE(pass_b$had_alternates)) {
     return(do.call(.pk_select_decision, c(
       list(
         PK_SELECT_STATUS_NO_RUNNER_UP,
         message_tr = paste0(
-          "Sorgu seçimi yalnızca tek bir aday üretebildi; ikinci adayın güveni ",
-          "olmadan seçimin güvenilirliği ölçülemedi. Lütfen aşağıdaki ",
-          "seçeneklerden birini belirtin ya da sorunuzu netleştirin."
+          "Soruya yakın bir analiz buldum ama doğru seçim olduğundan emin ",
+          "olamadım."
         ),
         chips = cipler, disclosures = kapasite_uyarisi
       ),
@@ -306,11 +275,12 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     # `DISAGREE_PENALTY = 0` "sinyali yok say" değil, "skoru etkileme ama RAPORLA" demektir; açıklama cezadan BAĞIMSIZ eklenir.
     # SIRA BİLİNMİYORSA "NA. sıra" YAZILMAZ: `pk_retrieval_agreement()` seçilen sorgu KENDİ `not_for` kaydıyla dışlandığında `rank = NA_integer_` döndürür.
     sira_var <- length(lexical$rank) == 1L && !is.na(lexical$rank)
-    aciklamalar <- c(aciklamalar, if (sira_var) {
+    # YALNIZCA GÜNLÜĞE: ortak sözcük azlığı Türkçede doğru seçimde de olağandır; cevapta yanlış alarm üretir.
+    aciklamalar <- c(aciklamalar, pk_select_operator_note(if (sira_var) {
       sprintf("Sözlüksel getirim bu sorguyu %d. sırada gördü; güven %d -> %d.", as.integer(lexical$rank), secilen_guven, etkin)
     } else {
       sprintf("Sözlüksel getirim bu sorguyu aday listesinde GÖRMEDİ (kütüphane kaydı bu soruyu dışlıyor); güven %d -> %d.", secilen_guven, etkin)
-    })
+    }))
   }
   ortak$confidence <- secilen_guven; ortak$effective_confidence <- etkin  # `confidence` alanı da normalleştirilmiş skaleri taşır.
 
@@ -325,10 +295,10 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
   marj <- if (is.null(ikinci) || is.na(ikinci_guven)) NA_integer_ else as.integer(etkin - ikinci_guven)
   ortak$margin <- marj
   if (is.null(ikinci)) {
-    aciklamalar <- c(aciklamalar, paste0(
+    aciklamalar <- c(aciklamalar, pk_select_operator_note(paste0(
       "Diğer adayların hiçbiri sorunun gerektirdiği anlamsal yetenekleri ",
       "sunmuyor; marj kapısı uygulanmadı."
-    ))
+    )))
   } else if (is.na(ikinci_guven)) {
     # RAKİP GÜVENİ OKUNAMAZSA MARJ KAPISI FAIL-OPEN OLMAZ (PR #705 inceleme, P2).
     #
@@ -344,8 +314,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
       list(
         PK_SELECT_STATUS_CLOSE_MARGIN,
         message_tr = paste0(
-          "Sorgu seçiminin güven karşılaştırması yapılamadı. Yanlış bir analiz ",
-          "çalıştırmamak için hangisini istediğinizi belirtmenizi rica ederiz."
+          "Bu soruyu hangi analizin daha iyi cevaplayacağını ayırt edemedim."
         ),
         chips = cipler, disclosures = aciklamalar
       ),
@@ -358,9 +327,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
       list(
         PK_SELECT_STATUS_LOW_CONFIDENCE,
         message_tr = paste0(
-          "Sorunuza hangi analizin cevap vereceğinden yeterince emin olunamadı. ",
-          "Yanlış bir analiz çalıştırmamak için aşağıdaki seçeneklerden birini ",
-          "belirtmenizi ya da sorunuzu netleştirmenizi rica ederiz."
+          "Bu soruyu hangi analizle cevaplayacağımdan yeterince emin olamadım."
         ),
         chips = cipler, disclosures = aciklamalar
       ),
@@ -373,8 +340,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
       list(
         PK_SELECT_STATUS_CLOSE_MARGIN,
         message_tr = paste0(
-          "Sorunuza birden fazla analiz benzer ölçüde uygun görünüyor. Yanlış ",
-          "olanı çalıştırmamak için hangisini istediğinizi belirtmenizi rica ederiz."
+          "Bu soruyu birden fazla analiz benzer ölçüde karşılıyor."
         ),
         chips = cipler, disclosures = aciklamalar
       ),
@@ -406,7 +372,7 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
 #' Anlamsal kapılar (uydurma kimlik / doğrulayıcı çökmesi / eksik yetenek /
 #' ifade edilemeyen ihtiyaç / eksik bilgi)
 .pk_select_semantic_gate <- function(pass_b, dogrulama, cipler, ortak,
-                                     base_disclosures = character(0)) {
+                                     base_disclosures = character(0), need_blocks = TRUE) {
   # ERKEN ÇIKIŞTA DA BİLDİRİLİR: düşürülen uydurma kimlik açıklaması yalnızca
   # kapı geçildiğinde ekleniyor, ret metinlerinde kayboluyordu.
   karar <- function(status, mesaj, aciklamalar = character(0)) {
@@ -417,16 +383,14 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     ))
   }
 
-  # Model, sorunun gerektirdiği ama İZİNLİ LİSTEDE OLMAYAN bir anlamsalı
-  # bildirdiyse iddia doğrulanamaz. Eskiden istem modelden bu ihtiyacı
-  # SİLMESİNİ istiyordu; sonuç, kanıtsız ama yüksek güvenli bir `auto` idi.
+  # Eksik ihtiyaç/bilgi yalnızca politika durdurursa RET olur (bkz. ..._policy.R).
   ifade_edilemeyen <- pk_select_unsupported_needs(pass_b$requirements)
-  if (length(ifade_edilemeyen)) {
+  if (need_blocks && length(ifade_edilemeyen)) {
     return(karar(
       PK_SELECT_STATUS_UNSUPPORTED_REQ,
       paste0(
-        "Sorunuzun gerektirdiği bazı bilgiler tanımlı analiz yetenekleriyle ",
-        "ifade edilemedi; yanlış bir sonuç üretmemek için analiz çalıştırılmadı."
+        "Sorduğunuz bilgilerin bir kısmı mevcut analizlerde yok; yanlış bir ",
+        "sonuç vermemek için analizi çalıştırmadım."
       ),
       sprintf("Karşılanamayan ihtiyaç: %s", paste(ifade_edilemeyen, collapse = ", "))
     ))
@@ -436,10 +400,10 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     return(karar(
       PK_SELECT_STATUS_UNKNOWN_CAPABILITY,
       paste0(
-        "Sorgu seçimi tanımlı olmayan bir anlamsal yetenek belirtti; analiz ",
-        "güvenli biçimde sürdürülemedi. Lütfen sorunuzu farklı ifade edin."
+        "Bu soruyu hangi analizin karşılayacağını doğrulayamadım. Soruyu farklı ",
+        "biçimde yazarsanız yeniden deneyebilirim."
       ),
-      dogrulama$errors
+      pk_select_operator_note(dogrulama$errors)
     ))
   }
 
@@ -450,9 +414,8 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     return(karar(
       PK_SELECT_STATUS_VALIDATOR_ERROR,
       paste0(
-        "Sorgu seçiminin anlamsal doğrulaması yapılamadığı için analiz ",
-        "çalıştırılmadı. Bu bir yapılandırma/kurulum sorunudur; operatöre ",
-        "bildirin."
+        "Seçilen analizi doğrulayamadığım için çalıştırmadım. Bu bir kurulum ",
+        "sorunu; lütfen sistem yöneticinize bildirin."
       ),
       dogrulama$errors
     ))
@@ -466,9 +429,8 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
     return(karar(
       PK_SELECT_STATUS_CAPABILITY_MISSING,
       paste0(
-        "Sorunuzun gerektirdiği ölçü/tarih/boyut bilgisi seçilebilecek ",
-        "sorgularda tanımlı değil; yanlış bir sonuç üretmemek için analiz ",
-        "çalıştırılmadı."
+        "Sorduğunuz ölçü, tarih ya da kırılım mevcut analizlerde tanımlı değil; ",
+        "yanlış bir sonuç vermemek için analizi çalıştırmadım."
       ),
       dogrulama$errors
     ))
@@ -476,10 +438,10 @@ pk_select_decide <- function(pass_b, candidates_ids, library_index, cfg,
 
   # ALAN HİÇ YOKSA `is.na(NULL)` `logical(0)` DÖNER: `if (logical(0))` "argument is of length zero" fırlatır ve istek tipli reddetme yerine iç seçim hatasına dönerdi.
   eksik_bilgi <- pass_b$missing_info
-  if (length(eksik_bilgi) == 1L && !is.na(eksik_bilgi)) {
+  if (need_blocks && length(eksik_bilgi) == 1L && !is.na(eksik_bilgi)) {
     return(karar(
       PK_SELECT_STATUS_MISSING_INFO,
-      sprintf("Sorunuzu cevaplamak için ek bilgi gerekiyor: %s", eksik_bilgi)
+      sprintf("Bu soruyu cevaplamak için bir bilgiye daha ihtiyacım var: %s", eksik_bilgi)
     ))
   }
 

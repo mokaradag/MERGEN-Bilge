@@ -68,21 +68,10 @@
     }
   }
 
-  // Seçeneklere model simgesini (yoksa) ekler; updateSelectInput sonrası da çağrılır.
-  function addDropdownIcons(select, allMeta) {
-    select.querySelectorAll('option').forEach(function (opt) {
-      var meta = allMeta[opt.value];
-      if (!meta || !meta.icon) return;
-      if (opt.textContent.indexOf(meta.icon) !== -1) return;
-      opt.textContent = meta.icon + ' ' + opt.textContent;
-    });
-  }
-
   function refresh() {
     var selectEl = document.getElementById(NS_PREFIX + 'model_selection');
     var allMeta = getModelMeta();
     if (!selectEl || !allMeta) return;
-    addDropdownIcons(selectEl, allMeta);
     updateModelInfoPanel(allMeta[selectEl.value]);
   }
 

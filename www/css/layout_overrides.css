@@ -36,7 +36,9 @@
   --mb-reading-col: 1120px;
 }
 
-.chat-container .message-bubble {
+/* Bekleme kabuğu yanıtla aynı sütundadır; yanıt gelince yer değiştirmez. */
+.chat-container .message-bubble,
+.chat-container #typing-animation-wrapper {
   width: 100%;
   max-width: var(--mb-reading-col);
   margin-left: auto !important;

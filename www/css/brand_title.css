@@ -84,6 +84,11 @@ html[data-theme="light"] {
   background-clip: text !important;
   -webkit-text-fill-color: transparent !important;
   color: var(--mergen-brand-color-secondary) !important; /* fallback */
+
+  /* Metin boyası öğenin kutusuyla sınırlıdır; Segoe UI'da "g" harfinin alt
+   * uzantısı dar satır kutusunun dışında kalıp kesiliyordu. */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
 }
 
 /* 2) Açılış yükleme ekranı wordmark (.alo-wordmark)

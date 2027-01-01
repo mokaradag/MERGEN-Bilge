@@ -64,17 +64,26 @@ pk_fmt_number <- function(x, decimals = NULL, unit = NULL) {
   num <- suppressWarnings(as.numeric(x))
   if (length(num) != 1L || is.na(num) || !is.finite(num)) return("?")
 
+  # 64 bit tam sayı basamak kaybetmeden, kendi metninden biçimlenir.
+  tam_sayi <- inherits(x, "integer64")
   ondalik <- suppressWarnings(as.integer(decimals %||% NA_integer_))
+  if (tam_sayi && (is.na(ondalik) || ondalik < 0L)) ondalik <- 0L
   if (is.na(ondalik) || ondalik < 0L) {
-    ondalik <- if (isTRUE(all.equal(num, trunc(num))) && abs(num) < 1e15) 0L else 2L
+    # Tam sayıdaki kayan nokta artığı basılmaz, gerçek kesir iki basamakla görünür.
+    # Tolerans büyük tutarların kuruşundan küçük kalır.
+    artik <- abs(num - round(num))
+    ondalik <- if (artik <= min(0.004, max(1e-9, abs(num) * 1e-14)) && abs(num) < 1e15) 0L else 2L
   }
   ondalik <- min(ondalik, 9L)
 
   ham <- formatC(num, format = "f", digits = ondalik, big.mark = "", decimal.mark = ".")
   ham <- sub("^\\s+", "", ham)
+  if (tam_sayi) ham <- paste0(as.character(x), if (ondalik > 0L) paste0(".", strrep("0", ondalik)))
 
   negatif <- startsWith(ham, "-")
   if (negatif) ham <- substring(ham, 2L)
+  # Sıfıra yuvarlanan değerde eksi işareti kalmaz.
+  negatif <- negatif && as.numeric(ham) != 0
 
   parcalar <- strsplit(ham, ".", fixed = TRUE)[[1]]
   tam <- parcalar[1]
@@ -158,11 +167,10 @@ pk_fact_slug <- function(x) {
 #'
 #' Yeni bağımlılık eklenmemesi için saf tabanlı FNV-1a türevi kullanılır;
 #' aritmetik 24 bitte tutulur (çift duyarlıkta tam olarak temsil edilir).
-pk_fact_checksum <- function(parts) {
+pk_fact_checksum <- function(parts, h = 2166136261 %% 16777216) {
   ham <- enc2utf8(paste(as.character(parts %||% ""), collapse = ""))
   bayt <- as.integer(charToRaw(ham))
 
-  h <- 2166136261 %% 16777216
   for (b in bayt) {
     h <- bitwXor(as.integer(h), b)
     h <- (h * 16777619) %% 16777216
@@ -184,6 +192,13 @@ pk_fact_id <- function(identity, aggregation, group_keys = character(0)) {
     "overall"
   }
 
+  if (length(aggregation) > 1L && length(gruplar)) {
+    # Aynı grubun bütün ölçü türleri için ortak bayt dizisini tek döngüde işle.
+    on <- vapply(aggregation, function(a) pk_fact_checksum(c(identity, a)), character(1))
+    son <- pk_fact_checksum(c("", gruplar), strtoi(on, base = 16L))
+    return(paste(pk_fact_slug(identity), vapply(aggregation, pk_fact_slug, character(1)),
+                 grup_slug, son, sep = "."))
+  }
   paste(c(pk_fact_slug(identity), pk_fact_slug(aggregation), grup_slug,
           pk_fact_checksum(c(identity, aggregation, gruplar))), collapse = ".")
 }
@@ -275,6 +290,7 @@ pk_fact_record <- function(kind, column, aggregation, value = NULL, spec = list(
     label = as.character(spec$label %||% column)[1],
     measure_capability = cap,
     aggregation = as.character(aggregation)[1],
+    primary = identical(aggregation, spec$aggregate),
     value = if (sayisal) as.numeric(value) else NULL,
     unit = spec$unit,
     decimals = spec$decimals,
@@ -348,7 +364,7 @@ pk_fact_record <- function(kind, column, aggregation, value = NULL, spec = list(
 pk_measure_facts <- function(values, column, spec = list(), scope = NULL,
                              group_keys = character(0), time_window = NULL,
                              aggregate_mode = "none", additive = FALSE,
-                             aggregate_blocked = FALSE) {
+                             aggregate_blocked = FALSE, sum_only = FALSE) {
   spec <- if (is.list(spec)) spec else list()
   bol <- .pk_finite_split(values)
 
@@ -358,11 +374,22 @@ pk_measure_facts <- function(values, column, spec = list(), scope = NULL,
   sayim_spec$unit <- NULL
   sayim_spec$decimals <- 0L
 
+  toplu <- FALSE
+  tamamla <- function(olgular) {
+    if (!toplu) return(olgular)
+    turler <- vapply(olgular, function(o) o$aggregation, character(1))
+    kodlar <- pk_fact_id(olgular[[1]]$measure_capability %||% column, turler, group_keys)
+    for (i in seq_along(olgular)) {
+      olgular[[i]]$fact_id <- kodlar[i]
+      olgular[[i]]$group_keys <- as.character(group_keys)
+    }
+    olgular
+  }
   yap <- function(agg, deger, durum = PK_FACT_OK, not = NULL) {
     pk_fact_record(
       kind = "measure", column = column, aggregation = agg, value = deger,
       spec = if (identical(agg, "iqr_outliers")) sayim_spec else spec,
-      status = durum, scope = scope, group_keys = group_keys,
+      status = durum, scope = scope, group_keys = if (toplu) character() else group_keys,
       time_window = time_window, n_finite = bol$n_finite,
       n_excluded = bol$n_excluded, note = not
     )
@@ -390,6 +417,7 @@ pk_measure_facts <- function(values, column, spec = list(), scope = NULL,
                     "Sonlu deger yok; toplam/ortalama/medyan URETILMEDI.")))
   }
 
+  toplu <- !sum_only && length(group_keys) == 1L && isTRUE(nchar(group_keys) > 200L)
   v <- bol$finite
   tekil <- bol$n_finite == 1L
   temel_durum <- if (tekil) PK_FACT_SINGLE else PK_FACT_OK
@@ -413,10 +441,11 @@ pk_measure_facts <- function(values, column, spec = list(), scope = NULL,
     } else {
       out[[length(out) + 1L]] <- yap(
         "sum", NULL, PK_FACT_INSUFFICIENT,
-        "additive dogrulanmadi; toplam URETILMEDI (Tier-0 geri dususu)."
+        "Toplanabilir olduğu kayıtlı değil; toplam hesaplanmadı."
       )
     }
 
+    if (sum_only) return(tamamla(out))
     if ((isTRUE(additive) || agg_kip %in% c("mean", "avg", "average")) && !ortalama_disi) {
       out[[length(out) + 1L]] <- guvenli("mean", .pk_guarded(mean(v)), temel_durum)
     } else {
@@ -438,7 +467,7 @@ pk_measure_facts <- function(values, column, spec = list(), scope = NULL,
         "Tek gozlem; yayilim/uc deger istatistigi hesaplanamaz."
       )
     }
-    return(out)
+    return(tamamla(out))
   }
 
   out[[length(out) + 1L]] <- guvenli("sd", .pk_guarded(stats::sd(v)), PK_FACT_OK)
@@ -463,7 +492,7 @@ pk_measure_facts <- function(values, column, spec = list(), scope = NULL,
   if (is.null(q1) || is.null(q3)) {
     out[[length(out) + 1L]] <- yap("iqr_outliers", NULL, PK_FACT_INSUFFICIENT,
                                    "IQR hesaplanamadi.")
-    return(out)
+    return(tamamla(out))
   }
 
   iqr <- q3 - q1
@@ -493,7 +522,7 @@ pk_measure_facts <- function(values, column, spec = list(), scope = NULL,
   uc$bounds_unit <- spec$unit
   out[[length(out) + 1L]] <- uc
 
-  out
+  tamamla(out)
 }
 
 #' `aggregate = "latest"` olgusu (§5.1 / §5.7)
@@ -723,4 +752,25 @@ pk_weighted_mean_fact <- function(values, weights, column, spec = list(),
                  as.character(weight_column %||% "?")[1], disarida)
   yap(deger, if (sum(gecerli) == 1L) PK_FACT_SINGLE else PK_FACT_OK, not,
       n_finite = sum(gecerli), n_excluded = disarida)
+}
+
+# Toplamın paydası özet satırları değil, toplama giren kaynak satırlarıdır.
+.pk_toplam_olgulari <- function(olgular, veri, indis = seq_len(nrow(veri))) {
+  sec <- Filter(function(o) o$aggregation == "sum" ||
+    (o$aggregation == "distribution" && is.null(o$value)), olgular)
+  lapply(sec, function(o) {
+    adet <- attr(veri, "pk_finite")[[o$column]]
+    if (length(adet)) {
+      o$n_finite <- sum(adet[indis])
+      o$n_excluded <- sum(attr(veri, "pk_rows")[indis]) - o$n_finite
+      if (!is.null(o$value)) o$status <- if (o$n_finite == 1L) PK_FACT_SINGLE else PK_FACT_OK
+      else if (o$n_finite > 0L && identical(o$status, PK_FACT_NO_FINITE)) {
+        # Geçerli gözlem vardır, üretilemeyen yalnız toplamdır. Hassasiyet gibi
+        # belirli bir neden varsa o neden korunur.
+        o$status <- PK_FACT_NOT_FINITE_RESULT
+        o$note <- "Genel toplam sayisal siniri astigi icin hesaplanmadi."
+      }
+    }
+    o
+  })
 }

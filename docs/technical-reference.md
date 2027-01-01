@@ -1019,7 +1019,9 @@ Son boot/karşılama ekranı regresyon dilimi de aynı deterministik test mimari
 
 Son premium reasoning / thinking UI regresyon dilimi de aynı deterministik test mimarisine eklenmiştir:
 
-- `tests/testthat/helper_e2e_reasoning_ui_harness.R`
+- `tests/scripts/dusunce_akisi_davranisi.js` (gerçek `premium_reasoning.js`, sahte DOM)
+- `tests/testthat/test-dusunce-akisi-gorunumu-davranisi.R`
+- `tests/scripts/secenek_dugmesi_davranisi.js` (takip seçeneği düğmeleri, sahte DOM)
 - `tests/testthat/test-e2e-premium-reasoning-ui-regression.R`
 
 Son streaming istemci request-id güvenliği regresyon dilimi de aynı deterministik test mimarisine eklenmiştir:
@@ -1619,21 +1621,15 @@ testthat::test_file("tests/testthat/test-server-live-user-provider-contract.R")
 
 Thinking yeteneği açık olan modellerde premium bir akıl yürütme katmanı devreye alınır. Eski "Düşünüyorum" yılan animasyonu akıştan tamamen kaldırılmıştır (`typing-indicator.css`, `typing_animation.js`, `ui.R` kaydı ve `app_core.js` içindeki eski MutationObserver temizliği).
 
-### Premium Reasoning Card
-- `premium_reasoning.js` ile yönetilen durum makinesi: `idle → preparing → thinking → streaming → interrupted/error`
-- 5 fazlı döngüsel akıl yürütme animasyonu
-- `MM:SS` formatında geçen süre sayacı
-- `FLICKER_GUARD_MS=420` ve `MIN_VISIBLE_MS=1200` kuralları ile hızlı yanıt titremesinin engellenmesi
-- düşünmeden akışa geçerken yumuşak durum geçişi (`premiumReasoningStreamStart`)
-- hata ve durdurma durumlarında ayrı görsel sinyal
-- **Panel model çözümü**: Kodlama Desteği ve Excel Analizi gibi düşünme modeline bağlı araçlarda panelin model etiketi, istemci tarafında doğrudan seçili modelden değil `tool-resolved model` sonucundan hesaplanır.
-- **`simulated` modu**: Yalnızca akışın gerçek reasoning içeriği taşımayacağı senaryolarda devreye girer. Düşünmeyen model akışlarında sunucudan `reasoning_delta` gelmediğinde istemci tarafında 1.8 sn aralıklarla sıralı sahte faz metinleri gösterilir: *Soru çözümleniyor → Bağlam toplanıyor → Yanıt planlanıyor → Cevap yazılıyor*.
-
-### Canlı Düşünce Akışı Paneli
-- Sahte durum cümleleri yerine modelin gerçek düşünce akışının token-token aktarımı
-- Daraltılabilir ve iç kaydırmalı panel yapısı
-- `completed/interrupted` sonrasında panelin balon içinde kalıcı görünümü
-- Düşünmeyen modelde yanıt akışı başlar başlamaz panel balona taşınmaz; sönümlenerek kaldırılır
+### Bekleme Satırı ve Düşünce Akışı
+- `premium_reasoning.js` durum makinesi: `idle → preparing → live → streaming → idle`
+- Bekleme kabuğu (`mergen_thinking_shell_ui`) yanıtın başlığını taşır; durum satırı başlığın altında görünür
+- Benzetim açıkken (simulated = TRUE) görünür düşünce metni gelene kadar satır 1,8 sn aralıklarla ilerler: *Soru çözümleniyor → Bağlam toplanıyor → Yanıt planlanıyor → Yanıt hazırlanıyor*
+- Gerçek düşünce metni geldiğinde (istek `simulated` başlamış olsa bile) başlığın altında açılır "Düşünüyor" bloğu görünür
+- Yanıt başlayınca aynı blok "Düşünce Akışı" adıyla kapanır ve yanıtın üstünde kalır; kullanıcının açtığı blok açık kalır
+- Geçmişten açılan yanıtta sunucu (`build_reasoning_details_block`) aynı işaretlemeyi aynı yere çizer
+- Düşünce metni olmayan yanıtta blok hiç oluşmaz; yanıtsız durdurulan istek iz bırakmaz
+- Görsel üretimi beklemesi aynı kabuğu sabit durum metniyle kullanır
 
 ### Model Bazlı Reasoning Request Overrides
 - Bazı OpenAI-uyumlu yerel uçlar reasoning akışını kendiliğinden ayrı `delta$reasoning` alanında üretirken, bazı thinking modeller açık istek alanı bekleyebilir.
@@ -1667,18 +1663,6 @@ Reasoning stream teşhis çıktıları üretimde varsayılan olarak kapalıdır.
 Geçici teşhis gerektiğinde `MERGEN_REASONING_DEBUG=TRUE` ayarlanarak `[REASONING DEBUG]` satırları yeniden etkinleştirilebilir.
 Normal üretim koşumunda bu değişken kapalı kalmalıdır; aksi halde SSE akışında gereksiz console/log gürültüsü oluşur.
 
-
-### Düşünme Kabuğunun Ortak Açılması ve Flicker Koruması
-- `server_send_message.R`, hem düşünen hem düşünmeyen model yolunda `#typing-animation-wrapper` kabuğunu `premiumReasoningStart` ile birlikte açar
-- Sunucudan `simulated` bayrağı (`thinking_model_active` terslenmiş değer) istemciye taşınır
-- Klasik "Düşünüyorum" halkası yerine premium panel devreye girsin diye kabuk `data-panel-takeover="true"` ile işaretlenir ve boş içerikle eklenir
-- `app_core.js` içindeki `MutationObserver`, `data-panel-takeover="true"` işaretli kabukta `TypingAnimationManager.create(...)` çağrısını atlayarak flicker oluşumunu engeller
-- İstemci tarafında `sanitizeModelLabel()` savunması ile panel başlığında `[object Object]` gibi bozuk model etiketleri engellenir
-
-### Görsel Durum Geri Bildirimi (Shimmer)
-- Panel alt kenarındaki sola-sağa akan mor shimmer animasyonu (`rp-shimmer`) yeniden etkinleştirilmiştir
-- Shimmer; `completed`, `interrupted/stopped` ve `error` durumlarında otomatik kapanır
-- `prefers-reduced-motion` tercihinde shimmer devre dışı kalır
 
 ### Şema Geçişi
 ```sql

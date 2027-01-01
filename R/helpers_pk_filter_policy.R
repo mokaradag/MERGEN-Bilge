@@ -45,13 +45,10 @@ pk_filter_degraded_gate <- function(status) {
   list(
     refuse = TRUE,
     message = paste0(
-      "\U000026A0\U0000FE0F **Filtre Belirlenemedi:** Sorunuzdaki filtre ",
-      "kriterleri güvenli biçimde çözümlenemedi.",
-      if (is.null(aciklama)) "" else paste0(" ", aciklama),
-      "\n\nBu durumda tüm kayıtlar üzerinden analiz YAPILMADI; çünkü tüm ",
-      "veri üzerinden üretilen istatistikler sorduğunuz sorudan başka bir ",
-      "soruyu yanıtlar. Lütfen sorunuzu tekrar gönderin veya filtre ",
-      "kriterlerini daha açık yazın."
+      aciklama %||% "Sorunuzdaki kısıtı net biçimde belirleyemedim.",
+      "\n\nTüm kayıtlarla hesaplanan bir sonuç sorunuzun cevabı olmayacağı ",
+      "için analizi çalıştırmadım. Soruyu yeniden gönderebilir ya da kısıtı ",
+      "(proje, kişi, tarih gibi) daha açık yazabilirsiniz."
     )
   )
 }
@@ -102,11 +99,9 @@ pk_filter_primary_column <- function(query, filter_columns) {
   }
 
   paste0(
-    "\U0001F50D **Çözümlenemedi:** Sorunuzun ana konusu olan ", gosterim,
-    " değeri, ", alan_gosterimi, " bulunamadı.\n\n",
-    "Bu nedenle analiz YAPILMADI. Tüm kayıtlar üzerinden istatistik üretmek ",
-    "sorduğunuz sorudan başka bir soruyu yanıtlardı. Lütfen değeri kontrol ",
-    "edip tekrar deneyin."
+    "Sorduğunuz ", gosterim, " değerini ", alan_gosterimi, " bulamadım.\n\n",
+    "Yazımını kontrol edip yeniden sorabilirsiniz; başka kayıtlarla hesaplanan ",
+    "bir sonuç sorunuzun cevabı olmayacağı için analizi çalıştırmadım."
   )
 }
 
@@ -131,15 +126,14 @@ pk_filter_primary_column <- function(query, filter_columns) {
     } else {
       ""
     }
-    sprintf("%s%s -> %s", etiket, gosterim, d$reason %||% "bilinmeyen sebep")
+    neden <- d$reason %||% "koşul bu alanda desteklenmiyor"
+    paste0(etiket, gosterim, " (", neden, ")")
   }, character(1))
 
   paste0(
-    "\U000026A0\U0000FE0F **Filtre uygulanamadı:** Sorunuzda belirttiğiniz daraltma ",
-    "kriterleri işlenemedi:\n- ", paste(satirlar, collapse = "\n- "), "\n\n",
-    "Bu nedenle analiz YAPILMADI. Kriterleri yok sayıp tüm kayıtlar üzerinden ",
-    "istatistik üretmek, sorduğunuz sorudan başka bir soruyu yanıtlardı. ",
-    "Lütfen kriteri sadeleştirip tekrar deneyin."
+    "Sorunuzdaki şu kısıtı uygulayamadım: ", paste(satirlar, collapse = ", "),
+    ".\n\nKısıtı yok sayan bir sonuç sorunuzun cevabı olmayacağı için analizi ",
+    "çalıştırmadım. Kısıtı daha sade yazıp yeniden deneyebilirsiniz."
   )
 }
 
@@ -445,7 +439,7 @@ pk_filter_zero_match_policy <- function(data, filters, compiled, query = NULL) {
   sonuc
 }
 
-#' Politika ifşalarını kullanıcıya gösterilecek bloğa çevir
+#' Politika ifşalarını modele giden not bloğuna çevir
 pk_filter_policy_disclosure_block <- function(policy, dropped = list(), noop_columns = character(0)) {
   satirlar <- character(0)
 
@@ -462,7 +456,7 @@ pk_filter_policy_disclosure_block <- function(policy, dropped = list(), noop_col
 
   if (length(noop_columns)) {
     satirlar <- c(satirlar, sprintf(
-      "`%s` filtresi neredeyse tüm kayıtları koruduğu için ETKİSİZ kabul edildi.",
+      "`%s` ölçütünü kayıtların neredeyse tamamı karşılıyor; sonuç belirgin daralmadı.",
       paste(noop_columns, collapse = "`, `")
     ))
   }
@@ -470,7 +464,7 @@ pk_filter_policy_disclosure_block <- function(policy, dropped = list(), noop_col
   if (!length(satirlar)) return(NULL)
 
   paste0(
-    "\U000026A0\U0000FE0F **Filtreleme Uyarısı:**\n- ",
+    "**FİLTRE NOTLARI** (cevabı etkileyeni günlük dille söyle):\n- ",
     paste(satirlar, collapse = "\n- ")
   )
 }

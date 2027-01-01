@@ -202,9 +202,9 @@ test_that("IQR uc deger notundaki sinirlar yuvayla basilir ve cozulur", {
   paket <- list(facts = olgular, scope = list(scope_signature = "sentetik"),
                 coverage = list(rows = 9L, columns = 1L))
   metin <- env$.pk_render_facts(paket)
-  satir <- grep("IQR uc deger", strsplit(metin, "\n", fixed = TRUE)[[1]], value = TRUE)
+  satir <- grep("Uç değer sayısı", strsplit(metin, "\n", fixed = TRUE)[[1]], value = TRUE)
   expect_length(satir, 1L)
-  expect_true(grepl("Sinirlar:", satir, fixed = TRUE))
+  expect_true(grepl("Sınırlar:", satir, fixed = TRUE))
 
   jetonlar <- regmatches(satir, gregexpr(env$PK_FACT_REF_PATTERN, satir, perl = TRUE))[[1]]
   expect_length(jetonlar, 3L)  # sayim + iki sinir
@@ -213,7 +213,7 @@ test_that("IQR uc deger notundaki sinirlar yuvayla basilir ve cozulur", {
   expect_identical(setdiff(cozulen, kimlikler), character(0))
 
   # Modelin ELLE yazmak zorunda kalacagi yuvasiz sinir sayisi kalmaz.
-  tarama <- env$pk_fact_literal_scan(sub("^.*Sinirlar:", "", satir), character(0))
+  tarama <- env$pk_fact_literal_scan(sub("^.*Sınırlar:", "", satir), character(0))
   degerler <- vapply(tarama$tokens, function(j) j$raw, character(1))
   sinir_goruntuleri <- vapply(Filter(function(o) o$aggregation %in% c("iqr_lower", "iqr_upper"),
                                      env$pk_packet_all_facts(paket)),

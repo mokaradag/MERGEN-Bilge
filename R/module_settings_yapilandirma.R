@@ -300,7 +300,9 @@ settingsYapilandirmaServer <- function(id, settings, parent_session = NULL) {
     # Arayüz ayarları - anlık güncelleme
     observeEvent(input$enable_animations,       { settings$enable_animations       <- input$enable_animations })
     observeEvent(input$enable_timestamps,       { settings$enable_timestamps       <- input$enable_timestamps })
+    observeEvent(input$enable_persona_avatar,   { settings$enable_persona_avatar   <- input$enable_persona_avatar })
     observeEvent(input$enable_typing_indicator, { settings$enable_typing_indicator <- input$enable_typing_indicator })
+    observeEvent(input$thinking_view,           { settings$thinking_view           <- input$thinking_view })
     observeEvent(input$enable_streaming,        { settings$enable_streaming        <- input$enable_streaming })
     observeEvent(input$enable_widescreen,       { settings$enable_widescreen       <- input$enable_widescreen })
     observeEvent(input$enable_tts_audio,        { settings$enable_tts_audio        <- isTRUE(input$enable_tts_audio) })

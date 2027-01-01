@@ -165,6 +165,8 @@ pk_packet_context_facts <- function(packet, scope = NULL) {
          value = if (.pk_ctx_count(g$other_groups) > 0) g$other_rows else NULL,
          label = "Daraltilan gruplardaki satir")
   ))
+  if (isTRUE(g$tie_count > 1L)) tanimlar <- c(tanimlar, list(
+    list(id = gruplama, agg = "tie_count", value = g$tie_count, label = "İlk sırayı paylaşan grup")))
   for (satir in (g$top %||% list())) {
     tanimlar <- c(tanimlar, list(list(
       id = gruplama, agg = "group_rows", value = satir$rows,
@@ -200,10 +202,46 @@ pk_packet_context_facts <- function(packet, scope = NULL) {
                            group_keys = as.character(t$group %||% character(0)),
                            scope = scope, unit = t$unit,
                            decimals = as.integer(t$decimals %||% 0L))
-    out[[olgu$fact_id]] <- olgu
+    if (t$agg %in% c("finite_count", "excluded_count")) out[[olgu$fact_id]] <- olgu
+    else out[[length(out) + 1L]] <- olgu
   }
 
-  unname(out)
+  for (satir in (g$top %||% list())) {
+    if (!isTRUE(stringi::stri_detect_charclass(satir$group, "[0-9]")) || nchar(satir$group) > 1000L) next
+    ad <- pk_fact_record("record", gruplama, "record_name", scope = scope, group_keys = satir$group)
+    ad$display <- .pk_etiket_gosterimi(satir$group)
+    out[[length(out) + 1L]] <- ad
+  }
+  c(unname(out), pk_record_name_facts(lapply(g$top %||% list(), function(satir) satir$names), "grup", scope))
+}
+
+#' Yanıtta görünen satırların ad olguları
+#'
+#' Takip sorusunun gönderme yapabileceği adlar yalnızca buradan ve öne çıkan
+#' kayıtlardan gelir. Üç parçalı anahtar aynı satırdaki adları birbirine bağlar.
+pk_record_name_facts <- function(rows, source, scope = NULL) {
+  unlist(lapply(seq_along(rows), function(i) lapply(seq_along(rows[[i]]), function(j) {
+    olgu <- pk_fact_record("record", "__ad__", "record_name", scope = scope, group_keys = c(source, i, j))
+    olgu$display <- .pk_etiket_gosterimi(rows[[i]][j])
+    olgu
+  })), recursive = FALSE)
+}
+
+.pk_etiket_gosterimi <- function(metin) {
+  metin <- stringi::stri_replace_all_charclass(enc2utf8(metin), "\\p{Cc}", " ")
+  # Olgu gösterimi kenar boşluğunu atar. İki taraf aynı adı görmelidir.
+  metin <- stringi::stri_trim_both(metin)
+  metin <- stringi::stri_replace_all_fixed(metin,
+    c("&", "#", "{", "}", "[", "]", "<", ">", "  "),
+    c("&amp;", "&#35;", "&#123;", "&#125;", "&#91;", "&#93;", "&lt;", "&gt;", " &#160;"),
+    vectorize_all = FALSE)
+  ozel <- c("\\", "`", "*", "_", "(", ")", "!", "|", "~")
+  metin <- stringi::stri_replace_all_fixed(metin, ozel, paste0("\\", ozel), vectorize_all = FALSE)
+  # Satır başındaki "1. ", "- " ve "+ " liste işareti olmasın.
+  rakam <- nchar(metin) - nchar(stringi::stri_trim_left(metin, "[^0-9]"))
+  liste <- rakam <= 9L & substring(metin, rakam + 1L, rakam + 1L) %in% c(".", "+", "-") &
+    substring(metin, rakam + 2L, rakam + 2L) == " "
+  ifelse(liste, paste0(substr(metin, 1L, rakam), "\\", substring(metin, rakam + 1L)), metin)
 }
 
 # İSTEK DEĞERİ METNİ: tek satır, yuva söz dizimi taşımaz, sınırlı uzunluk.
@@ -342,7 +380,7 @@ pk_packet_request_facts <- function(packet) {
   out
 }
 
-#' Paketin DOĞRULANABİLİR tüm olguları (ölçü + grup + bağlam + istek girdisi)
+#' Paketin DOĞRULANABİLİR tüm olguları (ölçü + grup + kayıt + bağlam + istek girdisi)
 #'
 #' Grup kırılımındaki ölçü olguları da yuva jetonuyla basıldığı hâlde indekse
 #' girmiyordu; doğru alıntılanmış bir grup toplamı `unknown_fact` sayılırdı
@@ -354,6 +392,7 @@ pk_packet_all_facts <- function(packet) {
   )
 
   hepsi <- c(packet$facts %||% list(), grup_olgulari %||% list(),
+             packet$highlights$facts,
              pk_packet_context_facts(packet, scope = packet$scope$scope_signature),
              pk_packet_request_facts(packet))
 
@@ -383,6 +422,7 @@ pk_packet_all_facts <- function(packet) {
     ham_deger <- o$value %||% NA
     if (length(ham_deger) != 1L) ham_deger <- NA
     kimlik <- paste(o$fact_id, o$column %||% "", o$aggregation %||% "",
+                    o$display %||% "", paste(o$group_keys, collapse = "\u0002"),
                     o$status %||% "",
                     format(ham_deger, digits = 22L, scientific = TRUE),
                     sep = "\u0001")

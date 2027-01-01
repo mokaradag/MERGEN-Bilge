@@ -131,8 +131,8 @@ test_that("D9: bozulmus filtre durumu sessiz tam-kume devamini ENGELLER", {
     kapi <- env$pk_filter_degraded_gate(durum)
     expect_true(isTRUE(kapi$refuse), info = durum)
     expect_true(nzchar(kapi$message), info = durum)
-    # Kullaniciya tum kayitlar uzerinden analiz YAPILMADIGI acikca soylenir.
-    expect_true(grepl("YAPILMADI", kapi$message, fixed = TRUE), info = durum)
+    # Kullanıcıya tüm kayıtlar üzerinden analiz yapılmadığı açıkça söylenir.
+    expect_true(grepl("analizi çalıştırmadım", kapi$message, fixed = TRUE), info = durum)
   }
 
   # Mesru filtresiz sonuc ve gozlem-amacli durumlar REDDEDILMEZ.
@@ -233,7 +233,7 @@ test_that("ifsa blogu dusurulen, sifir eslesen ve etkisiz filtreleri isimlendiri
   expect_true(grepl("Durum", blok, fixed = TRUE))
   expect_true(grepl("Butce", blok, fixed = TRUE))
   expect_true(grepl("ProjeAdi", blok, fixed = TRUE))
-  expect_true(grepl("ETKİSİZ", blok, fixed = TRUE))
+  expect_true(grepl("neredeyse tamamı karşılıyor", blok, fixed = TRUE))
 
   expect_null(env$pk_filter_policy_disclosure_block(list(), list(), character(0)))
 })
@@ -325,7 +325,9 @@ test_that("DUSURULEN birincil/tek filtre analizi durdurur", {
 
   expect_identical(politika$action, "refuse")
   expect_true(nzchar(politika$refusal_message))
-  expect_true(grepl("uygulanamad", politika$refusal_message))
+  expect_true(grepl("uygulayamadım", politika$refusal_message, fixed = TRUE))
+  # Derleyicinin iç gerekçesi kullanıcı metnine girmez.
+  expect_false(grepl("between", politika$refusal_message, fixed = TRUE))
 })
 
 # AYNI MANTIK GRUBUNDAKI ESLESEN IKINCIL KRITER de grup cikarildiginda DUSER.
@@ -482,4 +484,23 @@ test_that("COK DEGERLI grup operatoru sessizce ilk ogeye INDIRGENMEZ", {
   expect_true(is.na(env$.pk_filter_group_operator(list(operator = c("or", "and")))))
   expect_identical(env$.pk_filter_group_operator(list(operator = "or")), "or")
   expect_identical(env$.pk_filter_group_operator(list()), "and")
+})
+
+test_that("kırılımlı toplam ana ölçüye sadık kalır ve geçersiz işlem reddedilir", {
+  e <- .pk_policy_env()
+  d <- data.frame(Ekip = c("A", "A", "B"), Saat = c(7, 8, NA), Oran = c(1, 2, 3))
+  q <- list(meta = list(column_meta = list(Saat = list(role = "measure", additive = TRUE),
+                                          Oran = list(role = "measure", additive = FALSE))))
+  talimat <- list(aggregation = "sum", group_column = "Ekip", focus = list(columns = "Saat"))
+  y <- e$pk_apply_row_filters_v2(d, talimat, q)
+  expect_named(y, c("Ekip", "Saat"))
+  expect_equal(y$Saat, c(15, NA))
+  expect_equal(y$Ekip, c("A", "B"))
+  expect_equal(attr(y, "pk_filter_v2")$matched_rows, 3)
+  talimat$focus$columns <- c("Oran", "Saat")
+  p <- attr(e$pk_apply_row_filters_v2(d, talimat, q), "pk_filter_v2")
+  expect_null(p[["aggregation"]])
+  expect_match(p$aggregation_error, "ana ölçü")
+  talimat$aggregation <- "bilinmeyen"
+  expect_identical(attr(e$pk_apply_row_filters_v2(d, talimat, q), "pk_filter_v2")$action, "refuse")
 })

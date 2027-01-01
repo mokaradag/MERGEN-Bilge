@@ -100,7 +100,9 @@
   # config_file_store.R 25 fonksiyon tavanında kalmaya devam eder. İndeks
   # kilidinden SONRA yüklenir (fiziksel silme + indeks tek kilit altında).
   config_app_core = list(first = "R/config_sso.R", last = "R/config_version_history.R", n = 9L),
-  config_api_model_keys = list(first = "R/helpers_vision_model_capabilities.R", last = "R/helpers_api_key_password_toggle.R", n = 9L),
+  # Bilinçli güncelleme: R/helpers_model_gorunumu.R (model türü simgesi ve
+  # açıklaması; söyleşi, ortak oturum ve Ayarlar listelerinin ortak öğesi). 9 -> 10.
+  config_api_model_keys = list(first = "R/helpers_vision_model_capabilities.R", last = "R/helpers_api_key_password_toggle.R", n = 10L),
   config_claude_code = list(first = "R/config_claude_code.R", last = "R/config_claude_code_plugins.R", n = 2L),
   # Bilinçli güncelleme: bölge VERİSİ (config_ui_asset_zones.R) ile bölge
   # DOĞRULAYICI API'si (config_ui_asset_zone_validators.R) ayrı dosyalara
@@ -275,7 +277,14 @@
   # 101 -> 102: `helpers_pk_stream_slot_guard.R` canlı akışta ham yuva
   # koruyucularını taşır; `helpers_pk_provenance_peek.R` büyük dosya /
   # fonksiyon yoğunluğu ratchet'i sınırındaydı. Ratchet bölünmesidir.
-  analysis_helpers = list(first = "R/helpers_pk_async_cancel.R", last = "R/helpers_pk_query_selection_apply.R", n = 102L),
+  # 102 -> 104: `helpers_pk_query_selection_policy.R` (bildirilen eksiklerin
+  # durdur/açıkla politikası) ve `helpers_pk_packet_highlights.R` (soruya odaklı
+  # öne çıkan kayıtlar). İkisi de sınırdaki dosyaları büyütmemek için ayrıdır.
+  # 104 -> 105: `helpers_pk_filter_focus.R` (modelin bildirdiği soru odağı).
+  # 105 -> 106: `helpers_pk_export_workbook.R` (çalışma kitabı biçimi).
+  # 106 -> 107: `helpers_pk_query_selection_scope.R` (teslim edilen yanıtın kapsamı;
+  # geçmiş dosyası 25 fonksiyon sınırına geldiği için ayrıldı).
+  analysis_helpers = list(first = "R/helpers_pk_async_cancel.R", last = "R/helpers_pk_query_selection_apply.R", n = 107L),
   sso_identity_helpers = list(first = "R/helpers_sso_jwks_cache.R", last = "R/helpers_logout_url.R", n = 4L),
   # Bilinçli güncelleme: R/helpers_release_evidence.R (release kanıt artifact
   # okuyucusu) health_checks'ten önce bölüme eklendi; 6 -> 7 dosya.
@@ -315,7 +324,9 @@
   # R/helpers_claude_code_run_lifecycle.R küresel 24 fonksiyon tavanındaydı.
   # 41 -> 42.
   claude_code_helpers = list(first = "R/helpers_claude_code_user_guard.R", last = "R/helpers_claude_code_codex_output_fixes.R", n = 45L),
-  llm_pipeline = list(first = "R/helpers_llm_tool_formatters.R", last = "R/helpers_llm_worker.R", n = 11L),
+  # 11 -> 12: `helpers_llm_structured_output.R` (yalnızca JSON bekleyen
+  # çağrıların düşünme/bütçe ilkeleri); `helpers_llm_api.R`den ÖNCE yüklenir.
+  llm_pipeline = list(first = "R/helpers_llm_tool_formatters.R", last = "R/helpers_llm_worker.R", n = 12L),
   # 9L -> 10L bilinçli güncelleme: geçmiş önbellek politikası yardımcıları
   # (R/module_chat_history_cache_policy.R) arka plan dosyasından ayrıldı
   # (25 fonksiyon cırcırı); module_chat_history.R'den önce yüklenir.
@@ -795,7 +806,12 @@ test_that("bölümlenmiş manifest tekrar içermez ve tüm dosyalar repoda mevcu
   # tamamen silindi).
   # 522L -> 523L: R/helpers_liste_sayfasi_ui.R (dört liste sayfasının ortak
   # iskelet, sayfalama ve boş durum yardımcıları).
-  expect_equal(length(runtime), 523L, info = "Toplam kaynak sayısı beklenenden farklı.")
+  # 523L -> 526L: R/helpers_llm_structured_output.R,
+  # R/helpers_pk_query_selection_policy.R ve R/helpers_pk_packet_highlights.R.
+  # 526L -> 528L: R/helpers_pk_filter_focus.R ve R/helpers_pk_export_workbook.R.
+  # 528L -> 529L: R/helpers_model_gorunumu.R (model listelerinin ortak öğesi).
+  # 529L -> 530L: R/helpers_pk_query_selection_scope.R (yanıt kapsamı).
+  expect_equal(length(runtime), 530L, info = "Toplam kaynak sayısı beklenenden farklı.")
 
   duplicate_paths <- unique(runtime[duplicated(runtime)])
   duplicate_r_paths <- duplicate_paths[grepl("^R/", duplicate_paths)]

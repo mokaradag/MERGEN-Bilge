@@ -71,7 +71,7 @@
       const segment = parts[index];
 
       if (index % 2 === 0) {
-        htmlParts.push(parseMarkdownWithoutCode(segment));
+        htmlParts.push(parseMarkdownWithoutCode(segment, index === parts.length - 1));
         continue;
       }
 
@@ -135,12 +135,29 @@
     const codeFragments = [];
     let html = safety.escapeHtml(text);
 
-    html = html.replace(/`([^`]+)`/g, function(match, code) {
-      const token = '\u0000MERGEN_INLINE_CODE_' + codeFragments.length + '\u0000';
-      codeFragments.push('<code class="inline-code">' + code + '</code>');
-      return token;
-    });
+    // Kaçışlı ters tırnak kod başlatmaz; kod içindeki ters bölü değişmez.
+    let taranan = '';
+    for (let i = 0; i < html.length; i += 1) {
+      const iki = html.slice(i, i + 2);
+      const son = html[i] === '`' ? html.indexOf('`', i + 1) : -1;
+      if (iki === '\\\\' || iki === '\\`') {
+        taranan += iki === '\\`' ? '&#96;' : '&#92;';
+        i += 1;
+      } else if (son > i + 1) {
+        taranan += '\u0000MERGEN_INLINE_CODE_' + codeFragments.length + '\u0000';
+        codeFragments.push('<code class="inline-code">' + html.slice(i + 1, son) + '</code>');
+        i = son;
+      } else taranan += html[i];
+    }
+    html = taranan;
 
+    // Kayıt adlarındaki Markdown kaçışlarını biçimlendirmeden önce koru.
+    '#39 #35 #123 #125 #91 #93 #160 lt gt quot amp'.split(' ').forEach(function(ad) {
+      html = html.split('&amp;' + ad + ';').join('&' + ad + ';');
+    });
+    Array.from('*~_[]()|#+.!-').forEach(function(c) {
+      html = html.split('\\' + c).join('&#' + c.charCodeAt(0) + ';');
+    });
     html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
@@ -152,7 +169,7 @@
     return html;
   }
 
-  function parseMarkdownWithoutCode(text) {
+  function parseMarkdownWithoutCode(text, last = true) {
     const source = normalizeNewlines(text);
 
     if (!source) {
@@ -160,6 +177,8 @@
     }
 
     const lines = source.split('\n');
+    if (!last && lines[lines.length - 1] === '') lines.pop();
+    while (last && lines.length && !lines[lines.length - 1].trim()) lines.pop();
     const htmlParts = [];
     let listOpen = false;
 
@@ -197,6 +216,14 @@
       }
 
       closeList();
+
+      // Boş satır, biten yanıttaki paragraf aralığı kadar yer tutar; baştaki
+      // boş satırlar çizilmez. Böylece akış bitince metin yerinden oynamaz.
+      if (!line.trim()) {
+        if (htmlParts.length) htmlParts.push('<div class="streaming-paragraph-gap"></div>');
+        return;
+      }
+
       htmlParts.push(parseInlineMarkdown(line));
 
       if (index < lines.length - 1) {

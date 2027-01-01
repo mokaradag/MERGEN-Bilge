@@ -850,6 +850,9 @@ MERGEN_PK_SELECT_SAMPLE_N=2
 #   sorularında ("peki 2024 için?") önceki kararlı sorgu kimliği de Geçiş A'ya
 #   tohumlanır ve recall sınırı UYGULANMADAN ÖNCE korunur.
 MERGEN_PK_SELECT_HISTORY_TURNS=2
+#   Önceki analiz yanıtından takip sorusuna taşınan metnin karakter bütçesi.
+#   Soru geçmişinin bütçesinden ayrıdır (en az 40, en çok 3000).
+MERGEN_PK_SELECT_ANSWER_CHARS=3000
 
 # ------------------------------------------------------------------------------
 # FAZ 6 (§5.10): BLOKLAMAYAN YÜRÜTME VE PERFORMANS

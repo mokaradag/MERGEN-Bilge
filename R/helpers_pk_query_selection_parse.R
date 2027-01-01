@@ -178,10 +178,7 @@ pk_select_parse_pass_a <- function(text, library_ids, expected_n = NULL,
     return(list(ok = FALSE, values = list(),
                 error = "Geçiş B 'alternates' alanı zorunludur."))
   }
-  # NESNE BİÇİMİ DE REDDEDİLİR: `simplifyVector = FALSE` JSON DİZİSİ için ADSIZ,
-  # JSON NESNESİ için ADLI liste döndürür ve `is.list()` ikisinde de TRUE'dur.
-  # Nesne biçimli yanıt eskiden geçerli sayılıp marj kapısı sözleşme dışı bir
-  # şekle göre ölçülüyordu.
+  # JSON dizisi adsız listedir. Adlı nesne marj denetimini geçmemelidir.
   if (!is.list(raw) || (length(raw) > 0L && !is.null(names(raw)))) {
     return(list(ok = FALSE, values = list(),
                 error = "Geçiş B 'alternates' alanı bir dizi olmalıdır."))
@@ -271,12 +268,11 @@ pk_select_parse_pass_b <- function(text, candidate_ids) {
     )))
   }
 
-  # KATI ÜST DÜZEY ANAHTAR KÜMESİ: ayrıştırıcı eskiden yalnızca beklenen adları
-  # OKUYUP diğer alanları SESSİZCE yok sayıyordu, bu da şema kaymasında
-  # ÇELİŞKİLİ bir seçimin otomatik çalışmasına yol açabiliyordu; sözleşme dışı
-  # alan taşıyan çıktı onarım yoluna gönderilir.
+  # KATI ÜST DÜZEY ANAHTAR KÜMESİ: sessizce yok sayılan bir alan, şema kaymasında
+  # ÇELİŞKİLİ bir seçimi otomatik çalıştırabilirdi; onarım yoluna gönderilir.
   izinli_alanlar <- c("id", "confidence", "reason", "alternates",
-                      "requirements", "missing_info")
+                      "requirements", "missing_info", "context_names", "standalone_question",
+                      "dropped_conditions", "period_conditions")
   fazla <- setdiff(names(ayrisik), izinli_alanlar)
   if (length(fazla)) {
     return(.pk_select_pass_b_empty(sprintf(
@@ -344,6 +340,10 @@ pk_select_parse_pass_b <- function(text, candidate_ids) {
     alternates = alternatifler$values,
     requirements = gereksinim$value,
     missing_info = eksik$value,
+    # İSTEĞE BAĞLI: yokluğu ya da bozukluğu seçimi geçersiz kılmaz.
+    context_names = ayrisik[["context_names"]],
+    dropped_conditions = ayrisik[["dropped_conditions"]], period_conditions = ayrisik[["period_conditions"]],
+    standalone_question = pk_select_scalar_string(ayrisik$standalone_question),
     error = NA_character_
   )
 }

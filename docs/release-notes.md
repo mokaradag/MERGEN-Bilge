@@ -14,6 +14,49 @@ MERGEN Bilge değişiklik notları; yapay zekâ söyleşi deneyimi, dosya yönet
 
 ## Son Değişiklikler
 
+### (Yayınlanmadı) Proje ve Kaynak Analizi: cevaplanamayan sorular, takip soruları ve görünüm
+
+- **Sorgu seçimi:** Analiz seçimini ve filtreyi yapan `FILTER_MODEL` düşünen bir
+  model olduğunda küçük yanıt bütçesi düşünmeyle tükeniyor, geçerli JSON hiç
+  dönmüyor ve her soru "analiz seçilemedi" ile bitiyordu. Yalnızca JSON bekleyen
+  çağrılar düşünmeyi kapatır ve cevap payını korur; anahtarı tanımayan uç noktaya
+  istek bir kez anahtarsız yinelenir. Günlükteki `[LLM STRUCTURED]` satırı içerik
+  yazmadan bitiş nedenini ve uzunlukları gösterir.
+- **Somut cevaplar:** Filtre adımı soruya ait sütunları, kırılımı ve sıralama yönünü
+  yapılandırılmış alanlarla bildirir; R bu adları sonuç sütunlarıyla birebir
+  doğrular. Cevap, öne çıkan kayıtları adları ve R'nin hesapladığı değerlerle
+  anlatır. Toplam yalnızca metadata'da `additive = TRUE` olan ölçüde verilir.
+- **Takip soruları:** Seçim adımı son cevabın tablosunu ve kaynağını görür, soruyu
+  tek başına anlaşılır hâle getirir ve sonraki adımlar bu tam soruyla çalışır.
+  Cevabın altındaki "Cevaplanan soru" satırı sorunun nasıl anlaşıldığını gösterir.
+- **Canlı akış:** Cevap artık yazılırken görünür; sayı yuvaları akarken R'nin
+  değerleriyle dolar. `MERGEN_PK_NUMERIC_PROVENANCE_MODE=block` kipinde metin eskisi gibi
+  doğrulama bitene kadar bekletilir.
+- **Arka plan işçisi:** `MERGEN_PK_ASYNC=true` iken temiz işçi, çalışma zamanı
+  korumasının yardımcılarını bulamadığı için her soruyu altyapı hatasıyla
+  düşürüyordu; yardımcılar artık işçi paketiyle taşınır. Varsayılan `false` değişmedi.
+- **Excel eki:** Sağlam dosyayı reddeden sayı karşılaştırması düzeltildi. Biçimli
+  sayfa (kurumsal başlık, sayı/tarih biçimi, süzgeç) `writexl` 2.0 ve üzerini
+  gerektirir; daha eski sürümde aynı veri biçimsiz yazılır.
+- **Düşünce Akışı:** Bekleme satırı ve düşünce bloğu yeniden tasarlandı; canlılığı
+  marka yıldızı gösterir. Ayarlar > Arayüz > "Düşünme görünümü" üç seçenek sunar:
+  Sade satır (varsayılan), İnce kart, Canlı tek satır. Akış bitince ve söyleşi
+  yeniden açılınca blok aynı yerde, kapalı ve aynı içerikle durur.
+- Hata ve netleştirme metinleri sade cümlelere çevrildi, seçenekler tıklanabilir bir
+  listeye dönüştü; açık temadaki düşük kontrastlı metinler düzeltildi.
+- **Model seçimi:** Söyleşi ve ortak oturumdaki model penceresi genişledi; her model
+  tür simgesi, özellikleri ve açıklamasıyla görünür. Ayarlar'daki liste aynı öğeyi
+  kullanır. Simge, tanımlı model yeteneklerinden seçilir; kod ve araç modelleri
+  `api_config$local_model_types` ile (`kod`, `arac`) belirtilir. Emoji taşıyan
+  `local_model_icons` kaldırıldı.
+- **Persona görseli:** Ayarlar > Arayüz > "Persona görseli" yanıtların başında persona
+  fotoğrafını ya da MERGEN Bilge işaretini gösterir. Fotoğraf
+  `www/characters/avatar/<persona>/avatar.png` yolundan gelir; dosya yoksa işaret görünür.
+- **Üst çubuk:** "MERGEN Bilge" yazısında "g" harfinin altı artık kesilmez.
+- **Yerleşim:** Bekleme satırı geniş ekranda yanıtla aynı sütunda başlar. Ayarlar'daki
+  seçim kutuları ve model düğmesi içeriği kadar yer kaplar.
+- Gerçek model uç noktası, SQL Server ve Windows VM üzerinde ayrıca doğrulanmalıdır.
+
 ### (Yayınlanmadı) 2026-12-12 Windows VM evidence gate yeniden doğrulaması
 
 - MERGEN Bilge'yi çalıştıran gerçek Windows VM'de

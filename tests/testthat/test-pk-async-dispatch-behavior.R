@@ -33,7 +33,8 @@
                   "helpers_pk_async_marker_store.R", "helpers_pk_async_request_markers.R",
                   "helpers_pk_async_session_registry.R",
                   "helpers_pk_async_routing.R",
-                  "helpers_pk_async_lifecycle.R", "helpers_pk_async_artifact.R", "helpers_pk_async_apply.R")) {
+                  "helpers_pk_async_lifecycle.R", "helpers_pk_async_artifact.R", "helpers_pk_async_apply.R",
+                  "helpers_pk_query_selection_seed.R")) {
     source(file.path(repo_root, "R", dosya), encoding = "UTF-8", local = env)
   }
   source(file.path(repo_root, "R", "server_handler_pk_async.R"),
@@ -97,6 +98,10 @@
     cleanup_send_message = function(...) kayit$cleanup <- kayit$cleanup + 1L,
     add_message_fn = function(icerik, tur) {
       kayit$mesajlar[[length(kayit$mesajlar) + 1L]] <- list(content = icerik, type = tur)
+      # Üretimdeki gibi ileti listeye kimliğiyle girer ve kimliği geri döner.
+      ileti <- list(id = paste0("ileti_", length(kayit$mesajlar)), content = icerik, type = tur)
+      values$messages <- c(values$messages, list(ileti))
+      ileti
     },
     continue_fn = function(messages, max_tokens = NULL) {
       kayit$devam[[length(kayit$devam) + 1L]] <- list(messages = messages, max_tokens = max_tokens)
@@ -157,7 +162,7 @@ test_that("beklenmeyen dönüş tipi KAPALI BAŞARISIZ olur (devam ETMEZ)", {
   mesajlar <- list(list(role = "user", content = "x"))
   sonuc <- env$mergen_pk_apply_analysis_result(42L, mesajlar)
   expect_equal(sonuc$action, "answer")
-  expect_true(grepl("Analiz Tamamlanamadı", sonuc$answer, fixed = TRUE))
+  expect_true(grepl("beklenmeyen bir sonuç", sonuc$answer, fixed = TRUE))
   expect_identical(sonuc$messages_to_process, mesajlar)
 })
 
@@ -442,7 +447,17 @@ test_that("iptal ve zaman aşımı AYRI kullanıcı mesajları üretir", {
 
   expect_false(identical(iptal_metni, sure_metni))
   expect_true(grepl("Durduruldu", iptal_metni, fixed = TRUE))
-  expect_true(grepl("Zaman Aşımı", sure_metni, fixed = TRUE))
+  expect_true(grepl("ayrılan sürede", sure_metni, fixed = TRUE))
+  expect_true(h1$ctx$values$messages[[1]]$pk_yanitsiz)
+  expect_true(h2$ctx$values$messages[[1]]$pk_yanitsiz)
+
+  # Modele gitmeyen ret de yanıtsız sayılır, modele giden analiz ileti eklemez.
+  arm_ret <- .pk_arm_async(env, worker_result = list(status = "ok", result = "Hangi analizi kastettiniz?", session_writes = list()))
+  h3 <- .pk_ctx(env)
+  env$mergen_pk_analysis_execute(h3$ctx)
+  arm_ret$fire()
+  expect_identical(h3$ctx$values$messages[[1]]$content, "Hangi analizi kastettiniz?")
+  expect_true(h3$ctx$values$messages[[1]]$pk_yanitsiz)
 })
 
 # PROMISE GERİ ÇAĞRISI ANA SHINY SÜRECİNDE çalışır. Orada `mergen_pk_run_sync()`
@@ -704,4 +719,42 @@ test_that("kalıcı plan hataları altyapı, geçici kapasite hataları yeniden 
       expect_identical(outcome$answer, env$mergen_pk_worker_outcome_text("infrastructure")) else
       expect_match(outcome$answer, "biraz sonra", fixed = TRUE)
   }
+})
+
+test_that("işçiden yanıt taşınamadığında yalnız istek dizini temizlenir", {
+  e <- .pk_dispatch_env()
+  source(file.path(resolve_repo_root_for_tests(), "R/helpers_pk_export_csv.R"), local = e)
+  arm <- .pk_arm_async(e, reject = simpleError("Taşıma kesildi"))
+  h <- .pk_ctx(e)
+  e$mergen_pk_analysis_execute(h$ctx)
+  dizin <- arm$dispatch_args$globals$request$worker_dir
+  diger <- e$pk_export_run_dir()
+  on.exit(unlink(diger, recursive = TRUE), add = TRUE)
+  expect_true(dir.exists(dizin))
+  writeLines("Sentetik", file.path(dizin, "veri.csv"))
+  arm$fire()
+  expect_false(dir.exists(dizin))
+  expect_true(dir.exists(diger))
+})
+
+test_that("eksik indirme bağlantısı analiz ve köken yazımını düşürmez", {
+  e <- .pk_dispatch_env()
+  e$pk_export_serve <- function(...) stop("Kayıt başarısız")
+  e$pk_compose_attachment_card <- function(x) if (length(x$files)) "Kart" else x$message
+  yol <- tempfile()
+  writeLines("Sentetik", yol)
+  sonuc <- list(prompt_context = "Tutar", user_context = "Alfa 12",
+                pk_attachment = list(files = list(list(path = yol))), pk_answer_block = "Alfa Kart",
+                pk_fallback_text = "Toplam 12")
+  yazi <- list(pk_provenance_pending = list(footer = "Alfa Kart", facts = list(12)))
+  arm <- .pk_arm_async(e, worker_result = list(status = "ok", result = sonuc, session_writes = yazi))
+  h <- .pk_ctx(e)
+  kayit <- NULL
+  e$pk_async_apply_session_writes <- function(session, writes) kayit <<- writes
+  e$mergen_pk_analysis_execute(h$ctx)
+  arm$fire()
+  expect_length(h$kayit$devam, 1L)
+  expect_identical(kayit$pk_provenance_pending$facts, list(12))
+  expect_match(kayit$pk_provenance_pending$footer, "Alfa İndirme bağlantısı oluşturulamadı")
+  expect_false(file.exists(yol))
 })

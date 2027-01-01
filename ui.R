@@ -271,7 +271,6 @@ ui <- dashboardPage(
                         tags$option(value = "detailed", "Detaylı")
                       )
                     ),
-                    div(class = "summary-control-separator"),
                     div(
                       class = "summary-control-item",
                       tags$select(
@@ -301,7 +300,6 @@ ui <- dashboardPage(
                         tags$span(class = "toggle-label", "Derin Düşünme")
                       )
                     ),
-                    div(class = "analysis-control-separator"),
                     div(
                       class = "analysis-control-item",
                       tags$select(
@@ -331,7 +329,6 @@ ui <- dashboardPage(
                         tags$span(class = "toggle-label", "Derin Düşünme")
                       )
                     ),
-                    div(class = "excel-control-separator"),
                     div(
                       class = "excel-control-item",
                       tags$select(
@@ -360,7 +357,6 @@ ui <- dashboardPage(
                         tags$span(class = "toggle-label", "Derin Düşünme")
                       )
                     ),
-                    div(class = "coding-control-separator"),
                     div(
                       class = "coding-control-item",
                       tags$select(

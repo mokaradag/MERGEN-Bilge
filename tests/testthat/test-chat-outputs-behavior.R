@@ -25,11 +25,13 @@
     local_model_descriptions = list("m-a" = "A modeli açıklaması", "m-b" = "B modeli")
   )
   env$resolve_deep_thinking_model <- function(family, level) paste0("DERIN-", toupper(family))
-  source(
-    file.path(resolve_repo_root_for_tests(), "R", "server_outputs_chat.R"),
-    encoding = "UTF-8",
-    local = env
-  )
+  for (dosya in c("helpers_model_gorunumu.R", "server_outputs_chat.R")) {
+    source(
+      file.path(resolve_repo_root_for_tests(), "R", dosya),
+      encoding = "UTF-8",
+      local = env
+    )
+  }
   env
 }
 

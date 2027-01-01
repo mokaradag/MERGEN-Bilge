@@ -104,6 +104,7 @@ sendMessageInit <- function(
         return()
       }
     }
+    onceki_zaman <- values$last_request_time
     values$last_request_time <- Sys.time()
     # Önceki istekten kalmış olabilecek bayat backpressure slotunu temizle.
     mergen_send_message_release_values_token(values)
@@ -125,7 +126,8 @@ sendMessageInit <- function(
 
     current_settings <- reactiveValuesToList(settings_data)
 
-    skip_mcp_once <- isTRUE(quick_action_skip_mcp())
+    teklif <- is.list(prompt_text) && !is.null(prompt_text$teklif)
+    skip_mcp_once <- isTRUE(quick_action_skip_mcp()) && !teklif
 
     routing_info <- mergen_determine_tool_family(
       settings_data = settings_data,
@@ -133,8 +135,12 @@ sendMessageInit <- function(
       skip_mcp_once = skip_mcp_once,
       current_settings = current_settings
     )
-
     tool_family <- routing_info$tool_family
+    if (teklif && !identical(tool_family, "sql_analysis")) {
+      values$last_request_time <- onceki_zaman
+      showToast(session, "Seçimi göndermek için Proje ve Kaynak Analizi aracını açın.", "warning")
+      return(invisible(NULL))
+    }
     current_settings <- routing_info$current_settings
 
     # Süreç-geneli kabul-denetimi (backpressure; varsayılan KAPALI). Tür araç ailesinden çözülür.
@@ -226,13 +232,13 @@ sendMessageInit <- function(
       reasoning_will_stream_override = if (isTRUE(mcp_reasoning_stream_on)) TRUE else NULL,
       force_simulated_panel = is_langflow_tool_family(tool_family, api_config, require_config = FALSE)
     )
-    mergen_show_send_message_thinking_wrapper(session, thinking_panel_plan, request_id = req_id)
+    mergen_show_send_message_thinking_wrapper(session, thinking_panel_plan, request_id = req_id, settings_data = settings_data)
 
     shinyjs::runjs("$('#send_stop_btn i').attr('class', 'fa-solid fa-stop');")
     shinyjs::runjs("$('#send_stop_btn').addClass('stop-mode');")
     # Erişilebilirlik: durdur kipinde ekran okuyucu etiketi (aria-label) de güncellenir.
     shinyjs::runjs("$('#send_stop_btn').attr('title', 'Durdur').attr('aria-label', 'Üretimi durdur');")
-    if (skip_mcp_once) quick_action_skip_mcp(FALSE)
+    if (skip_mcp_once || teklif) quick_action_skip_mcp(FALSE)
     if (is.function(session$userData$mergen_istem_kabul_bildir)) session$userData$mergen_istem_kabul_bildir(user_prompt_msg)  # kabul, eşzamanlı analizden ÖNCE iletilir
 
     values$is_sending <- TRUE
@@ -624,7 +630,7 @@ sendMessageInit <- function(
         if (identical(pk_outcome$action, "answer")) {
           # Çipler SOHBET MESAJI kimliğini hedefler: tarayıcı `message_wrapper_<id>`
           # arar, `req_id` böyle bir düğüme KARŞILIK GELMEZ. Çipler yanıtla BİRLİKTE.
-          pk_message_id <- add_message_fn(pk_outcome$answer, "ai")  # KİMLİK ALANI AŞAĞIDA ÇIKARILIR: `add_message_fn()` bir mesaj NESNESİ döndürür (`list(id=, db_id=, ...)`) ve nesnenin kendisi hiçbir DOM düğümüne karşılık gelmez; çıkarılmadığında çipler HER doğrudan-yanıt PK sonucunda DÜŞÜYORDU (`R/server_handler_pk_async.R` aynı tüketici için zaten `id` çıkarır).
+          pk_message_id <- pk_select_mark_unanswered(values, add_message_fn(pk_outcome$answer, "ai"))  # KİMLİK ALANI AŞAĞIDA ÇIKARILIR: `add_message_fn()` bir mesaj NESNESİ döndürür (`list(id=, db_id=, ...)`) ve nesnenin kendisi hiçbir DOM düğümüne karşılık gelmez; çıkarılmadığında çipler HER doğrudan-yanıt PK sonucunda DÜŞÜYORDU (`R/server_handler_pk_async.R` aynı tüketici için zaten `id` çıkarır).
           if (exists("mergen_pk_emit_chips", mode = "function", inherits = TRUE)) {
             try(mergen_pk_emit_chips(list(session = session, req_id = req_id),
                                      pk_outcome$chips,

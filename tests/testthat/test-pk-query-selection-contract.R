@@ -55,7 +55,7 @@ pk_select_source_chain_for_tests()
     timeout_sec = 20L, recall_n = 5L, min_confidence = 50L, min_margin = 15L,
     disagree_penalty = 15L, desc_chars = 220L, sample_chars = 120L,
     sample_n = 2L, history_turns = 2L, name_chars = 120L, keyword_chars = 160L,
-    history_chars = 240L, pass_b_chars = 24000L, pass_a_chars = 60000L
+    history_chars = 240L, answer_chars = 3000L, pass_b_chars = 24000L, pass_a_chars = 60000L
   )
   if (length(ust)) taban[names(ust)] <- ust
   pk_select_normalize_config(taban)
@@ -1252,7 +1252,7 @@ test_that("reddetme kararı çalıştırılabilir sorgu DEĞİL, mesaj döndür�
   cfg <- .pk_sel_cfg()
   stub <- pk_select_stub_llm(list(
     .PK_SEL_PASS_A,
-    .pk_sel_pass_b(confidence = 20)
+    .pk_sel_pass_b(confidence = 20, alternates = .pk_sel_alts(scores = c(q001 = 10, q003 = 8, q004 = 5)))
   ))
   oturum <- list(userData = new.env(parent = emptyenv()))
 
@@ -1261,7 +1261,15 @@ test_that("reddetme kararı çalıştırılabilir sorgu DEĞİL, mesaj döndür�
 
   expect_null(sonuc$id, info = "Reddetme sonucunda çalıştırılacak bir sorgu OLMAMALIDIR.")
   expect_true(nzchar(sonuc$refusal_message))
-  expect_true(grepl("Analiz Seçimi Netleştirilmeli", sonuc$refusal_message, fixed = TRUE))
+  # Seçenekler metinde de numaralıdır; söyleşi yeniden açıldığında çipler yoktur.
+  expect_true(length(sonuc$pk_chips) > 0L)
+  for (i in seq_along(sonuc$pk_chips)) {
+    expect_match(sonuc$refusal_message, paste0(i, ". ", sonuc$pk_chips[[i]]$name), fixed = TRUE)
+  }
+  # İç terim, kimlik ve bürokratik başlık kullanıcı metnine girmez.
+  for (yasak in c("**", "q002", "aday", "güven ", "Analiz Seçimi Netleştirilmeli")) {
+    expect_false(grepl(yasak, sonuc$refusal_message, fixed = TRUE), info = yasak)
+  }
   expect_identical(sonuc$pk_selection$status, PK_SELECT_STATUS_LOW_CONFIDENCE)
 
   # Reddedilen seçim oturuma "önceki sorgu" olarak YAZILMAZ.
@@ -1361,4 +1369,20 @@ test_that("Geçiş B SÖZLEŞME DIŞI üst düzey alanları REDDEDER", {
   sonuc <- pk_select_parse_pass_b(kaymis, c("q001", "q002", "q003", "q004"))
   expect_false(isTRUE(sonuc$ok))
   expect_true(grepl("s\u00f6zle\u015fme d\u0131\u015f\u0131", sonuc$error, fixed = TRUE))
+})
+
+test_that("bağımsız sorunun zaman aşımı ve kimlik hatası geçmişle karışmaz", {
+  g <- list(list(role = "user", content = "Selam"), list(role = "assistant", content = "Merhaba"))
+  for (hata in list("__TIMEOUT__", simpleError("API_HTTP_ERROR_401"))) {
+    stub <- pk_select_stub_llm(list(hata))
+    k <- pk_select_run("sentetik butce", .pk_sel_lib(), g, llm_fn = stub$fn, cfg = .pk_sel_cfg())
+    expect_length(stub$log$calls, 1L)
+    if (is.character(hata)) {
+      expect_identical(k$status, PK_SELECT_STATUS_TIMEOUT)
+      expect_gt(length(k$chips), 0L)
+    } else {
+      expect_identical(k$status, PK_SELECT_STATUS_AUTH_ERROR)
+      expect_match(k$message_tr, "anahtar")
+    }
+  }
 })

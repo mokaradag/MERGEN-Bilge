@@ -16,8 +16,8 @@ pk_required_helpers <- list(
     path = file.path("R", c("helpers_pk_rls_identity.R", "helpers_pk_analysis_security_summary.R", "helpers_pk_statistical_summary.R"))  # kimlik/izin ONCE, sonra ozet
   ),
   list(
-    functions = c("extract_filter_criteria_from_prompt", "apply_smart_filters"),
-    path = file.path("R", c("helpers_pk_analysis_filters_base.R", "helpers_pk_analysis_filters.R"))  # KARAR VEREN v1 motoru base dosyadadir; sira manifest ile ayni
+    functions = c("pk_ascii_token", "pk_filter_focus", "extract_filter_criteria_from_prompt", "apply_smart_filters"),
+    path = file.path("R", c("helpers_pk_ascii_tokens.R", "helpers_pk_filter_focus.R", "helpers_pk_analysis_filters_base.R", "helpers_pk_analysis_filters.R"))  # KARAR VEREN v1 motoru base dosyadadir; sira manifest ile ayni
   ),
   list(
     # `find_best_query_with_ai` DE ZORUNLUDUR (PR #705 inceleme, P3): `select_smart_query()` onu KORUMASIZ çağırır; izole yüklemede v1 yolu sezgisel skorlamaya bile ulaşamadan `could not find function` ile düşüyordu. Sıra `R/config_source_manifest.R` ile aynıdır.
@@ -40,10 +40,10 @@ pk_required_helpers <- list(
       file.path("R", "helpers_pk_query_selection_prompt.R"),
       file.path("R", "helpers_pk_query_selection_canonical.R"),
       file.path("R", "helpers_pk_query_selection_requirements.R"),
-      file.path("R", "helpers_pk_query_selection_parse.R"),
+      file.path("R", c("helpers_pk_query_selection_parse.R", "helpers_pk_query_selection_policy.R")),
       file.path("R", "helpers_pk_query_selection_decide.R"),
       file.path("R", "helpers_pk_query_selection_degraded.R"),
-      file.path("R", "helpers_pk_query_selection_history.R"),
+      file.path("R", c("helpers_pk_query_selection_scope.R", "helpers_pk_query_selection_history.R")),
       file.path("R", "helpers_pk_query_selection_session.R"),
       file.path("R", "helpers_pk_query_selection_seed.R"),
       file.path("R", "helpers_pk_query_selection_ai.R"),
@@ -56,7 +56,7 @@ pk_required_helpers <- list(
     functions = c("pk_row_cap_stage", "pk_user_error_text", "pk_report_db_error", "pk_sql_readonly_guard", "pk_meta_actual_column_gate", "pk_build_analysis_result"),
     # Sıra MANİFEST sırasıdır: eksik bir §5.11 yardımcısı izole yüklemede
     # `pk_fact_reference_token()` tanımsız bırakır ve v2 paketi çalışma anında düşer.
-    path = file.path("R", c("helpers_pk_result_size.R", "helpers_pk_safe_errors.R", "helpers_pk_sql_statements.R", "helpers_pk_sql_readonly.R", "helpers_pk_rls.R", "helpers_pk_fact_reference.R", "helpers_pk_fact_reference_scan.R", "helpers_pk_precision.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R", "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_packet_render.R", "helpers_pk_numeric_provenance.R", "helpers_pk_export_plan.R", "helpers_pk_export_csv.R", "helpers_pk_export_xlsx.R", "helpers_pk_export_serve.R", "helpers_pk_answer_compose.R", "helpers_pk_answer_facts_summary.R", "helpers_pk_analysis_result.R"))
+    path = file.path("R", c("helpers_pk_result_size.R", "helpers_pk_safe_errors.R", "helpers_pk_sql_statements.R", "helpers_pk_sql_readonly.R", "helpers_pk_rls.R", "helpers_pk_fact_reference.R", "helpers_pk_fact_reference_scan.R", "helpers_pk_precision.R", "helpers_pk_packet_stats.R", "helpers_pk_packet_context_facts.R", "helpers_pk_packet_keys.R", "helpers_pk_analysis_packet.R", "helpers_pk_packet_highlights.R", "helpers_pk_packet_render.R", "helpers_pk_numeric_provenance.R", "helpers_pk_export_plan.R", "helpers_pk_export_csv.R", "helpers_pk_export_workbook.R", "helpers_pk_export_xlsx.R", "helpers_pk_export_serve.R", "helpers_pk_answer_compose.R", "helpers_pk_answer_facts_summary.R", "helpers_pk_analysis_result.R"))
   )
 )
 
@@ -122,6 +122,7 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
   # NOT: Kapanış `conn`/`username`/`pk_engine_v2` değerlerini ÇAĞRI ANINDA çözer.
   # `engine` artık çözülmüş kipten gelir: sabit "v1" varsayılanı v2 RED/boş kayıtlarını da "v1" yazıyordu.
   pk_selection_disclosures <- character(0)  # kapanıştan ÖNCE ilklenir
+  pk_yazilan_soru <- user_prompt
   pk_observe <- function(...) {
     if (!exists("pk_analysis_observe", mode = "function", inherits = TRUE)) return(invisible(NULL))
 
@@ -129,7 +130,9 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
     # (ör. filters) ada göre özyinelemeli birleştirir ve geçersiz kılmayı bozar.
     pk_info <- list(
       request_id  = pk_request_id,
-      question    = user_prompt,
+      question    = pk_yazilan_soru,
+      answered_question = if (!identical(user_prompt, pk_yazilan_soru))
+        structure(user_prompt, gorunen = attr(selected_query$pk_effective_question, "gorunen", exact = TRUE)),
       username    = username,
       engine      = if (exists("pk_engine_v2", inherits = TRUE) && isTRUE(pk_engine_v2)) "v2" else "v1",
       # Faz 5: secim bozulmalari alt bilgiye ve telemetriye tasinir (yalnizca
@@ -154,7 +157,7 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
     return("\U000026A0\U0000FE0F **İşlem Durduruldu:** Analiz kullanıcı tarafından iptal edildi.")
   }
   
-  cat(sprintf("[PK_ANALIZ] Kullanici Prompt: '%s'\n", user_prompt))
+
 
   username_state <- resolve_pk_analysis_username(session)
   if (!isTRUE(username_state$ready)) {
@@ -218,13 +221,12 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
         return("\U000026A0\U0000FE0F **İşlem Durduruldu:** Analiz kullanıcı tarafından iptal edildi.")
       }
 
-      # Reddetme/netlestirme sonuclari da TELEMETRIYE yazilir; aksi halde
-      # low_confidence/close_margin/timeout kalici olcumden dusuyor ve
-      # metrikler yalnizca basarili calistirmalari gorup esik ayarini olcemiyordu.
+      # Reddetme/netlestirme de TELEMETRIYE yazilir. Filtre adimina ULASILMADI:
+      # alt bilgi "filtre cikarimi hata verdi" uyarisi uretmemelidir.
       pk_karar <- selected_query$pk_selection
       pk_observe(
         outcome = "Reddedildi",
-        engine = "v2",
+        engine = "v2", filter_status = "not_reached",
         selection_status = pk_karar$status %||% "unknown",
         query_id = pk_karar$query_id %||% NA_character_,
         selection_confidence = pk_karar$effective_confidence %||% pk_karar$confidence,
@@ -261,7 +263,7 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
     }
     
     if (is.null(selected_query$id)) {
-      return("\U0001F914 Aradığınız bilgi mevcut analiz kütüphanesinde bulunamadı. Lütfen sorunuzu farklı kelimelerle tekrar deneyin veya mevcut analiz kategorilerini inceleyin.")
+      return("Aradığınız bilgi mevcut analiz kütüphanesinde bulunamadı. Soruyu başka sözcüklerle ya da daha ayrıntılı yazarsanız yeniden bakarım.")
     }
   }
   
@@ -309,20 +311,18 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
     try(pk_select_commit_selection(selected_query, session), silent = TRUE)
   }
 
-  # Faz 5 bozulma aciklamalari (ör. sozluksel uyusmazlik nedeniyle guvenin
-  # dusurulmesi) yanit alt bilgisine ve telemetriye TASINIR: plan kurali her
-  # bozulmanin yanitta gorunmesidir.
+  # Faz 5 bozulma aciklamalari yanit alt bilgisine ve telemetriye TASINIR.
   pk_selection_disclosures <- if (exists("pk_select_disclosures", mode = "function", inherits = TRUE)) {
     tryCatch(pk_select_disclosures(selected_query), error = function(e) character(0))
   } else {
     character(0)
   }
 
+  # Seçenek tıklamasında sonraki adımlar ASIL soruyla çalışır.
+  if (exists("pk_select_effective_question", mode = "function", inherits = TRUE)) user_prompt <- pk_select_effective_question(selected_query, user_prompt)
+
   cat(sprintf("[PK_ANALIZ] Secilen Sorgu: '%s' (Table: %s)\n", selected_query$name, selected_query$description))
-   
-	# 1. SQL icerigini belirle
-	# SQL artik startup sirasinda R/config_sql_loader.R tarafindan yukleniyor.
-	# Burada dosyayi yeniden okumuyoruz; dogrudan preload edilmis sql alanini kullaniyoruz.
+	# 1. SQL icerigi startup sirasinda R/config_sql_loader.R tarafindan yuklenir.
 	sql_query_text <- selected_query$sql %||% ""
 
 	if (!nzchar(trimws(sql_query_text))) {
@@ -497,7 +497,7 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
         pre_rls_rows = nrow(raw_data), authorized_rows = 0L, filtered_rows = 0L,
         outcome = "BosSonuc"
       )
-      return(paste0("\U0001F50D **Sonuc:** Sorgu calistirildi ancak yetkiniz dahilinde veri bulunamadi."))
+      return("Bu analizde yetkiniz dâhilinde kayıt bulunmuyor.")
   }
     
   # AI fonksiyonuna veriyi de gonderiyoruz ki degerleri gorebilsin
@@ -516,16 +516,8 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
 	available_columns <- names(secure_data)
     filter_criteria <- extract_filter_criteria_from_prompt(user_prompt, secure_data, available_columns, conn, session, stop_check = stop_check)
   
-    if (!is.null(filter_criteria$error)) {
-      cat(sprintf("[PK_ANALIZ] AI filtreleme hatasi: %s\n", filter_criteria$error))
-    }
-  
-    cat(sprintf("[PK_ANALIZ] AI Filter Sonucu -> column: %s, value: %s, operation: %s, aggregation: %s\n",
-                filter_criteria$filter_column %||% "NULL",
-                filter_criteria$filter_value %||% "NULL",
-                filter_criteria$operation %||% "NULL",
-                filter_criteria$aggregation %||% "NULL"))
-  
+    if (!is.null(filter_criteria$error)) cat("[PK_ANALIZ] Filtreleme tamamlanamadı.\n")
+
 	# D9: v2'de bozulmus filtre durumu (zaman asimi/hata/bozuk yanit) SESSIZCE
 	# tum kume uzerinden devam ETMEZ; analiz aciklamayla reddedilir.
 	if (pk_engine_v2 && exists("pk_filter_degraded_gate", mode = "function", inherits = TRUE)) {
@@ -553,14 +545,15 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
 
   # D4: Birincil filtre sutununda sifir eslesme -> ANALIZ YAPILMAZ. Bos ekran
   # da, tum projeler uzerinden istatistik de dogru cevap degildir.
-  if (is.list(pk_filter_policy) && identical(pk_filter_policy$action, "refuse")) {
+  pk_selection_disclosures <- unique(c(pk_selection_disclosures, pk_filter_policy$aggregation_error))
+  if (identical(pk_filter_policy$action, "refuse") || length(pk_filter_policy$aggregation_error)) {
     pk_observe(
       query_id = selected_query$id, query_name = selected_query$name,
       filter_status = filter_criteria$status, filters = list(),
       pre_rls_rows = nrow(raw_data), authorized_rows = nrow(secure_data),
-      filtered_rows = 0L, outcome = "BosSonuc"
+      filtered_rows = pk_filter_policy$matched_rows %||% 0L, outcome = "BosSonuc"
     )
-    return(list(type = "error_message", content = pk_filter_policy$refusal_message))
+    return(list(type = "error_message", content = pk_filter_policy$aggregation_error %||% pk_filter_policy$refusal_message))
   }
   
   cat(sprintf("[PK_ANALIZ] Filtreleme sonrası: %d satır (Orijinal: %d)\n",
@@ -605,12 +598,12 @@ pk_analiz_process_request <- function(user_prompt, chat_history, session, stop_c
 
     # Bozulma (zaman aşımı/hata/bozuk yanıt) varsa boş sonucu sessizce
     # "veri yok" gibi sunmak yanıltıcıdır; nedeni kullanıcıya söylenir.
-    bos_mesaj <- "\U0001F50D **Sonuç:** Filtreleme sonrası veri bulunamadı. Lütfen farklı kriterlerle tekrar deneyin."
+    bos_mesaj <- "Sorunuzdaki kısıtlara uyan kayıt bulunamadı. Kısıtı genişletip yeniden sorabilirsiniz."
     if (exists("pk_filter_status_is_degraded", mode = "function", inherits = TRUE) &&
         isTRUE(pk_filter_status_is_degraded(filter_criteria$status))) {
       bozulmalar <- pk_degradations_from_filter_status(filter_criteria$status)
       if (length(bozulmalar) > 0) {
-        bos_mesaj <- paste0(bos_mesaj, "\n\n\U000026A0\U0000FE0F ", bozulmalar[[1]]$message)
+        bos_mesaj <- paste0(bos_mesaj, "\n\nNot: ", bozulmalar[[1]]$message)
       }
     }
 
@@ -730,9 +723,8 @@ select_smart_query <- function(prompt, library, chat_history,
     return(list(
       all_scores = all_scores,
       refusal_message = paste0(
-        "\U0001F914 **Analiz Seçimi Yapılamadı:** Sorgu seçimi bileşenleri ",
-        "yüklenmediği için analiz güvenli biçimde çalıştırılamadı. Bu bir ",
-        "kurulum sorunudur; lütfen operatöre bildirin."
+        "Bir kurulum sorunu yüzünden bu soruya uygun analizi seçemedim. ",
+        "Lütfen sistem yöneticinize bildirin."
       ),
       pk_selection = list(status = "internal_error")
     ))
